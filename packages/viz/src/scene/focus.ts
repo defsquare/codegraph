@@ -1,4 +1,9 @@
-import { ARROW_ALPHA_FOCUS, ARROW_ALPHA_MIN } from "../theme.js";
+import {
+  ARROW_ALPHA_DIMMED,
+  ARROW_ALPHA_FOCUS,
+  ARROW_ALPHA_MAX,
+  ARROW_ALPHA_MIN,
+} from "../theme.js";
 
 /** The header's arrow controls, as the decision table reads them. */
 export interface ArrowToggles {
@@ -42,6 +47,43 @@ export function arcState(
   const isOut = arc.from === selected && toggles.fanOut;
   const isIn = arc.to === selected && toggles.fanIn;
   if (!isOut && !isIn) return { role: "hidden", alpha: 0 };
+  return {
+    role: isOut ? "fanOut" : "fanIn",
+    alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_FOCUS - ARROW_ALPHA_MIN),
+  };
+}
+
+export type GroundArcRole = ArcRole | "rest";
+
+export interface GroundArcState {
+  readonly role: GroundArcRole;
+  readonly alpha: number;
+}
+
+/**
+ * The DISTRICT arrows' own decision table: unlike type arcs they are STATIC —
+ * always on the land, weight as alpha — so "nothing selected" is a visible
+ * resting state, not a hidden one. A selected district turns exactly its own
+ * arrows to the direction hues (per the fan toggles); every other arrow dims
+ * but stays, keeping the landscape's dependency order readable throughout.
+ * Externals gating is the one rule shared verbatim with `arcState`: an arrow
+ * touching a stub district exists only while the toggle says so.
+ */
+export function groundArcState(
+  arc: ArcLike,
+  selected: string | null,
+  toggles: ArrowToggles,
+): GroundArcState {
+  if (arc.external && !toggles.externals) return { role: "hidden", alpha: 0 };
+  if (selected === null) {
+    return {
+      role: "rest",
+      alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_MAX - ARROW_ALPHA_MIN),
+    };
+  }
+  const isOut = arc.from === selected && toggles.fanOut;
+  const isIn = arc.to === selected && toggles.fanIn;
+  if (!isOut && !isIn) return { role: "rest", alpha: ARROW_ALPHA_DIMMED };
   return {
     role: isOut ? "fanOut" : "fanIn",
     alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_FOCUS - ARROW_ALPHA_MIN),

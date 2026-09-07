@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { CityLayout, ReplayCityLayout } from "@codegraph/city";
+import { framingRadius } from "./scene/center.js";
 import { CityLoadError, parseCityLayout } from "./guard.js";
 import { progressFraction, progressLabel } from "./progress.js";
 import { timelineModel, type TimelineModel } from "./scene/timeline.js";
@@ -33,10 +34,12 @@ import { COLORS } from "./theme.js";
  * orbit it (rotate / zoom / pan are all live). Interaction is honest and
  * minimal: HOVER names an element (one line, identity components from the
  * artifact); CLICK selects it — a right-side panel shows its details and
- * exactly its fan-in/fan-out arcs appear, per the header toggles. Dependency
- * arrows rest hidden ("Show all dependencies" restores the overview). The
- * header carries the corpus name and a Help dialog (auto-shown once, the
- * legend inside). `?landscape=1` starts with buildings hidden.
+ * exactly its fan-in/fan-out arcs appear, per the header toggles. Type-level
+ * arrows rest hidden; the module-level arrows are ALWAYS painted flat on the
+ * land, one per district pair, in the same dependency order the layout stacks
+ * the districts by. The header carries the corpus name and a Help dialog
+ * (auto-shown once, the legend inside). `?landscape=1` starts with buildings
+ * hidden.
  */
 
 function must<T extends Element>(selector: string): T {
@@ -248,15 +251,28 @@ function showCity(city: CityLayout): void {
  * scene group puts the landscape's visual center (the built mass's centroid,
  * per landscapeCenter) at the world origin, so the orbit target — and what
  * "Reset view" returns to — is (0, 0, 0).
+ *
+ * The DISTANCE is solved from the field of view, not guessed from the span:
+ * pull back until a sphere of `framingRadius` fits both the vertical and the
+ * horizontal fov. Dependency-ordered cities are much deeper than wide, and the
+ * orbit center is the (off-center) built mass — a span-based distance clipped
+ * whole rows of districts off the initial view.
  */
+const FRAME_MARGIN = 1.12; // open ground kept around the city at first sight
+
 function frameCity(city: CityLayout): void {
-  const span = Math.max(city.bounds.width, city.bounds.depth, 1);
+  const radius = framingRadius(city) * FRAME_MARGIN;
+  const halfVertical = (camera.fov * Math.PI) / 360;
+  const halfHorizontal = Math.atan(Math.tan(halfVertical) * camera.aspect);
+  const distance = radius / Math.sin(Math.min(halfVertical, halfHorizontal));
+  // The reference direction, normalized so only `distance` sets the framing.
+  const direction = new THREE.Vector3(-0.35, 0.65, 0.95).normalize();
   controls.target.set(0, 0, 0);
-  camera.position.set(-span * 0.35, span * 0.65, span * 0.95);
-  camera.near = span / 1000;
-  camera.far = span * 20;
+  camera.position.copy(direction.multiplyScalar(distance));
+  camera.near = distance / 1000;
+  camera.far = distance * 20;
   camera.updateProjectionMatrix();
-  sun.position.set(-span, span * 1.5, span * 0.6);
+  sun.position.set(-radius, radius * 1.5, radius * 0.6);
 }
 
 // --- replay timeline --------------------------------------------------------
@@ -526,10 +542,12 @@ function renderDetails(): void {
       ? undefined
       : cityScene.plates.find((candidate) => candidate.id === selectedDistrict);
   if (plate !== undefined) {
+    // The artifact's own arrows, not the drawable arcs: the panel must count
+    // parent<->child dependencies too, which no ground arrow draws.
     const details = districtDetails(
       cityScene.plates,
       cityScene.boxes,
-      cityScene.districtArcs,
+      currentCity?.districtArrows ?? [],
       plate,
     );
     detailsBody.replaceChildren(

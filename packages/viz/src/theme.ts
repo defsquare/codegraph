@@ -68,6 +68,28 @@ export const GROUND_THICKNESS = 0.7;
 /** Open ground kept around the outermost districts, in city units. */
 export const GROUND_MARGIN = 4;
 
+/**
+ * DISTRICT ARROWS ARE PAINTED ON THE LAND, ALWAYS. One flat arrow per
+ * dependent district pair — the model's aggregated `districtArrows`, never a
+ * renderer-made sum — pointing at what the source depends on, the same order
+ * the layout stacks: a district stands above what it depends on. These
+ * constants are presentation geometry only; the dependency itself, its count
+ * and its provenance all come from the artifact.
+ */
+/** Resting hue of a district arrow — neutral slate: "module dependency",
+ * deliberately outside the fan-in/fan-out hues a selection paints. */
+export const GROUND_ARROW_COLOR = 0x5b6b83;
+/** The arrow lies this far above the higher of its two plates: visible, but
+ * reading as painted on the ground, never as an arc. */
+export const GROUND_ARROW_LIFT = 0.06;
+export const GROUND_ARROW_HEAD_LENGTH = 2.5;
+export const GROUND_ARROW_HEAD_ANGLE = Math.PI / 7;
+/** A mutual pair (A -> B and B -> A) slides each arrow to its right by half
+ * this, so both directions of a cycle stay legible side by side. */
+export const GROUND_ARROW_PAIR_OFFSET = 1.2;
+/** Line segments per ground arrow: the shaft plus two arrowhead strokes. */
+export const GROUND_ARROW_SEGMENTS = 3;
+
 /** Samples per arrow arc; straight-line segments between them. */
 export const ARC_SEGMENTS = 24;
 /** Arc apex rises with roof-to-roof distance, so long arrows clear the skyline. */

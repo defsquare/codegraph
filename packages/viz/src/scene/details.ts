@@ -1,4 +1,3 @@
-import type { DistrictArc } from "./districtArrows.js";
 import type { BuildingBox } from "./buildings.js";
 import type { Plate } from "./districts.js";
 import { districtLabel } from "./labels.js";
@@ -30,17 +29,26 @@ export interface BuildingDetails {
   readonly operations: BuildingBox["operations"];
 }
 
+/** The panel counts EVERY module dependency of the artifact — including the
+ * parent<->child pairs the ground arrows do not draw — so the shape here is
+ * the artifact's own arrow, not the renderer's arc. */
+export interface DistrictDependency {
+  readonly from: string;
+  readonly to: string;
+  readonly count: number;
+}
+
 export function districtDetails(
   plates: readonly Plate[],
   boxes: readonly BuildingBox[],
-  arcs: readonly DistrictArc[],
+  arcs: readonly DistrictDependency[],
   plate: Plate,
 ): DistrictDetails {
   const buildings = boxes.filter((box) => box.district === plate.id).length;
   const nested = plates.filter((candidate) => candidate.parent === plate.id).length;
   const fanIn = arcs.filter((arc) => arc.to === plate.id);
   const fanOut = arcs.filter((arc) => arc.from === plate.id);
-  const sum = (fan: readonly DistrictArc[]): number =>
+  const sum = (fan: readonly DistrictDependency[]): number =>
     fan.reduce((total, arc) => total + arc.count, 0);
   return {
     title: districtLabel(plate),

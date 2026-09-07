@@ -6,7 +6,6 @@ import {
   operationDisplay,
   operationList,
 } from "../src/scene/details.js";
-import { districtArcs } from "../src/scene/districtArrows.js";
 import { districtPlates } from "../src/scene/districts.js";
 import { makeCity, makeOldCity } from "./fixture.js";
 
@@ -19,7 +18,9 @@ describe("districtDetails", () => {
   const city = makeCity();
   const plates = districtPlates(city);
   const boxes = buildingBoxes(city);
-  const arcs = districtArcs(city, plates, boxes);
+  // The panel counts the ARTIFACT's arrows — containment pairs included, which
+  // is exactly what the ground arrows do not draw.
+  const arcs = city.districtArrows;
   const order = plates.find((plate) => plate.id === "java:com.acme.order");
 
   it("counts buildings, nested districts and both fan directions", () => {

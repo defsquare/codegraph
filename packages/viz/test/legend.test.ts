@@ -34,9 +34,23 @@ describe("legendModel", () => {
     ]);
   });
 
-  it("declares the layout algorithm and its gaps", () => {
-    const layout = entries.at(-1);
-    expect(layout?.label).toBe("layout shelf-rows");
+  it("declares both layout algorithms, the gaps and the district arrows", () => {
+    const layout = entries.find((entry) => entry.label.startsWith("layout "));
+    expect(layout?.label).toBe("layout shelf-rows + dependency-rows");
     expect(layout?.detail).toBe("gaps 2/3/6 (street/sidewalk/avenue)");
+    const arrows = entries.at(-1);
+    expect(arrows?.label).toBe("district arrows");
+    expect(arrows?.detail).toContain("stands above what it depends on");
+  });
+
+  it("an artifact from before dependency-rows declares its one packer", () => {
+    const old = makeCity();
+    const { districtAlgorithm: _a, districtOrder: _o, ...bare } = old.layout as unknown as Record<
+      string,
+      unknown
+    >;
+    const entries = legendModel({ ...old, layout: bare } as never);
+    expect(entries.at(-1)?.label).toBe("layout shelf-rows");
+    expect(entries.some((entry) => entry.label === "district arrows")).toBe(false);
   });
 });
