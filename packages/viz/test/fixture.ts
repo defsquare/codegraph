@@ -187,6 +187,8 @@ export function makeCity(overrides: Partial<CityLayout> = {}): CityLayout {
     layout: {
       algorithm: "shelf-rows",
       order: "area-desc,id-asc",
+      districtAlgorithm: "dependency-rows",
+      districtOrder: "layer-desc,scc,id-asc",
       buildingGap: 2,
       districtPadding: 3,
       districtGap: 6,

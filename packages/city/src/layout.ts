@@ -5,30 +5,33 @@ import { round } from "./scale.js";
 /**
  * THE LAYOUT PASS: the placement `buildCity` deliberately does not do.
  *
- * It consumes a `CityModel` — building footprints and the district grouping —
- * and adds the coordinates a renderer needs: `position` on every building,
- * `bounds` on every district and on the city. Nothing else changes; a laid-out
- * city is the same artefact with placement, and stripping the added keys gives
- * back the input byte for byte.
+ * It consumes a `CityModel` — building footprints, the district grouping and
+ * the district arrows — and adds the coordinates a renderer needs: `position`
+ * on every building, `bounds` on every district and on the city. Nothing else
+ * changes; a laid-out city is the same artefact with placement, and stripping
+ * the added keys gives back the input byte for byte.
  *
- * THE PACKER FAVOURS THE READER, NOT THE SQUARE METRE. The same shelf packer
- * runs recursively at both levels — buildings into their district, then the
- * packed districts onto the ground plane — and its choices are all legibility:
+ * TWO PACKERS, ONE PER MEANING:
  *
- *  - SHELVES, NOT MOSAICS. Rows aligned at the top, filled left to right, give
- *    the straight streets of a city block. An optimal packer (MaxRects,
- *    skyline) would nest rectangles into a denser but visually chaotic mosaic.
- *  - BIG FIRST. Items sort by footprint area descending (id ascending on
- *    ties), so landmarks stand at a district's corner and the tail of small
- *    buildings fills in behind them. The order is also what keeps the layout
- *    STABLE: a small metric change reorders one building among its peers
- *    instead of reshuffling the whole city.
- *  - NEAR-SQUARE. Each shelf strip targets a width of sqrt(total padded
- *    area), so districts and the city settle close to 1:1 aspect — the shape a
- *    camera frames — rather than one long ribbon.
+ *  - DISTRICTS FOLLOW THE DEPENDENCY ORDER (`dependency-rows`). At every
+ *    level — the roots on the ground plane, and the child districts inside
+ *    each parent — sibling districts are layered by their module dependencies
+ *    (the model's own `districtArrows`, lifted to the sibling set): a district
+ *    stands ABOVE (smaller layout y, the far side a camera reads as the top of
+ *    the landscape) every district it depends on. Mutually dependent districts
+ *    (a dependency cycle) share one row, side by side. Within a layer the row
+ *    wraps at a near-square target width, order preserved, so a wide corpus
+ *    still frames like a city and never a ribbon.
+ *  - BUILDINGS FAVOUR THE READER (`shelf-rows`). Inside a district its own
+ *    buildings keep the shelf packer: rows aligned at the top, big first
+ *    (area desc, id asc on ties), near-square — landmarks at the corner, the
+ *    tail of small buildings behind them, and a small metric change reorders
+ *    one building instead of reshuffling the block. That block joins the
+ *    dependency rows as one more foundation-level plot.
+ *
  *  - OPEN GROUND IS A PARAMETER, AND DECLARED. Streets between buildings,
  *    sidewalks inside a district border, avenues between districts. The
- *    artefact's `layout` block names the algorithm and every parameter, the
+ *    artefact's `layout` block names both algorithms and every parameter, the
  *    same honesty `bindings` gives dimensions: a position whose packer is not
  *    stated cannot be reproduced or compared.
  *
@@ -41,6 +44,8 @@ import { round } from "./scale.js";
 
 export const LAYOUT_ALGORITHM = "shelf-rows";
 export const LAYOUT_ORDER = "area-desc,id-asc";
+export const DISTRICT_LAYOUT_ALGORITHM = "dependency-rows";
+export const DISTRICT_LAYOUT_ORDER = "layer-desc,scc,id-asc";
 
 export interface Position {
   readonly x: number;
@@ -66,8 +71,12 @@ export interface LayoutOptions {
 
 /** The layout as it was actually applied — this is what ships in the artefact. */
 export interface ResolvedLayout {
+  /** How BUILDINGS pack within their district. */
   readonly algorithm: typeof LAYOUT_ALGORITHM;
   readonly order: typeof LAYOUT_ORDER;
+  /** How sibling DISTRICTS place: dependency layers, cycles sharing a row. */
+  readonly districtAlgorithm: typeof DISTRICT_LAYOUT_ALGORITHM;
+  readonly districtOrder: typeof DISTRICT_LAYOUT_ORDER;
   readonly buildingGap: number;
   readonly districtPadding: number;
   readonly districtGap: number;
@@ -94,6 +103,8 @@ export interface CityLayout extends CityModel {
 const DEFAULTS: ResolvedLayout = {
   algorithm: LAYOUT_ALGORITHM,
   order: LAYOUT_ORDER,
+  districtAlgorithm: DISTRICT_LAYOUT_ALGORITHM,
+  districtOrder: DISTRICT_LAYOUT_ORDER,
   // The default footprint range starts at side 2, so a street as wide as the
   // smallest building reads as open ground; avenues are wider than streets so
   // the module structure stays visible before any label is.
@@ -102,17 +113,39 @@ const DEFAULTS: ResolvedLayout = {
   districtGap: 6,
 };
 
+/** Internal id for a district's own-buildings block among its child plots.
+ * `\u0000` cannot appear in a rendered id, so it can never shadow a district. */
+const BUILDINGS_BLOCK = "\u0000buildings";
+
+/**
+ * How far a CYCLE's row may overflow the near-square target before the
+ * near-square promise wins and the cycle wraps within its own layer.
+ *
+ * The two promises genuinely conflict: "mutually dependent districts stand
+ * side by side" wants one row however wide; "the city frames like a city"
+ * wants a square. A real cycle — the handful of modules that depend on each
+ * other both ways — sits far below this and always keeps its row. A
+ * corpus-wide tangle of hundreds of modules would otherwise stretch the whole
+ * landscape into an unreadable ribbon, so it wraps instead, its members still
+ * adjacent and still alone in their layer.
+ */
+const CYCLE_ROW_OVERFLOW = 3;
+
 /**
  * Lay the city out. Pure: the input model is read, never mutated, and the same
  * city with the same options lays out byte-identically.
  *
  * NESTING. A district whose `parent` names another district is packed INSIDE
- * it, as one more rectangle among the parent's own buildings (streets between
- * siblings, the child's own sidewalk marking its border). Sizing runs
- * bottom-up over the district tree, placement top-down; a flat city (no
- * `parent` anywhere) lays out exactly as it always has. A `parent` that is
- * missing from the city or cyclic demotes the district to a root rather than
- * failing — a malformed artifact still gets an honest, drawable answer.
+ * it, among the parent's own buildings (streets between siblings, the child's
+ * own sidewalk marking its border). Sizing runs bottom-up over the district
+ * tree, placement top-down. A `parent` that is missing from the city or cyclic
+ * demotes the district to a root rather than failing — a malformed artifact
+ * still gets an honest, drawable answer.
+ *
+ * DEPENDENCY ROWS. Sibling districts follow the dependency order: an arrow
+ * endpoint inside a sibling's subtree counts as that sibling's (lifted along
+ * the `parent` chain, never read off a name), cycles collapse into one row,
+ * and each layer stands above everything it depends on.
  */
 export function layoutCity(city: CityModel, options: LayoutOptions = {}): CityLayout {
   const layout = resolveLayout(options);
@@ -121,33 +154,71 @@ export function layoutCity(city: CityModel, options: LayoutOptions = {}): CityLa
 
   const roots: District[] = [];
   const children = new Map<EntityId, District[]>();
+  const effectiveParent = new Map<EntityId, EntityId>();
   for (const district of city.districts) {
     const parent = district.parent;
     if (parent === undefined || !districtById.has(parent) || inParentCycle(district, districtById)) {
       roots.push(district);
     } else {
+      effectiveParent.set(district.id, parent);
       const bucket = children.get(parent);
       if (bucket === undefined) children.set(parent, [district]);
       else bucket.push(district);
     }
   }
 
-  // Bottom-up: each district's inner packing (its buildings + its packed
-  // children, sidewalks included) and the outer size that gives it.
+  // Lift an arrow endpoint to the member of `siblings` whose subtree holds it
+  // — the district itself or its nearest ancestor in the set; undefined when
+  // the endpoint lives outside every sibling (e.g. the container itself).
+  const liftTo = (id: EntityId, siblings: ReadonlySet<string>): string | undefined => {
+    for (let cursor: EntityId | undefined = id; cursor !== undefined; ) {
+      if (siblings.has(cursor)) return cursor;
+      cursor = effectiveParent.get(cursor);
+    }
+    return undefined;
+  };
+  const districtArrows = city.districtArrows ?? [];
+  const edgesAmong = (siblings: ReadonlySet<string>): ReadonlyMap<string, ReadonlySet<string>> => {
+    const edges = new Map<string, Set<string>>();
+    for (const arrow of districtArrows) {
+      const from = liftTo(arrow.from, siblings);
+      const to = liftTo(arrow.to, siblings);
+      if (from === undefined || to === undefined || from === to) continue;
+      const bucket = edges.get(from);
+      if (bucket === undefined) edges.set(from, new Set([to]));
+      else bucket.add(to);
+    }
+    return edges;
+  };
+
+  // Bottom-up: each district's inner packing (child districts in dependency
+  // rows, its own buildings shelf-packed as one foundation plot, sidewalks
+  // included) and the outer size that gives it.
   const inner = new Map<EntityId, PackedPlane>();
+  const blocks = new Map<EntityId, PackedPlane>();
   const outer = new Map<EntityId, { width: number; depth: number }>();
   const measure = (district: District): { width: number; depth: number } => {
-    const childRects = (children.get(district.id) ?? []).map((child) => ({
-      id: child.id,
-      ...measure(child),
-    }));
+    const childDistricts = children.get(district.id) ?? [];
+    const childRects = childDistricts.map((child) => ({ id: child.id, ...measure(child) }));
     const buildingRects = district.buildings.flatMap((id) => {
       const building = byId.get(id);
       return building === undefined
         ? []
         : [{ id, width: building.footprint.width, depth: building.footprint.depth }];
     });
-    const packed = packShelves([...buildingRects, ...childRects], layout.buildingGap);
+    const block = packShelves(buildingRects, layout.buildingGap);
+    blocks.set(district.id, block);
+    const items = [
+      ...childRects,
+      ...(buildingRects.length > 0
+        ? [{ id: BUILDINGS_BLOCK, width: block.width, depth: block.depth }]
+        : []),
+    ];
+    const packed = packDependencyRows(
+      items,
+      edgesAmong(new Set(childDistricts.map((child) => child.id))),
+      layout.buildingGap,
+    );
     inner.set(district.id, packed);
     const size = {
       width: packed.width + 2 * layout.districtPadding,
@@ -157,7 +228,11 @@ export function layoutCity(city: CityModel, options: LayoutOptions = {}): CityLa
     return size;
   };
   const rootRects = roots.map((district) => ({ id: district.id, ...measure(district) }));
-  const cityPacked = packShelves(rootRects, layout.districtGap);
+  const cityPacked = packDependencyRows(
+    rootRects,
+    edgesAmong(new Set(roots.map((district) => district.id))),
+    layout.districtGap,
+  );
 
   // Top-down: absolute corners for every district and building.
   const boundsById = new Map<EntityId, Bounds>();
@@ -175,12 +250,14 @@ export function layoutCity(city: CityModel, options: LayoutOptions = {}): CityLa
       const relative = packed?.placements.get(child.id) ?? { x: 0, y: 0 };
       place(child, x + layout.districtPadding + relative.x, y + layout.districtPadding + relative.y);
     }
+    const blockCorner = packed?.placements.get(BUILDINGS_BLOCK) ?? { x: 0, y: 0 };
+    const block = blocks.get(district.id);
     for (const id of district.buildings) {
-      const relative = packed?.placements.get(id);
+      const relative = block?.placements.get(id);
       if (relative === undefined) continue;
       positionById.set(id, {
-        x: round(x + layout.districtPadding + relative.x),
-        y: round(y + layout.districtPadding + relative.y),
+        x: round(x + layout.districtPadding + blockCorner.x + relative.x),
+        y: round(y + layout.districtPadding + blockCorner.y + relative.y),
       });
     }
   };
@@ -225,6 +302,8 @@ function resolveLayout(options: LayoutOptions): ResolvedLayout {
   const layout: ResolvedLayout = {
     algorithm: LAYOUT_ALGORITHM,
     order: LAYOUT_ORDER,
+    districtAlgorithm: DISTRICT_LAYOUT_ALGORITHM,
+    districtOrder: DISTRICT_LAYOUT_ORDER,
     buildingGap: options.buildingGap ?? DEFAULTS.buildingGap,
     districtPadding: options.districtPadding ?? DEFAULTS.districtPadding,
     districtGap: options.districtGap ?? DEFAULTS.districtGap,
@@ -261,27 +340,229 @@ function packShelves(items: readonly PackItem[], gap: number): PackedPlane {
   const sorted = [...items].sort(
     (a, b) => b.width * b.depth - a.width * a.depth || (a.id < b.id ? -1 : 1),
   );
-  const targetWidth = Math.max(
-    sorted.reduce((widest, item) => Math.max(widest, item.width), 0),
-    Math.sqrt(sorted.reduce((area, item) => area + (item.width + gap) * (item.depth + gap), 0)),
+  return fillShelves([sorted.map((item) => [item])], gap, targetWidthOf(sorted, gap), {
+    center: false,
+  });
+}
+
+/**
+ * Dependency rows: the sibling districts layered by who depends on whom.
+ *
+ *  - Cycles collapse first (Tarjan): mutually dependent districts are ONE
+ *    unit and end up side by side in one layer — the honest picture of a
+ *    dependency the order cannot break. (A tangle too wide for any row wraps
+ *    within its layer rather than stretching the city into a ribbon.)
+ *  - layer = 1 + max(layer of dependencies); a district that depends on
+ *    nothing is layer 0. Layers place top (highest layer, y = 0) to bottom,
+ *    so every district stands ABOVE what it depends on and the foundations
+ *    hold the near edge of the landscape.
+ *  - Within a layer: cycle members adjacent, groups and members by id — the
+ *    stable order; the layer band wraps at the near-square target width, and
+ *    every row centers, so arrows between layers read straight down.
+ */
+function packDependencyRows(
+  items: readonly PackItem[],
+  edges: ReadonlyMap<string, ReadonlySet<string>>,
+  gap: number,
+): PackedPlane {
+  if (items.length === 0) return { placements: new Map(), width: 0, depth: 0 };
+  const ids = items.map((item) => item.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const component = stronglyConnected(ids, edges);
+
+  // Condensation out-edges and layers. Tarjan numbers components in reverse
+  // topological order — every successor of a component carries a SMALLER
+  // number — so one ascending pass settles every layer.
+  // Folded, not spread: a corpus with tens of thousands of modules would blow
+  // the argument limit of Math.max(...).
+  let componentCount = 0;
+  for (const index of component.values()) componentCount = Math.max(componentCount, index + 1);
+  const successors: Set<number>[] = Array.from({ length: componentCount }, () => new Set());
+  for (const [from, targets] of edges) {
+    const fromComponent = component.get(from);
+    if (fromComponent === undefined) continue;
+    for (const to of targets) {
+      const toComponent = component.get(to);
+      if (toComponent !== undefined && toComponent !== fromComponent) {
+        (successors[fromComponent] as Set<number>).add(toComponent);
+      }
+    }
+  }
+  const layerOf: number[] = Array.from({ length: componentCount }, () => 0);
+  for (let c = 0; c < componentCount; c += 1) {
+    for (const successor of successors[c] as Set<number>) {
+      layerOf[c] = Math.max(layerOf[c] as number, (layerOf[successor] as number) + 1);
+    }
+  }
+
+  // Bands, top (highest layer) to bottom: cycle members adjacent, id order.
+  const members = new Map<number, string[]>();
+  for (const id of ids) {
+    const c = component.get(id) as number;
+    const bucket = members.get(c);
+    if (bucket === undefined) members.set(c, [id]);
+    else bucket.push(id);
+  }
+  const groups = [...members.entries()].map(([c, groupIds]) => ({
+    layer: layerOf[c] as number,
+    ids: groupIds, // already in id order: ids was sorted
+  }));
+  const layers = [...new Set(groups.map((group) => group.layer))].sort((a, b) => b - a);
+  const itemById = new Map(items.map((item) => [item.id, item] as const));
+  // A cycle is one group, and a group claims one row: its members stay side by
+  // side even past the near-square target, up to CYCLE_ROW_OVERFLOW.
+  const bands = layers.map((layer) =>
+    groups
+      .filter((group) => group.layer === layer)
+      .sort((a, b) => ((a.ids[0] as string) < (b.ids[0] as string) ? -1 : 1))
+      .map((group) => group.ids.map((id) => itemById.get(id) as PackItem)),
   );
 
-  const placements = new Map<string, Position>();
-  let x = 0;
-  let y = 0;
-  let rowDepth = 0;
-  let width = 0;
-  for (const item of sorted) {
-    if (x > 0 && x + item.width > targetWidth + 1e-9) {
-      // The row is full: open a street and start the next one at the left curb.
-      y += rowDepth + gap;
-      x = 0;
-      rowDepth = 0;
-    }
-    placements.set(item.id, { x, y });
-    x += item.width + gap;
-    width = Math.max(width, x - gap);
-    rowDepth = Math.max(rowDepth, item.depth);
+  return fillShelves(bands, gap, targetWidthOf(items, gap), { center: true });
+}
+
+function targetWidthOf(items: readonly PackItem[], gap: number): number {
+  return Math.max(
+    items.reduce((widest, item) => Math.max(widest, item.width), 0),
+    Math.sqrt(items.reduce((area, item) => area + (item.width + gap) * (item.depth + gap), 0)),
+  );
+}
+
+/**
+ * The one shelf filler behind both packers: place each band's GROUPS in order,
+ * left to right, wrapping at `targetWidth` — between groups, and inside a
+ * group only when that group alone exceeds CYCLE_ROW_OVERFLOW × the target
+ * (so a cycle keeps its row, a corpus-wide tangle does not keep the whole
+ * city hostage). A band boundary always breaks the row, so no item ever shares
+ * a row with a deeper layer. `center` centers each row in the final width
+ * (dependency rows read as a layered diagram); shelf rows stay left-aligned
+ * (streets aligned at the curb).
+ */
+function fillShelves(
+  bands: readonly (readonly (readonly PackItem[])[])[],
+  gap: number,
+  targetWidth: number,
+  options: { readonly center: boolean },
+): PackedPlane {
+  interface Row {
+    readonly items: { readonly id: string; readonly x: number }[];
+    readonly y: number;
+    width: number;
+    depth: number;
   }
-  return { placements, width, depth: sorted.length === 0 ? 0 : y + rowDepth };
+  const rows: Row[] = [];
+  let y = 0;
+  let placedAny = false;
+  for (const band of bands) {
+    let row: Row | null = null;
+    for (const group of band) {
+      if (group.length === 0) continue;
+      const groupWidth =
+        group.reduce((total, item) => total + item.width, 0) + gap * (group.length - 1);
+      // A cycle keeps its row even past the near-square target — being side
+      // by side IS the fact being drawn. Only a tangle far beyond it (see
+      // CYCLE_ROW_OVERFLOW) wraps, like loose items.
+      const breakable = groupWidth > targetWidth * CYCLE_ROW_OVERFLOW + 1e-9;
+      if (!breakable && row !== null && row.width + gap + groupWidth > targetWidth + 1e-9) {
+        // The row is full: open a street and start the next one at the curb.
+        y += row.depth + gap;
+        row = null;
+      }
+      for (const item of group) {
+        if (breakable && row !== null && row.width + gap + item.width > targetWidth + 1e-9) {
+          y += row.depth + gap;
+          row = null;
+        }
+        if (row === null) {
+          row = { items: [], y, width: 0, depth: 0 };
+          rows.push(row);
+        }
+        const x = row.items.length === 0 ? 0 : row.width + gap;
+        row.items.push({ id: item.id, x });
+        row.width = x + item.width;
+        row.depth = Math.max(row.depth, item.depth);
+        placedAny = true;
+      }
+    }
+    if (row !== null) y += row.depth + gap; // a band boundary closes the row
+  }
+
+  const width = rows.reduce((widest, row) => Math.max(widest, row.width), 0);
+  const placements = new Map<string, Position>();
+  for (const row of rows) {
+    // Quantized to the artefact's coordinate grid: a raw half-unit shift would
+    // make the final per-corner rounding eat into declared gaps.
+    const shift = options.center ? round((width - row.width) / 2) : 0;
+    for (const item of row.items) placements.set(item.id, { x: item.x + shift, y: row.y });
+  }
+  return { placements, width, depth: placedAny ? y - gap : 0 };
+}
+
+/**
+ * Tarjan's strongly connected components, iteratively (a deep module chain
+ * must not overflow the call stack). Returns id -> component number, numbered
+ * in REVERSE topological order of the condensation: every edge between two
+ * components points from a higher number to a lower one.
+ */
+function stronglyConnected(
+  ids: readonly string[],
+  edges: ReadonlyMap<string, ReadonlySet<string>>,
+): ReadonlyMap<string, number> {
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const onStack = new Set<string>();
+  const stack: string[] = [];
+  const component = new Map<string, number>();
+  const idSet = new Set(ids);
+  let nextIndex = 0;
+  let nextComponent = 0;
+
+  interface Frame {
+    readonly node: string;
+    readonly neighbors: readonly string[];
+    next: number;
+  }
+  for (const start of ids) {
+    if (index.has(start)) continue;
+    const frames: Frame[] = [];
+    const enter = (node: string): void => {
+      index.set(node, nextIndex);
+      low.set(node, nextIndex);
+      nextIndex += 1;
+      stack.push(node);
+      onStack.add(node);
+      frames.push({
+        node,
+        neighbors: [...(edges.get(node) ?? [])].filter((id) => idSet.has(id)).sort(),
+        next: 0,
+      });
+    };
+    enter(start);
+    while (frames.length > 0) {
+      const frame = frames[frames.length - 1] as Frame;
+      if (frame.next < frame.neighbors.length) {
+        const neighbor = frame.neighbors[frame.next] as string;
+        frame.next += 1;
+        if (!index.has(neighbor)) enter(neighbor);
+        else if (onStack.has(neighbor)) {
+          low.set(frame.node, Math.min(low.get(frame.node) as number, index.get(neighbor) as number));
+        }
+      } else {
+        frames.pop();
+        if (low.get(frame.node) === index.get(frame.node)) {
+          for (;;) {
+            const member = stack.pop() as string;
+            onStack.delete(member);
+            component.set(member, nextComponent);
+            if (member === frame.node) break;
+          }
+          nextComponent += 1;
+        }
+        const parent = frames[frames.length - 1];
+        if (parent !== undefined) {
+          low.set(parent.node, Math.min(low.get(parent.node) as number, low.get(frame.node) as number));
+        }
+      }
+    }
+  }
+  return component;
 }

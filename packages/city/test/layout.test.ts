@@ -2,6 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { buildCity, type Building, type CityModel, type District } from "../src/city.js";
 import {
+  DISTRICT_LAYOUT_ALGORITHM,
+  DISTRICT_LAYOUT_ORDER,
   LAYOUT_ALGORITHM,
   layoutCity,
   type Bounds,
@@ -21,9 +23,13 @@ import { javaGraph } from "./fixture.js";
 
 const EPS = 1e-6;
 
-/** Fabricate a minimal city: layout must read only districts and footprints. */
+/** Fabricate a minimal city: layout must read only districts, footprints and
+ * district arrows. `deps` are module-level dependencies (from depends on to);
+ * `parents` nests a district inside another. */
 function cityOf(
   specs: readonly { id: string; district: string; width: number; depth: number; height?: number }[],
+  deps: readonly (readonly [string, string])[] = [],
+  parents: Readonly<Record<string, string>> = {},
 ): CityModel {
   const buildings: Building[] = [...specs]
     .sort((a, b) => (a.id < b.id ? -1 : 1))
@@ -48,6 +54,7 @@ function cityOf(
     name: id,
     kind: "package",
     isStub: false,
+    ...(parents[id] === undefined ? {} : { parent: parents[id] as string }),
     buildings: (grouped.get(id) ?? []).map((building) => building.id),
     footprintDemand: (grouped.get(id) ?? []).reduce(
       (total, building) => total + building.footprint.width * building.footprint.depth,
@@ -64,7 +71,15 @@ function cityOf(
     districts,
     buildings,
     arrows: [],
-    districtArrows: [],
+    districtArrows: deps.map(([from, to]) => ({
+      from,
+      to,
+      count: 1,
+      kinds: ["import"],
+      provenances: ["declared"],
+      inferred: false,
+      crossDistrict: true,
+    })),
     diagnostics: {
       unplacedBuildings: [],
       droppedArrows: 0,
@@ -229,6 +244,8 @@ describe("layoutCity places everything", () => {
     const laid = layoutCity(city);
     expect(laid.layout.algorithm).toBe(LAYOUT_ALGORITHM);
     expect(laid.layout.order).toBe("area-desc,id-asc");
+    expect(laid.layout.districtAlgorithm).toBe(DISTRICT_LAYOUT_ALGORITHM);
+    expect(laid.layout.districtOrder).toBe(DISTRICT_LAYOUT_ORDER);
     expect(laid.layout.buildingGap).toBeGreaterThan(0);
     expect(laid.layout.districtPadding).toBeGreaterThan(0);
     expect(laid.layout.districtGap).toBeGreaterThan(0);
@@ -294,6 +311,127 @@ describe("readability over density", () => {
     const aspect = laid.bounds.width / laid.bounds.depth;
     expect(aspect).toBeGreaterThan(1 / 3);
     expect(aspect).toBeLessThan(3);
+  });
+});
+
+describe("dependency-ordered districts", () => {
+  const spec = (district: string, side = 8) => ({
+    id: `${district}/T`,
+    district,
+    width: side,
+    depth: side,
+  });
+  const districtOf = (laid: CityLayout, id: string): PlacedDistrict =>
+    laid.districts.find((district) => district.id === id) as PlacedDistrict;
+  /** `a` lies strictly above `b` on the landscape (smaller layout y = the far
+   * side the camera reads as the top). */
+  const above = (a: PlacedDistrict, b: PlacedDistrict): boolean =>
+    a.bounds.y + a.bounds.depth <= b.bounds.y + EPS;
+
+  it("a district stands above the district it depends on", () => {
+    const laid = layoutCity(
+      cityOf([spec("java:a"), spec("java:b")], [["java:a", "java:b"]]),
+    );
+    expect(above(districtOf(laid, "java:a"), districtOf(laid, "java:b"))).toBe(true);
+    assertWellFormed(laid);
+  });
+
+  it("a dependency chain stacks top to bottom", () => {
+    const laid = layoutCity(
+      cityOf(
+        [spec("java:a"), spec("java:b"), spec("java:c")],
+        [
+          ["java:a", "java:b"],
+          ["java:b", "java:c"],
+        ],
+      ),
+    );
+    expect(above(districtOf(laid, "java:a"), districtOf(laid, "java:b"))).toBe(true);
+    expect(above(districtOf(laid, "java:b"), districtOf(laid, "java:c"))).toBe(true);
+    assertWellFormed(laid);
+  });
+
+  it("a two-district cycle shares one row, side by side", () => {
+    const laid = layoutCity(
+      cityOf(
+        [spec("java:a"), spec("java:b")],
+        [
+          ["java:a", "java:b"],
+          ["java:b", "java:a"],
+        ],
+      ),
+    );
+    const a = districtOf(laid, "java:a");
+    const b = districtOf(laid, "java:b");
+    expect(a.bounds.y).toBeCloseTo(b.bounds.y, 6);
+    // Side by side: disjoint on x, an avenue apart.
+    const [left, right] = a.bounds.x < b.bounds.x ? [a, b] : [b, a];
+    expect(left.bounds.x + left.bounds.width + laid.layout.districtGap).toBeLessThanOrEqual(
+      right.bounds.x + EPS,
+    );
+    assertWellFormed(laid);
+  });
+
+  it("a cycle stands, as one row, above its shared dependency", () => {
+    const laid = layoutCity(
+      cityOf(
+        [spec("java:a"), spec("java:b"), spec("java:c")],
+        [
+          ["java:a", "java:b"],
+          ["java:b", "java:a"],
+          ["java:a", "java:c"],
+          ["java:b", "java:c"],
+        ],
+      ),
+    );
+    const a = districtOf(laid, "java:a");
+    const b = districtOf(laid, "java:b");
+    const c = districtOf(laid, "java:c");
+    expect(a.bounds.y).toBeCloseTo(b.bounds.y, 6);
+    expect(above(a, c)).toBe(true);
+    expect(above(b, c)).toBe(true);
+    assertWellFormed(laid);
+  });
+
+  it("orders nested child districts by dependency inside their parent", () => {
+    const laid = layoutCity(
+      cityOf(
+        [spec("java:p", 4), spec("java:p.x", 4), spec("java:p.y", 4)],
+        [["java:p.x", "java:p.y"]],
+        { "java:p.x": "java:p", "java:p.y": "java:p" },
+      ),
+    );
+    expect(above(districtOf(laid, "java:p.x"), districtOf(laid, "java:p.y"))).toBe(true);
+    assertWellFormed(laid);
+  });
+
+  it("a dependency tangle wider than any row wraps instead of becoming a ribbon", () => {
+    // 24 districts all in one giant cycle: side-by-side is impossible, so the
+    // near-square promise wins over the same-row promise.
+    const ids = Array.from({ length: 24 }, (_, i) => `java:c${String(i).padStart(2, "0")}`);
+    const laid = layoutCity(
+      cityOf(
+        ids.map((id) => spec(id, 6)),
+        ids.map((id, i) => [id, ids[(i + 1) % ids.length] as string] as const),
+      ),
+    );
+    const aspect = laid.bounds.width / laid.bounds.depth;
+    expect(aspect).toBeGreaterThan(1 / 3);
+    expect(aspect).toBeLessThan(3);
+    assertWellFormed(laid);
+  });
+
+  it("a dependency on a nested district orders the ROOTS: lifting, never name-splitting", () => {
+    // java:a depends on java:p.y (nested in java:p): a must stand above p.
+    const laid = layoutCity(
+      cityOf(
+        [spec("java:a", 4), spec("java:p", 4), spec("java:p.y", 4)],
+        [["java:a", "java:p.y"]],
+        { "java:p.y": "java:p" },
+      ),
+    );
+    expect(above(districtOf(laid, "java:a"), districtOf(laid, "java:p"))).toBe(true);
+    assertWellFormed(laid);
   });
 });
 
@@ -383,6 +521,69 @@ describe("properties", () => {
         assertWellFormed(layoutCity(city));
       }),
       { numRuns: 60 },
+    );
+  });
+
+  it("any dependency set yields a layout where acyclic dependents stand above", () => {
+    const depArb = fc.tuple(fc.integer({ min: 0, max: 4 }), fc.integer({ min: 0, max: 4 }));
+    fc.assert(
+      fc.property(
+        fc.array(buildingArb, { minLength: 1, maxLength: 30 }),
+        fc.array(depArb, { minLength: 0, maxLength: 12 }),
+        (specs, deps) => {
+          const districtId = (index: number): string => `java:d${index}`;
+          const city = cityOf(
+            specs.map((spec, index) => ({
+              id: `java:d${spec.district}/T${String(index).padStart(3, "0")}`,
+              district: districtId(spec.district),
+              width: Math.round(spec.width * 1000) / 1000,
+              depth: Math.round(spec.depth * 1000) / 1000,
+            })),
+            deps
+              .map(([from, to]) => [districtId(from), districtId(to)] as const)
+              .filter(([from, to]) => from !== to),
+          );
+          const laid = layoutCity(city);
+          assertWellFormed(laid);
+
+          const present = new Set(laid.districts.map((district) => district.id));
+          const edges = new Map<string, Set<string>>();
+          for (const arrow of city.districtArrows) {
+            if (!present.has(arrow.from) || !present.has(arrow.to)) continue;
+            edges.set(arrow.from, new Set([...(edges.get(arrow.from) ?? []), arrow.to]));
+          }
+          const reaches = (from: string, to: string): boolean => {
+            const seen = new Set<string>([from]);
+            const queue = [from];
+            for (let head = 0; head < queue.length; head += 1) {
+              const at = queue[head] as string;
+              if (at === to) return true;
+              for (const next of edges.get(at) ?? []) {
+                if (!seen.has(next)) {
+                  seen.add(next);
+                  queue.push(next);
+                }
+              }
+            }
+            return false;
+          };
+          const byId = new Map(laid.districts.map((district) => [district.id, district]));
+          for (const arrow of city.districtArrows) {
+            const from = byId.get(arrow.from);
+            const to = byId.get(arrow.to);
+            if (from === undefined || to === undefined) continue;
+            // A depends on B and B never (even transitively) depends back:
+            // A stands strictly above B. Cycles instead share a row band.
+            if (!reaches(arrow.to, arrow.from)) {
+              expect(
+                from.bounds.y + from.bounds.depth,
+                `${arrow.from} above ${arrow.to}`,
+              ).toBeLessThanOrEqual(to.bounds.y + EPS);
+            }
+          }
+        },
+      ),
+      { numRuns: 40 },
     );
   });
 });
