@@ -23,3 +23,10 @@ extractors/java/target/
 # the .jsonl is the contract, and a binary next to it in git would be a
 # second, undiffable answer to the same question.
 *.db
+
+# Session state written by the remember plugin, per checkout.
+.remember/
+
+# Scratch corpora and generated model.jsonl kept beside the repo while
+# exploring a target codebase — regenerable, and large enough to matter.
+examples/
