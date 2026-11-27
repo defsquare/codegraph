@@ -228,6 +228,9 @@ export const EdgeRec = z.looseObject({
   o: Ref,
   p: DictRef,
   anchor: WireAnchor,
+  // MM-6: the member a stub target is reached by, as written. Legal kinds and
+  // the stub target are integrity rules (schemas/README.md §5), not schema.
+  member: z.string().min(1).optional(),
   candidates: z.array(Ref).optional(),
   // annotationUse only. Omitted when EMPTY: the edge kind already says the key
   // is there, so `@Override` costs no bytes and the reader restores `[]`.

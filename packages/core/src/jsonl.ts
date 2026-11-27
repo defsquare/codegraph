@@ -50,7 +50,8 @@ const ENTITY_KEY_ORDER = [
   "anchor",
 ] as const;
 
-const EDGE_KEY_ORDER = ["candidates", "arguments", "isRead", "isWrite", "sourceFile", "anchor"] as const;
+// `member` (MM-6) first: it qualifies `o`. An edge without one writes the bytes it wrote before.
+const EDGE_KEY_ORDER = ["member", "candidates", "arguments", "isRead", "isWrite", "sourceFile", "anchor"] as const;
 
 /** The record's own fields — everything else on a line is an extension key. */
 const ENTITY_RECORD_KEYS: readonly string[] = ["t", "i", "k", "tr", "m", "s", "d"];
@@ -61,6 +62,7 @@ const EDGE_RECORD_KEYS: readonly string[] = [
   "o",
   "p",
   "anchor",
+  "member",
   "candidates",
   "arguments",
   "isRead",
@@ -256,7 +258,10 @@ export function* encodeModel(model: Model): Generator<string> {
         fileRef(a.edge.anchor.file) - fileRef(b.edge.anchor.file) ||
         a.edge.anchor.span[0] - b.edge.anchor.span[0] ||
         a.edge.anchor.span[1] - b.edge.anchor.span[1] ||
-        compareText(a.edge.provenance, b.edge.provenance),
+        compareText(a.edge.provenance, b.edge.provenance) ||
+        // MM-6: two calls on one line to two members of one stub are two edges,
+        // in one order. Absent sorts first, so an edge without one never moves.
+        compareMember(a.edge.member, b.edge.member),
     );
 
   for (const { edge, f, o } of edges) {
@@ -325,6 +330,11 @@ export function* encodeModel(model: Model): Generator<string> {
 
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function compareMember(a: string | undefined, b: string | undefined): number {
+  if (a === undefined || b === undefined) return a === b ? 0 : a === undefined ? -1 : 1;
+  return compareText(a, b);
 }
 
 /**
@@ -802,6 +812,7 @@ export class ModelBuilder {
     if (edge["edge"] === "annotationUse") {
       edge["arguments"] = decodeArguments(record.arguments ?? [], (ref) => this.#id(ref));
     }
+    if (record.member !== undefined) edge["member"] = record.member;
     if (record.isRead !== undefined) edge["isRead"] = record.isRead;
     if (record.isWrite !== undefined) edge["isWrite"] = record.isWrite;
     if (record.sourceFile !== undefined) edge["sourceFile"] = this.#path(record.sourceFile);
