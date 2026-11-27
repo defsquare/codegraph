@@ -1,7 +1,10 @@
 import {
   EXPLAIN_WALK_NAME,
+  InsightsStoreError,
   WORD_CONCERNS,
   answerInsight,
+  claimsOf,
+  sqliteStoreReader,
   concernsReport,
   polysemyReport,
   typesDisagree,
@@ -12,6 +15,9 @@ import {
   type GlossaryEntry,
   type InsightRecord,
   type InsightRow,
+  type Claim,
+  type ClaimSource,
+  type ClaimsDocument,
   type InsightStats,
   type InsightsStore,
   type RunRow,
@@ -22,7 +28,8 @@ import {
 import type { InsightsOptions } from "../args.js";
 import { EXIT, UsageError, type ExitCode } from "../exit.js";
 import { errLine, outLine, type IoSink } from "../io.js";
-import { openStoreReader, storePathForModel } from "../insights-paths.js";
+import { loadSqlite } from "@codegraph/analyzer";
+import { openStoreReader, storePathForModel, walkStoresBeside } from "../insights-paths.js";
 
 /**
  * `codegraph insights [model.jsonl] [--id ID | --level … --concept … | --failures | --runs] [--json]`
@@ -48,8 +55,13 @@ import { openStoreReader, storePathForModel } from "../insights-paths.js";
  * `--runs` in the walk's words; what only explain's blocks carry — a concept,
  * words — is answered "none", never an empty table. `--store FILE` alone reads
  * whichever walk's store the file's header names; no flag is explain's store.
+ *
+ * CLAIMS (`--claims`, PLAN.md §25.4) read every walk's store beside the model at once, each as a reader with the
+ * walk its file name says — one that cannot be read refuses the whole answer, named, so a consumer never takes a
+ * partial list for the whole — and print each declared field as a claim (`claimsOf`). Explain's store is not read.
  */
 export function insightsCommand(options: InsightsOptions, io: IoSink): ExitCode {
+  if (options.mode === "claims") return claims(options, io);
   // No --walk: explain's store beside the model, or with --store FILE whichever walk's the file is.
   const walk = options.walk ?? (options.store === undefined ? EXPLAIN_WALK_NAME : undefined);
   const path = options.store ?? (walk === undefined || walk === EXPLAIN_WALK_NAME ? storePathForModel(options.model) : walkStorePathFor(options.model, walk));
@@ -84,6 +96,8 @@ function explainAnswer(store: InsightsStore, path: string, options: InsightsOpti
       return failures(store, options, io);
     case "runs":
       return runs(store, options, io);
+    case "claims":
+      return claims(options, io);
   }
 }
 
@@ -107,6 +121,8 @@ function walkAnswer(store: InsightsStore<WalkRecord, WalkRecordsHeader>, walk: s
       return failures(store, options, io);
     case "runs":
       return runs(store, options, io, "answered");
+    case "claims":
+      return claims(options, io);
   }
 }
 
@@ -468,4 +484,89 @@ function runLine(run: RunRow, verb: string): string {
   const did = run.counts === undefined ? "never finished" : `${run.counts.llm} ${verb}, ${run.counts.template} templated, ${run.counts.reused} reused, ${run.counts.failed} failed`;
   const spent = run.usage === undefined ? "" : `${plural(run.counts?.calls ?? 0, "call")}, ${run.usage.promptTokens} + ${run.usage.completionTokens} tokens${usd(run.usage.cost)}`;
   return [`#${run.id}`, `${run.startedAt} → ${run.finishedAt ?? "…"}`, models, `${did}${run.aborted === undefined ? "" : ` (${run.aborted})`}`, spent].join("\t");
+}
+
+/** Every walk's store beside the model, read and closed; a store that is not its file name's walk's, or not readable, refuses the answer. */
+function readClaimSources(model: string): ClaimSource[] {
+  const sources: ClaimSource[] = [];
+  for (const { walk, path } of walkStoresBeside(model)) {
+    const db = loadSqlite().open(path);
+    let reading;
+    try {
+      reading = sqliteStoreReader(db, walk);
+    } catch (error) {
+      db.close();
+      if (!(error instanceof InsightsStoreError)) throw error;
+      throw new UsageError(
+        `${path}: ${error.message}`,
+        `--claims reads every <model>.N.walk.db beside the model, each as the walk N's, and answers for none when one cannot be read. Move it aside, or read the others with --walk N.`,
+        { cause: error },
+      );
+    }
+    try {
+      // A walk's store, by the name it was opened with: `walk` is never explain's here.
+      const store = reading.store as InsightsStore<WalkRecord, WalkRecordsHeader>;
+      sources.push({ store: path, walk, header: store.header(), records: store.records() });
+    } finally {
+      reading.store.close();
+    }
+  }
+  return sources;
+}
+
+function claims(options: InsightsOptions, io: IoSink): ExitCode {
+  const doc = claimsOf(readClaimSources(options.model), options.model, options.id);
+  if (options.json) {
+    outLine(io, JSON.stringify(doc));
+    return EXIT.OK;
+  }
+  if (doc.walks.length === 0) {
+    errLine(io, `no claim: no walk's store beside ${options.model} (a walk N writes <model>.N.walk.db; explain's store holds no claims).`);
+    return EXIT.OK;
+  }
+  if (doc.claims.length === 0) {
+    errLine(io, options.id === undefined ? `no claim: the walks beside ${options.model} hold no declared field.` : `no claim for '${options.id}' in ${plural(doc.walks.length, "walk")}.`);
+    return EXIT.OK;
+  }
+  outLine(io, claimsText(doc));
+  return EXIT.OK;
+}
+
+const walkLabel = (name: string, version: string | null): string => (version === null ? name : `${name} v${version}`);
+
+/** Per entity, per walk record: who said it, then each field. A claim reads as a claim: the first line says so. */
+function claimsText(doc: ClaimsDocument): string {
+  const lines = [
+    `claims: ${plural(doc.claims.length, "claim")} from ${plural(doc.walks.length, "walk")} beside ${doc.model} (${doc.walks
+      .map((w) => `${walkLabel(w.name, w.version)}${w.digest === null ? "" : `, definition ${w.digest.slice(0, 12)}`}`)
+      .join("; ")}) — what a model answered, never a fact`,
+  ];
+  let entity: string | undefined;
+  let said: string | undefined;
+  for (const claim of doc.claims) {
+    if (claim.entity !== entity) {
+      entity = claim.entity;
+      said = undefined;
+      lines.push(`${claim.entity} (${claim.level} ${claim.kind})`);
+    }
+    const by = `${claim.walk}\u0000${claim.model ?? ""}\u0000${claim.confidence ?? ""}`;
+    if (by !== said) {
+      said = by;
+      lines.push(`  ${[walkLabel(claim.walk, claim.version), claim.model ?? "no model", claim.confidence === null ? undefined : `confidence ${claim.confidence.toFixed(2)}`].filter((part) => part !== undefined).join(" · ")}`);
+    }
+    lines.push(`    ${claim.field}: ${claimValue(claim)}${checkedNote(claim)}`);
+  }
+  return lines.join("\n");
+}
+
+function claimValue(claim: Claim): string {
+  if (claim.value === null || claim.value === "") return "—";
+  return typeof claim.value === "string" ? claim.value.replace(/\s+/gu, " ").trim() : JSON.stringify(claim.value);
+}
+
+function checkedNote(claim: Claim): string {
+  if (claim.checked === null) return "";
+  const { kinds, lost } = claim.checked;
+  const what = lost === 0 ? "" : Array.isArray(claim.value) ? `; ${lost} dropped` : "; nulled";
+  return `  [checked: ${kinds.join(", ")}${what}]`;
 }

@@ -949,7 +949,7 @@ export type InsightLevel = (typeof INSIGHT_LEVELS)[number];
  */
 export const INSIGHTS_SPEC: CommandSpec = {
   name: "insights",
-  summary: "Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the words and their glossary, the run ledger.",
+  summary: "Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the words and their glossary, the run ledger; --claims, every walk's answers as claims.",
   positional: {
     name: "model.jsonl",
     describe: "The model whose insights store (<model>.insights.db, beside it) to read. The model itself is not opened.",
@@ -1051,6 +1051,14 @@ export const INSIGHTS_SPEC: CommandSpec = {
       name: "runs",
       type: "boolean",
       describe: "Print the run ledger, oldest first: when, which models, what each run explained and spent.",
+    },
+    {
+      name: "claims",
+      type: "boolean",
+      describe:
+        "Print every walk's answers beside the model as CLAIMS (every <model>.N.walk.db; not explain's store): per entity, each declared " +
+        "field with its walk, the walk's version and definition digest, the model that answered and the confidence, and what a checked " +
+        "field (anchor, entity) lost. With --id, one entity's; --json is a codegraph.claims/1 document. A claim is a judgement, never a fact.",
     },
     JSON_OPTION,
   ],
@@ -1688,7 +1696,7 @@ export interface WalkOptions extends RunFlags, SelectionFlags {
 }
 
 /** What `insights` prints: exactly one of these, decided by the flags. */
-export type InsightsMode = "summary" | "list" | "one" | "word" | "glossary" | "polysemy" | "concerns" | "failures" | "runs";
+export type InsightsMode = "summary" | "list" | "one" | "word" | "glossary" | "polysemy" | "concerns" | "failures" | "runs" | "claims";
 
 export interface InsightsOptions {
   /** The model path the store sits beside; never opened. */
@@ -2430,6 +2438,16 @@ export function parseInvocation(argv: readonly string[]): Invocation {
         ["list", filters[0] === undefined ? undefined : `--${filters[0]}`],
       ];
       const asked = questions.filter(([, flag]) => flag !== undefined);
+      if (flagOf(values, "claims")) {
+        // --id narrows the claims to one entity; every other question, and a store or walk named, is another question.
+        const other = [...asked.filter(([mode]) => mode !== "one").map(([, flag]) => flag), ...["store", "walk"].filter((name) => stringOf(values, name) !== undefined).map((name) => `--${name}`)];
+        if (other.length > 0) {
+          throw new UsageError(
+            `--claims and ${other.join(" and ")} ask different questions`,
+            "--claims reads every walk's store beside the model (<model>.N.walk.db), not one store; --id ID keeps one entity's claims. Ask a walk's store alone with --walk N.",
+          );
+        }
+      }
       if (asked.length > 1) {
         throw new UsageError(
           `${asked.map(([, flag]) => flag).join(" and ")} ask different questions`,
@@ -2446,7 +2464,7 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           "The name a walk was run under (--name N, or its definition's name); 'explain' reads explain's store.",
         );
       }
-      const mode: InsightsMode = asked[0]?.[0] ?? "summary";
+      const mode: InsightsMode = flagOf(values, "claims") ? "claims" : (asked[0]?.[0] ?? "summary");
       return {
         kind: "run",
         command: "insights",

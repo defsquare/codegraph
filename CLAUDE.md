@@ -342,6 +342,10 @@ claude plugin tag plugin --push                            # at a release: codeg
 ./bin/codegraph explain model.jsonl --src DIR --exclude 'file:**/generated/**' --instructions @context.md
 #   explain customized (also --include, --levels, --closure, --walk FILE); --scope a,b = --include id:a --include id:b
 ./bin/codegraph insights model.jsonl --walk N [--id ID]    # a walk's store (or --store FILE: whichever walk its header names)
+./bin/codegraph insights model.jsonl --claims [--id ID] [--json]   # every <model>.N.walk.db beside the model as claims
+#   (codegraph.claims/1: per entity, each declared field + walk, version, digest, model, confidence, checks lost);
+#   not explain's store; read-only; one unreadable store refuses the answer. A walk field "anchor" / "entity" is
+#   checked on receipt against what the prompt showed: a list item dropped, a field nulled (docs/insights.md IN-10)
 ```
 
 ## Metamodel invariants (violating these is a bug, not a style choice)
