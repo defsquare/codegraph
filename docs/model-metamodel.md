@@ -122,6 +122,8 @@ any storage API. The member's name is a written fact the fold threw away.
 
 ### The decision, from each encoder's code (written before any extractor change)
 
+Line numbers are those of `feat/m24-boundaries`, before this change.
+
 **1. Who merges edges today.** Four producers fold two edges with equal
 (from, to, kind, anchor, provenance), and a member must join each one's key:
 
@@ -146,9 +148,9 @@ byte for byte (`extractors/metrics/src/model.rs:256`), proven for a member by
 `copies_an_edge_naming_a_member_byte_for_byte`.
 
 **2. Canonical order.** Every writer sorts edges by `f`, `o`, kind, anchor
-(file, start, end), provenance — core `jsonl.ts:255`, model-rs
+(file, start, end), provenance — core `jsonl.ts:251`, model-rs
 `writer.rs:265`, the TypeScript writer `writer.ts:154`, Elixir `writer.ex:163`,
-Java `Edge.java:138` and C#'s `JsonlWriter.cs`. Two edges that differ only in
+Java `Edge.java:139` and C# `JsonlWriter.cs:141`. Two edges that differ only in
 `member` tie on all of it, and a stable sort would leave them in the
 producer's order. So **`member` is the last tiebreak, the absent one first,
 then UTF-16 code units** — an edge without one compares as before and never
