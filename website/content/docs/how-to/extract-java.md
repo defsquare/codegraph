@@ -48,8 +48,9 @@ repository forces on you.
 
    ```text
    checked 1 model — 179 entities (27 stubs), 188 edges, lang java
+   members named: 0 of 60 edges to stubs
 
-   OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids.
+   OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids, members.
    ```
 
 ## Read the summary

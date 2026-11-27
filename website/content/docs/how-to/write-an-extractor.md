@@ -156,6 +156,13 @@ ids your corpus declares — **never** by a package or name prefix. A resolver
 working without a build invents plausible fully-qualified names, and a prefix
 test launders those inventions into facts.
 
+A call, access or type use that reaches *into* a stub folds to the stub — a
+stub has no members — but you may keep what was written: put the member's name
+on the edge as `member` (`"insert/2"`, `"save"`, in the spelling your language
+profile states), never as a new entity. Two such calls on one line are two
+edges, so a member must join whatever key your extractor deduplicates edges on.
+State the contract version you write as `1.1.0` once you emit it.
+
 ## 6. Self-validate, then pass the gate
 
 The self-check is five steps, and steps 1 and 3–5 need nothing but the
@@ -166,8 +173,9 @@ The self-check is five steps, and steps 1 and 3–5 need nothing but the
 3. resolve `k`, `tr` and `p` against the header dictionaries;
 4. check trait keys using the dictionary you just resolved;
 5. check integrity — closure (`0 ≤ ref < eof.counts.entities`), no
-   self-reference (`f ≠ o`), provenance and anchor on every edge, counts — and
-   canonical order.
+   self-reference (`f ≠ o`), provenance and anchor on every edge, a `member`
+   only on an `invocation`, `access` or `reference` edge to a stub, counts —
+   and canonical order.
 
 Then run the gate:
 
@@ -176,11 +184,11 @@ codegraph validate model.jsonl
 ```
 
 ```text
-OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids.
+OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids, members.
 ```
 
 It exits `3` with findings named by rule — `closure`, `self-reference`,
-`provenance`, `candidates`, `profile`, `anchor`, `duplicate-id` — because an
+`provenance`, `candidates`, `profile`, `anchor`, `duplicate-id`, `member` — because an
 extractor author fixes a *rule*, not a list of unrelated messages. `--json` gives
 the same report as an object with `counts.byRule`.
 

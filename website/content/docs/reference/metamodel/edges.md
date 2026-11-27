@@ -31,6 +31,17 @@ Every edge, regardless of kind, carries:
 - **Closure:** `from` and `to` must resolve to a known entity or a stub — a tested property of every model.
 - **No self-reference:** `from ≠ to`.
 
+## The member of a stub
+
+An `invocation`, `access` or `reference` edge whose `to` is a [stub](/docs/reference/metamodel/stubs/) may carry `member: string` — the name of the member it reaches, as written at the site, in the spelling the language profile states: Elixir `insert/2` (arity is identity there), Java `save` (the simple name; an external method's parameter types would need a classpath). So `Repo.insert/2` and `Repo.get/2` are two edges to one stub, and `:ets.lookup` is told from `:ets.delete`.
+
+- It is a string, never an id: no entity is made for the member, and closure is untouched.
+- It is legal nowhere else. On another kind it is refused; on an edge to a corpus entity `codegraph validate` reports it (rule `member`) — a corpus member is an entity, and the edge points at it.
+- It is part of the edge, not of any entity's identity: two calls on one line to two members of one stub are two edges.
+- `codegraph validate` says how far an extractor names them: `members named: N of M edges to stubs`. In SQL it is `edge.member` and the `dep` view's `member` column; a JSON [selector](/docs/reference/walk-definition/#selectors) takes `"member": GLOB` on an `edge` or `edgeIn` term.
+
+The navigator's dependency rows also say "member" — there it is the corpus entity a row reaches, a different thing.
+
 ## Edge kinds
 
 Four families, by what an edge connects. *Extra attributes* are the keys a kind adds to the ones every edge carries.
@@ -55,15 +66,15 @@ Four families, by what an edge connects. *Extra attributes* are the keys a kind 
 
 | Kind | From → To | Extra attributes | Notes |
 |---|---|---|---|
-| `invocation` | Invocable → Invocable | `candidates` | uncertain dispatch → `provenance: dynamic-candidate` + candidates list |
-| `access` | Invocable → Structural | `isRead: bool`, `isWrite: bool` | field/variable reads and writes; a compound assignment sets both |
+| `invocation` | Invocable → Invocable | `candidates`, `member` (to a stub) | uncertain dispatch → `provenance: dynamic-candidate` + candidates list |
+| `access` | Invocable → Structural | `isRead: bool`, `isWrite: bool`, `member` (to a stub) | field/variable reads and writes; a compound assignment sets both |
 | `throws` | Invocable → Type (exception) | | a written `throw` statement whose static exception type resolved; the anchor is the throw SITE. A declared propagation clause (Java `throws E`) is a plain `reference`, not this |
 
 ### References
 
 | Kind | From → To | Extra attributes | Notes |
 |---|---|---|---|
-| `reference` | Entity → Type | | type usage that is none of the above (declarations, generics, casts) |
+| `reference` | Entity → Type | `member` (to a stub) | type usage that is none of the above (declarations, generics, casts) |
 | `annotationUse` | Entity → Type (annotation) | `arguments: NamedArgument[]` | a written annotation on any entity, with its arguments. The dedicated kind carries the values and lets a consumer select annotation usages without guessing from the target's kind — which a stub target cannot answer |
 
 ## The closed vocabulary

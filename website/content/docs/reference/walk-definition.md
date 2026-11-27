@@ -194,6 +194,7 @@ A selector names entities. It has two spellings of one grammar: a **term** of te
 | `edge:KIND>TERM` | `{ "edge": { "kind": "KIND", "to": SELECTOR } }` | it writes an edge of that kind to an entity the nested selector matches |
 | `edge-in:KIND` | `{ "edgeIn": { "kind": "KIND" } }` | an edge of that kind points at it (the analyzer's derived inverse, in memory) |
 | `edge-in:KIND<TERM` | `{ "edgeIn": { "kind": "KIND", "from": SELECTOR } }` | an edge of that kind points at it from an entity the nested selector matches |
+| — | `{ "edge": { "kind": "KIND", "member": "GLOB" } }`, the same on `edgeIn` | the edge also names a member of its stub target (MM-6, [edges](/docs/reference/metamodel/edges/)) that the glob matches; an edge that names none never matches. Combines with `to`/`from`: `{ "edge": { "kind": "invocation", "to": { "name": "Ecto.Repo" }, "member": "insert*" } }` |
 | — | `{ "all": [SELECTOR, …] }` | every one matches (`all: []` matches everything) |
 | — | `{ "any": [SELECTOR, …] }` | one at least matches (`any: []` matches nothing) |
 | — | `{ "not": SELECTOR }` | the selector does not match |
@@ -211,6 +212,8 @@ One selector term per flag, PREFIX:VALUE: id:ID, kind:K, trait:T, lang:L, name:G
 **Text form.** A term is split at its first `:`. An `id:` or a glob runs verbatim to the end, so an id holding `:`, `/`, `#` or `<` needs no escape. `edge:` splits its value at the first `>`, `edge-in:` at the first `<`, and the rest is parsed as a whole term, so terms nest: `edge:invocation>edge:throws` is "calls something that throws". In a shell, quote a term that holds `>` or `<`.
 
 **Globs.** `*` matches within one segment, `**` across segments (and, between separators, no segment at all, as a shell globstar does). A glob must match the whole string, case-sensitively, with no escape: `*` is always a wildcard, and an exact name is an `id:`. The segment separator of `file:` is `/`. That of `name:` and `module:` is the one the language profile states for the entity's kind — `.` for a Java package or a C# namespace, `/` for a TypeScript, Elixir or Ruby file module, `::` for a Ruby constant. So on Java, `module:com.acme.order*` does not reach a sub-package and `module:com.acme.order**` does. An unnamed entity (a constructor, a lambda) matches no `name:`; a stub with no parent matches no `module:`; a package has no anchor and matches no `file:`.
+
+**Members.** `member` has no text form: `edge:KIND>TERM` is unchanged, and a selector that names a member is written in JSON. Its glob is one segment, so `*` crosses the `/` of an Elixir arity: `insert*` matches `insert/2`. A member is spelled as the extractor writes it (the language's reference page says which), and an extractor that names none yet makes every `member` selector match nothing — `codegraph validate` prints `members named: N of M edges to stubs`.
 
 **Views.** A selector matches inside the view's projection: under `--internal-only` a stub matches nothing, under `--declared-only` an `edge` term sees declared edges only (there is no provenance syntax of its own), and `not` complements within the view.
 

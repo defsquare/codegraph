@@ -22,8 +22,10 @@ export const PAGE = `${DOCS}edges/`;
 /**
  * The closed vocabulary of edge kinds, by family. A family's `id` is its
  * section anchor on the edges page; `ends` is "from → to"; `keys` are the
- * attributes a kind adds to every edge's, shown on the line after its ends.
+ * attributes a kind adds to every edge's, shown on the lines after its ends.
  */
+/** MM-6: the three kinds that may name the member of a stub target. */
+const MEMBER = "member?: string, to a stub";
 export const FAMILIES = [
   {
     id: "modularity",
@@ -50,8 +52,8 @@ export const FAMILIES = [
     label: "Behavior",
     cell: [2, 0],
     kinds: [
-      { name: "invocation", ends: "Invocable → Invocable", extra: "candidates?: EntityId[]", keys: ["candidates"] },
-      { name: "access", ends: "Invocable → Structural", extra: "isRead, isWrite: boolean", keys: ["isRead", "isWrite"] },
+      { name: "invocation", ends: "Invocable → Invocable", extra: ["candidates?: EntityId[]", MEMBER], keys: ["candidates", "member"] },
+      { name: "access", ends: "Invocable → Structural", extra: ["isRead, isWrite: boolean", MEMBER], keys: ["isRead", "isWrite", "member"] },
       { name: "throws", ends: "Invocable → exception type", keys: [] },
     ],
   },
@@ -60,7 +62,7 @@ export const FAMILIES = [
     label: "References",
     cell: [2, 1],
     kinds: [
-      { name: "reference", ends: "Entity → Type", keys: [] },
+      { name: "reference", ends: "Entity → Type", extra: MEMBER, keys: ["member"] },
       { name: "annotationUse", ends: "Entity → annotation type", extra: "arguments: NamedArgument[]", keys: ["arguments"] },
     ],
   },
@@ -115,7 +117,7 @@ export function render() {
     boxes: family.kinds.map((kind) =>
       box({
         label: kind.name,
-        sub: kind.extra ? [kind.ends, kind.extra] : kind.ends,
+        sub: kind.extra ? [kind.ends, ...[kind.extra].flat()] : kind.ends,
         w: BOX_W,
         dot: kind.firstClass,
         // Its family's frame already leads to the same section: one tab stop a family, not one a kind.

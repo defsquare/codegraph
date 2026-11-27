@@ -687,7 +687,8 @@ later. A **term** is text, one per `--include`/`--exclude` flag: `id:ID`,
 `edge:KIND`, `edge:KIND>TERM` (it writes such an edge, to a match of TERM),
 `edge-in:KIND`, `edge-in:KIND<TERM` (such an edge points at it — the analyzer's
 derived inverse). **JSON** (`{ "id": … }`, `{ "edge": { "kind", "to" } }`,
-`{ "edgeIn": { "kind", "from" } }`) is what a file holds, and alone composes
+`{ "edgeIn": { "kind", "from" } }`, each with an optional `"member": GLOB` over
+the stub member the edge names, MM-6) is what a file holds, and alone composes
 with `all`, `any`, `not`. The vocabulary is core's: an unknown kind, trait,
 language or edge kind is an error listing the valid names, never a silent empty
 match; `kind:` takes the union of the profiles' kinds and `lang:` the profile

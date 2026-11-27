@@ -52,7 +52,8 @@ the job needs no Node and no JDK; see [Install](/docs/how-to/install/).
 
    The object carries `ok`, `subject`, `counts.byRule` (`closure`,
    `self-reference`, `provenance`, `candidates`, `profile`, `anchor`,
-   `duplicate-id`) and `findings`.
+   `duplicate-id`, `member`) and `findings`; `subject` also counts
+   `edgesToStubs` and `membersNamed`.
 
 ## Gate on cycles
 

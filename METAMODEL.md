@@ -358,6 +358,21 @@ Rules:
   a tested property of every model.
 - **No self-reference:** `from ≠ to`.
 
+**The member of a stub (MM-6).** An `invocation`, `access` or `reference`
+edge whose `to` is a stub may carry `member: string`: the name of the member
+it reaches, as written at the site, in the spelling the language profile
+states (Elixir `insert/2`, since arity is identity there; Java `save`, the
+simple name). It is a string, never an id, so no entity is made for it (§6),
+and it is legal nowhere else: on another kind core's schema refuses it, and on
+an edge to a corpus entity the integrity rule does — a corpus member is an
+entity, and the edge points at it. It is no part of any entity's identity but
+it is part of the edge's: two calls on one line to two members of one stub are
+two edges, ordered by member after provenance (absent first). A consumer reads
+`edge.member`; `model.db` holds it in `edge.member` and the `dep` view;
+`codegraph validate` counts `members named: N of M edges to stubs`.
+Decision and evidence: `docs/model-metamodel.md` MM-6. Not to be confused with
+the navigator's dependency `member`, which is the corpus entity a row reaches.
+
 ![The edge in the middle: its eleven kinds in four families, its four provenance values, the entities at its ends, its anchor and the profile that licenses it](website/assets/diagrams/edges-metamodel.svg)
 
 The relation on one sheet: an edge has exactly one kind, so at most one of a
@@ -390,15 +405,15 @@ Eleven kinds, in four families by what an edge connects.
 
 | Kind | From → To | Extra attributes | Notes |
 |---|---|---|---|
-| `invocation` | Invocable → Invocable | `candidates` | uncertain dispatch → `provenance: dynamic-candidate` + candidates list |
-| `access` | Invocable → Structural | `isRead: bool`, `isWrite: bool` | field/variable reads and writes |
+| `invocation` | Invocable → Invocable | `candidates`, `member` (to a stub) | uncertain dispatch → `provenance: dynamic-candidate` + candidates list |
+| `access` | Invocable → Structural | `isRead: bool`, `isWrite: bool`, `member` (to a stub) | field/variable reads and writes |
 | `throws` | Invocable → Type (exception) | | a written `throw` statement whose static exception type resolved; the anchor is the throw SITE — the evidence a guard clause leaves. A declared propagation clause (Java `throws E`) is a plain `reference`, not this. Distinct from `reference` so failure exits are selectable without reading the target's kind, which a stub target cannot answer |
 
 #### References
 
 | Kind | From → To | Extra attributes | Notes |
 |---|---|---|---|
-| `reference` | Entity → Type | | type usage that is none of the above (declarations, generics, casts) |
+| `reference` | Entity → Type | `member` (to a stub) | type usage that is none of the above (declarations, generics, casts) |
 | `annotationUse` | Entity → Type (annotation) | `arguments: NamedArgument[]` (§1.6) | a written annotation on any entity, with its arguments. Formerly a plain `reference`; the dedicated kind both carries the values and lets a consumer select annotation usages without guessing from the target's kind — which a stub target cannot answer |
 
 **Relations:** edges connect Entities; are licensed per Language Profile
@@ -501,6 +516,13 @@ A **member** (method, field) is deliberately *not* stubbable: an external member
 folds up to its declaring type's stub. Fabricating a `class` named `bill(Order)`
 to close an endpoint is the one thing stub synthesis exists to prevent — an
 unresolvable member id is reported and left dangling instead.
+
+What the fold loses is the member's **name**, and that one is kept (MM-6, §4):
+an edge to a stub may say `member: "insert/2"`. The stub still has no member
+entity and gains none — the string rides on the edge, so `Repo.insert/2` and
+`Repo.get/2` are two edges to one stub, and `:ets.lookup` is told from
+`:ets.delete` without fabricating either. Membership, closure and the stub's
+shape above are unchanged.
 
 ### 6.1 Why a stub may carry a parent
 
