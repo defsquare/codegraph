@@ -3,6 +3,7 @@ import {
   PROFILES,
   TRAIT_NAMES,
   getProfile,
+  type Edge,
   type EdgeKind,
   type Entity,
   type EntityId,
@@ -55,17 +56,23 @@ export interface GlobSelector {
   readonly type: "name" | "module" | "file";
   readonly glob: string;
 }
-/** The entity WRITES an edge of `kind` (to an entity matching `to`). */
+/**
+ * The entity WRITES an edge of `kind` (to an entity matching `to`). `member`
+ * (MM-6, JSON form only) is a glob over the member of a stub the edge names,
+ * one segment: `insert*` matches `insert/2`; an edge naming none never matches.
+ */
 export interface EdgeSelector {
   readonly type: "edge";
   readonly kind: EdgeKind;
   readonly to?: Selector;
+  readonly member?: string;
 }
-/** An edge of `kind` points AT the entity (from an entity matching `from`). */
+/** An edge of `kind` points AT the entity (from an entity matching `from`); `member` as above. */
 export interface EdgeInSelector {
   readonly type: "edgeIn";
   readonly kind: EdgeKind;
   readonly from?: Selector;
+  readonly member?: string;
 }
 export interface AllSelector {
   readonly type: "all";
@@ -101,8 +108,8 @@ export type SelectorJson =
   | { readonly name: string }
   | { readonly module: string }
   | { readonly file: string }
-  | { readonly edge: { readonly kind: string; readonly to?: SelectorJson } }
-  | { readonly edgeIn: { readonly kind: string; readonly from?: SelectorJson } }
+  | { readonly edge: { readonly kind: string; readonly to?: SelectorJson; readonly member?: string } }
+  | { readonly edgeIn: { readonly kind: string; readonly from?: SelectorJson; readonly member?: string } }
   | { readonly all: readonly SelectorJson[] }
   | { readonly any: readonly SelectorJson[] }
   | { readonly not: SelectorJson };
@@ -264,11 +271,14 @@ export function formatTerm(selector: Selector): string | undefined {
     case "file":
       return `${selector.type}:${selector.glob}`;
     case "edge": {
+      // The text term stays `edge:KIND>TERM`: a member has no text form.
+      if (selector.member !== undefined) return undefined;
       if (selector.to === undefined) return `edge:${selector.kind}`;
       const to = formatTerm(selector.to);
       return to === undefined ? undefined : `edge:${selector.kind}>${to}`;
     }
     case "edgeIn": {
+      if (selector.member !== undefined) return undefined;
       if (selector.from === undefined) return `edge-in:${selector.kind}`;
       const from = formatTerm(selector.from);
       return from === undefined ? undefined : `edge-in:${selector.kind}<${from}`;
@@ -301,13 +311,21 @@ export function selectorToJson(selector: Selector): SelectorJson {
     case "file":
       return { file: selector.glob };
     case "edge":
-      return selector.to === undefined
-        ? { edge: { kind: selector.kind } }
-        : { edge: { kind: selector.kind, to: selectorToJson(selector.to) } };
+      return {
+        edge: {
+          kind: selector.kind,
+          ...(selector.to === undefined ? {} : { to: selectorToJson(selector.to) }),
+          ...(selector.member === undefined ? {} : { member: selector.member }),
+        },
+      };
     case "edgeIn":
-      return selector.from === undefined
-        ? { edgeIn: { kind: selector.kind } }
-        : { edgeIn: { kind: selector.kind, from: selectorToJson(selector.from) } };
+      return {
+        edgeIn: {
+          kind: selector.kind,
+          ...(selector.from === undefined ? {} : { from: selectorToJson(selector.from) }),
+          ...(selector.member === undefined ? {} : { member: selector.member }),
+        },
+      };
     case "all":
       return { all: selector.of.map(selectorToJson) };
     case "any":
@@ -375,12 +393,12 @@ function parseNode(json: unknown, path: string): Selector {
     case "file":
       return { type: name, glob: stringAt(value, here) };
     case "edge": {
-      const { kind, nested } = edgeAt(value, here, "to");
-      return nested === undefined ? { type: "edge", kind } : { type: "edge", kind, to: nested };
+      const { kind, nested, member } = edgeAt(value, here, "to");
+      return { type: "edge", kind, ...(nested === undefined ? {} : { to: nested }), ...(member === undefined ? {} : { member }) };
     }
     case "edgeIn": {
-      const { kind, nested } = edgeAt(value, here, "from");
-      return nested === undefined ? { type: "edgeIn", kind } : { type: "edgeIn", kind, from: nested };
+      const { kind, nested, member } = edgeAt(value, here, "from");
+      return { type: "edgeIn", kind, ...(nested === undefined ? {} : { from: nested }), ...(member === undefined ? {} : { member }) };
     }
     case "all":
     case "any":
@@ -412,13 +430,13 @@ function arrayAt(value: unknown, path: string): readonly unknown[] {
   return value;
 }
 
-/** `{ kind, to? }` for `edge`, `{ kind, from? }` for `edgeIn` — no other key. */
+/** `{ kind, to?, member? }` for `edge`, `{ kind, from?, member? }` for `edgeIn` — no other key. */
 function edgeAt(
   value: unknown,
   path: string,
   nestedKey: "to" | "from",
-): { readonly kind: EdgeKind; readonly nested: Selector | undefined } {
-  const allowed = ["kind", nestedKey];
+): { readonly kind: EdgeKind; readonly nested: Selector | undefined; readonly member: string | undefined } {
+  const allowed = ["kind", nestedKey, "member"];
   if (!isPlainObject(value)) {
     throw new SelectorError(
       "wrong-type",
@@ -439,7 +457,8 @@ function edgeAt(
   }
   const kind = checkEdgeKind(stringAt(value["kind"], kindPath), kindPath, kindPath);
   const nested = Object.hasOwn(value, nestedKey) ? parseNode(value[nestedKey], key(path, nestedKey)) : undefined;
-  return { kind, nested };
+  const member = Object.hasOwn(value, "member") ? stringAt(value["member"], key(path, "member")) : undefined;
+  return { kind, nested, member };
 }
 
 // ---------------------------------------------------------------------------
@@ -617,9 +636,10 @@ export function compileSelector(selector: Selector, graph: CodeGraph, view: View
       case "edge": {
         const kind = node.kind;
         const to = node.to === undefined ? undefined : compile(node.to);
+        const named = memberTest(node.member);
         return memoize((id) => {
           for (const edge of graph.outgoing(id)) {
-            if (edge.edge !== kind || !includesEdge(view, graph, edge)) continue;
+            if (edge.edge !== kind || !named(edge) || !includesEdge(view, graph, edge)) continue;
             if (to === undefined) return true;
             const target = graph.entity(edge.to);
             if (target !== undefined && to(edge.to, target)) return true;
@@ -630,9 +650,10 @@ export function compileSelector(selector: Selector, graph: CodeGraph, view: View
       case "edgeIn": {
         const kind = node.kind;
         const from = node.from === undefined ? undefined : compile(node.from);
+        const named = memberTest(node.member);
         return memoize((id) => {
           for (const edge of graph.incoming(id)) {
-            if (edge.edge !== kind || !includesEdge(view, graph, edge)) continue;
+            if (edge.edge !== kind || !named(edge) || !includesEdge(view, graph, edge)) continue;
             if (from === undefined) return true;
             const source = graph.entity(edge.from);
             if (source !== undefined && from(edge.from, source)) return true;
@@ -667,6 +688,13 @@ export function compileSelector(selector: Selector, graph: CodeGraph, view: View
     matches,
     matchingIds: () => (all ??= Object.freeze(graph.ids().filter(matches))),
   };
+}
+
+/** MM-6: no glob keeps every edge; a glob keeps the edges whose member it matches, as one segment. */
+function memberTest(glob: string | undefined): (edge: Edge) => boolean {
+  if (glob === undefined) return () => true;
+  const compiled = new Glob(glob);
+  return (edge) => edge.member !== undefined && compiled.test(edge.member, "");
 }
 
 function memoize(evaluate: (id: EntityId) => boolean): Matcher {
@@ -704,10 +732,12 @@ function validate(selector: Selector): void {
       return;
     case "edge":
       checkEdgeKind(selector.kind, where);
+      if (selector.member === "") throw new SelectorError("empty", `${where}: a member glob must not be empty`);
       if (selector.to !== undefined) validate(selector.to);
       return;
     case "edgeIn":
       checkEdgeKind(selector.kind, where);
+      if (selector.member === "") throw new SelectorError("empty", `${where}: a member glob must not be empty`);
       if (selector.from !== undefined) validate(selector.from);
       return;
     case "all":
