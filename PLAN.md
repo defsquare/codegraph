@@ -2736,7 +2736,7 @@ under one command-line contract (§13.5, schemas/README.md §8) exactly so
 this could be true: the app needs to know nothing about them but that
 contract and the file extensions they claim.
 
-Locked decisions, each with its reason (the delta table in §26 repeats them):
+Locked decisions, each with its reason (the delta table in §27 repeats them):
 
 - **Tauri is the shell, not a runtime.** Window, native menu, folder dialog,
   drag-and-drop, sidecar lifecycle, bundling, signing and notarization. No
@@ -3642,7 +3642,7 @@ file without one of them lying, so they do not share one:
 | will not open | degrade to the `.jsonl`, silently | a usage error naming the file; never overwritten |
 | committed / shared | never | never — the JSONL export is what is committed, diffed and handed to Specy |
 
-Locked decisions, each with its reason (the delta table in §26 repeats them):
+Locked decisions, each with its reason (the delta table in §27 repeats them):
 
 - **The db is the working copy; the JSONL becomes its deterministic export.**
   `<model>.insights.jsonl` keeps its format, its byte-determinism and its
@@ -8205,7 +8205,315 @@ integration and the first eval run changed:
   over several repositories as one system, the desktop app running the
   walk.
 
-## 25. Milestones
+## 25. Phase 22 — Boundaries: rules an LLM writes, claims it signs, a walk from the outside in (M24)
+
+> Decisions taken by the owner on 2026-11-26: the member on edges to stubs is
+> added (§25.1); the top-down order is planned now, not after a measurement
+> (§25.6). Started 2026-11-27 on `feat/m24-boundaries`, after M23 reached `main`.
+
+Three questions the discovery walk answers by hand today, and one it cannot
+ask:
+
+1. **Where does the outside come in?** REST handlers, event listeners, command
+   lines, batch and scheduled jobs. M23 answers with a stack table a person
+   picks or writes (`plugin/references/stacks/*.json`, `entry-points.sql`).
+2. **Where does the code go out?** Databases, brokers, HTTP APIs, caches, the
+   filesystem. M23 lists the modules the code references and does not declare
+   (`external-modules.sql`): modules, not systems, and no operation.
+3. **What does an LLM add, and where is it kept?** Today: explanations, in a
+   store per walk. Nothing says "this is an entry point" or "this process
+   holds these keys" in a form a consumer can check.
+4. **What does a unit serve?** The walk is bottom-up (`order.ts`: SCC
+   condensation, then Kahn layering, dependencies first). A unit's prompt
+   knows what its callees do; it never knows which use case reaches it.
+
+The phase's rule: **the LLM writes rules, the engine applies them; where no
+rule can exist, the LLM signs a claim with evidence the engine checks.** Rules
+are data, run free and deterministically, and survive a code change. Claims are
+bought per entity and live in a side-car. Neither enters `model.jsonl`.
+
+| Artefact | What it is | Where it lives |
+|---|---|---|
+| Rules | names and patterns, each with a kind; proposed by a model, read by a person | `codegraph.boundaries/1`, a file in the workspace |
+| Rule results | entry inventory, outbound systems, reach | never stored: a function of model and rules (METAMODEL.md §9) |
+| Claims | a judgement about one entity, with an anchor | a walk's store and its side-car, as every walk record |
+
+**Prerequisite, met.** `main` holds `walk` (M21) and `query`, the stack tables
+and the query files (M23) since #53.
+
+This phase promotes three items of §24.11 (entry points and reach as `analyze`
+reports; walk definitions shipped with the plugin; the insights store joined
+with a role) and two of §22.7 (selectors over roles; a walk quoting another
+walk's descriptions).
+
+### 25.1 MM-6 · An edge to a stub names the member it reaches
+
+A stub has no members (METAMODEL.md §6), so `Repo.insert/2` and `Repo.get/2`
+are the same edge to the same stub, and `:ets.lookup` cannot be told from
+`:ets.delete`. The member's name is a written fact that the fold throws away.
+
+- **The attribute.** An edge gains an optional `member: string`: the member's
+  name as written at the site, in the spelling the profile states (Elixir
+  `insert/2`, since arity is identity there; Java `save`, the simple name,
+  because erased parameter types of an external method need a classpath). It
+  is a string, never an id: no entity is fabricated, §6 stands as written, and
+  closure is untouched.
+- **Where it is legal.** On `invocation`, `access` and `reference`, and only
+  when `to` is a stub: an integrity rule (`member` present ⇒ target `isStub`).
+  A member of a corpus type is an entity, and the edge already points at it.
+- **Not identity.** The member takes no part in the natural key of an entity.
+  Whether it takes part in an edge's canonical order is decided in step 1 of
+  §25.7, after reading how each encoder orders and merges edges today: two
+  calls on one line to two members of one stub must stay two edges.
+- **The wire.** One key on the `x` record, placed in `EDGE_KEY_ORDER`;
+  `SCHEMA_VERSION` 1.0.0 → 1.1.0 (additive, optional). `model.db` gains
+  `edge.member`, exposed by the `dep` view; the store is a cache and is
+  rebuilt.
+- **The selector.** `{ "edge": { "kind": "invocation", "to": { "name":
+  "Ecto.Repo" }, "member": "insert*" } }`, and the term `edge:invocation>…`
+  unchanged.
+- **Extractors.** Elixir first (the motivating case), then Java, then C#,
+  TypeScript, Ruby and Python. Each regenerates its fixture snapshot and stays
+  byte-identical to core's encoder. Until an extractor emits it, its profile
+  note says so, and the resolution summary counts `members named: N of M
+  edges to stubs`.
+- **The log.** `docs/model-metamodel.md` gains MM-6; METAMODEL.md §4 and §6
+  each gain one paragraph.
+
+### 25.2 Boundary rules: `codegraph.boundaries/1`
+
+The stack table generalised: its six maps are the **inbound** half, and an
+**outbound** half is added.
+
+```json
+{
+  "kind": "codegraph.boundaries/1",
+  "name": "phoenix",
+  "lang": "ex",
+  "inbound": {
+    "annotations": {}, "supertypes": { "Oban.Worker": "internal event" },
+    "types": { "*Controller": "inbound request" },
+    "operations": { "perform": "internal event" },
+    "entries": {}, "conventional": ["init", "handle_call"]
+  },
+  "outbound": {
+    "modules": { "Ecto.Repo": "database", "Swoosh.*": "mail" },
+    "types": {},
+    "effects": { "Ecto.Repo": { "insert*": "write", "get*": "read", "all": "read" } }
+  }
+}
+```
+
+- **Closed vocabularies, validated by the analyzer.** Stimulus kinds: the
+  eight of M23c. System kinds: `database`, `cache`, `broker`, `http api`,
+  `filesystem`, `mail`, `object storage`, `other service`. Effects: `read`,
+  `write`, `send`, `receive`. An unknown word is an error naming the valid
+  ones, never a row nobody can file.
+- **A value is a kind, or `{ "kind": …, "why": … }`.** The `why` is one line a
+  proposer writes and a person reads; it is not hashed and not evaluated.
+- **An M23 table is a boundaries file.** A file with no `kind` key and the six
+  maps at its root is read as `inbound` alone; the five shipped tables keep
+  working unchanged.
+- **It lives in `@codegraph/analyzer`** (`boundaries.ts`): parse, validate,
+  apply. A rule matches entities through the selectors of §22.3; nothing in it
+  is SQL.
+- **The reports** (the first item of §24.11):
+  - `analyze --report entrypoints --boundaries FILE`: one row per entry, with
+    the layer and the rule that found it, as `entry-points.sql` prints today;
+  - `analyze --report outbound --boundaries FILE`: one row per edge to a
+    matched stub: system kind, stub, `member`, effect, the corpus operation
+    that crosses (the adapter), anchor;
+  - `analyze --report reach --from entries|ID [--via facts|candidates|dispatch]
+    [--max-depth N]`: the forward slice, on the three stated inferences of
+    M23c.
+- **The oracle.** On the five fixtures and on PetClinic the reports equal the
+  rows of M23's query files; PetClinic's inventory holds the 32 entry points
+  of `--report wiring`, id for id.
+- **Selector terms** that read a boundaries file (lifting "selectors over
+  roles" of §22.7): `entry`, `entry:KIND`, `outbound`, `outbound:KIND`,
+  `rule:NAME`. A walk, a report or the city takes them with `--boundaries
+  FILE`; without the flag the term is an error, not an empty match.
+
+### 25.3 `codegraph boundaries propose`: the LLM writes the rules
+
+- **It is shown censuses, not code.** Free queries over the model: annotations
+  by use; the supertype census; stub modules by reference count, with their
+  members by count once §25.1 is in; the names of uncalled operations by
+  count; type-name suffixes by count; file paths that look like wiring
+  (`router.ex`, `routes.rb`). Fenced as material, as every corpus text is.
+- **It answers a boundaries file**, through strict structured output: maps of
+  string to enum, each entry with its `why`.
+- **Three checks on receipt, each a tested property:**
+  1. *The names are given, not chosen.* A key that is not in the census it was
+     shown is dropped; a pattern that matches no census name is dropped. Both
+     are listed.
+  2. *Every rule is run.* Zero rows: dropped and listed. An `operations` or
+     `types` rule that takes more than a stated share of the uncalled
+     operations is kept and flagged `broad`.
+  3. *A person's file is never overwritten.* The digest of the last proposal
+     is kept in the file's header; a file that no longer digests to it gets a
+     `.proposed` beside it and a diff.
+- **Where it runs.** `propose.ts` in `@codegraph/insights`, pure, the model
+  call injected; the CLI wires `@codegraph/llm` and prints the estimate and
+  the consent block of a walk. A handful of calls per language.
+- **The audit is a walk.** A shipped definition asks, of N sampled rows per
+  rule (`rule:NAME`, sampled by a hash of the ids, so the sample is the same
+  on every run): is this an entry point, of which kind, and where is it wired?
+  The report gives a precision per rule; a rule under the threshold is listed
+  for removal, and the person decides.
+- **Rules over insights, last.** `inbound.concepts` and `outbound.concepts`
+  match the concept label of an explain record (`repository`, `application
+  service`). The analyzer never reads a store: the CLI hands the report a
+  projection, as it hands explain a speller. This is §24.11's "insights store
+  attached in `query`", and M16c's finding on read-only handles applies first.
+
+### 25.4 Claims: checked fields in a walk's answer
+
+A walk already stores one record per entity. What is missing is a way to ask
+for evidence and to refuse an answer that has none.
+
+- **Two field types join the closed grammar of §22.2:** `"anchor"`, answered
+  as `{ file, line }`, and `"entity"`, answered as an id. Both are legal as a
+  field and inside a `list`.
+- **Checked in `keep`.** An anchor must fall inside a source slice the prompt
+  showed; an entity must be an id of the context pack. `{ "anchor": {
+  "mentions": "key" } }` adds that the line holds the text of the sibling
+  field `key`: the check for an invented name. A list item that fails is
+  dropped; a scalar field that fails is nulled (so it is declared nullable);
+  the record's `metadata` counts both. Explain's words are the precedent: an
+  entry for a word not listed is dropped.
+- **Compatibility.** A definition that uses neither type digests to the same
+  bytes as before; one that does has another `answerDigest`, so it is another
+  walk, as §22.4 already rules.
+- **Shipped definitions** (the second item of §24.11), in `plugin/walks/`:
+  `entry-residue` (the `no caller` rows no rule files, and the file-modules a
+  rule names as wiring), `outbound-systems` (the operations that cross, asked
+  which system and what is sent), `process-state` (a type a rule names as a
+  process: its keys, each with an anchor that mentions it, and whether the
+  state is a record or a dictionary).
+- **One reader for every walk.** `codegraph insights --claims [--id ID]`
+  unions the `*.walk.db` beside a model and prints, per entity, each claim
+  with its walk, version, model and confidence: `codegraph.claims/1`. A
+  consumer (a Specy lowering) reads that and nothing else of the stores.
+- **A claim never becomes a fact.** No command writes one into `model.jsonl`
+  or into a boundaries file. `entries` of a boundaries file is written by a
+  person, who may copy a claim there.
+
+### 25.5 Reach as selection: breadth-first decides what is asked
+
+The cheap half of "walk from the entry points", and the one that keeps every
+paid record.
+
+- **Two definition keys.** `roots`: a selector, `"entries"` (the `entry` term)
+  or `"sources"` (units nothing depends on). `reach`: `{ "maxDepth": N | null,
+  "via": "facts" | "candidates" | "dispatch" }`.
+- **Meaning.** A unit is selected when its breadth-first distance from a root,
+  on the condensed unit graph, is at most `maxDepth`. A cycle is one unit, at
+  its nearest member's distance. `select`, `exclude` and `closure` compose as
+  today: reach narrows the selection, exclude still wins, `containers` still
+  adds the type and module above.
+- **The walk stays filter-blind.** Units, cycles and fingerprints do not
+  depend on roots or depth; a unit past the bound is `skip-scope`, shown to
+  its dependents as NOT EXPLAINED. Order inside the selection is bottom-up,
+  unchanged.
+- **The plan prices each depth.** Before any spend: units and estimated cost
+  at depth 0, ≤ 1, ≤ 2, …, and the whole reach. Choosing a depth is choosing a
+  price.
+- **Budget follows distance.** Under a budget, `skip-budget` falls on the
+  farthest units first, not on whatever the bottom-up order reaches last.
+
+### 25.6 The order turned over: `direction: "down"`
+
+A down walk asks each unit **after the units that depend on it**, and shows it
+who reaches it: the use it serves, not the parts it is made of.
+
+- **The definition.** `direction`: `"up"` (the default, and explain's) or
+  `"down"`. A down walk requires `roots` and, in this phase, `levels:
+  ["operation"]`; another level is refused with the reason (cross-level edges
+  point downward in an up walk, and turning them over is its own design).
+- **What a prompt carries.** A section *What reaches this*: the descriptions
+  of its direct dependents already asked and, at `depth` 2, one line per unit
+  on the chain to the nearest root. Its callees appear as signatures and
+  facts, as a NOT EXPLAINED dependency does today, or as another walk's
+  descriptions when `context.quotes` names one (below).
+- **Two layerings.**
+  - `"nearest"` (the default): a unit's layer is its breadth-first distance
+    from a root. It quotes the dependents in lower layers only; a dependent in
+    its own layer or deeper is listed by signature under *also reached from*.
+    Depth-bounded, and usable under a budget: the surface is asked first.
+  - `"all-callers"`: Kahn on the reversed condensation; every dependent in
+    reach is asked first and quoted. No unit is asked before a caller, at the
+    price of no useful depth bound on order.
+- **Hubs.** A unit with more in-reach dependents than `context.maxDependents`
+  quotes none: its prompt says "reached from K operations, under M entries".
+  A logger serves everything and learns nothing from 400 callers; and its
+  fingerprint then depends on none of them, which stops the cascade there.
+- **The fingerprint, turned over.** A down unit hashes the fingerprints of the
+  dependents it quotes, and the ids of those in reach that had no record. So
+  editing a leaf re-asks the leaf; editing an entry re-asks what it reaches,
+  down to the bound. The plan prints that cone before a run. `direction` is
+  hashed only when it is `down`: an up walk's fingerprints keep their bytes,
+  the compatibility rule of §22.1.
+- **In the engine.** `order.ts` gains a second builder returning the same
+  `WalkPlan`: `deps` holds what a unit waits for and quotes, so `plan.ts` and
+  `run.ts` schedule layers as they do. The builder takes root unit ids,
+  computed by `selection.ts`: the boundary test (the walk builders name no
+  selection) stays as it is. `context.ts` and the generic rules of
+  `definition.ts` get the section and its sentence per direction.
+- **`context.quotes: NAME`** (lifting §22.7): a walk may read another walk's
+  store through `walkReader`, read-only, and quote its description of the same
+  unit and of its callees. The quoted record's fingerprint enters the quoting
+  unit's. The sandwich this allows: `explain` up, then a down walk quoting it,
+  so a unit is asked knowing both what it does and what it is for.
+- **A down walk is another walk**: its own name, its own store, `direction` in
+  the definition digest and in the side-car header.
+
+### 25.7 Milestone split — seven steps, each with its verification
+
+| # | Step | Verified by |
+|---|---|---|
+| M24a | MM-6 in core, schemas and `model.db`; Elixir and Java emit it; then the four other extractors | the edge-order decision written first, from each encoder's code; property: `member` ⇒ stub target; fixtures byte-identical to core's encoder; the Elixir fixture tells `:ets.lookup` from `:ets.delete`; a 1.0.0 file still decodes |
+| M24b | `codegraph.boundaries/1`, the three reports | the reports equal M23's query files on the five fixtures; PetClinic's 32; an M23 table read unchanged |
+| M24c | the `entry`, `outbound`, `rule` terms; `roots` and `reach`; the price by depth | distance against a breadth-first oracle; fingerprints unchanged by roots and depth (property); explain's golden suite byte-identical |
+| M24d | `anchor` and `entity` fields; the claims reader; three shipped walks | a fabricated anchor is dropped and counted (fake completer); `decode → import → export` still the identity; a live run of `process-state` on the Elixir fixture |
+| M24e | `boundaries propose` and its audit walk | a name outside the census is dropped; a rule with no row is dropped; a hand-edited file is not overwritten; live on PetClinic and Plausible, the proposal compared with the shipped `spring` and `phoenix` tables |
+| M24f | `direction: "down"` at operation level; `context.quotes` | every quoted dependent precedes its unit (property); a leaf edit moves one fingerprint, a root edit moves its cone; an up walk's fingerprints byte-identical; live: PetClinic, down from the 32 entries, depth ≤ 3, quoting explain |
+| M24g | rules over insights (`concepts`) | a report with and without the store differs only by the rows a concept rule adds; M16c's read-only handle test |
+
+M24a and M24b need no model call. M24d comes before M24e because the audit
+asks for anchors.
+
+### 25.8 Hazards, each with the test that pins it
+
+- **Two edges that were one.** If an encoder merges edges by (from, to, kind,
+  anchor), `member` splits them and every count moves. Decided and written
+  before any extractor changes; the resolution summary states the count before
+  and after on each fixture.
+- **A proposed rule that is right about the framework and wrong here.** The
+  census check and the zero-row check catch a name that is not in the code;
+  only the audit catches a name that is there and means something else
+  (`call`, `update`). A `broad` flag without an audit is printed as
+  unaudited.
+- **An anchor that is real and irrelevant.** The check proves the line was
+  shown, and with `mentions` that it holds the name. It does not prove the
+  line means what the claim says. The reader prints a claim as a claim.
+- **A down walk's cone.** One edit to a controller re-asks its whole reach.
+  The plan prints the cone; `maxDepth` and `maxDependents` bound it; the test
+  holds the cone to the breadth-first oracle.
+- **Two orders, one engine.** The down builder must not leak into explain: the
+  golden suite of §22.1 and the stored PetClinic plan stay byte-identical.
+
+### 25.9 Deferred, explicitly
+
+- `direction: "down"` at type and module level.
+- A rule written as SQL: `query` stays the place for one-off questions, saved
+  with their rows.
+- A runtime reader (`:sys.get_state/1` under a test suite) as a second source
+  of process state, beside the `process-state` walk.
+- The Navigate panel showing claims, and choosing among several walks' stores.
+- Any path from a claim into `model.jsonl`.
+
+## 26. Milestones
 
 | # | Milestone | Definition of done |
 |---|---|---|
@@ -8266,8 +8574,15 @@ integration and the first eval run changed:
 | M23c | Discovery skills — step 4 | ✅ (2026-11-23, same branch) the three detection layers, the slice on facts and with candidates, overlap groups and the residue as query files; `stacks/spring.md` plus one checked stack per other extractor language, the rest listed as not covered. PetClinic's inventory equals the entry points of `--report wiring` plus a hand count of what the two other layers add |
 | M23d | Discovery skills — steps 5–6, Specy | ✅ (2026-11-23, same branch; Specy's side on its branch `feat/codegraph-discovery-workspace`; a paid run behind a yes not live-tested) the consent block, the scope proposed from steps 3–4, the background run; `domain-facts`, the three readings and the hand-over; the three Specy changes of §24.6 in its repository; `domain.md` corrected. On a copy of the paid PetClinic store step 5 plans the M21 gate's bytes and spends nothing, and step 6's `.domain` passes `specy validate` |
 | M23e | Discovery skills — distribution | built (2026-11-26, same branch, rebased onto v0.4.0): the eval smoke is 3 of 4 (§24.8), three runs per arm and the installed-plugin tour owed before the release the marketplace file; the website how-to and `query-model-db.md` leading with `codegraph query`; the eval suite and its scores stated in §24.8; README, CLAUDE.md, `docs/cli.md`; the release step. Installable by two commands |
+| M24a | Boundaries — the member on edges to stubs | planned (§25.7): MM-6 in core, `schemas/` and `model.db`; the edge-order decision written first; Elixir and Java emit `member`, then the four other extractors; `member` ⇒ stub target as a property; a 1.0.0 file still decodes |
+| M24b | Boundaries — rules and reports | planned: `codegraph.boundaries/1` in `@codegraph/analyzer`; `analyze --report entrypoints|outbound|reach`; the reports equal M23's query files on the fixtures and PetClinic's 32 entry points; an M23 stack table read unchanged |
+| M24c | Boundaries — reach as selection | planned: the `entry`, `outbound` and `rule` selector terms; `roots` and `reach` in a walk definition; the plan priced by depth; fingerprints unchanged by roots and depth; explain's golden suite byte-identical |
+| M24d | Boundaries — claims | planned: the `anchor` and `entity` answer fields, checked in `keep`; `codegraph insights --claims` (`codegraph.claims/1`); three shipped walk definitions; `decode → import → export` still the identity |
+| M24e | Boundaries — `boundaries propose` | planned: the rules written by a model from censuses, three checks on receipt, the audit as a sampled walk; live on PetClinic and Plausible against the shipped `spring` and `phoenix` tables |
+| M24f | Boundaries — the walk turned over | planned: `direction: "down"` at operation level, layerings `nearest` and `all-callers`, `context.quotes`; every quoted dependent precedes its unit; an up walk's fingerprints byte-identical |
+| M24g | Boundaries — rules over insights | planned: `concepts` in a boundaries file, matched on a projection the CLI hands the report; M16c's read-only handle test |
 
-## 26. Decisions made in this plan (deltas vs. the design doc)
+## 27. Decisions made in this plan (deltas vs. the design doc)
 
 | Topic | Decision | Rationale |
 |---|---|---|
@@ -8398,3 +8713,9 @@ integration and the first eval run changed:
 | Python call provenance (M22b) | `declared` when a name is bound by the scoping rules, or an attribute's receiver is a module, a class named at the site, or `self` along written bases; `derived` for flow, for an ANNOTATED receiver (counted `annotation-typed`), and for attribution to a sole library ancestor; an untyped receiver is dropped, never guessed | invariant 2: the interpreter never checks an annotation, so a `declared`-only analysis must not hold what it says. The tier is counted apart and measured against pyright in M22c — the decision is made to be reversible on numbers |
 | Python profile corrections (M22a) | `decorator` → an `annotationUse` edge; `lambda` and function locals are not entities; `variable` is a module-level binding; `throws` added; `interfaceImplementation` kept and never written by the extractor | the decisions M10c, M13 and M18 took after the profile was written: a decorator application is annotation usage with arguments, a lambda contributes to what writes it, a local is flow. A module global is structure — it is what other files read |
 | Python class stub keys (M22c) | one key per class: a `<site>` class at the dotted module (a stated guess, on class evidence only), a `<stdlib>` class where typeshed declares it; the import edge still names what the file wrote | fan-in on a library class means something only when every spelling of its import meets at one node — 12 classes had two keys on Zulip. Ruled on the audit, against §23.3's "the name as written at the site" |
+| Member on edges to stubs (MM-6, M24) | an optional `member` string on an edge whose target is a stub; never an entity | the name is written in the source; the fold lost it, and with it read from write on every storage API |
+| What an LLM writes about boundaries (M24) | rules, as data in `codegraph.boundaries/1`; claims only where no rule can exist | a rule runs free and deterministically after a code change; a list is bought again |
+| Rule language (M24) | the stack table's maps and the analyzer's selectors; no SQL | core validates the vocabulary; it reads `model.jsonl` and the store alike; `model.db` is a cache, not a contract |
+| Where a claim lives (M24) | a walk's store and side-car, with checked `anchor` and `entity` fields; one reader unions the walks | no new store to migrate; the engine already prices, hashes and retries a walk |
+| Breadth-first (M24) | first as selection (`roots`, `reach`), order unchanged; then as an order (`direction: "down"`, layering `nearest`) | selection keeps every fingerprint; the order turned over is another walk and says so |
+| Down-walk fingerprint (M24) | over the quoted dependents' fingerprints; `direction` hashed only when `down` | never stale, and every stored fingerprint keeps its bytes |
