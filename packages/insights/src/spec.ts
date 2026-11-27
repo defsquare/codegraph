@@ -56,6 +56,11 @@ export interface WalkSpec {
    * must read nothing else. Absent, `quote` sees whole records, and one read back from a store is read whole.
    */
   readonly quoted?: readonly string[];
+  /**
+   * The levels whose prompts number each shown source line with its file line number (a walk that asks for anchors,
+   * PLAN.md §25.4). Absent, or false for a level: its source is shown as it always was, byte for byte.
+   */
+  readonly numbered?: (level: Level) => boolean;
   /** Completion tokens one prompt is estimated to cost, for `blocks` members answered and what it asks. */
   completionTokens(level: Level, blocks: number, asked: Prompt["asked"]): number;
   /** The block of a trivial member (units.ts classifies), with no call. Absent: trivial members are asked. */

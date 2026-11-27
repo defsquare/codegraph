@@ -43,6 +43,28 @@ function fenced(text: string, language = ""): string {
   return `${FENCE}${language}\n${text.replace(/````/gu, "'''' ")}\n${FENCE}`;
 }
 
+/** The separator between a line's number and its text in a numbered Source block. */
+export const LINE_NUMBER_SEPARATOR = " | ";
+
+/**
+ * A slice's text with each shown line prefixed by its file line number, right-aligned to the widest one, and the
+ * separator; the elision marker keeps its text behind a blank number column. The slice itself is unchanged: the
+ * checks read the file's lines (`shownLine`), never these.
+ */
+export function numberedText(slice: SourceSlice): string {
+  const lines = slice.text.split("\n");
+  const width = String(Math.max(0, ...slice.shown.map(([, to]) => to))).length;
+  const out: string[] = [];
+  let at = 0;
+  slice.shown.forEach(([from, to], i) => {
+    if (i > 0) out.push(`${" ".repeat(width)}${LINE_NUMBER_SEPARATOR}${lines[at++] ?? ""}`);
+    for (let line = from; line <= to; line++) out.push(`${String(line).padStart(width)}${LINE_NUMBER_SEPARATOR}${lines[at++] ?? ""}`);
+  });
+  // A truncated slice whose tail is empty still ends on its marker.
+  if (slice.truncated && slice.shown.length === 1 && at < lines.length) out.push(`${" ".repeat(width)}${LINE_NUMBER_SEPARATOR}${lines[at] ?? ""}`);
+  return out.join("\n");
+}
+
 function summaryLines(items: readonly DependencySummary[], indent: string): string[] {
   const lines: string[] = [];
   for (const item of items) {
@@ -71,7 +93,8 @@ function memberSection(member: MemberPack, full: boolean, spec: WalkSpec): strin
   if (member.comments.length > 0) lines.push("Documentation:", fenced(member.comments.join("\n\n")));
   if (member.source !== undefined) {
     const label = `Source (${member.source.file}:${member.source.span[0]}-${member.source.span[1]}${member.source.truncated ? ", middle elided" : ""})`;
-    lines.push(member.source.missing ? `${label}: source unavailable` : `${label}:`, ...(member.source.missing ? [] : [fenced(member.source.text, member.lang ?? "")]));
+    const text = spec.numbered?.(member.level) === true ? numberedText(member.source) : member.source.text;
+    lines.push(member.source.missing ? `${label}: source unavailable` : `${label}:`, ...(member.source.missing ? [] : [fenced(text, member.lang ?? "")]));
   }
   if (member.supertypes.length > 0) {
     lines.push("Supertypes:", ...member.supertypes.map((s) => `- ${s.relation === "inheritance" ? "extends" : "implements"} ${s.name}${s.external ? " (external)" : ""}`));

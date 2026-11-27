@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { EntityId } from "@codegraph/core";
 import { SelectorError, parseSelector, selectorToJson, type Selector } from "@codegraph/analyzer";
-import { checkBlock } from "./checks.js";
+import { checkBlock, checkedKinds } from "./checks.js";
 import type { ContextPack, MemberPack } from "./context.js";
 import { digestOf, sha256, type JsonValue } from "./fingerprint.js";
 import { trivialKindOf } from "./plan.js";
@@ -835,8 +835,8 @@ function checkedRule(path: string, type: ItemFieldType, mentionPath: (name: stri
   if (type.kind !== "anchor") return undefined;
   const mention = type.mentions === undefined ? "" : ` That line must contain the text of \`${mentionPath(type.mentions)}\`, as written.`;
   return (
-    `- \`${path}\`: an anchor { file, line }. \`file\` exactly as a "Source (file:first-last)" heading writes it; \`line\` that file's line number, ` +
-    `the fenced block's first line being \`first\`. The line must be one the prompt shows: an elided middle shows none.${mention}`
+    `- \`${path}\`: an anchor { file, line }. \`file\` exactly as a "Source (file:first-last)" heading writes it; \`line\` the number printed before that line in its Source block. ` +
+    `Only a numbered line is shown: an elided middle has none.${mention}`
   );
 }
 
@@ -888,6 +888,7 @@ export function compileDefinition(definition: WalkDefinition): CompiledWalk {
 function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.ZodObject>>, system: CompiledWalk["system"], env: EntityEnv): WalkSpec {
   const { label } = definition.answer;
   const labelled = new Set(LEVELS.filter((level) => definition.answer.fields[level].some((field) => field.name === label)));
+  const numberedLevels = new Set(LEVELS.filter((level) => definition.answer.fields[level].some((field) => checkedKinds(field.type).includes("anchor"))));
   const digests = new Map<string, string>();
   const digest = (key: string, make: () => string): string => {
     let found = digests.get(key);
@@ -912,6 +913,8 @@ function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.Z
       const shown = value === undefined || value === null ? "" : oneLine(String(value));
       return { description, concept: shown === "" ? undefined : `${label}: ${shown}` };
     },
+    // A level that asks for anchors shows each source line's number; any other keeps its bytes.
+    ...(numberedLevels.size === 0 ? {} : { numbered: (level: Level) => numberedLevels.has(level) }),
     // What `quote` reads: a store answers it in SQL, without parsing a block.
     quoted: label === undefined ? ["description"] : ["description", label],
     completionTokens: (level, blocks) => WALK_COMPLETION_TOKENS_PER_BLOCK[level] * Math.max(1, blocks),

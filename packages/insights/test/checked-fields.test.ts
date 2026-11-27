@@ -22,6 +22,7 @@ import { executeRun, type Completer, type CompletionRequest } from "../src/run.j
 import { INSIGHTS_GENERATOR, LEVELS, PROMPT_VERSION, WALK_RECORDS_KIND, strictJsonSchema, type WalkRecord, type WalkRecordsHeader } from "../src/schema.js";
 import { resolveSelection } from "../src/selection.js";
 import { decodeRecords, encodeRecordsToString } from "../src/sidecar.js";
+import { shownLine } from "../src/source.js";
 import type { SourceSlice } from "../src/source.js";
 import { sqliteInsightsStore } from "../src/store-sqlite.js";
 import { RUN_OPTIONS, WALK_OPTIONS, fieldNameArb, javaWalk, unitIdOf, valueArb } from "./definition-fixture.js";
@@ -537,5 +538,129 @@ describe("decode → import → export is the identity for records holding check
       }),
       { numRuns: 80 },
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Numbered source: a level that declares an anchor shows each line's file number
+// ---------------------------------------------------------------------------
+
+/** A line of a numbered Source block: right-aligned number, " | ", the file's text; the elision marker has no number. */
+const NUMBERED = /^( *)(\d+) \| (.*)$/u;
+
+/** The fenced blocks after each Source heading of a prompt, with the heading's file and range. */
+function sourceBlocks(user: string): { file: string; first: number; last: number; lines: string[] }[] {
+  const out: { file: string; first: number; last: number; lines: string[] }[] = [];
+  for (const match of user.matchAll(/^Source \((.+):(\d+)-(\d+)(?:, middle elided)?\):\n````[^\n]*\n([\s\S]*?)\n````$/gmu)) {
+    out.push({ file: match[1] as string, first: Number(match[2]), last: Number(match[3]), lines: (match[4] as string).split("\n") });
+  }
+  return out;
+}
+
+const MIXED = {
+  ...K,
+  name: "numbered",
+  answer: {
+    fields: {
+      operation: { name: "string", where: { anchor: { mentions: "name" } } },
+      type: { owner: "entity", note: "string" },
+      module: { keys: { list: { key: "string", at: "anchor" } } },
+    },
+  },
+};
+const PLAIN = { ...K, name: "numbered", answer: { fields: { operation: { name: "string", where: "string" }, type: { owner: "string", note: "string" }, module: { keys: { list: { key: "string", at: "string" } } } } } };
+
+function promptsOf(json: unknown, maxLines = 200) {
+  const { walk, base, entityEnv } = javaWalk();
+  const spec = compileDefinition(parseWalkDefinition(json)).spec(entityEnv);
+  const env = { ...base, spec, records: memoryBook([], spec), depth: 1, maxLines, terms: 60 };
+  return walk.units.map((unit) => ({ unit, prompts: renderPrompts(contextPackFor(unit, env), 12), pack: contextPackFor(unit, env) }));
+}
+
+describe("a level declaring an anchor numbers its source lines; every other level keeps its bytes", () => {
+  it("each shown line carries its file line number, right-aligned, and its text is the file's; the Evidence says line is that number", () => {
+    let checked = 0;
+    for (const { unit, prompts, pack } of promptsOf(MIXED)) {
+      if (unit.level !== "operation") continue;
+      for (const prompt of prompts) {
+        expect(prompt.system).toContain("`line` the number printed before that line in its Source block");
+        expect(prompt.system).not.toMatch(/count/iu);
+        for (const block of sourceBlocks(prompt.user)) {
+          const slice = pack.members.find((m) => m.source?.file === block.file && m.source.span[0] === block.first)?.source;
+          expect(slice, block.file).toBeDefined();
+          if (slice === undefined) continue;
+          const width = String(Math.max(...slice.shown.map(([, to]) => to))).length;
+          const numbered = block.lines.map((line) => NUMBERED.exec(line)).filter((m) => m !== null);
+          expect(numbered.length).toBe(slice.shown.reduce((n, [from, to]) => n + to - from + 1, 0));
+          for (const m of numbered) {
+            expect((m[1] as string).length + (m[2] as string).length).toBe(width);
+            expect(m[3]).toBe(shownLine(slice, Number(m[2])));
+            checked += 1;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(50);
+  });
+
+  it("an elided slice keeps its marker, unnumbered, and the numbering resumes at the real line", () => {
+    let elided = 0;
+    for (const { unit, prompts, pack } of promptsOf(MIXED, 8)) {
+      if (unit.level !== "operation") continue;
+      for (const prompt of prompts) {
+        for (const block of sourceBlocks(prompt.user)) {
+          const slice = pack.members.find((m) => m.source?.file === block.file && m.source.span[0] === block.first)?.source;
+          if (slice === undefined || !slice.truncated) continue;
+          elided += 1;
+          const width = String(Math.max(...slice.shown.map(([, to]) => to))).length;
+          const [[, headEnd], [tailStart]] = slice.shown as [[number, number], [number, number]];
+          const at = block.lines.findIndex((line) => line.includes("lines elided"));
+          expect(block.lines[at]).toMatch(new RegExp(`^ {${width}} \\| // … \\d+ lines elided …$`, "u"));
+          expect(NUMBERED.exec(block.lines[at - 1] ?? "")?.[2]).toBe(String(headEnd));
+          expect(NUMBERED.exec(block.lines[at + 1] ?? "")?.[2]).toBe(String(tailStart));
+        }
+      }
+    }
+    expect(elided).toBeGreaterThan(0);
+  });
+
+  it("a level with no anchor (an entity-only level, a plain level) renders exactly what the same definition without checked fields renders", () => {
+    const mixed = promptsOf(MIXED);
+    const plain = promptsOf(PLAIN);
+    let compared = 0;
+    mixed.forEach(({ unit, prompts }, i) => {
+      if (unit.level !== "type") return;
+      expect(prompts.map((p) => p.user), unit.id).toEqual((plain[i]?.prompts ?? []).map((p) => p.user));
+      compared += 1;
+    });
+    expect(compared).toBeGreaterThan(0);
+    // An entity-only level shows no numbered line.
+    for (const { unit, prompts } of mixed) if (unit.level === "type") for (const p of prompts) for (const b of sourceBlocks(p.user)) expect(b.lines.some((l) => NUMBERED.test(l))).toBe(false);
+  });
+
+  it("a mention reads the file's line, never its number: a key named after the line number does not pass", () => {
+    const slice: SourceSlice = { file: "A.java", span: [12, 13], text: "alpha\nbeta", truncated: false, missing: false, shown: [[12, 13]] };
+    const shown: Shown = { level: "operation", slices: [slice], ids: new Set() };
+    const fields: readonly FieldDeclaration[] = parseWalkDefinition({ ...K, answer: { fields: { operation: { name: "string", where: { anchor: { mentions: "name" } } } } } }).answer.fields.operation;
+    const where = { file: "A.java", line: 12 };
+    expect(checkBlock({ name: "12", where }, fields, shown).block["where"]).toBeNull();
+    expect(checkBlock({ name: "|", where }, fields, shown).block["where"]).toBeNull();
+    expect(checkBlock({ name: "alpha", where }, fields, shown).block["where"]).toEqual(where);
+  });
+
+  it("the estimate is priced from the numbered prompt: a plan's tokens are those of the prompts it renders, numbers included", () => {
+    const { walk, base, entityEnv } = javaWalk();
+    const compiled = compileDefinition(parseWalkDefinition(MIXED));
+    const spec = compiled.spec(entityEnv);
+    const plan = planRun(walk, new Map(), { ...base, spec }, WALK_OPTIONS);
+    const rendered = new Map(promptsOf(MIXED).map(({ unit, prompts }) => [unit.id, prompts]));
+    let numbered = 0;
+    for (const step of plan.steps) {
+      if (step.status !== "llm") continue;
+      const prompts = rendered.get(step.unit.id) ?? [];
+      expect(step.promptTokens, step.unit.id).toBe(prompts.reduce((n, p) => n + Math.ceil(p.system.length / 4) + Math.ceil(p.user.length / 4), 0));
+      if (prompts.some((p) => p.user.split("\n").some((line) => NUMBERED.test(line)))) numbered += 1;
+    }
+    expect(numbered).toBeGreaterThan(0);
   });
 });
