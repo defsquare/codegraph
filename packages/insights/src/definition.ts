@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { EntityId } from "@codegraph/core";
 import { SelectorError, parseSelector, selectorToJson, type Selector } from "@codegraph/analyzer";
+import { checkBlock } from "./checks.js";
 import type { ContextPack, MemberPack } from "./context.js";
 import { digestOf, sha256, type JsonValue } from "./fingerprint.js";
 import { trivialKindOf } from "./plan.js";
@@ -54,6 +55,8 @@ export const DEFAULT_WALK_VERSION = "1";
 export const RESERVED_FIELD_NAMES = ["description", "answer", "confidence", "words", "glossary", "concept"] as const;
 export const FIELD_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/u;
 export const SCALAR_FIELD_TYPES = ["string", "number", "boolean"] as const;
+/** The field types `keep` checks against what the prompt showed (PLAN.md §25.4; checks.ts). */
+export const CHECKED_FIELD_TYPES = ["anchor", "entity"] as const;
 
 /**
  * Completion tokens one generic block costs, per level: operation and type are the means of the PetClinic live run
@@ -82,6 +85,18 @@ export type ScalarFieldKind = (typeof SCALAR_FIELD_TYPES)[number];
  * nullable scalar is `{ "type": "string", "nullable": true }`, so `nullable`
  * composes with every form the same way. A list ITEM is a scalar or an enum
  * (a list does not nest, and holds no `string[]`).
+ *
+ * TWO CHECKED TYPES (PLAN.md §25.4), legal as a field and as a list item:
+ *
+ *   "anchor" | { "type": "anchor" } | { "anchor": { "mentions": "key" } }   answered { file, line }
+ *   "entity" | { "type": "entity" }                                           answered as an entity id
+ *
+ * `keep` checks them against what the prompt showed (checks.ts): a list item
+ * that fails is dropped, a block field that fails is nulled — so a checked
+ * BLOCK field is nullable whatever it says (`"nullable": false` is refused),
+ * and a checked ITEM field is nullable only when declared so. `mentions` names
+ * a sibling string or enum field (the item's, inside a list) whose text the
+ * anchored line must hold.
  */
 export interface ScalarField {
   readonly kind: ScalarFieldKind;
@@ -102,8 +117,24 @@ export interface ListField {
   readonly fields: readonly FieldDeclaration<ItemFieldType>[];
   readonly nullable: boolean;
 }
-export type ItemFieldType = ScalarField | EnumField;
-export type FieldType = ScalarField | StringListField | EnumField | ListField;
+export interface AnchorField {
+  readonly kind: "anchor";
+  /** A sibling string or enum field whose text the anchored line must hold; undefined: the line need only be shown. */
+  readonly mentions: string | undefined;
+  readonly nullable: boolean;
+}
+export interface EntityField {
+  readonly kind: "entity";
+  readonly nullable: boolean;
+}
+export type CheckedField = AnchorField | EntityField;
+export type ItemFieldType = ScalarField | EnumField | CheckedField;
+export type FieldType = ScalarField | StringListField | EnumField | ListField | CheckedField;
+
+/** A field `keep` checks: a checked type, or a list holding one. */
+export function isCheckedField(type: FieldType): boolean {
+  return type.kind === "anchor" || type.kind === "entity" || (type.kind === "list" && type.fields.some((field) => isCheckedField(field.type)));
+}
 
 export interface FieldDeclaration<T extends FieldType = FieldType> {
   readonly name: string;
@@ -384,12 +415,22 @@ function entitiesAt(raw: NonNullable<DefinitionFile["prompt"]>["entities"], issu
 }
 
 const GRAMMAR =
-  'a field type is "string", "number", "boolean", "string[]", { "enum": [values] } or { "list": { field: type } }; an object form may add "nullable": true, so a nullable scalar is { "type": "string", "nullable": true }';
-const FORM_KEYS = ["type", "enum", "list", "nullable"] as const;
+  'a field type is "string", "number", "boolean", "string[]", "anchor", "entity", { "enum": [values] }, { "anchor": { "mentions": "field" } } or { "list": { field: type } }; an object form may add "nullable": true, so a nullable scalar is { "type": "string", "nullable": true }';
+const FORM_KEYS = ["type", "enum", "list", "anchor", "nullable"] as const;
+const FORMS = ["type", "enum", "list", "anchor"] as const;
 
-/** A field's type, by hand: `inList` reads a list item (a scalar or an enum). */
+/** A checked block field is nulled when it fails, so it is nullable whatever it says; an item field as declared. */
+function checkedNullable(nullable: boolean, explicit: boolean, path: string, issues: Issues, inList: boolean): boolean {
+  if (inList) return nullable;
+  if (explicit && !nullable) {
+    issues.push({ path: child(path, "nullable"), message: "a checked field (anchor, entity) outside a list is nullable: it is set to null when the prompt did not show what it names, so it may not say false" });
+  }
+  return true;
+}
+
+/** A field's type, by hand: `inList` reads a list item (a scalar, an enum or a checked type). */
 function fieldTypeAt(raw: unknown, path: string, issues: Issues, inList: boolean): FieldType | undefined {
-  if (typeof raw === "string") return namedType(raw, path, issues, inList, false);
+  if (typeof raw === "string") return namedType(raw, path, issues, inList, false, false);
   if (!isPlainObject(raw)) {
     issues.push({ path, message: `${GRAMMAR}; got ${describeValue(raw)}` });
     return undefined;
@@ -397,25 +438,28 @@ function fieldTypeAt(raw: unknown, path: string, issues: Issues, inList: boolean
   for (const key of Object.keys(raw)) {
     if (!(FORM_KEYS as readonly string[]).includes(key)) issues.push({ path: child(path, key), message: `unknown key "${key}"; valid keys: ${FORM_KEYS.join(", ")}` });
   }
-  const forms = Object.keys(raw).filter((key) => key === "type" || key === "enum" || key === "list");
+  const forms = Object.keys(raw).filter((key) => (FORMS as readonly string[]).includes(key));
   if (forms.length !== 1) {
-    issues.push({ path, message: `a field type object holds exactly one of "type", "enum", "list"; got ${forms.length === 0 ? "none" : forms.join(", ")}` });
+    issues.push({ path, message: `a field type object holds exactly one of "type", "enum", "list", "anchor"; got ${forms.length === 0 ? "none" : forms.join(", ")}` });
     return undefined;
   }
   let nullable = false;
-  if ("nullable" in raw) {
+  const explicit = "nullable" in raw;
+  if (explicit) {
     if (typeof raw["nullable"] === "boolean") nullable = raw["nullable"];
     else issues.push({ path: child(path, "nullable"), message: `expected true or false, got ${describeValue(raw["nullable"])}` });
   }
   switch (forms[0]) {
     case "type": {
       const name = raw["type"];
-      if (typeof name === "string") return namedType(name, child(path, "type"), issues, inList, nullable);
-      issues.push({ path: child(path, "type"), message: `expected one of "string", "number", "boolean", "string[]", got ${describeValue(name)}` });
+      if (typeof name === "string") return namedType(name, child(path, "type"), issues, inList, nullable, explicit, path);
+      issues.push({ path: child(path, "type"), message: `expected one of "string", "number", "boolean", "string[]", "anchor", "entity", got ${describeValue(name)}` });
       return undefined;
     }
     case "enum":
       return enumAt(raw["enum"], child(path, "enum"), issues, nullable);
+    case "anchor":
+      return anchorAt(raw["anchor"], child(path, "anchor"), issues, checkedNullable(nullable, explicit, path, issues, inList));
     default: {
       if (inList) {
         issues.push({ path, message: "a list item holds scalars and enums only: a list does not nest" });
@@ -428,8 +472,32 @@ function fieldTypeAt(raw: unknown, path: string, issues: Issues, inList: boolean
   }
 }
 
-function namedType(name: string, path: string, issues: Issues, inList: boolean, nullable: boolean): FieldType | undefined {
+/** `{ "anchor": { "mentions"?: "field" } }`: the sibling is resolved once every field of its object is read (`fieldsAt`). */
+function anchorAt(raw: unknown, path: string, issues: Issues, nullable: boolean): AnchorField | undefined {
+  if (!isPlainObject(raw)) {
+    issues.push({ path, message: `expected an object { "mentions"?: "field" }, got ${describeValue(raw)}` });
+    return undefined;
+  }
+  let valid = true;
+  for (const key of Object.keys(raw)) {
+    if (key !== "mentions") {
+      issues.push({ path: child(path, key), message: `unknown key "${key}"; valid keys: mentions` });
+      valid = false;
+    }
+  }
+  const mentions = raw["mentions"];
+  if (mentions !== undefined && typeof mentions !== "string") {
+    issues.push({ path: child(path, "mentions"), message: `expected the name of a sibling field, got ${describeValue(mentions)}` });
+    valid = false;
+  }
+  return valid ? { kind: "anchor", mentions: mentions as string | undefined, nullable } : undefined;
+}
+
+/** `objectPath`: the field's own path, where a `nullable` it carries is reported. */
+function namedType(name: string, path: string, issues: Issues, inList: boolean, nullable: boolean, explicit: boolean, objectPath = path): FieldType | undefined {
   if ((SCALAR_FIELD_TYPES as readonly string[]).includes(name)) return { kind: name as ScalarFieldKind, nullable };
+  if (name === "anchor") return { kind: "anchor", mentions: undefined, nullable: checkedNullable(nullable, explicit, objectPath, issues, inList) };
+  if (name === "entity") return { kind: "entity", nullable: checkedNullable(nullable, explicit, objectPath, issues, inList) };
   if (name === "string[]") {
     if (!inList) return { kind: "string[]", nullable };
     issues.push({ path, message: 'a list item holds scalars and enums only: no "string[]" inside a list' });
@@ -485,6 +553,18 @@ function fieldsAt(raw: unknown, path: string, issues: Issues, inList: boolean): 
     const type = fieldTypeAt(raw[name], at, issues, inList);
     if (type !== undefined) out.push({ name, type });
   }
+  for (const field of out) {
+    if (field.type.kind !== "anchor" || field.type.mentions === undefined) continue;
+    const named = field.type.mentions;
+    const sibling = out.find((other) => other.name === named);
+    const at = `${child(path, field.name)}.anchor.mentions`;
+    const siblings = out.filter((other) => other.type.kind === "string" || other.type.kind === "enum").map((other) => other.name);
+    const valid = siblings.length === 0 ? `this ${inList ? "item" : "level"} declares none` : `valid: ${siblings.join(", ")}`;
+    if (sibling === undefined) issues.push({ path: at, message: `names no sibling field (${JSON.stringify(named)}): mentions names a string or enum field of the same ${inList ? "list item" : "level"}; ${valid}` });
+    else if (sibling.type.kind !== "string" && sibling.type.kind !== "enum") {
+      issues.push({ path: at, message: `"${named}" is a ${sibling.type.kind}: the anchored line must hold a text, so mentions names a string or enum field; ${valid}` });
+    }
+  }
   return out;
 }
 
@@ -517,7 +597,7 @@ function labelAt(label: string, fields: Readonly<Record<Level, readonly FieldDec
     return;
   }
   for (const [level, field] of declaring) {
-    if (field.type.kind === "string[]" || field.type.kind === "list") {
+    if (field.type.kind === "string[]" || field.type.kind === "list" || field.type.kind === "anchor" || field.type.kind === "entity") {
       issues.push({ path: "answer.label", message: `"${label}" is a ${field.type.kind} at ${level}: a label is a scalar (string, number, boolean or enum), shown beside a dependency's description` });
     }
   }
@@ -584,20 +664,27 @@ export function parseWalkDefinition(json: unknown): WalkDefinition {
 // The canonical form and the digest
 // ---------------------------------------------------------------------------
 
-function fieldTypeJson(type: FieldType): JsonValue {
+/** A checked block field is always nullable, so its canonical spelling says nothing of it (`inList` false). */
+function fieldTypeJson(type: FieldType, inList: boolean): JsonValue {
   const nullable = type.nullable ? { nullable: true } : {};
   switch (type.kind) {
     case "enum":
       return { enum: [...type.values], ...nullable };
     case "list":
-      return { list: fieldsJson(type.fields), ...nullable };
+      return { list: fieldsJson(type.fields, true), ...nullable };
+    case "anchor":
+    case "entity": {
+      const said = inList && type.nullable;
+      if (type.kind === "anchor" && type.mentions !== undefined) return { anchor: { mentions: type.mentions }, ...(said ? { nullable: true } : {}) };
+      return said ? { type: type.kind, nullable: true } : type.kind;
+    }
     default:
       return type.nullable ? { type: type.kind, nullable: true } : type.kind;
   }
 }
 
-function fieldsJson(fields: readonly FieldDeclaration[]): JsonValue {
-  return Object.fromEntries(fields.map((field) => [field.name, fieldTypeJson(field.type)]));
+function fieldsJson(fields: readonly FieldDeclaration[], inList: boolean): JsonValue {
+  return Object.fromEntries(fields.map((field) => [field.name, fieldTypeJson(field.type, inList)]));
 }
 
 /**
@@ -624,7 +711,7 @@ export function definitionToJson(definition: WalkDefinition): WalkDefinitionJson
     },
     answer: {
       ...(answer.label === undefined ? {} : { label: answer.label }),
-      fields: { operation: fieldsJson(answer.fields.operation), type: fieldsJson(answer.fields.type), module: fieldsJson(answer.fields.module) },
+      fields: { operation: fieldsJson(answer.fields.operation, false), type: fieldsJson(answer.fields.type, false), module: fieldsJson(answer.fields.module, false) },
     },
   };
 }
@@ -643,6 +730,10 @@ export function definitionDigest(definition: WalkDefinition): string {
 // Compiling: the grammar to Zod, the definition to a spec
 // ---------------------------------------------------------------------------
 
+/** An anchor's answer: a file as a Source heading writes it, and a line number of that file. */
+export const ANCHOR_VALUE = z.object({ file: z.string(), line: z.int() });
+export type AnchorValue = z.infer<typeof ANCHOR_VALUE>;
+
 function zodOf(type: FieldType): z.ZodType {
   const base = ((): z.ZodType => {
     switch (type.kind) {
@@ -658,6 +749,10 @@ function zodOf(type: FieldType): z.ZodType {
         return z.enum(type.values as [string, ...string[]]);
       case "list":
         return z.array(z.object(Object.fromEntries(type.fields.map((field) => [field.name, zodOf(field.type)]))));
+      case "anchor":
+        return ANCHOR_VALUE;
+      case "entity":
+        return z.string();
     }
   })();
   return type.nullable ? base.nullable() : base;
@@ -731,6 +826,30 @@ function entityInstructions(entities: readonly EntityInstruction[], env: EntityE
 
 const shapeOfPack = (pack: ContextPack): Prompt["shape"] => (pack.unit.members.length > 1 ? "scc" : "block");
 
+/** The opening of a level's `## Evidence` section: what a check is and what failing one costs. */
+export const EVIDENCE_RULE =
+  "Some fields are checked against this prompt when your answer is received; what fails a check is removed (a list item is dropped, any other field is set to null). Fill one only with what the prompt shows:";
+
+function checkedRule(path: string, type: ItemFieldType, mentionPath: (name: string) => string): string | undefined {
+  if (type.kind === "entity") return `- \`${path}\`: an entity id, exactly as this prompt writes one in parentheses after a name.`;
+  if (type.kind !== "anchor") return undefined;
+  const mention = type.mentions === undefined ? "" : ` That line must contain the text of \`${mentionPath(type.mentions)}\`, as written.`;
+  return (
+    `- \`${path}\`: an anchor { file, line }. \`file\` exactly as a "Source (file:first-last)" heading writes it; \`line\` that file's line number, ` +
+    `the fenced block's first line being \`first\`. The line must be one the prompt shows: an elided middle shows none.${mention}`
+  );
+}
+
+/** One rule per checked field of a level, in field order; none for a level that declares none, whose system message keeps its bytes. */
+function evidenceRules(fields: readonly FieldDeclaration[]): string[] {
+  const rules = fields.flatMap((field) => {
+    if (field.type.kind !== "list") return [checkedRule(field.name, field.type as ItemFieldType, (name) => name)];
+    return field.type.fields.map((item) => checkedRule(`${field.name}[].${item.name}`, item.type, (name) => `${field.name}[].${name}`));
+  });
+  const defined = rules.filter((rule): rule is string => rule !== undefined);
+  return defined.length === 0 ? [] : [EVIDENCE_RULE, ...defined];
+}
+
 export function compileDefinition(definition: WalkDefinition): CompiledWalk {
   const answer = Object.fromEntries(LEVELS.map((level) => [level, blockSchema(definition.answer.fields[level])])) as Record<Level, z.ZodObject>;
   const systems = new Map<string, string>();
@@ -739,8 +858,10 @@ export function compileDefinition(definition: WalkDefinition): CompiledWalk {
     let found = systems.get(key);
     if (found === undefined) {
       const cycle = shape === "scc" ? `\n${CYCLE_RULE}` : "";
+      const evidence = evidenceRules(definition.answer.fields[level]);
+      const checked = evidence.length === 0 ? "" : `\n\n## Evidence\n${evidence.join("\n")}`;
       const instructions = definition.prompt.instructions === "" ? "" : `\n\n## Instructions\n${definition.prompt.instructions}`;
-      systems.set(key, (found = `${GENERIC_RULES.join("\n")}\n\n## Your task\n${definition.prompt.task[level]}${cycle}${instructions}\n`));
+      systems.set(key, (found = `${GENERIC_RULES.join("\n")}\n\n## Your task\n${definition.prompt.task[level]}${cycle}${checked}${instructions}\n`));
     }
     return found;
   };
@@ -780,7 +901,10 @@ function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.Z
     system,
     memberLines: (member: MemberPack) => instructionLines(instructionsFor(member.id)),
     answer,
-    keep: (block) => clampConfidence(block as AnswerBlock & { confidence: number }),
+    keep: (block, _member, shown) => {
+      const kept = checkBlock(clampConfidence(block as AnswerBlock & { confidence: number }), definition.answer.fields[shown.level], shown);
+      return kept.metadata === undefined ? { block: kept.block } : { block: kept.block, metadata: kept.metadata };
+    },
     quote: (record: QuotedRecord): RecordSummary => {
       const { block } = record;
       const description = typeof block["description"] === "string" ? block["description"] : "";

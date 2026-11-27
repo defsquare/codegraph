@@ -17,6 +17,7 @@ import {
   type DefinitionIssue,
   type WalkDefinitionJson,
 } from "../src/definition.js";
+import { nothingShown } from "../src/checks.js";
 import { FENCE } from "../src/prompt.js";
 import { planRun } from "../src/plan.js";
 import { memoryBook } from "../src/records.js";
@@ -296,7 +297,8 @@ describe("compiling a definition: what a runner needs, most of it with no model"
     expect(spec.template).toBeUndefined();
     expect(spec.words).toBeUndefined();
     const block = { answer: "A.", boundary: "joins", risks: [], description: "Joins the caller's.", confidence: 7 };
-    expect(spec.keep(block, undefined)).toEqual({ ...block, confidence: 1 });
+    // No checked field: nothing is checked, and the record carries no checks metadata.
+    expect(spec.keep(block, undefined, nothingShown("operation"))).toEqual({ block: { ...block, confidence: 1 } });
     const record = (level: Level, b: Record<string, unknown>) => ({ t: "i", id: "x", level, kind: "method", origin: "llm", block: b, fingerprint: "f".repeat(64) }) as unknown as InsightRecord;
     expect(spec.quote(record("operation", block))).toEqual({ description: "Joins the caller's.", concept: "boundary: joins" });
     expect(spec.quote(record("operation", { ...block, boundary: "  starts\n here " }))).toEqual({ description: "Joins the caller's.", concept: "boundary: starts here" });

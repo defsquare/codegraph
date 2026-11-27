@@ -1,5 +1,8 @@
+import type { EntityId } from "@codegraph/core";
+import type { Shown } from "./checks.js";
 import type { ContextPack, DependencySummary, MemberPack } from "./context.js";
 import { responseSchemaName } from "./schema.js";
+import type { SourceSlice } from "./source.js";
 import type { WalkSpec } from "./spec.js";
 
 /**
@@ -133,6 +136,32 @@ function userPrompt(pack: ContextPack, full: readonly MemberPack[], signaturesOn
   lines.push(pack.dependencies.length === 0 ? "(no dependencies inside the corpus)" : summaryLines(pack.dependencies, "").join("\n"));
   lines.push("");
   return lines.join("\n");
+}
+
+function idsOf(items: readonly DependencySummary[], into: Set<EntityId>): void {
+  for (const item of items) {
+    into.add(item.id);
+    idsOf(item.children, into);
+  }
+}
+
+/**
+ * What a prompt rendered by `renderPrompts` shows, as `keep` checks it (checks.ts): the source slices of the members it
+ * shows in full (`memberIds`), and every id it writes — each member's, full or by signature, its full members' parts
+ * and the dependencies, nested. It reads the pack as `userPrompt` lays it out, and renders nothing.
+ */
+export function shownBy(pack: ContextPack, prompt: Pick<Prompt, "memberIds">): Shown {
+  const full = new Set(prompt.memberIds);
+  const ids = new Set<EntityId>();
+  const slices: SourceSlice[] = [];
+  for (const member of pack.members) {
+    ids.add(member.id);
+    if (!full.has(member.id)) continue;
+    if (member.source !== undefined && !member.source.missing) slices.push(member.source);
+    idsOf(member.parts, ids);
+  }
+  idsOf(pack.dependencies, ids);
+  return { level: pack.level, slices, ids };
 }
 
 /**

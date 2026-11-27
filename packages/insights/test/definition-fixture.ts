@@ -83,6 +83,8 @@ export function valueFor(schema: JsonSchema, seed: string, key = ""): unknown {
       return [valueFor(schema["items"] as JsonSchema, seed, key)];
     case "number":
       return key === "confidence" ? 0.5 : 1;
+    case "integer":
+      return 1;
     case "boolean":
       return true;
     case "string":
@@ -165,11 +167,23 @@ const nullableKey = fc.option(fc.boolean(), { nil: undefined });
 const withNullable = <T extends object>(form: T, nullable: boolean | undefined): T & { nullable?: boolean } =>
   nullable === undefined ? form : { ...form, nullable };
 
+/**
+ * A checked type (PLAN.md §25.4) as a block field or a list item accepts it: a block field may not say `nullable: false`
+ * (it is nulled when it fails a check), so only `true` or nothing is generated. `mentions` needs a sibling: see the
+ * checked-fields suite.
+ */
+export const checkedTypeJsonArb: fc.Arbitrary<unknown> = fc.oneof(
+  fc.constantFrom("anchor", "entity"),
+  fc.tuple(fc.constantFrom("anchor", "entity"), fc.option(fc.constant(true), { nil: undefined })).map(([type, nullable]) => withNullable({ type }, nullable)),
+  fc.option(fc.constant(true), { nil: undefined }).map((nullable) => withNullable({ anchor: {} }, nullable)),
+);
+
 /** A list item's type, in every JSON spelling the grammar accepts. */
 export const itemTypeJsonArb: fc.Arbitrary<unknown> = fc.oneof(
   scalarJsonArb,
   fc.tuple(scalarJsonArb, nullableKey).map(([type, nullable]) => withNullable({ type }, nullable)),
   fc.tuple(enumValuesArb, nullableKey).map(([values, nullable]) => withNullable({ enum: values }, nullable)),
+  checkedTypeJsonArb,
 );
 
 const fieldDictionary = <T>(value: fc.Arbitrary<T>, minKeys: number, maxKeys: number) =>
@@ -206,6 +220,10 @@ export function valueArb(type: FieldType): fc.Arbitrary<unknown> {
         return fc.constantFrom(...type.values);
       case "list":
         return fc.array(fc.record(Object.fromEntries(type.fields.map((f) => [f.name, valueArb(f.type)]))), { maxLength: 3 });
+      case "anchor":
+        return fc.record({ file: fc.string({ maxLength: 8 }), line: fc.integer() });
+      case "entity":
+        return fc.string({ maxLength: 8 });
     }
   })();
   return type.nullable ? fc.option(base, { nil: null }) : base;
