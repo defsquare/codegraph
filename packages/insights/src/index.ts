@@ -28,6 +28,7 @@
  *   store.ts        the store's port: `<model>.insights.db` / `<model>.N.walk.db`, never a cache
  *   store-sqlite.ts its SQLite adapter, over a database the caller opened
  *   glossary.ts     the readers of the words: by word, polysemy, concerns (M19c)
+ *   claims.ts       every walk's answers as claims (`codegraph.claims/1`): the one reader a consumer reads (M24d)
  */
 export * from "./spec.js";
 export * from "./explain-spec.js";
@@ -51,3 +52,4 @@ export * from "./sidecar.js";
 export * from "./store.js";
 export * from "./store-sqlite.js";
 export * from "./glossary.js";
+export * from "./claims.js";
