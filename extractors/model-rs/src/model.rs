@@ -193,6 +193,10 @@ pub struct Edge {
     pub candidates: Option<Vec<Key>>,
     /// An `annotationUse`'s written arguments, in source order; an empty list is not written.
     pub arguments: Option<Vec<NamedArgument>>,
+    /// MM-6: the member of a STUB `to` the edge reaches, as written at the site,
+    /// in the profile's spelling; only on `invocation`, `access` and `reference`.
+    /// Part of the edge's identity: two members on one line are two edges.
+    pub member: Option<String>,
 }
 
 #[derive(Debug)]
