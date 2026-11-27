@@ -921,14 +921,26 @@ checked at parse time with the valid names listed. A checked field cannot be
   `anchor`, `entity`, `anchor,entity`) and `checks.field.NAME.lost` — so a
   reader holding no definition knows which fields were checked and what each
   lost. A level without a checked field writes no metadata.
+- **Numbered source.** In the prompt of a level that declares an `anchor`
+  (as a field or in a list item), every shown source line carries its file
+  line number: right-aligned to the widest number of the slice, then ` | `,
+  then the line (`  9 | public int total() {`). An elided middle keeps its
+  marker behind a blank number column, and the numbering resumes at the real
+  line. The spec declares it (`WalkSpec.numbered`); `prompt.ts` renders it
+  (`numberedText`) and the slice is unchanged, so the `mentions` check reads
+  the file's own line, never the number (a key named `12` does not pass on
+  line 12). A level without an anchor — an `entity`-only level included — and
+  every definition from before M24d, explain included, render their source as
+  before, byte for byte. The plan prices the prompts it renders, so the
+  estimate counts the numbers.
 - **The prompt says it.** A level that declares a checked field gets an `##
   Evidence` section in its system message, after the task: one opening rule
   (`EVIDENCE_RULE`: what fails is removed) and one line per checked field, in
   field order — how to write an anchor (`file` as the Source heading writes
-  it, `line` counted from the heading's first number, never in an elided
-  middle), the mention it must hold, how to write an id. Since the system
-  message is hashed, editing a `mentions` re-asks that level although the
-  answer schema (and its digest) is unchanged.
+  it, `line` the number printed before the line; an elided middle has none),
+  the mention it must hold, how to write an id. Since the system message is
+  hashed, editing a `mentions` re-asks that level although the answer schema
+  (and its digest) is unchanged.
 - **The seam.** `WalkSpec.keep(block, member, shown)` now returns `Kept`, the
   block and the record metadata keeping states, if any; `run.ts` hands it
   `shownBy` of the prompt that answered and writes the metadata on the record.
@@ -937,7 +949,8 @@ checked at parse time with the valid names listed. A checked field cannot be
   bytes as before: its definition digest, answer digest and six system
   messages are pinned to the values measured on the build before M24d
   (`checked-fields.test.ts`). Explain is untouched: the golden suite of IN-9
-  passes with no snapshot updated. A definition that uses a checked type has
+  passes with no snapshot updated. Numbering moves the prompts, and so the
+  fingerprints, of an anchored level only. A definition that uses a checked type has
   another answer digest, so it is another walk (§22.4).
 - `decode → import → export` stays the identity: the fast-check property over
   generated definitions now generates anchors and entities too (as block
