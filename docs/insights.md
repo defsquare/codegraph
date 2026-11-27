@@ -571,7 +571,7 @@ that the walk builders name no selection).
 | the system message per level and shape | the common rules, the Specy vocabulary, the task per level | the generic rules, `prompt.task[level]`, `prompt.instructions` |
 | extra lines in a member's section | the words to define, a module's glossary words | the entity instructions that select this member |
 | the answer schema per level and shape | the Specy blocks | the field grammar, compiled |
-| what is kept of an answer | confidence clamped, words restated | confidence clamped |
+| what is kept of an answer | confidence clamped, words restated | confidence clamped; anchors and entities checked against the prompt (IN-10) |
 | a block with no call | the templates of IN-7 | none: a trivial member is skipped (`trivial: "skip"`, the default) or asked |
 | what a dependent quotes | `description` and the concept label | `description`, and `label: value` when `answer.label` names a field of that level |
 | completion tokens per block, for the estimate | the fitted constants of IN-6 | one measured figure per level, nothing per field (below) |
@@ -866,3 +866,153 @@ walk's results; a walk quoting another walk's descriptions; `context.source:
 false` and `context.sections`; a task per entity subset; an answer schema
 beyond the grammar; selectors on `analyze`, `city` and `navigator`; the Navigate
 panel choosing among several walks' stores; the desktop app running a walk.
+
+## IN-10 · Claims: checked fields, and one reader for every walk (M24d)
+
+A walk stores one record per entity; nothing let a definition ask for
+EVIDENCE and refuse an answer that has none. M24d adds two field types the
+engine checks on receipt, and one reader that presents every walk's answers as
+claims (PLAN.md §25.4). The rule of the phase stands: a claim is bought per
+entity, lives in its walk's store, and never enters `model.jsonl`.
+
+### Two checked types in the closed grammar
+
+| JSON | answered as | kept only when |
+|---|---|---|
+| `"anchor"`, `{ "type": "anchor" }` | `{ file, line }` (`line` an integer) | the line is one a source slice of the prompt showed |
+| `{ "anchor": { "mentions": "key" } }` | the same | and the line contains the text of the sibling field `key` |
+| `"entity"`, `{ "type": "entity" }` | an entity id | the id is one the prompt wrote |
+
+Both are legal as a block field and as a list item; `mentions` names a string
+or enum field of the same object (the block's, or the item's inside a list),
+checked at parse time with the valid names listed. A checked field cannot be
+`answer.label` (a label is a scalar shown beside a description).
+
+- **What "shown" means.** The PROMPT, not the pack: `shownBy(pack, prompt)`
+  (`prompt.ts`, beside the layout it mirrors) collects the source slices of
+  the members the prompt shows in full and every id it writes — each member's,
+  full or by signature, its full members' parts and the dependencies, nested.
+  For a prompt that is not a cycle's chunk this is the whole pack; a chunk of
+  a cycle cut by `--max-scc` shows only its own members' sources, so an anchor
+  into another chunk's member fails (a test holds it). An id is collected only
+  if the prompt writes it in parentheses (a property over the Java fixture).
+- **Shown lines.** A `SourceSlice` now records `shown`, the file lines its
+  text holds — one range, or the head and the tail of an elided slice — and
+  `shownLine(slice, n)` reads one back. It is never hashed nor rendered: not a
+  prompt byte moved (the golden suite passes untouched). A missing file shows
+  none; the elision marker is no line.
+- **The checks** (`checks.ts`, `checkBlock`): an anchor passes when its file
+  is a shown slice's and its line is shown, and — with `mentions` — that line
+  holds the sibling's trimmed text, case-sensitively (an empty or null sibling
+  fails). An entity passes when the prompt wrote it. `null` claims nothing and
+  passes. **A list item fails when any of its checked fields fails, and is
+  dropped; a block field that fails is set to `null`.**
+- **Nullability, decided.** A checked BLOCK field is nullable implicitly: it
+  must be able to hold the `null` a failed check writes, and a strict schema
+  has no other way to say so. `"nullable": false` on one is refused with that
+  reason rather than silently overridden; `"nullable": true` is accepted and
+  is its canonical default, so the canonical form spells neither. A checked
+  ITEM field is nullable only when declared so: a failed item is dropped, not
+  nulled.
+- **The metadata.** The record's `metadata` (strings, the metamodel
+  convention's map) carries, on every record of a level that declares a
+  checked field, `checks.dropped` (items dropped), `checks.nulled` (fields
+  nulled), and per checked field `checks.field.NAME` (the kinds checked in it:
+  `anchor`, `entity`, `anchor,entity`) and `checks.field.NAME.lost` — so a
+  reader holding no definition knows which fields were checked and what each
+  lost. A level without a checked field writes no metadata.
+- **The prompt says it.** A level that declares a checked field gets an `##
+  Evidence` section in its system message, after the task: one opening rule
+  (`EVIDENCE_RULE`: what fails is removed) and one line per checked field, in
+  field order — how to write an anchor (`file` as the Source heading writes
+  it, `line` counted from the heading's first number, never in an elided
+  middle), the mention it must hold, how to write an id. Since the system
+  message is hashed, editing a `mentions` re-asks that level although the
+  answer schema (and its digest) is unchanged.
+- **The seam.** `WalkSpec.keep(block, member, shown)` now returns `Kept`, the
+  block and the record metadata keeping states, if any; `run.ts` hands it
+  `shownBy` of the prompt that answered and writes the metadata on the record.
+  Explain's `keep` ignores `shown` and returns no metadata.
+- **Compatibility.** A definition that uses neither type digests to the same
+  bytes as before: its definition digest, answer digest and six system
+  messages are pinned to the values measured on the build before M24d
+  (`checked-fields.test.ts`). Explain is untouched: the golden suite of IN-9
+  passes with no snapshot updated. A definition that uses a checked type has
+  another answer digest, so it is another walk (§22.4).
+- `decode → import → export` stays the identity: the fast-check property over
+  generated definitions now generates anchors and entities too (as block
+  fields and items), and a second property generates `mentions`; the records
+  of a fabricating run, metadata included, round-trip through the store.
+
+A check proves that the line was shown and holds the name; it does not prove
+that the line means what the answer says (PLAN.md §25.8). What passes is still
+a claim.
+
+### `codegraph insights --claims`: one reader for every walk
+
+`--claims [--id ID] [--json]` unions every `<model>.N.walk.db` beside the model
+(a file whose middle is a walk name; `walkStoresBeside`) and prints, per
+entity, each claim with its walk. **A claim is one declared answer field of one
+walk record of one entity** — never the block's own `answer`, `description` or
+`confidence`, which are the record's, not claims about the entity.
+
+- **Readers, as M16c's.** Each store is opened by `sqliteStoreReader(db, N)` —
+  the walk its file name says — so `query_only`, no migration, nothing written,
+  no `-wal`/`-shm` left (a test compares every byte and the listing). A store
+  that is another walk's, older than this build, or not a store **refuses the
+  whole answer**, named, exit 2: a consumer must never take a partial union
+  for the whole.
+- **Explain's store is not read.** `<model>.insights.db` is not a
+  `*.walk.db`: its blocks are Specy explanations whose shape the readers of
+  IN-4 already serve, and turning them into claims is the concept rules' step
+  (M24g), not this one.
+- **Never a fact.** Nothing in the path writes; a claim whose checks passed is
+  printed as a claim, and the text output's first line says so.
+
+The document, `codegraph.claims/1` (`claims.ts`, `claimsOf`), is flat and
+every key is always present — `null` when a record has nothing to say — so a
+consumer in another project reads it with no knowledge of the stores:
+
+```json
+{
+  "kind": "codegraph.claims/1",
+  "model": "model.jsonl",
+  "id": null,
+  "walks": [
+    { "name": "process-state", "version": "3", "digest": "3f2a…", "answerDigest": "77c0…", "store": "model.process-state.walk.db",
+      "models": { "leaf": "opus", "rollup": "opus" }, "provider": "claude-code", "records": 1 }
+  ],
+  "claims": [
+    { "entity": "java:com.acme.order/Order", "level": "type", "kind": "class", "name": "Order", "file": "src/Order.java",
+      "walk": "process-state", "version": "3", "digest": "3f2a…", "model": "opus", "confidence": 0.8,
+      "field": "keys", "value": [{ "at": { "file": "src/Order.java", "line": 12 }, "key": "lines" }],
+      "checked": { "kinds": ["anchor"], "lost": 1 } },
+    { "entity": "java:com.acme.order/Order", "level": "type", "kind": "class", "name": "Order", "file": "src/Order.java",
+      "walk": "process-state", "version": "3", "digest": "3f2a…", "model": "opus", "confidence": 0.8,
+      "field": "owner", "value": null, "checked": { "kinds": ["entity"], "lost": 1 } },
+    { "entity": "java:com.acme.order/Order", "level": "type", "kind": "class", "name": "Order", "file": "src/Order.java",
+      "walk": "process-state", "version": "3", "digest": "3f2a…", "model": "opus", "confidence": 0.8,
+      "field": "shape", "value": "record", "checked": null }
+  ]
+}
+```
+
+Here the walk asked for each state key with an anchor that mentions it: the
+model gave two, one on a line the prompt never showed (dropped: `lost: 1`, the
+one kept passed), and an owner id the prompt never wrote (nulled). `walks` is
+by name; `claims` by entity, then walk, then the block's field order. `model`
+is the record's (the model that answered), `version` and `digest` the walk
+header's; `checked` is `null` for a field no check covers, including every
+field of a record written before its walk checked anything. With `--id` the
+claims are that entity's and `walks` still lists every store read. No walk
+store beside the model is an empty document (and a note on stderr), not an
+error.
+
+### What a later definition key must respect
+
+`roots`, `reach` and `direction` (M24c, M24f) join `definition.ts` the way
+these types did: a key that is absent must leave `definitionToJson` — and so
+`definitionDigest` — without a new key (emit it only when set, as `select` and
+`label` are), the strict answer schemas (`answerDigestOf`) and the system
+messages unchanged, and the fingerprint's `walk` input byte for byte. The
+pinned digests of `checked-fields.test.ts` and the golden suite are the test.

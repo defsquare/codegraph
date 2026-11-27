@@ -146,7 +146,8 @@ A field type is one of:
 | a string, a number, a boolean | `"string"`, `"number"`, `"boolean"` |
 | a list of strings | `"string[]"` |
 | one of fixed values, in this order | `{ "enum": ["low", "medium", "high"] }` |
-| a list of objects | `{ "list": { "field": ITEM, … } }`, where ITEM is a scalar or an enum |
+| a list of objects | `{ "list": { "field": ITEM, … } }`, where ITEM is a scalar, an enum, an anchor or an entity |
+| evidence the prompt showed | `"anchor"`, `{ "anchor": { "mentions": "field" } }`, `"entity"` — [checked fields](#checked-fields-anchor-and-entity) |
 | any object form, nullable | add `"nullable": true` — so a nullable scalar is `{ "type": "string", "nullable": true }` |
 
 The grammar is closed: a list does not nest and holds no `string[]`, an enum needs at least one value and no value twice, a list item needs one field at least. Field names match `[A-Za-z][A-Za-z0-9_]*`. `description`, `answer`, `confidence`, `words`, `glossary` and `concept` are refused as a block's field names (the first three are every block's own; `words`, `glossary` and `concept` are explain's, and the store indexes `concept` from every block); a list item may use them.
@@ -176,6 +177,40 @@ Every field is required in the answer — strict structured output allows nothin
 ```
 
 With `answer.label` set to `reports`, the prompt of a caller lists this operation as `- NAME [operation, reports: throws] (ID): DESCRIPTION`. A level that does not declare the label, or an answer whose label is `null` or empty, shows `[operation]` and the description alone.
+
+### Checked fields: `anchor` and `entity`
+
+Two more types ask for **evidence** and refuse an answer that has none. Both are legal as a block field and as a list item.
+
+| Form | JSON | Answered as | Kept only when |
+|---|---|---|---|
+| an anchor | `"anchor"`, `{ "type": "anchor" }` | `{ "file": "…", "line": 12 }` | the line is one the prompt showed: in a `Source (file:first-last)` slice of a member it showed in full, not in an elided middle |
+| an anchor that mentions a field | `{ "anchor": { "mentions": "key" } }` | the same | as above, and that line contains the text of the sibling field `key` (a string or an enum of the same level, or of the same list item) — the check against an invented name |
+| an entity | `"entity"`, `{ "type": "entity" }` | an entity id | the id is one the prompt wrote: a member's, a part's, a dependency's |
+
+The checks run when the answer is received. **A list item that fails is dropped; a block field that fails is set to `null`.** So a checked block field is always nullable — `"nullable": false` on one is refused — while a checked item field is nullable only when it says so (`null` claims nothing and passes). The record's `metadata` counts what was lost (`checks.dropped`, `checks.nulled`, and per field `checks.field.NAME` with the kinds checked and `checks.field.NAME.lost`), and a level that declares a checked field states each check in an `## Evidence` section of its system message. A checked field cannot be the `answer.label`.
+
+A passed check proves that the line was shown and holds the name — never that the line means what the answer says. What a checked walk writes is still a judgement: `codegraph insights --claims` prints it as a claim.
+
+```json
+{
+  "kind": "codegraph.walk/1",
+  "name": "process-state",
+  "levels": ["type"],
+  "prompt": { "task": "Say which keys this process keeps in its state, each with the line that names it, and whether the state is a record or a dictionary." },
+  "answer": {
+    "fields": {
+      "type": {
+        "shape": { "enum": ["record", "dictionary", "unclear"] },
+        "keys": { "list": { "key": "string", "at": { "anchor": { "mentions": "key" } } } },
+        "owner": "entity"
+      }
+    }
+  }
+}
+```
+
+A definition that declares no checked field digests, prompts and fingerprints exactly as before these types existed; one that does has another answer digest, so it is another walk with its own store.
 
 ## Selectors
 
