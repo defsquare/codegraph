@@ -57,6 +57,10 @@ function renderText(loaded: LoadedModels, report: ConformanceReport): readonly s
       (subject.langs.length > 0 ? `, lang ${subject.langs.join(", ")}` : ""),
   );
   for (const source of subject.sources) lines.push(`  ${source}`);
+  // MM-6: how far the extractor names what it reaches in a stub (PLAN §25.1).
+  if (subject.edgesToStubs > 0) {
+    lines.push(`members named: ${subject.membersNamed} of ${plural(subject.edgesToStubs, "edge")} to stubs`);
+  }
 
   // Re-declaring an id identically is legal (METAMODEL 1.1) and the conformance
   // `duplicate-id` rule rightly stays silent, so it is NOT a finding and does
@@ -139,7 +143,7 @@ function verdict(loaded: LoadedModels, report: ConformanceReport): string {
 
   if (report.ok && loaded.clean) {
     return warnings === 0
-      ? "OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids."
+      ? "OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids, members."
       : `OK — every model conforms; ${plural(warnings, "warning")} did not fail the gate.`;
   }
 
