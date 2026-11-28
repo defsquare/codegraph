@@ -1,0 +1,24 @@
+{
+  "kind": "codegraph.boundaries/1",
+  "name": "example-elixir-outbound",
+  "lang": "ex",
+  "inbound": {
+    "annotations": {},
+    "supertypes": {},
+    "types": {},
+    "operations": {},
+    "entries": {},
+    "conventional": []
+  },
+  "outbound": {
+    "modules": {
+      "ets": { "kind": "cache", "why": "an in-memory table the node holds: read and written by key" },
+      "Ecto.Repo": { "kind": "database", "why": "the repository every query and write goes through" }
+    },
+    "types": {},
+    "effects": {
+      "ets": { "lookup*": "read", "new*": "write", "update_counter*": "write", "delete*": "write" },
+      "Ecto.Repo": { "insert*": "write", "get*": "read" }
+    }
+  }
+}

@@ -256,8 +256,8 @@ export interface WalkRun {
   readonly kinds: { readonly plan: string; readonly estimate: string; readonly summary: string };
   /** The `walk` key of the JSON documents; undefined: none (explain's documents keep their bytes). */
   readonly identity: Pick<WalkIdentity, "name" | "version" | "digest"> | undefined;
-  /** The context the walk resolved, flags over a definition's. */
-  readonly context: { readonly depth: number; readonly maxLines: number };
+  /** The context the walk resolved, flags over a definition's; `members`, a definition's opt-in (never explain's). */
+  readonly context: { readonly depth: number; readonly maxLines: number; readonly members?: true };
   /** `--terms`: a module's glossary cut (explain's words; a walk without them passes the default). */
   readonly terms: number;
   /** Whether the plan and the estimate price the selection (PLAN.md §22.3 rule 4), in their text. */
@@ -313,7 +313,7 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     const view = resolveView(options);
     const profile = options.framework === undefined ? undefined : FRAMEWORK_PROFILES[options.framework];
     const facts = buildDomainFacts(graph, { view, ...(profile === undefined ? {} : { framework: profile }) });
-    const units = collectUnits(graph, facts);
+    const units = collectUnits(graph, facts, { members: walk.context.members === true });
     const order = buildWalk(units, graph, view);
 
     const srcRoot = resolveSourceRoot(options, graph.union.models[0]?.root, units, seam);
