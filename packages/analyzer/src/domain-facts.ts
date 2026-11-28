@@ -61,6 +61,8 @@ export interface InvocationFact {
   readonly external: boolean;
   readonly provenance: Provenance;
   readonly anchor: SourceAnchor;
+  /** MM-6: the stub's member the site names, when the extractor names one. */
+  readonly member?: string;
 }
 
 /** One field/variable read or write, joined to the owning type. */
@@ -76,6 +78,8 @@ export interface AccessFact {
   readonly external: boolean;
   readonly provenance: Provenance;
   readonly anchor: SourceAnchor;
+  /** MM-6: the stub's field the site names, when the extractor names one. */
+  readonly member?: string;
 }
 
 /** One written `throw` site: the operation exits with this exception type. */
@@ -334,6 +338,7 @@ export function buildDomainFacts(
             external: externalTarget(edge.to, targetType),
             provenance: edge.provenance,
             anchor: edge.anchor,
+            ...(edge.member === undefined ? {} : { member: edge.member }),
           });
         } else if (edge.edge === "access") {
           const target = graph.entity(edge.to);
@@ -351,6 +356,7 @@ export function buildDomainFacts(
             external: externalTarget(edge.to, ownerType),
             provenance: edge.provenance,
             anchor: edge.anchor,
+            ...(edge.member === undefined ? {} : { member: edge.member }),
           });
         } else if (edge.edge === "throws") {
           const target = graph.entity(edge.to);
