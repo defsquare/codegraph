@@ -140,9 +140,14 @@ Line numbers are those of `feat/m24-boundaries`, before this change.
 
 Measured on the snapshots: `fixtures/elixir` holds 7 edge lines that repeat
 another byte for byte and `fixtures/typescript` 3 — the two producers that do
-not merge; Java, C#, Ruby and Python hold none. In Elixir such repeats are
-exactly the case MM-6 splits: they become distinct lines once they name
-different members. The analyzer and `model.db` merge nothing (one row per
+not merge; Java, C#, Ruby and Python hold none. Naming members does not
+remove them: all 7 of Elixir's are edges to CORPUS entities (three
+`%__MODULE__{}` on one line of `money.ex`, a module written twice in a child
+spec), which never carry a member, and they repeat after M24a as before. The
+split MM-6 makes shows on a real corpus: Elixir's own `lib` holds 732 groups
+of edge lines equal on everything but `member`; most are now distinct, and two
+calls of one member on one line (`:lists.reverse/1` twice) still repeat. The
+analyzer and `model.db` merge nothing (one row per
 record, `store/schema.ts`). The metrics pass copies every non-entity line
 byte for byte (`extractors/metrics/src/model.rs:256`), proven for a member by
 `copies_an_edge_naming_a_member_byte_for_byte`.
