@@ -96,3 +96,50 @@ classified entry points that are operations, as `chains.sql` does.
 No rule result enters `model.jsonl`, `model.db` or a side-car: the reports
 recompute them. The CLI reads the base graph (`AnalysisSource.graph()`), so
 the cached store and the `.jsonl` print the same bytes.
+
+## BD-9 · Selector terms over a boundaries file (M24c)
+
+`entry`, `entry:KIND`, `outbound`, `outbound:KIND` and `rule:NAME` are
+selector terms (`src/selectors.ts`) that match what `applyBoundaries` found,
+so a walk, and later a report or the city, can name "the entry points" or
+"what reads the database" in the selector language, composed with every
+other term and with `all`/`any`/`not`.
+
+| text | JSON | matches |
+|---|---|---|
+| `entry` | `{ "entry": {} }` | an entity of the inventory a rule classified (a row with a stimulus) |
+| `entry:inbound request` | `{ "entry": { "kind": "inbound request" } }` | the rows of one stimulus kind |
+| `entry:unclassified` | `{ "entry": { "kind": "unclassified" } }` | the rows no rule classifies (layer `no caller`, no stimulus) |
+| `outbound` | `{ "outbound": {} }` | a corpus entity that writes an edge crossing to a stub a rule names: an outbound row's `from` |
+| `outbound:database` | `{ "outbound": { "kind": "database" } }` | the same, for one system kind |
+| `rule:inbound.types:*Controller` | `{ "rule": "inbound.types:*Controller" }` | what one rule found: an inbound rule's entries, an outbound or effect rule's crossing entities |
+
+- **Spelling.** A kind is written as the vocabulary spells it, spaces
+  included, after the colon — the way `name:` takes its glob verbatim; on a
+  command line the whole term is one quoted word (`--include 'entry:inbound
+  request'`), and an unknown kind's fault lists the valid ones as whole terms
+  and says so. `entry` and `outbound` also stand bare: the only terms with no
+  colon. `rule:` takes the WHOLE remainder as the name — a rule name holds `:`,
+  `>`, `*` and dots (`outbound.effects:Ecto.Repo>insert*`) — so it parses
+  nested too (`edge:invocation>rule:…`, where `edge` splits at its first `>`
+  and the nested term is read whole); a property holds generated names.
+- **`unclassified` is no kind of stimulus.** Every stimulus kind is two words
+  or `temporal`/`lifecycle`; a test pins that `STIMULUS_KINDS` never holds
+  `unclassified`, so the spelling cannot collide.
+- **Pure, and never silently empty.** Parsing needs no file. Compiling takes
+  the applied result in an optional context (`compileSelector(sel, graph,
+  view, { boundaries })`); without it a boundary term is an error that says
+  `--boundaries FILE` is missing (code `no-boundaries`), inside `not` too —
+  the complement of nothing would be everything. A `rule:` the file does not
+  hold is `unknown-rule`, listing the file's rules; one it holds that found
+  nothing is valid and selects nothing. `checkBoundaryTerms(sel, boundaries)`
+  is the same check against a parsed file, before any graph: the CLI refuses
+  a faulty selector before it reads a model.
+- **The base graph.** The rules are applied to the base graph, as the
+  reports apply them, and the terms then match inside the view, as every term
+  does: a stub the view drops matches nothing.
+- **Where the file comes from.** `--boundaries FILE` on `walk` and `explain`,
+  the only commands that take selectors; `analyze` already had it for its
+  reports. A walk definition names no file (none does today). A definition
+  whose selectors read the file hashes its rules into the definition digest
+  (insights IN-11).

@@ -341,6 +341,10 @@ claude plugin tag plugin --push                            # at a release: codeg
 ./bin/codegraph walk model.jsonl --src DIR --prompt "…" --include 'edge:annotationUse>name:Audited' --dry-run
 #   your question, bottom-up, of the selected units (--include/--exclude SEL, --levels, --closure);
 #   every explain run flag; → model.adhoc.walk.db + .jsonl (--name N: model.N.walk.*), never explain's store
+./bin/codegraph walk model.jsonl --src DIR --prompt "…" --roots entries|sources|SEL [--max-depth N] [--via facts|candidates|dispatch] --boundaries FILE --estimate
+#   ask only what lies within N breadth-first steps of the roots (definition keys roots, reach; docs/insights.md IN-11): the
+#   plan prices units and tokens per depth first; --max-calls skips the farthest. The terms entry[:KIND], outbound[:KIND],
+#   rule:NAME read --boundaries FILE (walk and explain; without it they are an error; docs/boundaries.md BD-9)
 ./bin/codegraph walk --print-definition [explain]          # a codegraph.walk/1 file to start from; no model read
 ./bin/codegraph walk model.jsonl --src DIR --walk FILE [--name N] [--estimate]   # task per level, instructions, answer fields
 #   output tokens per block: operation 500, type/module 620, measured on ONE PetClinic run (sonnet,

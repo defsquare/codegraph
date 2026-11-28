@@ -25,7 +25,7 @@ import { declaredOnly, identityView, internalOnly } from "../src/views.js";
 import { csharpGraph, elixirGraph, javaGraph, rubyGraph, toyModel, typescriptGraph } from "./fixture.js";
 
 /**
- * THE BOUNDARY TERMS (PLAN §25.2, last bullet; `docs/boundaries.md` BD-8):
+ * THE BOUNDARY TERMS (PLAN §25.2, last bullet; `docs/boundaries.md` BD-9):
  * `entry`, `entry:KIND`, `outbound`, `outbound:KIND`, `rule:NAME`, in both
  * forms, read off `applyBoundaries` — on the five fixtures with their shipped
  * stack tables, and on a hand-built corpus for the outbound half no table has.

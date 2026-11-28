@@ -138,7 +138,7 @@ A key no stack table has (`outbound`, say) in a file without `kind` is refused, 
 
 ## Rule names
 
-Every rule has a stable name, which each row carries and each report counts by. A future selector term `rule:NAME` selects what one rule found.
+Every rule has a stable name, which each row carries and each report counts by, and which the selector term `rule:NAME` takes ([below](#in-a-selector)).
 
 | Rule | Name |
 |---|---|
@@ -147,6 +147,29 @@ Every rule has a stable name, which each row carries and each report counts by. 
 | an effect | `outbound.effects:STUB>MEMBER`: `outbound.effects:Ecto.Repo>insert*` |
 
 The name splits at its first `:`, and an effect's key at its first `>`. `conventional` is not a rule: it finds nothing. An unclassified row carries no rule.
+
+## In a selector
+
+What a file finds is also a set of entities a walk can ask, through five selector terms (the [selector table](/docs/reference/walk-definition/#selectors) has their JSON form):
+
+| Term | Matches |
+|---|---|
+| `entry` | an entity of the inventory a rule classified |
+| `entry:KIND` | the same, of one kind of stimulus; `entry:unclassified`, a row no rule classifies |
+| `outbound` | an operation that writes an edge crossing to a stub an outbound rule names |
+| `outbound:KIND` | the same, to one system kind |
+| `rule:NAME` | what one rule found: an inbound rule's entries, an outbound or effect rule's crossing operations |
+
+`walk` and `explain` take the file with `--boundaries FILE`; without it, such a term is an error, never an empty match. A kind with a space is one quoted word on a command line, and `rule:` takes the whole rest as the name:
+
+```bash
+codegraph walk model.jsonl --src DIR --prompt "Which table does this write, and when?" \
+  --include 'rule:outbound.effects:Ecto.Repo>insert*' --boundaries boundaries.json --dry-run
+codegraph walk model.jsonl --src DIR --prompt "Which use case does this serve?" \
+  --roots entries --boundaries plugin/references/stacks/spring.json --max-depth 2 --closure containers --estimate
+```
+
+The second asks only what lies within two calls of a classified entry point, and its estimate prices each depth first ([reach](/docs/reference/walk-definition/#reach-what-lies-near-the-roots)).
 
 ## Faults
 

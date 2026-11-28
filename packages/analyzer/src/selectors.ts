@@ -28,7 +28,7 @@ import { identityView, includesEdge, type View, type ViewDescriptor } from "./vi
  * here — what a filter means for a walk (the nearest-container rule) is the
  * caller's business.
  *
- * THREE TERMS READ A BOUNDARIES FILE (PLAN §25.2, `docs/boundaries.md` BD-8):
+ * THREE TERMS READ A BOUNDARIES FILE (PLAN §25.2, `docs/boundaries.md` BD-9):
  * `entry[:KIND]`, `outbound[:KIND]`, `rule:NAME` match what `applyBoundaries`
  * found. Parsing needs no file; compiling takes the applied result in its
  * context, and without one such a term is an error, never an empty match.
