@@ -97,6 +97,8 @@ describe("an inbound and an outbound concepts rule, on a store the fake explain 
     for (const row of concept) {
       expect(String(row["entry"]).startsWith(`${SERVICE}.`), String(row["entry"])).toBe(true);
       expect(row).toMatchObject({ evidence: "applicationService", stimulus: "inbound command", rule: "inbound.concepts:applicationService" });
+      // Uncalled, so its unclassified `no caller` row is there too: the concept row is added beside it.
+      expect(entries.rows.some((other) => other["entry"] === row["entry"] && other["layer"] === "no caller" && other["stimulus"] === null)).toBe(true);
     }
     expect(entries.insights).toEqual({ store, evaluated: true, reason: null, labelled: expect.any(Number) as number });
 

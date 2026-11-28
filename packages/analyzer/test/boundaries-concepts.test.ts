@@ -128,6 +128,7 @@ const graph: CodeGraph = buildGraph(
         operationOf(`${CONTROLLER}.list`, CONTROLLER),
         typeOf(SERVICE, 10),
         operationOf(`${SERVICE}.find`, SERVICE),
+        operationOf(`${SERVICE}.purge`, SERVICE),
         { ...operationOf(`${SERVICE}.<init>`, SERVICE), kind: "constructor" } as Entity,
         typeOf(REPOSITORY, 20),
         operationOf(`${REPOSITORY}.findById`, REPOSITORY),
@@ -154,12 +155,13 @@ const PROJECTION: ConceptProjection = new Map([
 describe("applied with a projection", () => {
   const result = applyBoundaries(graph, FILE, { concepts: PROJECTION });
 
-  it("an inbound concept rule classifies the operations of a labelled type, in a layer of its own placed last; a structural rule that classified one wins", () => {
+  it("an inbound concept rule classifies the UNCALLED operations of a labelled type, in a layer of its own placed last; a structural rule that classified one wins", () => {
     expect(result.entries.map((row) => [row.entry, row.layer, row.evidence, row.stimulus, row.rule])).toEqual([
       [`${CONTROLLER}.show`, "type name", "*Controller", "inbound request", "inbound.types:*Controller"],
       [`${CONTROLLER}.list`, "type name", "*Controller", "inbound request", "inbound.types:*Controller"],
-      // The service's operation is called: no structural layer has it, the concept does. Its constructor is no entry.
-      [`${SERVICE}.find`, "concept", "applicationService", "inbound command", "inbound.concepts:applicationService"],
+      // The service's uncalled operation keeps its unclassified `no caller` row, and the concept row classifies it.
+      [`${SERVICE}.purge`, "no caller", null, null, null],
+      [`${SERVICE}.purge`, "concept", "applicationService", "inbound command", "inbound.concepts:applicationService"],
     ]);
     const count = (name: string) => result.rules.find((rule) => rule.rule.name === name)!;
     expect([count("inbound.concepts:controller").matched, count("inbound.concepts:controller").rows, count("inbound.concepts:controller").evaluated]).toEqual([2, 0, true]);
@@ -186,8 +188,11 @@ describe("applied with a projection", () => {
     expect(result.rules.find((rule) => rule.rule.name === "outbound.concepts:gateway")).toMatchObject({ matched: 0, rows: 0, evaluated: true });
   });
 
-  it("the classified concept rows seed the slice from the entries", () => {
-    expect(entrySeeds(graph, result)).toContain(`${SERVICE}.find`);
+  it("a called operation of a labelled type is no entry; the classified concept rows seed the slice from the entries", () => {
+    expect(result.entries.some((row) => row.entry === `${SERVICE}.find`)).toBe(false);
+    expect(result.entries.some((row) => row.entry === `${SERVICE}.<init>`)).toBe(false);
+    expect(entrySeeds(graph, result)).toContain(`${SERVICE}.purge`);
+    expect(entrySeeds(graph, result)).not.toContain(`${SERVICE}.find`);
   });
 
   it("the selector terms read the concept rows: rule:, outbound, entry:KIND", () => {
@@ -197,7 +202,8 @@ describe("applied with a projection", () => {
     };
     expect(matching("rule:outbound.concepts:repository")).toEqual([REPOSITORY]);
     expect(matching("outbound:database")).toEqual([REPOSITORY]);
-    expect(matching("entry:inbound command")).toEqual([`${SERVICE}.find`]);
+    expect(matching("entry:inbound command")).toEqual([`${SERVICE}.purge`]);
+    expect(matching("entry:unclassified")).toEqual([]);
   });
 });
 

@@ -221,14 +221,6 @@ interface Found {
 /** `*` matches any run of characters, separators included: in the selectors' glob, that is `**`. */
 const wholeNameGlob = (pattern: string): string => pattern.replace(/\*+/g, "**");
 
-/** The operations written directly in a type: what a type-level rule classifies, called or not, constructors aside. */
-function operationsOf(graph: CodeGraph, type: EntityId): EntityId[] {
-  return graph.childrenOf(type).filter((id) => {
-    const entity = graph.entity(id);
-    return entity !== undefined && isOperation(entity) && !graph.isStub(id) && entityName(entity) !== undefined && entity.kind !== "constructor";
-  });
-}
-
 /** The labelled corpus entities, by the rule of a half that names their label; none without a projection. */
 function labelled<R extends BoundaryRule>(graph: CodeGraph, rules: readonly R[], concepts: ConceptProjection | undefined): (readonly [EntityId, R])[] {
   if (concepts === undefined) return [];
@@ -289,8 +281,8 @@ function inboundRows(graph: CodeGraph, boundaries: Boundaries, concepts: Concept
     const rule = byName.get(name);
     if (rule !== undefined || !conventional.has(name)) add(ref, ref, "no caller", null, rule ?? null);
   }
-  // Rules over insights, last: the operations of a type whose label a rule names.
-  for (const [type, rule] of labelled(graph, rules, concepts)) for (const ref of operationsOf(graph, type)) add(ref, ref, "concept", rule.key, rule);
+  // Rules over insights, last: the uncalled operations of a type whose label a rule names, as `supertypes` and `types` find theirs.
+  for (const [type, rule] of labelled(graph, rules, concepts)) for (const ref of uncalled.byType.get(type) ?? []) add(ref, ref, "concept", rule.key, rule);
 
   const matched = new Map<RuleName, number>();
   for (const row of found) if (row.rule !== null) matched.set(row.rule.name, (matched.get(row.rule.name) ?? 0) + 1);
