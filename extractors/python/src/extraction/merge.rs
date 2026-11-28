@@ -259,7 +259,7 @@ impl Extractor<'_> {
                 access: None,
                 candidates: Some(candidates),
                 arguments: None,
-                // MM-6: no member named yet (a later step of M24a).
+                // Every candidate is a corpus function: no member (MM-6).
                 member: None,
             };
             if self.push_edge(edge) {

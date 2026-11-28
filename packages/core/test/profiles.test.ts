@@ -104,12 +104,12 @@ describe("the eleven shipped profiles", () => {
     expect(profile.notes?.length ?? 0).toBeGreaterThan(0);
   });
 
-  // MM-6 (PLAN §25.1): until an extractor names the member of a stub, its
-  // profile says so. Each extractor step replaces the note with its spelling.
-  it.each(["rb", "python"])("%s says whether its extractor names a stub's member", (lang) => {
+  // MM-6 (PLAN §25.1): once all six extractors name members (M24a), no profile of a
+  // shipped extractor may still say it names none; each states its spelling below.
+  it.each(["csharp", "ex", "java", "python", "rb", "ts"])("%s no longer says its extractor names no member", (lang) => {
     const notes = getProfile(lang)?.notes?.join("\n") ?? "";
     expect(notes).toMatch(/MM-6/);
-    expect(notes).toMatch(/names no member yet/);
+    expect(notes).not.toMatch(/names no member yet/);
   });
 
   it("ex states its spelling of a stub's member (M24a)", () => {
@@ -139,6 +139,28 @@ describe("the eleven shipped profiles", () => {
     expect(notes).toMatch(/Named nowhere: a constructor call/);
     expect(notes).toMatch(/a delegate call/);
     expect(notes).toMatch(/an indexer/);
+  });
+
+  it("rb states its member spelling: the method as written, `new` and `super` included, and where it names none", () => {
+    const notes = getProfile("rb")?.notes?.join("\n") ?? "";
+    expect(notes).toMatch(/MM-6/);
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/the METHOD AS WRITTEN/);
+    expect(notes).toMatch(/`save!`, `empty\?`, `name=`/);
+    expect(notes).toMatch(/`Foo.new` names `new`/);
+    expect(notes).toMatch(/`super`, which names the enclosing `def`'s name/);
+    expect(notes).toMatch(/No member: a constant read/);
+  });
+
+  it("python states its member spelling: the attribute path below the stub, the ancestor-attributed edges, and where it names none", () => {
+    const notes = getProfile("python")?.notes?.join("\n") ?? "";
+    expect(notes).toMatch(/MM-6/);
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/the ATTRIBUTE PATH the site writes below it, dotted/);
+    expect(notes).toMatch(/`os.environ.get\(k\)` → `environ.get`/);
+    expect(notes).toMatch(/`Tracked.objects.filter\(\)` → `objects.filter`/);
+    expect(notes).toMatch(/No member: a library class called/);
+    expect(notes).toMatch(/what a call RETURNS/);
   });
 
   it("ts states its member spelling: the property name, a module's exported name, and where it names none", () => {

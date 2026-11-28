@@ -100,12 +100,16 @@ describe("codegraph validate on clean output", () => {
     // delegate calls and indexers, which name no member; 119 was 116 before
     // `values.Count == 0 ? null : values[0]` split in two and
     // `Select(…).DefaultIfEmpty(0L).Max()` in three (Reporting.cs:44, :60).
+    // Ruby (M24a): 13 of 24 — the other 11 are constant reads (the stub is the
+    // constant written); nothing splits, so 24 is unchanged. Python (M24a): 16 of
+    // 25 — the other 9 are 5 caught builtins, 3 library classes called and one
+    // class read; nothing splits, so 25 is unchanged.
     const counts: Record<string, [number, number]> = {
       csharp: [16, 119],
       elixir: [37, 42],
       java: [20, 61],
-      python: [0, 25],
-      ruby: [0, 24],
+      python: [16, 25],
+      ruby: [13, 24],
       typescript: [14, 18],
     };
     for (const [lang, [named, edges]] of Object.entries(counts)) {

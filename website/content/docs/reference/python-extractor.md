@@ -200,6 +200,24 @@ stub class     python:<builtins>/ValueError   python:<stdlib>%2Funittest.case/Te
 
 Python has no overloading and a class holds one member per name, so a key carries no arity. The profile's notes — every rule above stated in full, and every blind spot — are on the [profiles page](/docs/reference/profiles/), rendered from `codegraph profiles`.
 
+## The member on an edge to a stub
+
+A stub has no members, so the edge names the one the site wrote: the optional `member` key (MM-6, contract 1.1.0; the header then says `schemaVersion` 1.1.0), the **attribute path below the stub**, dotted. Only an `invocation`, `access` or `reference` to a stub carries one.
+
+| Site | Edge | `member` |
+|---|---|---|
+| an attribute of a library module, called or read: `json.dumps(x)`, `os.path.join(a, b)`, `os.environ.get(k)` | `invocation` / `reference` | the path below the deepest module: `dumps`, `join` (on `<stdlib>%2Fos.path`), `environ.get` |
+| a name a `from` import binds, called or read: `from json import loads as parse` then `parse(s)` | `invocation` / `reference` | the module's own name for it: `loads`, not the alias |
+| an attribute written: `sys.path = []` | `access` | `path` |
+| a member the one library ancestor of a corpus class answers: `self.assertTrue(…)`, `super().setUp()`, `Tracked.objects.filter()` | `invocation` (`derived`, `ancestor-attributed`) | `assertTrue`, `setUp`, `objects.filter` — so `objects.create` is told from `objects.filter` |
+| an attribute of an instance typed as a library class: `r: Response` then `r.json()`; `e = Enum(…)` then `e.value` | `invocation` / `reference` | `json`, `value` |
+| a library class called: `Enum("R", "UP")`, `TypeVar("T")` | `invocation` | none — the construction lands on the class itself |
+| what a call returns: `json.loads(s).get(k)` | `invocation` | the call names `loads`; the call on its result names none, since `get` is no member of `json` |
+| a class read as a value, caught (`except KeyError`), named in an annotation, used as a decorator | `reference`, `annotationUse` | none — the stub is the class |
+| anything whose target is a corpus entity | any | none — the member is an entity there, and the edge points at it |
+
+The member is part of the edge: `json.dumps(json.loads(s))` is two invocations of `json` where it used to be one, and in the canonical order the member is the last tiebreak, the absent one first. `codegraph validate` prints the coverage: `members named: 16 of 25 edges to stubs` on the reference corpus (the 9 others are 5 caught builtins, 3 library classes called and one class read; none of its sites splits), 5 093 of 8 374 on pip 24.0's own tree, whose 43 457 edges become 43 736.
+
 ## Measures emitted
 
 Carried in the `TMetrics` map. See [Measures and literals](/docs/reference/metamodel/measures-literals/).
@@ -263,6 +281,7 @@ Run it from the repository root with that relative `--src`: the typed path is th
 | Symptom | Cause | Fix |
 |---|---|---|
 | `untyped-receiver` dominates the drops | the stated ceiling: a parameter or a call's result types nothing | expected; `--trace` from inside a project that imports binds what ran |
+| an invocation of a library stub with no `member` | a library class constructed, or a call on what a library call returned | expected: the [member](#the-member-on-an-edge-to-a-stub) is no attribute of the stub there |
 | an import of a corpus package lands on `<site>` | its root is not one the layout implies (no `__init__.py` above, not the corpus root) | name it with `--import-root <dir>` |
 | `ambiguous-root` on an import | two roots equally near hold that name (`tests/unit/fakes.py` and `tests/integration/fakes.py`) | expected; `--explain-dropped` names both |
 | the header's `root` is absolute | `--src` was typed absolute | type it relative to the directory you run from |
