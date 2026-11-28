@@ -180,6 +180,8 @@ export const typescriptProfile: Profile = {
     },
   },
 
+  // edges.ts `push`: no merge, one edge per occurrence.
+  edgeMultiplicity: "repeat",
   edges: [
     "import",
     "inheritance",

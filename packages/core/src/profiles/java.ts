@@ -153,6 +153,8 @@ export const javaProfile: Profile = {
     },
   },
 
+  // EdgeExtractor.java: a LinkedHashSet<Edge> over the record, and AccessKey for accesses.
+  edgeMultiplicity: "set",
   edges: [
     "import",
     "inheritance",

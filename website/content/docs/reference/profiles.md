@@ -79,6 +79,8 @@ A profile that is specified but has no shipped extractor is complete, not defici
 
 **Edge kinds:** [`import`](/docs/reference/metamodel/edges/#modularity) · [`inheritance`](/docs/reference/metamodel/edges/#types) · [`interfaceImplementation`](/docs/reference/metamodel/edges/#types) · [`invocation`](/docs/reference/metamodel/edges/#behavior) · [`access`](/docs/reference/metamodel/edges/#behavior) · [`reference`](/docs/reference/metamodel/edges/#references) · [`annotationUse`](/docs/reference/metamodel/edges/#references) · [`throws`](/docs/reference/metamodel/edges/#behavior)
 
+**Edge multiplicity:** `set` — the extractor merges equal edges: two calls on one line to one target are one edge, unless they name different members.
+
 | Kind | Required traits | Optional traits |
 |---|---|---|
 | `class` | [`TNamed`](/docs/reference/metamodel/traits/#base), [`TType`](/docs/reference/metamodel/traits/#types), [`TWithInheritances`](/docs/reference/metamodel/traits/#types), [`TWithImplements`](/docs/reference/metamodel/traits/#types), [`TWithChildren`](/docs/reference/metamodel/traits/#containment-and-attachment), [`TChildOf`](/docs/reference/metamodel/traits/#containment-and-attachment), [`TSourceAnchor`](/docs/reference/metamodel/traits/#base) | [`TComment`](/docs/reference/metamodel/traits/#base), [`TMetrics`](/docs/reference/metamodel/traits/#measures) |
@@ -133,6 +135,8 @@ A profile that is specified but has no shipped extractor is complete, not defici
 ## Elixir — `ex`
 
 **Edge kinds:** [`import`](/docs/reference/metamodel/edges/#modularity) · [`interfaceImplementation`](/docs/reference/metamodel/edges/#types) · [`invocation`](/docs/reference/metamodel/edges/#behavior) · [`access`](/docs/reference/metamodel/edges/#behavior) · [`reference`](/docs/reference/metamodel/edges/#references) · [`throws`](/docs/reference/metamodel/edges/#behavior)
+
+**Edge multiplicity:** `repeat` — one edge per occurrence: two calls on one line to one target are two equal edges.
 
 | Kind | Required traits | Optional traits |
 |---|---|---|
@@ -217,6 +221,8 @@ A profile that is specified but has no shipped extractor is complete, not defici
 ## Java — `java`
 
 **Edge kinds:** [`import`](/docs/reference/metamodel/edges/#modularity) · [`inheritance`](/docs/reference/metamodel/edges/#types) · [`interfaceImplementation`](/docs/reference/metamodel/edges/#types) · [`invocation`](/docs/reference/metamodel/edges/#behavior) · [`access`](/docs/reference/metamodel/edges/#behavior) · [`reference`](/docs/reference/metamodel/edges/#references) · [`annotationUse`](/docs/reference/metamodel/edges/#references) · [`throws`](/docs/reference/metamodel/edges/#behavior)
+
+**Edge multiplicity:** `set` — the extractor merges equal edges: two calls on one line to one target are one edge, unless they name different members.
 
 | Kind | Required traits | Optional traits |
 |---|---|---|
@@ -345,6 +351,8 @@ A profile that is specified but has no shipped extractor is complete, not defici
 
 **Edge kinds:** [`import`](/docs/reference/metamodel/edges/#modularity) · [`inheritance`](/docs/reference/metamodel/edges/#types) · [`interfaceImplementation`](/docs/reference/metamodel/edges/#types) · [`invocation`](/docs/reference/metamodel/edges/#behavior) · [`access`](/docs/reference/metamodel/edges/#behavior) · [`reference`](/docs/reference/metamodel/edges/#references) · [`annotationUse`](/docs/reference/metamodel/edges/#references) · [`throws`](/docs/reference/metamodel/edges/#behavior)
 
+**Edge multiplicity:** `set` — the extractor merges equal edges: two calls on one line to one target are one edge, unless they name different members.
+
 | Kind | Required traits | Optional traits |
 |---|---|---|
 | `attribute` | [`TNamed`](/docs/reference/metamodel/traits/#base), [`TStructural`](/docs/reference/metamodel/traits/#structure), [`TTypedEntity`](/docs/reference/metamodel/traits/#types), [`TChildOf`](/docs/reference/metamodel/traits/#containment-and-attachment), [`TSourceAnchor`](/docs/reference/metamodel/traits/#base) | [`TWithValue`](/docs/reference/metamodel/traits/#structure), [`TComment`](/docs/reference/metamodel/traits/#base) |
@@ -390,6 +398,8 @@ A profile that is specified but has no shipped extractor is complete, not defici
 ## Ruby — `rb`
 
 **Edge kinds:** [`import`](/docs/reference/metamodel/edges/#modularity) · [`inheritance`](/docs/reference/metamodel/edges/#types) · [`traitUsage`](/docs/reference/metamodel/edges/#types) · [`invocation`](/docs/reference/metamodel/edges/#behavior) · [`access`](/docs/reference/metamodel/edges/#behavior) · [`reference`](/docs/reference/metamodel/edges/#references) · [`throws`](/docs/reference/metamodel/edges/#behavior)
+
+**Edge multiplicity:** `set` — the extractor merges equal edges: two calls on one line to one target are one edge, unless they name different members.
 
 | Kind | Required traits | Optional traits |
 |---|---|---|
@@ -486,6 +496,8 @@ A profile that is specified but has no shipped extractor is complete, not defici
 Declaration spaces: `abstractClass`, `arrowFunction`, `class`, `enum`, `function`, `interface`, `method`, `module`, `namespace`, `parameter`, `property`, `typeAlias`, `variable`.
 
 **Edge kinds:** [`import`](/docs/reference/metamodel/edges/#modularity) · [`inheritance`](/docs/reference/metamodel/edges/#types) · [`interfaceImplementation`](/docs/reference/metamodel/edges/#types) · [`invocation`](/docs/reference/metamodel/edges/#behavior) · [`access`](/docs/reference/metamodel/edges/#behavior) · [`reference`](/docs/reference/metamodel/edges/#references) · [`annotationUse`](/docs/reference/metamodel/edges/#references) · [`throws`](/docs/reference/metamodel/edges/#behavior)
+
+**Edge multiplicity:** `repeat` — one edge per occurrence: two calls on one line to one target are two equal edges.
 
 | Kind | Required traits | Optional traits |
 |---|---|---|
