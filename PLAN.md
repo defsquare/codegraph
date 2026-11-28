@@ -8609,7 +8609,26 @@ asks for anchors.
     write a false fact on `r = requests.get(u)` then `r.json()`.
   - Both Rust producers keep a read and a write at one site as two edges
     (the flags are in the key), unlike Java's `AccessKey`.
-- **M24a, still owed:** C#, the last producer that merges edges.
+- **M24a, C#** (2026-11-28, `m24/a-csharp`), the last of the six. The
+  fixture names 17 of 119, spelled by the simple name, no type arguments
+  (`Select<T>` → `Select`). No C# corpus was at hand to measure.
+  - `member` joined the hand-listed `seen` key: two edges of the fixture
+    split, 292 → 295 (`Select(…).DefaultIfEmpty(0L).Max()` is three). C#'s
+    key already held the read and write flags, so a read and a write at one
+    site stay two edges, as before.
+  - Named: a method call, a static call (also through `using static`), an
+    extension call (on the static class that declares it), a property, field
+    or event read or written, a method group, an explicit `d.Invoke(x)`.
+  - Not named: a constructor, `base(…)`, `this(…)`; a delegate called by its
+    variable's name; an indexer and a user-defined operator, where the site
+    writes no name; `typeof`, an attribute, every type use.
+  - An unbound receiver names the one name written right after it:
+    `JsonConvert.SerializeObject(x)` without its package is a reference to
+    `<unresolved>/JsonConvert` naming `SerializeObject`, the common case of
+    a corpus extracted without a restore. An unbound type, a namespace
+    prefix and a member inherited from an unresolved base look alike to
+    Roslyn, so `MegaCorp.Ledger.X()` names `Ledger` on
+    `<unresolved>/MegaCorp`; telling them apart would be a guess by name.
 - **M24b** (2026-11-28, `m24/b-reports`; BD-1 to BD-8 in
   `docs/boundaries.md`).
   - Verified: the three reports equal M23's query files on the five fixtures
@@ -8666,6 +8685,29 @@ asks for anchors.
     not a supertype edge, so `inbound.supertypes:GenServer` finds nothing,
     and the rules that fire name operations, which no selector reaches from
     a type. It selects by edge terms and reads no boundaries file.
+- **M24f** (2026-11-28, `m24/f-down`; IN-13 in `docs/insights.md`). The live
+  run (PetClinic, down from the 32 entries, depth ≤ 3, quoting explain) is
+  owed, and with it any measure of a down prompt's tokens.
+  - Keys: `direction`, a top-level `layering` (`nearest`, `all-callers`),
+    `context.maxDependents` (default 20), `context.quotes`. Each is emitted
+    only when set, so an earlier definition keeps its digest; flags
+    `--direction`, `--layering`, `--max-dependents`, `--quotes` on `walk`.
+  - A down walk refuses a closure other than `none`: `dependencies` would
+    ask callees past the bound that the order does not place.
+  - Differs from §25.6: a caller listed by signature is hashed by id AND
+    signature, the signature being in the prompt. A hub's counts are shown,
+    not hashed.
+  - Distance is M24c's, on entities: a unit reached only along an edge the
+    unit graph lacks (`via` candidates or dispatch) can have no nearer
+    caller and quote none.
+  - The same name walking the other way is refused at its store, like a
+    changed answer: paid records are never re-asked under another order.
+  - `context.quotes` works on an up walk too. A missing, empty or foreign
+    quoted store is a usage error before any plan. The store is opened
+    `query_only`; explain's bytes are unchanged after a quoting run.
+  - Explain walks up: `explain --walk FILE` refuses the four keys.
+  - Verified on a copy of PetClinic's paid store: explain's dry-run plan
+    hashes to the same value as before the step.
 - **Known on this machine, older than the phase:** the website build stops
   on Hugo (`unknown output format "llms" for kind "home"`), and
   `scale.test.ts` can time out at its 5 s under a loaded full run; it passes
@@ -8762,12 +8804,12 @@ asks for anchors.
 | M23c | Discovery skills — step 4 | ✅ (2026-11-23, same branch) the three detection layers, the slice on facts and with candidates, overlap groups and the residue as query files; `stacks/spring.md` plus one checked stack per other extractor language, the rest listed as not covered. PetClinic's inventory equals the entry points of `--report wiring` plus a hand count of what the two other layers add |
 | M23d | Discovery skills — steps 5–6, Specy | ✅ (2026-11-23, same branch; Specy's side on its branch `feat/codegraph-discovery-workspace`; a paid run behind a yes not live-tested) the consent block, the scope proposed from steps 3–4, the background run; `domain-facts`, the three readings and the hand-over; the three Specy changes of §24.6 in its repository; `domain.md` corrected. On a copy of the paid PetClinic store step 5 plans the M21 gate's bytes and spends nothing, and step 6's `.domain` passes `specy validate` |
 | M23e | Discovery skills — distribution | built (2026-11-26, same branch, rebased onto v0.4.0): the eval smoke is 3 of 4 (§24.8), three runs per arm and the installed-plugin tour owed before the release the marketplace file; the website how-to and `query-model-db.md` leading with `codegraph query`; the eval suite and its scores stated in §24.8; README, CLAUDE.md, `docs/cli.md`; the release step. Installable by two commands |
-| M24a | Boundaries — the member on edges to stubs | in progress on `feat/m24-boundaries` (§25.7 as built): core, Elixir, Java, TypeScript, Ruby and Python done; C# owed. MM-6 in core, `schemas/` and `model.db`; the edge-order decision written first; Elixir and Java emit `member`, then the four other extractors; `member` ⇒ stub target as a property; a 1.0.0 file still decodes |
+| M24a | Boundaries — the member on edges to stubs | built on `feat/m24-boundaries` (§25.7 as built): core and the six extractors. MM-6 in core, `schemas/` and `model.db`; the edge-order decision written first; Elixir and Java emit `member`, then the four other extractors; `member` ⇒ stub target as a property; a 1.0.0 file still decodes |
 | M24b | Boundaries — rules and reports | built on `feat/m24-boundaries` (§25.7 as built): `codegraph.boundaries/1` in `@codegraph/analyzer`; `analyze --report entrypoints|outbound|reach`; the reports equal M23's query files on the fixtures and PetClinic's 32 entry points; an M23 stack table read unchanged |
 | M24c | Boundaries — reach as selection | built on `feat/m24-boundaries` (§25.7 as built): the `entry`, `outbound` and `rule` selector terms; `roots` and `reach` in a walk definition; the plan priced by depth; fingerprints unchanged by roots and depth; explain's golden suite byte-identical |
 | M24d | Boundaries — claims | in progress on `feat/m24-boundaries` (§25.7 as built): fields, reader, `context.members` and the three shipped walk definitions done; the live run owed. The `anchor` and `entity` answer fields, checked in `keep`; `codegraph insights --claims` (`codegraph.claims/1`); three shipped walk definitions; `decode → import → export` still the identity |
 | M24e | Boundaries — `boundaries propose` | planned: the rules written by a model from censuses, three checks on receipt, the audit as a sampled walk; live on PetClinic and Plausible against the shipped `spring` and `phoenix` tables |
-| M24f | Boundaries — the walk turned over | planned: `direction: "down"` at operation level, layerings `nearest` and `all-callers`, `context.quotes`; every quoted dependent precedes its unit; an up walk's fingerprints byte-identical |
+| M24f | Boundaries — the walk turned over | built on `feat/m24-boundaries` (§25.7 as built), the live run owed: `direction: "down"` at operation level, layerings `nearest` and `all-callers`, `context.quotes`; every quoted dependent precedes its unit; an up walk's fingerprints byte-identical |
 | M24g | Boundaries — rules over insights | planned: `concepts` in a boundaries file, matched on a projection the CLI hands the report; M16c's read-only handle test |
 
 ## 27. Decisions made in this plan (deltas vs. the design doc)
