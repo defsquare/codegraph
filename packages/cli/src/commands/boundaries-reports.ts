@@ -179,7 +179,7 @@ function outboundReport(result: BoundaryResult, context: Context, json: boolean,
   const lines = headerLines(context);
   const bySystem = SYSTEM_KINDS.map((kind) => [kind, rows.filter((row) => row.system === kind).length] as const).filter(([, count]) => count > 0);
   const named = rows.filter((row) => row.member !== null).length;
-  lines.push(`outbound: ${rows.length} edges cross to a stub a rule names${bySystem.length === 0 ? "" : ` — ${bySystem.map(([kind, count]) => `${kind} ${count}`).join(", ")}`}`);
+  lines.push(`outbound: ${rows.length} ${rows.length === 1 ? "edge crosses" : "edges cross"} to a stub a rule names${bySystem.length === 0 ? "" : ` — ${bySystem.map(([kind, count]) => `${kind} ${count}`).join(", ")}`}`);
   lines.push(`members named: ${named} of ${rows.length} (an edge names its member when the extractor writes MM-6's member)`);
   lines.push("order: stub, member, from, anchor");
   lines.push(

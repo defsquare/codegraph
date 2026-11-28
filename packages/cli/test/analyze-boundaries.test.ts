@@ -52,7 +52,10 @@ const ELIXIR = (() => {
   const model = readModelFileSync(join(ROOT, "fixtures/elixir/expected/model.jsonl"));
   const members = ["new/2", "insert/2", "lookup/2", "delete/2"];
   let ets = 0;
-  const edges = model.edges.map((edge): Edge => {
+  // Whatever the extractor names today is dropped first: the rows below are the members written here.
+  const edges = model.edges.map((written): Edge => {
+    const edge = { ...written } as Edge & { member?: string };
+    delete edge.member;
     if (edge.edge !== "invocation") return edge;
     if (edge.to === "ex:<otp>/ets") return { ...edge, member: members[ets++ % members.length]! };
     if (edge.to === "ex:<deps>/Ecto%2ERepo") return { ...edge, member: "__using__/1" };
