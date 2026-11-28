@@ -143,3 +143,53 @@ other term and with `all`/`any`/`not`.
   reports. A walk definition names no file (none does today). A definition
   whose selectors read the file hashes its rules into the definition digest
   (insights IN-11).
+
+## BD-10 · `boundaries propose`: a model writes the rules, the engine checks them (M24e)
+
+`codegraph boundaries propose MODEL` (PLAN.md §25.3) shows a model censuses of
+the graph, never code, and writes the `codegraph.boundaries/1` file it
+answers. `propose.ts` in `@codegraph/insights` is pure: the call is injected
+(a `Completer`), the CLI reads and writes the file and wires `@codegraph/llm`.
+
+- **The censuses** (`boundaryCensus`), each bounded and ordered by count, then
+  name, the rest counted as omitted: annotations by use (40), supertypes by
+  the uncalled operations below them (40), names of uncalled operations (60),
+  the types that hold them (40) and their `*Suffix` (30), stub types by the
+  invocation and access edges reaching them (40) with their MM-6 members
+  (12 each) and containers (20), and file paths whose name says wiring (30).
+  Each count is what a rule on that name alone would find, before
+  precedence. A model of several languages is refused: a file has one `lang`.
+- **Two calls per language**, one per half, each with its own strict schema:
+  lists of `{ key, kind, why }`, the kind an enum of the analyzer's
+  vocabularies. A strict schema has no free-keyed map, so the file's maps are
+  built from the lists; `entries` is never proposed (a person writes it).
+  `--estimate` and `--dry-run` make no call; a run states the estimate and
+  asks, as a walk does.
+- **Check 1, the names are given.** An exact key not shown by its census, a
+  pattern that matches no shown name (`inbound.types` against the shown type
+  names and suffixes; `outbound.types` against stub types; `outbound.modules`
+  against those and their containers; an effect's member against the shown
+  members of the stubs its key names), a key that is not a pattern, a
+  duplicate, an effect whose stub no kept system rule names: dropped, each
+  listed with its reason. A `conventional` name must be a shown operation
+  name.
+- **Check 2, every rule is run.** `applyBoundaries` on the kept rules: a rule
+  with no row (`rows` 0, so one an earlier layer shadows whole) is dropped
+  and listed; dropping one cannot move another's rows. An `operations` or
+  `types` rule whose `matched` exceeds `broadShare` (0.25) of the uncalled
+  operations is kept and flagged broad, printed as unaudited.
+- **Check 3, a person's file is never overwritten.** The header
+  `"proposal": { "digest" }` holds sha256 of the document without its header,
+  `JSON.stringify` in file order: reformatting moves nothing, a key, a word,
+  a `why` or an order does. A file at the path that has no header, does not
+  digest to its own, or is not JSON is left alone: the proposal is written
+  beside it as `FILE.proposed`, and the unified diff is printed.
+  `parseBoundaries` checks the header's shape and no rule reads it; a stack
+  table has none.
+- **The audit is a walk**, `plugin/walks/boundaries-audit.json`, asked blind
+  (the prompt names no rule) of 5 rows per inbound rule (`sample`, insights
+  IN-14): an entry point or not, of which kind, and the checked line that
+  wires it. `codegraph boundaries audit MODEL --boundaries FILE` reads its
+  store over the same sample as a precision per rule (yes over yes and no;
+  unsure apart) and lists a rule under the threshold (0.8) for removal.
+  Nothing is rewritten.

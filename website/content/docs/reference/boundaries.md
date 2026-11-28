@@ -51,6 +51,7 @@ Every key but `kind` is optional, and every object is strict: an unknown key is 
 | `kind` | `"codegraph.boundaries/1"`, the only kind this build reads |
 | `name` | a name for the file, printed in each report's header |
 | `lang` | the language it was written for (`java`, `ex`, …); a report on a model of another language prints a warning and still applies it |
+| `proposal` | `{ "digest": … }`, written by [`boundaries propose`](/docs/reference/cli/boundaries/): the sha256 of the file without this key, so an edit is noticed and the file never overwritten. No rule reads it |
 | `inbound` | the six maps of an M23 stack table, below |
 | `outbound` | `modules`, `types` and `effects`, below |
 
