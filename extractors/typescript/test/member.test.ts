@@ -101,6 +101,7 @@ describe("an installed package: every site kind that reaches a stub", () => {
       "export declare namespace util { function format(text: string): string; }",
       "export declare function load(): { config: string };",
       "declare global { function tick(): void; }",
+      'declare module "shared" { export function extra(): void; }',
       "",
     ].join("\n"),
   );
@@ -139,6 +140,8 @@ describe("an installed package: every site kind that reaches a stub", () => {
     ].join("\n"),
   );
   writeFileSync(join(corpus, "src", "more.ts"), 'import { load } from "store";\nexport function boot(): string {\n  tick();\n  return load().config;\n}\n');
+  writeFileSync(join(corpus, "src", "shared.d.ts"), 'declare module "shared" {\n  export function own(): void;\n}\n');
+  writeFileSync(join(corpus, "src", "merge.ts"), 'import "store";\nimport { extra, own } from "shared";\nexport function both(): void {\n  own();\n  extra();\n}\n');
   writeFileSync(join(corpus, "src", "view.tsx"), 'import { Widget } from "store";\nexport const View = () => <Widget label="x" />;\n');
 
   const { model } = extract(
@@ -190,6 +193,11 @@ describe("an installed package: every site kind that reaches a stub", () => {
     expect(all).toContain("invocation ts:src%2Fmore.ts/boot -> ts:store tick @3");
     expect(all).toContain("invocation ts:src%2Fmore.ts/boot -> ts:store load @4");
     expect(all).toContain("access ts:src%2Fmore.ts/boot -> ts:store - r @4");
+  });
+
+  it("a package augmenting a corpus-declared ambient module folds onto a corpus entity: no member there", () => {
+    expect(all).toContain("invocation ts:src%2Fmerge.ts/both -> ts:shared/own (corpus) - @4");
+    expect(all).toContain("invocation ts:src%2Fmerge.ts/both -> ts:shared (corpus) - @5");
   });
 
   it("a decorator is `annotationUse`: no member, MM-6 does not license one there", () => {
