@@ -79,13 +79,17 @@ writes (MM-6, `docs/model-metamodel.md`; the header says `schemaVersion`
 `reference`), a local call an import of the stub provides (`config/2` under
 `import Config`), `use M` (`__using__/1`), `defdelegate … to: M, as: :g`
 (`g/arity`), a remote type in a typespec (`String.t()` → `t/0`, a
-`reference`) and every `--trace` call name one. A module written as a value,
-an `import`/`throws`/`interfaceImplementation` edge and any edge to a corpus
-entity name none; a field of an external struct is still dropped
-(`field_external`). The writer sorts `member` last among the edge's
+`reference`) and every `--trace` call name one. A field of a stub struct
+(`%Ecto.Changeset{valid?: true} = cs`, `%Ecto.Changeset{cs | errors: []}`)
+is one `access` to the stub module per field written, naming the field as
+written with no arity (`valid?`), `isRead` in a pattern and `isWrite`
+otherwise. A module written as a value or as the struct itself, an
+`import`/`throws`/`interfaceImplementation` edge and any edge to a corpus
+entity name none. The writer sorts `member` last among the edge's
 tiebreaks, the absent one first, and writes it right after `p`.
-`codegraph validate` states the coverage: `members named: 35 of 38 edges to
-stubs` on the fixture, the 3 being modules written as values.
+`codegraph validate` states the coverage: `members named: 37 of 42 edges to
+stubs` on the fixture, the 5 being 3 modules written as values and 2
+`%Ecto.Changeset{…}` struct references.
 
 The one thing it cannot see is code that exists only after macro expansion:
 what `use Ecto.Schema` injects, a Phoenix router's routes. Those are counted
@@ -117,22 +121,23 @@ codegraph-elixir [--src <dir>]… [--out <file>] [--progress auto|plain|none] [-
 ```
 ✓ parse      23 files, 1 unparsed  0.0s
 ✓ deps       0 modules' exports  0.0s
-✓ entities   180 entities  0.0s
+✓ entities   183 entities  0.0s
 ✓ whitelist  28 modules  0.0s
-✓ edges      174 edges  0.0s
-✓ stubs      27 stubs  0.0s
-✓ write      386 records  0.0s
+✓ edges      178 edges  0.0s
+✓ trace      none  0.0s
+✓ stubs      29 stubs  0.0s
+✓ write      415 records  0.0s
 unparsed (skipped): lib/acme_order/legacy/broken.ex: line 4: syntax error before: 'end'
 RESOLUTION SUMMARY
-  references      : 220
-  resolved        : 176 (external: 54) + kernel: 25 (the language, never an edge)
-  dropped         : 35 (dynamic_dispatch 5, field_unbound 5, local_injected 14, map_access 10, throw_dynamic 1)
-  resolution rate : 91.4%
+  references      : 224
+  resolved        : 180 (external: 58) + kernel: 25 (the language, never an edge)
+  dropped         : 33 (dynamic_dispatch 5, field_unbound 5, local_injected 14, map_access 8, throw_dynamic 1)
+  resolution rate : 91.5%
   imports         : 31 (alias 19, import 4, require 1, use 7; external: 11)
   files           : 23 (.ex 19, .exs 4; unparsed: 1)
-  entities        : 210 (stubs: 27 — <otp> 20, <deps> 7)
-  edges           : 174 (access 26, import 29, interfaceImplementation 7, invocation 61, reference 47, throws 4); self-edges dropped: 2, dynamic module names dropped: 0
-  duplicates      : 0 same-keyed declarations re-keyed, 0 module names declared in more than one file
+  entities        : 212 (stubs: 27 — <otp> 20, <deps> 7)
+  edges           : 178 (access 28, import 29, interfaceImplementation 7, invocation 61, reference 49, throws 4); self-edges dropped: 2, dynamic module names dropped: 0
+  duplicates      : 0 same-keyed declarations re-keyed, 0 module names declared in more than one file (the first in file order is the import target)
   unclosable      : 0 edges dropped (an endpoint no entity declares)
 wrote model.jsonl
 ```
@@ -152,7 +157,7 @@ ceiling of the baseline:
 | `otp_unknown` / `deps_unknown` | a call the OTP table, or the `--deps` exports, say does not exist |
 | `dynamic_dispatch` | `apply/3`, `mod.f()` through a variable, a `GenServer.call(pid, …)` |
 | `map_access` | `m.field` on a variable — a runtime map access, not a struct field |
-| `field_unbound` / `field_external` | `%M{k: …}` where M declares no field `k` (Ecto-injected), or M is a stub |
+| `field_unbound` | `%M{k: …}` where the corpus module M declares no field `k` (Ecto-injected); a field of a stub struct is an `access` naming it, never dropped |
 | `prefix_alias` | an `alias` of a namespace prefix no module declares |
 | `handler_unbound` | a `GenServer.call(M, …)` on a corpus M that defines no handler |
 
