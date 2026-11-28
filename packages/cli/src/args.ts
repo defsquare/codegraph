@@ -13,7 +13,7 @@ import {
   type ReachInference,
   type Selector,
 } from "@codegraph/analyzer";
-import { CLOSURES, EXPLAIN_WALK_NAME, WALK_NAME_PATTERN, type Closure } from "@codegraph/insights";
+import { CLOSURES, EXPLAIN_WALK_NAME, ROOTS_KEYWORDS, WALK_NAME_PATTERN, type Closure, type RootsSpec } from "@codegraph/insights";
 import { METRIC_PREFIXES, SCALES, metricNames } from "@codegraph/city";
 import { SCOPE_LEVELS, TERM_CLASSES, WEIGHT_KEYS, type ScopeLevel, type TermClass, type WeightKey } from "@codegraph/vocabulary";
 import { defaultDataDir } from "./app/store.js";
@@ -841,7 +841,8 @@ const SELECTION_OPTIONS: readonly OptionSpec[] = [
     multiple: true,
     describe:
       "Ask only the units whose member — itself, its nearest type or its nearest module — matches this selector term: " +
-      "id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM]. " +
+      "id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM], " +
+      "and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. " +
       "Repeatable: several are any of them. The walk is still built over the whole model.",
     placeholder: "SEL",
   },
@@ -865,6 +866,35 @@ const SELECTION_OPTIONS: readonly OptionSpec[] = [
       "Also ask what the selection leans on: dependencies (every unit it depends on, so each asked prompt sees its " +
       "callees answered), containers (the type and module above it), all (both). none unless given.",
     choices: CLOSURES,
+  },
+  {
+    name: "roots",
+    type: "string",
+    describe:
+      "Ask only the units within --max-depth breadth-first steps of these roots: a selector term (rule 1, as --include), " +
+      "entries (the entry term: the classified entry points, with --boundaries) or sources (the units nothing of their " +
+      "level depends on). Replaces the definition's roots. Types and modules come in through --closure containers.",
+    placeholder: "SEL|entries|sources",
+  },
+  {
+    name: "max-depth",
+    type: "string",
+    describe: "With --roots: at most N steps from a root (0: the roots alone). The whole reach unless given. Replaces reach.maxDepth.",
+    placeholder: "N",
+  },
+  {
+    name: "via",
+    type: "string",
+    describe: "With --roots: the inferences a step may take (facts unless given), each adding to the one before. Replaces reach.via.",
+    choices: REACH_INFERENCES,
+  },
+  {
+    name: "boundaries",
+    type: "string",
+    describe:
+      "The codegraph.boundaries/1 file (or an M23 stack table) the entry, outbound and rule terms read — in --include, " +
+      "--exclude, --roots and the definition's selectors. Its rules enter the walk's digest when a selector reads them.",
+    placeholder: "FILE",
   },
 ];
 
@@ -904,7 +934,7 @@ export const EXPLAIN_SPEC: CommandSpec = {
       name: "walk",
       type: "string",
       describe:
-        "A codegraph.walk/1 file customizing explain: select, exclude, levels, closure, context, prompt.instructions " +
+        "A codegraph.walk/1 file customizing explain: select, exclude, roots, reach, levels, closure, context, prompt.instructions " +
         "and prompt.entities (never prompt.task, answer, trivial, another name or version: explain's answer is the " +
         "Specy blocks). A flag replaces the file's key. `codegraph walk --print-definition explain` prints one.",
       placeholder: "FILE",
@@ -1709,6 +1739,13 @@ export interface SelectionFlags {
   readonly exclude: readonly Selector[];
   readonly levels: readonly InsightLevel[] | undefined;
   readonly closure: Closure | undefined;
+  /** `--roots SEL|entries|sources` (IN-11): where reach is measured from. */
+  readonly roots: RootsSpec | undefined;
+  /** `--max-depth N` (0 allowed) and `--via`: the bound of that reach. */
+  readonly maxDepth: number | undefined;
+  readonly via: ReachInference | undefined;
+  /** `--boundaries FILE`: the file the boundary terms read; read by the command, before any model. */
+  readonly boundaries: string | undefined;
 }
 
 export interface ExplainOptions extends RunFlags, SelectionFlags {
@@ -2638,7 +2675,7 @@ function checkSrc(values: ParsedValues, models: readonly string[]): void {
   }
 }
 
-const SELECTION_FLAGS = ["include", "exclude", "levels", "closure"] as const;
+const SELECTION_FLAGS = ["include", "exclude", "levels", "closure", "roots", "max-depth", "via"] as const;
 
 /** `--retry-failed` takes its selection from the store's failure records: a selection flag would be a second answer. */
 function checkRetrySelection(values: ParsedValues, verb: string): void {
@@ -2703,7 +2740,9 @@ function runFlagsOf(values: ParsedValues, models: readonly string[]): RunFlags {
 
 const TERM_HINT =
   "One selector term per flag, PREFIX:VALUE: id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, " +
-  "edge:KIND or edge:KIND>TERM, edge-in:KIND or edge-in:KIND<TERM. Repeat the flag for several (any of them).";
+  "edge:KIND or edge:KIND>TERM, edge-in:KIND or edge-in:KIND<TERM; with --boundaries FILE, entry, entry:KIND, " +
+  "outbound, outbound:KIND, rule:NAME (a kind with a space is one quoted word: 'entry:inbound request'). " +
+  "Repeat the flag for several (any of them).";
 
 /** One selector term, parsed now: a typo in a kind is a usage error before any model is read. */
 function termOf(flag: string, text: string): Selector {
@@ -2730,12 +2769,33 @@ function levelsOf(raw: string | undefined): readonly InsightLevel[] | undefined 
   return INSIGHT_LEVELS.filter((level) => seen.has(level));
 }
 
+/** `--roots`: one of the two words, or one selector term (a term always holds a `:`, so neither word is one). */
+function rootsOf(raw: string | undefined): RootsSpec | undefined {
+  if (raw === undefined) return undefined;
+  if ((ROOTS_KEYWORDS as readonly string[]).includes(raw)) return raw as RootsSpec;
+  return termOf("roots", raw);
+}
+
+/** `--max-depth N`: a whole number, 0 included (the roots alone). */
+function maxDepthOf(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const depth = Number(raw);
+  if (!/^\d+$/u.test(raw) || !Number.isSafeInteger(depth)) {
+    throw new UsageError(`invalid value '${raw}' for --max-depth`, "Expected a whole number >= 0: the steps from a root (0 asks the roots alone).");
+  }
+  return depth;
+}
+
 function selectionOf(values: ParsedValues): SelectionFlags {
   return {
     include: stringsOf(values, "include").map((text) => termOf("include", text)),
     exclude: stringsOf(values, "exclude").map((text) => termOf("exclude", text)),
     levels: levelsOf(stringOf(values, "levels")),
     closure: stringOf(values, "closure") as Closure | undefined,
+    roots: rootsOf(stringOf(values, "roots")),
+    maxDepth: maxDepthOf(stringOf(values, "max-depth")),
+    via: stringOf(values, "via") as ReachInference | undefined,
+    boundaries: stringOf(values, "boundaries"),
   };
 }
 

@@ -27,9 +27,10 @@ import {
  *    and must equal it; an explain block carrying `answer` is the printed
  *    built-in (`walk --print-definition explain`) and must equal it.
  *
- * And every `--include` / `--exclude` term of a `codegraph walk` or
+ * And every `--include` / `--exclude` / `--roots` term of a `codegraph walk` or
  * `codegraph explain` command in a fenced shell block (```bash, ```sh,
- * ```shell; in ```console only the `$ ` lines) must parse with `parseTerm`.
+ * ```shell; in ```console only the `$ ` lines) must parse with `parseTerm`
+ * (`--roots` also takes `entries` and `sources`, which are no term).
  * A deliberately invalid example belongs in a ```text fence.
  */
 
@@ -139,7 +140,7 @@ interface Term {
   readonly text: string;
 }
 
-/** Every `--include`/`--exclude` value of a `codegraph walk|explain` command. */
+/** Every `--include`/`--exclude`/`--roots` value of a `codegraph walk|explain` command. */
 function termsOf(fence: Fence): Term[] {
   const terms: Term[] = [];
   for (const line of commandLines(fence)) {
@@ -156,7 +157,7 @@ function termsOf(fence: Fence): Term[] {
       if (command[at + 1] !== "walk" && command[at + 1] !== "explain") continue;
       for (let i = at + 2; i < command.length; i++) {
         const word = command[i] as string;
-        const flag = /^--(include|exclude)(=|$)/u.exec(word);
+        const flag = /^--(include|exclude|roots)(=|$)/u.exec(word);
         if (flag === null) continue;
         const text = flag[2] === "=" ? word.slice(flag[0].length) : command[++i];
         if (text !== undefined) terms.push({ where: fence.where, flag: `--${flag[1] as string}`, text });
@@ -189,13 +190,19 @@ describe("the documentation's codegraph.walk/1 examples parse through the schema
   });
 });
 
-describe("the documentation's --include / --exclude terms parse", () => {
+describe("the documentation's --include / --exclude / --roots terms parse", () => {
   it("finds the terms", () => {
     expect(terms.length).toBeGreaterThanOrEqual(10);
   });
 
   it.each(terms.map((term) => [`${term.where} ${term.flag} ${term.text}`, term] as const))("%s", (_name, term) => {
+    if (term.flag === "--roots" && (term.text === "entries" || term.text === "sources")) return;
     expect(() => parseTerm(term.text)).not.toThrow();
+  });
+
+  it("finds --roots among them, and the boundary terms", () => {
+    expect(terms.filter((term) => term.flag === "--roots").length).toBeGreaterThanOrEqual(3);
+    expect(terms.some((term) => term.text.startsWith("rule:"))).toBe(true);
   });
 
   it("reads a shell line as the shell does", () => {

@@ -1,11 +1,12 @@
 import { z } from "zod";
 import type { EntityId } from "@codegraph/core";
-import { SelectorError, parseSelector, selectorToJson, type Selector } from "@codegraph/analyzer";
+import { REACH_INFERENCES, SelectorError, parseSelector, selectorToJson, usesBoundaries, type Boundaries, type Selector } from "@codegraph/analyzer";
 import { checkBlock, checkedKinds } from "./checks.js";
 import type { ContextPack, MemberPack } from "./context.js";
 import { digestOf, sha256, type JsonValue } from "./fingerprint.js";
 import { trivialKindOf } from "./plan.js";
 import { FENCE, type Prompt } from "./prompt.js";
+import { ROOTS_KEYWORDS, UNBOUNDED_REACH, type ReachBound, type RootsSpec } from "./reach.js";
 import type { RecordSummary } from "./records.js";
 import { EXPLAIN_WALK_NAME, INSIGHTS_METAMODEL, LEVELS, PROMPT_VERSION, clampConfidence, strictJsonSchema, type Level, type WalkIdentity } from "./schema.js";
 import {
@@ -34,7 +35,7 @@ import type { AnswerBlock, QuotedRecord, WalkSpec } from "./spec.js";
  *
  * WHAT A UNIT HASHES (§22.1): the definition's version, its level's system
  * message and answer schema (by digest), the label, and the entity
- * instructions that select its members — never `select`, `exclude`, `levels`,
+ * instructions that select its members — never `select`, `exclude`, `roots`, `reach`, `levels`,
  * `closure`, `trivial` nor `name`: a filter moves a fingerprint only through
  * `missingDependencies`. So a task or fields given for a level outside
  * `levels` are KEPT, not refused nor dropped: dropping them would let `levels`
@@ -168,6 +169,10 @@ export interface WalkDefinition {
   readonly select: Selector | undefined;
   /** Undefined: nothing. */
   readonly exclude: Selector | undefined;
+  /** Where reach is measured from (IN-11); undefined: no reach. */
+  readonly roots: RootsSpec | undefined;
+  /** Set exactly when `roots` is: the bound, defaulted to the whole reach along facts. */
+  readonly reach: ReachBound | undefined;
   readonly closure: Closure;
   readonly trivial: TrivialPolicy;
   readonly context: WalkContext;
@@ -294,6 +299,18 @@ export const WalkDefinitionFile = strictObject(
     levels: z.array(oneOf(LEVELS, "level"), { error: (issue) => `expected an array of levels (${LEVELS.join(", ")}), got ${describeValue(issue.input)}` }).optional(),
     select: z.unknown().optional(),
     exclude: z.unknown().optional(),
+    roots: z.unknown().optional(),
+    reach: strictObject(
+      {
+        maxDepth: z
+          .union([z.int({ error: (issue) => `expected an integer of at least 0, or null (the whole reach), got ${describeValue(issue.input)}` }).min(0, { error: "must be at least 0" }), z.null()], {
+            error: (issue) => `expected an integer of at least 0, or null (the whole reach), got ${describeValue(issue.input)}`,
+          })
+          .optional(),
+        via: oneOf(REACH_INFERENCES, "inference").optional(),
+      },
+      "reach",
+    ).optional(),
     closure: oneOf(CLOSURES, "closure").optional(),
     trivial: oneOf(TRIVIAL_POLICIES, "trivial policy").optional(),
     context: strictObject(
@@ -622,12 +639,34 @@ function versionAt(raw: string | undefined, issues: Issues): string {
   return version;
 }
 
+/** `roots`: a selector, `"entries"` or `"sources"`. */
+function rootsAt(raw: unknown, issues: Issues): RootsSpec | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw === "string") {
+    if ((ROOTS_KEYWORDS as readonly string[]).includes(raw)) return raw as RootsSpec;
+    issues.push({ path: "roots", message: `roots is a selector, "entries" (the classified entry points, the entry term) or "sources" (the units nothing of their level depends on); got ${describeValue(raw)}` });
+    return undefined;
+  }
+  return selectorAt(raw, "roots", issues);
+}
+
+/** `reach` needs `roots`; `roots` alone is the whole reach along facts. */
+function reachAt(raw: DefinitionFile["reach"], roots: unknown, issues: Issues): ReachBound | undefined {
+  if (roots === undefined) {
+    if (raw !== undefined) issues.push({ path: "reach", message: 'reach bounds the distance from roots, and there are none: add "roots" (a selector, "entries" or "sources")' });
+    return undefined;
+  }
+  return { maxDepth: raw?.maxDepth ?? UNBOUNDED_REACH.maxDepth, via: raw?.via ?? UNBOUNDED_REACH.via };
+}
+
 /** What a walk file and an explain file read alike: the selection's keys, the context, the instructions. */
 function commonAt(file: DefinitionFile, issues: Issues) {
   return {
     levels: levelsAt(file.levels, issues),
     select: file.select === undefined ? undefined : selectorAt(file.select, "select", issues),
     exclude: file.exclude === undefined ? undefined : selectorAt(file.exclude, "exclude", issues),
+    roots: rootsAt(file.roots, issues),
+    reach: reachAt(file.reach, file.roots, issues),
     closure: file.closure ?? "none",
     context: contextAt(file.context, issues),
     instructions: textAt(file.prompt?.instructions ?? "", "prompt.instructions", issues, false),
@@ -652,6 +691,8 @@ export function parseWalkDefinition(json: unknown): WalkDefinition {
     levels: common.levels,
     select: common.select,
     exclude: common.exclude,
+    roots: common.roots,
+    reach: common.reach,
     closure: common.closure,
     trivial: file.trivial ?? "skip",
     context: common.context,
@@ -701,6 +742,8 @@ export function definitionToJson(definition: WalkDefinition): WalkDefinitionJson
     levels: [...definition.levels],
     ...(definition.select === undefined ? {} : { select: selectorToJson(definition.select) }),
     ...(definition.exclude === undefined ? {} : { exclude: selectorToJson(definition.exclude) }),
+    // Absent unless set: a definition without roots keeps the bytes it digested to before reach existed.
+    ...(definition.roots === undefined ? {} : { roots: rootsJson(definition.roots), reach: reachJson(definition.reach ?? UNBOUNDED_REACH) }),
     closure: definition.closure,
     trivial: definition.trivial,
     context: { depth: context.depth, maxLines: context.maxLines, source: context.source },
@@ -716,14 +759,46 @@ export function definitionToJson(definition: WalkDefinition): WalkDefinitionJson
   };
 }
 
+function rootsJson(roots: RootsSpec): JsonValue {
+  return typeof roots === "string" ? roots : (selectorToJson(roots) as JsonValue);
+}
+
+function reachJson(reach: ReachBound): JsonValue {
+  return { maxDepth: reach.maxDepth ?? null, via: reach.via };
+}
+
+/** Whether a selector of the definition — select, exclude, roots, an entity's — reads a boundaries file. */
+export function definitionUsesBoundaries(definition: Pick<WalkDefinition, "select" | "exclude" | "roots" | "prompt">): boolean {
+  const { select, exclude, roots } = definition;
+  const selectors = [select, exclude, roots === "sources" ? undefined : roots === "entries" ? ({ type: "entry" } as const) : roots, ...definition.prompt.entities.map((entry) => entry.select)];
+  return selectors.some((selector) => selector !== undefined && usesBoundaries(selector));
+}
+
+/**
+ * What identifies a boundaries file's rules, for a digest: every rule's name and word in file order (precedence
+ * follows it), the conventional names and the language. A `why`, the file's name and its spacing move nothing.
+ */
+export function boundariesDigestOf(boundaries: Boundaries): string {
+  return digestOf({
+    kind: boundaries.kind,
+    lang: boundaries.lang ?? null,
+    rules: boundaries.rules.map((rule) => ({ name: rule.name, kind: rule.kind })),
+    conventional: [...boundaries.conventional],
+  });
+}
+
 /**
  * sha256 of the canonical JSON with keys sorted: key order and spelling do not
  * move it, nor does spelling a default; any change of what the definition says
  * does (array order is meaning — an enum's values, the entities — except
- * `levels`, a set).
+ * `levels`, a set). A definition whose selectors read a boundaries file hashes
+ * that file's rules too (`boundariesDigestOf`): the same text over other rules
+ * selects other units. Any other definition digests as it always did.
  */
-export function definitionDigest(definition: WalkDefinition): string {
-  return digestOf(definitionToJson(definition));
+export function definitionDigest(definition: WalkDefinition, boundaries?: Boundaries): string {
+  const json = definitionToJson(definition);
+  if (boundaries === undefined || !definitionUsesBoundaries(definition)) return digestOf(json);
+  return digestOf({ ...json, boundaries: boundariesDigestOf(boundaries) });
 }
 
 // ---------------------------------------------------------------------------
@@ -850,7 +925,12 @@ function evidenceRules(fields: readonly FieldDeclaration[]): string[] {
   return defined.length === 0 ? [] : [EVIDENCE_RULE, ...defined];
 }
 
-export function compileDefinition(definition: WalkDefinition): CompiledWalk {
+export interface CompileOptions {
+  /** The boundaries file the run applies: hashed into the digest when a selector of the definition reads one. */
+  readonly boundaries?: Boundaries;
+}
+
+export function compileDefinition(definition: WalkDefinition, options: CompileOptions = {}): CompiledWalk {
   const answer = Object.fromEntries(LEVELS.map((level) => [level, blockSchema(definition.answer.fields[level])])) as Record<Level, z.ZodObject>;
   const systems = new Map<string, string>();
   const system = (level: Level, shape: Prompt["shape"]): string => {
@@ -871,12 +951,13 @@ export function compileDefinition(definition: WalkDefinition): CompiledWalk {
     levels: definition.levels,
     closure: definition.closure,
     trivial: definition.trivial,
+    ...(definition.roots === undefined ? {} : { roots: definition.roots, reach: definition.reach ?? UNBOUNDED_REACH }),
   };
   return {
     definition,
     name: definition.name,
     version: definition.version,
-    digest: definitionDigest(definition),
+    digest: definitionDigest(definition, options.boundaries),
     selection,
     context: definition.context,
     answer,
@@ -1004,7 +1085,7 @@ const SPECY_ANSWER = `explain answers in the Specy blocks (${INSIGHTS_METAMODEL}
 
 /**
  * Check a definition file for `explain --walk`: it may set the selection
- * (`select`, `exclude`, `levels`, `closure`), `context`, `prompt.instructions`
+ * (`select`, `exclude`, `roots`, `reach`, `levels`, `closure`), `context`, `prompt.instructions`
  * and `prompt.entities`, and restate the built-in's `name`, `version` and
  * `answer` exactly; it is refused for `prompt.task`, `trivial`, any other answer.
  */
@@ -1040,6 +1121,7 @@ export function parseExplainFile(json: unknown): ExplainFile {
       levels: common.levels,
       closure: common.closure,
       trivial: UNFILTERED_SELECTION.trivial,
+      ...(common.roots === undefined ? {} : { roots: common.roots, reach: common.reach ?? UNBOUNDED_REACH }),
     },
     context: common.context,
     customization: { instructions: common.instructions, entities: common.entities },

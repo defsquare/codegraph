@@ -2,7 +2,7 @@ import { closeSync, existsSync, openSync, renameSync, rmSync, statSync, writeSyn
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { ModelBuilder, readModelRecordsSync } from "@codegraph/core";
-import { FRAMEWORK_PROFILES, buildDomainFacts, loadSqlite } from "@codegraph/analyzer";
+import { FRAMEWORK_PROFILES, applyBoundaries, buildDomainFacts, formatTerm, loadSqlite, selectorToJson, type Boundaries } from "@codegraph/analyzer";
 import {
   InsightsStoreError,
   LEVELS,
@@ -16,6 +16,7 @@ import {
   memoryBook,
   mergeRecords,
   planRun,
+  priceDepths,
   priceSelection,
   resolveSelection,
   retryScope,
@@ -23,6 +24,7 @@ import {
   storeBook,
   walkChange,
   type Completer,
+  type DepthPrice,
   type EntityEnv,
   type FailureRecord,
   type InsightsEof,
@@ -34,6 +36,7 @@ import {
   type RecordFormat,
   type RecordKey,
   type RecordSource,
+  type ResolvedSelection,
   type RunPlan,
   type RunUsage,
   type Selection,
@@ -265,6 +268,8 @@ export interface WalkRun {
   readonly completion: string;
   /** Whether an older build's journal may sit beside the side-car: explain's alone wrote one. */
   readonly journal: boolean;
+  /** The boundaries file a selector reads (`--boundaries`), applied to the walk's graph; undefined: none is read. */
+  readonly boundaries: Boundaries | undefined;
   /** The spec over the walk's graph. */
   spec(env: EntityEnv): WalkSpec;
   /** The selection, checked against the graph; undefined: no predicate at all, every unit in scope. */
@@ -316,7 +321,9 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     // The words a prompt asks to define are the cloud's (PLAN.md §20.3); the module weights are counted on first ask.
     let vocabulary: VocabularyArtifact | undefined;
     const speller = { words: definitionSpeller(graph), ranked: (id: string) => rankedWords((vocabulary ??= buildVocabulary(graph, { view })), id) };
-    const entityEnv: EntityEnv = { graph, view, units, walk: order };
+    // The rules are applied to the base graph, as the boundary reports apply them; the selectors then match inside the view.
+    const boundaries = walk.boundaries === undefined ? undefined : applyBoundaries(graph, walk.boundaries);
+    const entityEnv: EntityEnv = { graph, view, units, walk: order, ...(boundaries === undefined ? {} : { boundaries }) };
     const spec = walk.spec(entityEnv);
     const env: PlanEnv = { graph, facts, units, reader, unitOf: order.unitOf, speller, spec };
 
@@ -341,7 +348,7 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     // The selection is the walk's, resolved under ITS view; a retry's is the store's failures (PLAN.md §22.3).
     const selection = options.retryFailed ? undefined : walk.selection(entityEnv);
     const selected = selection === undefined ? undefined : resolveSelection(selection, { ...entityEnv, spec });
-    const plan = planRun(order, loaded.book, env, {
+    const planOptions = {
       models: { leaf: options.model, rollup: options.rollupModel },
       depth: options.depth,
       maxLines: options.maxLines,
@@ -351,8 +358,16 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
       inScope: options.retryFailed ? retryScope(previousFailures, order) : selected?.inScope,
       terms: walk.terms,
       promptOverhead: options.promptOverhead,
-    });
+      // With roots, a budget is spent nearest first (IN-11); without, in walk order, as it always was.
+      priority: selected?.priority,
+    };
+    const plan = planRun(order, loaded.book, env, planOptions);
     const price = walk.priced && selected !== undefined ? priceSelection(selected) : undefined;
+    // The price of each depth, before any spend: one plan per bound, with no budget (choosing a depth is choosing a price).
+    const depths =
+      (options.estimate || options.dryRun) && selection !== undefined && selected?.reach !== undefined
+        ? depthTable(selected, priceDepths(selection, { ...entityEnv, spec }, (inScope) => planRun(order, loaded.book, env, { ...planOptions, inScope, maxCalls: undefined, priority: undefined })))
+        : undefined;
     const notice = changeLines(plan, loaded, walk);
 
     if (!source.clean) {
@@ -361,11 +376,11 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     }
 
     if (options.estimate) {
-      printEstimate(plan, options, walk, price, notice, io);
+      printEstimate(plan, options, walk, price, notice, io, depths);
       return source.clean ? EXIT.OK : EXIT.FINDINGS;
     }
     if (options.dryRun) {
-      printPlan(plan, options, walk, price, notice, io);
+      printPlan(plan, options, walk, price, notice, io, depths);
       return source.clean ? EXIT.OK : EXIT.FINDINGS;
     }
 
@@ -810,6 +825,7 @@ function priceLines(price: SelectionPrice | undefined): string[] {
   const { notWalked } = price;
   const parts: readonly (readonly [string, LevelCounts])[] = [
     ["unselected", notWalked.unselected],
+    ...(notWalked.unreached === undefined ? [] : [["outside the reach", notWalked.unreached] as const]),
     ["excluded", notWalked.excluded],
     ["outside --levels", notWalked.outsideLevels],
     ["trivial, skipped", notWalked.trivial],
@@ -819,7 +835,7 @@ function priceLines(price: SelectionPrice | undefined): string[] {
   const why = parts.filter(([, counts]) => countOf(counts) > 0).map(([what, counts]) => `${countOf(counts)} ${what}`).join(", ");
   const lines = [`  selection: ${total} dependenc${total === 1 ? "y" : "ies"} of the selection ${total === 1 ? "is" : "are"} not walked (${why}); without a record, shown as NOT EXPLAINED`];
   const follows = price.closure === "dependencies" || price.closure === "all";
-  if (!follows && countOf(notWalked.unselected) > 0) {
+  if (!follows && countOf(notWalked.unselected) + (notWalked.unreached === undefined ? 0 : countOf(notWalked.unreached)) > 0) {
     const mode = price.closure === "none" ? "dependencies" : "all";
     const adds = Object.fromEntries(LEVELS.map((level) => [level, price.added[mode][level] - price.added[price.closure][level]])) as Record<(typeof LEVELS)[number], number>;
     const added = countOf(adds);
@@ -828,7 +844,52 @@ function priceLines(price: SelectionPrice | undefined): string[] {
   return lines;
 }
 
-function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, notice: readonly string[], io: IoSink): void {
+/** The price of each depth (IN-11), as the plan and the estimate print it. */
+interface DepthTable {
+  /** The roots as given: `entries`, `sources`, or the selector's term (its JSON when it has no text form). */
+  readonly roots: string;
+  readonly via: string;
+  readonly maxDepth: number | null;
+  readonly rootUnits: number;
+  /** The farthest any unit is; -1 when no unit is a root. */
+  readonly deepest: number;
+  readonly rows: readonly DepthPrice[];
+}
+
+function depthTable(selected: ResolvedSelection, rows: readonly DepthPrice[] | undefined): DepthTable | undefined {
+  const { reach } = selected;
+  if (reach === undefined || rows === undefined) return undefined;
+  const roots = typeof reach.roots === "string" ? reach.roots : (formatTerm(reach.roots) ?? JSON.stringify(selectorToJson(reach.roots)));
+  return { roots, via: reach.bound.via, maxDepth: reach.bound.maxDepth ?? null, rootUnits: reach.rootUnits.length, deepest: reach.deepest, rows };
+}
+
+function depthLines(table: DepthTable | undefined, options: ResolvedOptions): string[] {
+  if (table === undefined) return [];
+  const bound = table.maxDepth === null ? "no max depth" : `max depth ${table.maxDepth}`;
+  const ends = table.deepest < 0 ? "no unit is a root: nothing is reached" : `the reach ends at depth ${table.deepest}`;
+  const lines = [`  reach: from ${table.roots} (${table.rootUnits} root unit${table.rootUnits === 1 ? "" : "s"}) via ${table.via}, ${bound}; ${ends}`];
+  const priced = options.priceIn !== undefined && options.priceOut !== undefined;
+  const cells = (cols: readonly string[]): string => `    ${cols[0]?.padEnd(10)} ${cols.slice(1).map((col, i) => col.padStart([7, 7, 14, 14, 10][i] ?? 10)).join(" ")}`.trimEnd();
+  lines.push(cells(["depth", "units", "calls", "input tokens", "output tokens", ...(priced ? ["cost"] : [])]));
+  for (const row of table.rows) {
+    const cost = estimatedCost(row.promptTokens, row.completionTokens, options.priceIn, options.priceOut);
+    const depth = row.whole ? `all (≤ ${row.maxDepth})` : row.maxDepth === 0 ? "0" : `≤ ${row.maxDepth}`;
+    lines.push(cells([depth, grouped(row.asked), grouped(row.calls), grouped(row.promptTokens), grouped(row.completionTokens), ...(cost === undefined ? [] : [`$${cost.toFixed(4)}`])]));
+  }
+  lines.push("    each row is a plan of its own at that bound, with no budget; units are those asked (records reused are not).");
+  return lines;
+}
+
+function depthJson(table: DepthTable | undefined, options: ResolvedOptions): { readonly reach?: unknown } {
+  if (table === undefined) return {};
+  const depths = table.rows.map((row) => {
+    const cost = estimatedCost(row.promptTokens, row.completionTokens, options.priceIn, options.priceOut);
+    return { ...row, ...(cost === undefined ? {} : { cost }) };
+  });
+  return { reach: { roots: table.roots, via: table.via, maxDepth: table.maxDepth, rootUnits: table.rootUnits, deepest: table.deepest, depths } };
+}
+
+function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, notice: readonly string[], io: IoSink, depths?: DepthTable): void {
   const { estimates } = plan;
   const priced = priceLines(price);
   if (options.json) {
@@ -852,6 +913,7 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
           promptTokens: s.promptTokens,
         })),
         ...(priced.length === 0 || !walk.priceInJson ? {} : { price }),
+        ...depthJson(depths, options),
       }),
     );
     return;
@@ -864,6 +926,7 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
   }
   lines.push(`  statuses: llm ${estimates.byStatus.llm}, template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skip-scope ${estimates.byStatus["skip-scope"]}, skip-budget ${estimates.byStatus["skip-budget"]}`);
   lines.push(...priced);
+  lines.push(...depthLines(depths, options));
   lines.push(`  models: ${options.model} (operations), ${options.rollupModel} (types, modules); depth ${options.depth}`);
   lines.push(`  total: ${estimates.calls} calls, ~${estimates.promptTokens} prompt tokens in, ~${estimates.completionTokens} completion tokens out`);
   lines.push("");
@@ -892,7 +955,7 @@ export function estimatedCost(promptTokens: number, completionTokens: number, pr
  * and rate-limit retries are not included, and a run that reuses records sends
  * less than a cold one.
  */
-function printEstimate(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, notice: readonly string[], io: IoSink): void {
+function printEstimate(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, notice: readonly string[], io: IoSink, depths?: DepthTable): void {
   const { estimates } = plan;
   const cost = estimatedCost(estimates.promptTokens, estimates.completionTokens, options.priceIn, options.priceOut);
   const layers = (plan.steps[plan.steps.length - 1]?.unit.layer ?? -1) + 1;
@@ -921,14 +984,15 @@ function printEstimate(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
           excluded: "repair re-asks, rate-limit retries",
         },
         ...(priceLines(price).length === 0 || !walk.priceInJson ? {} : { price }),
+        ...depthJson(depths, options),
       }),
     );
     return;
   }
-  outLine(io, [...notice, ...estimateLines(plan, options, walk, price)].join("\n"));
+  outLine(io, [...notice, ...estimateLines(plan, options, walk, price, depths)].join("\n"));
 }
 
-function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined): string[] {
+function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, depths?: DepthTable): string[] {
   const { estimates } = plan;
   const cost = estimatedCost(estimates.promptTokens, estimates.completionTokens, options.priceIn, options.priceOut);
   const layers = (plan.steps[plan.steps.length - 1]?.unit.layer ?? -1) + 1;
@@ -938,6 +1002,7 @@ function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
   lines.push(`  units: ${plan.steps.length} (operation ${b.operation.units}, type ${b.type.units}, module ${b.module.units}) in ${layers} layers`);
   lines.push(`  calls: ${estimates.calls} (template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skipped ${estimates.byStatus["skip-scope"] + estimates.byStatus["skip-budget"]})`);
   lines.push(...priceLines(price));
+  lines.push(...depthLines(depths, options));
   lines.push(`  models: ${options.model} (operations), ${options.rollupModel} (types, modules); depth ${options.depth}`);
   lines.push("");
   lines.push(`  ${"level".padEnd(10)} ${"calls".padStart(7)} ${"input tokens".padStart(14)} ${"output tokens".padStart(14)}`);

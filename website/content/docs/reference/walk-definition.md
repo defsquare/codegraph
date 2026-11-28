@@ -67,6 +67,9 @@ Every key but `kind` is optional. Every object is strict: an unknown key, at any
 | `levels` | array of `operation`, `type`, `module` | all three | not empty, no level twice; a set (its order is not read) |
 | `select` | a [selector](#selectors) | everything | which units are asked ([rule 1](#what-a-selection-means-for-the-walk)) |
 | `exclude` | a [selector](#selectors) | nothing | which units are never asked; wins over `select` |
+| `roots` | a [selector](#selectors), `"entries"` or `"sources"` | none | where [reach](#reach-what-lies-near-the-roots) is measured from: the entities a selector selects by rule 1, the classified entry points (the `entry` term, with `--boundaries`), or the units nothing of their level depends on |
+| `reach.maxDepth` | integer ≥ 0, or `null` | `null` (the whole reach) | with `roots`: a unit is asked only when it is at most this many breadth-first steps from a root. `reach` without `roots` is refused |
+| `reach.via` | `facts`, `candidates`, `dispatch` | `facts` | the inferences a step may take, each adding to the one before ([reach](/docs/reference/boundaries/)) |
 | `closure` | `none`, `dependencies`, `containers`, `all` | `none` | what the selection adds of what it leans on ([rule 4](#what-a-selection-means-for-the-walk)) |
 | `trivial` | `skip`, `ask` | `skip` | whether a trivial member (a getter, a setter, `equals`/`hashCode`/`toString`/`compareTo`, a field-assigning constructor) is asked; skipped, it is shown to its dependents as NOT EXPLAINED |
 | `context.depth` | integer ≥ 1 | `1` | how many levels of dependency answers a prompt carries (`--depth`) |
@@ -230,6 +233,11 @@ A selector names entities. It has two spellings of one grammar: a **term** of te
 | `edge-in:KIND` | `{ "edgeIn": { "kind": "KIND" } }` | an edge of that kind points at it (the analyzer's derived inverse, in memory) |
 | `edge-in:KIND<TERM` | `{ "edgeIn": { "kind": "KIND", "from": SELECTOR } }` | an edge of that kind points at it from an entity the nested selector matches |
 | — | `{ "edge": { "kind": "KIND", "member": "GLOB" } }`, the same on `edgeIn` | the edge also names a member of its stub target (MM-6, [edges](/docs/reference/metamodel/edges/)) that the glob matches; an edge that names none never matches. Combines with `to`/`from`: `{ "edge": { "kind": "invocation", "to": { "name": "Ecto.Repo" }, "member": "insert*" } }` |
+| `entry` | `{ "entry": {} }` | a [boundaries file](/docs/reference/boundaries/)'s inventory holds it, classified by a rule |
+| `entry:KIND` | `{ "entry": { "kind": "KIND" } }` | the same, of one kind of stimulus (`entry:inbound request`); `entry:unclassified`: a row no rule classifies (layer `no caller`) |
+| `outbound` | `{ "outbound": {} }` | it writes an edge that crosses to a stub an outbound rule names (an outbound row's `from`) |
+| `outbound:KIND` | `{ "outbound": { "kind": "KIND" } }` | the same, to one system kind (`outbound:database`) |
+| `rule:NAME` | `{ "rule": "NAME" }` | one rule found it: an inbound rule's entries, an outbound or effect rule's crossing entities (`rule:inbound.types:*Controller`) |
 | — | `{ "all": [SELECTOR, …] }` | every one matches (`all: []` matches everything) |
 | — | `{ "any": [SELECTOR, …] }` | one at least matches (`any: []` matches nothing) |
 | — | `{ "not": SELECTOR }` | the selector does not match |
@@ -239,7 +247,7 @@ The vocabulary is core's. An unknown kind, trait, language or edge kind is an er
 ```text
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "What does this do?" --include edge:calls --dry-run
 codegraph: --include "edge:calls": unknown edge kind "calls"; valid: import, inheritance, interfaceImplementation, invocation, access, reference, embedding, traitUsage, fileInclude, annotationUse, throws
-One selector term per flag, PREFIX:VALUE: id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND or edge:KIND>TERM, edge-in:KIND or edge-in:KIND<TERM. Repeat the flag for several (any of them).
+One selector term per flag, PREFIX:VALUE: id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND or edge:KIND>TERM, edge-in:KIND or edge-in:KIND<TERM; with --boundaries FILE, entry, entry:KIND, outbound, outbound:KIND, rule:NAME (a kind with a space is one quoted word: 'entry:inbound request'). Repeat the flag for several (any of them).
 ```
 
 `kind:` takes every kind some profile declares, since a term does not know its model's language when it is parsed.
@@ -251,6 +259,8 @@ One selector term per flag, PREFIX:VALUE: id:ID, kind:K, trait:T, lang:L, name:G
 **Members.** `member` has no text form: `edge:KIND>TERM` is unchanged, and a selector that names a member is written in JSON. Its glob is one segment, so `*` crosses the `/` of an Elixir arity: `insert*` matches `insert/2`. A member is spelled as the extractor writes it (the language's reference page says which), and an extractor that names none yet makes every `member` selector match nothing — `codegraph validate` prints `members named: N of M edges to stubs`.
 
 **Views.** A selector matches inside the view's projection: under `--internal-only` a stub matches nothing, under `--declared-only` an `edge` term sees declared edges only (there is no provenance syntax of its own), and `not` complements within the view.
+
+**Boundary terms.** `entry`, `outbound` and `rule` match what a [boundaries file](/docs/reference/boundaries/) finds, so they need one: `--boundaries FILE` on `walk` and `explain` (a definition names no file). Without it such a term is an error that says so, never an empty match; a `rule:` the file does not hold is an error listing the file's rules, while one it holds that found nothing simply selects nothing. A kind is written as the vocabulary spells it, spaces included — on a command line quote the whole term, `--include 'entry:inbound request'` — and `entry` and `outbound` also stand alone. `rule:` takes the whole rest as the rule's name, colons, `>`, `*` and dots included, so `edge:invocation>rule:outbound.effects:Ecto.Repo>insert*` is "calls something that inserts". The rules are applied to the whole model, as the `analyze` reports apply them; the terms then match inside the view. A definition whose selectors read a boundaries file records the file's rules in its digest: the same text over other rules is another definition.
 
 **Nothing is folded.** A term matches the entity itself: a type does not "have" its methods' invocations. Containment enters through the walk's rule 1, below.
 
@@ -264,7 +274,8 @@ The walk is built over the **whole** model, whatever the selection: units, cycle
 2. **Levels.** A unit is asked only if its level is in `levels`.
 3. **A cycle is one unit.** A cycle is asked when one member is selected, and not asked when one member is excluded: asking it would ask the excluded member too.
 4. **Closure.** `dependencies` adds every unit the selection transitively depends on, so each asked prompt sees its callees answered; `containers` adds the type and the module above a selected unit; `all` both. Closure never adds a unit that is barred — outside `levels`, reached by `exclude`, or a trivial member under `trivial: "skip"` — and `dependencies` does not walk on through one. `containers` reaches the module above an operation even when the type between them is barred; a parent package is not a container.
-5. **Not selected is `skip-scope`.** Such a unit is never called. When the store holds a record with its fingerprint, the record is reused; otherwise it is shown to its dependents as NOT EXPLAINED, and that absence is part of their fingerprints — so they are asked again once it is answered.
+5. **Reach**, when `roots` is set: a unit selected by rules 1–3 that is farther than `reach.maxDepth` from the roots, or not reached at all, is not selected (it is counted as `outside the reach`). It narrows before closure, so `containers` still brings the type and module above a reached operation back, and `dependencies` still adds every callee of an asked unit, past the bound. Below.
+6. **Not selected is `skip-scope`.** Such a unit is never called. When the store holds a record with its fingerprint, the record is reused; otherwise it is shown to its dependents as NOT EXPLAINED, and that absence is part of their fingerprints — so they are asked again once it is answered.
 
 The plan prices what a selection leaves out. On the Java fixture, the two `@Audited` operations:
 
@@ -283,6 +294,39 @@ walk plan (adhoc): 77 units in 8 layers
 
 The `selection:` line counts the direct dependencies of asked units that are not asked, by why; the `--closure` line what the next closure would add, transitively. Both are a cold plan's figures: a dependency the store already answered is reused and quoted rather than shown as NOT EXPLAINED.
 
+## Reach: what lies near the roots
+
+`roots` and `reach` ask only what lies within N breadth-first steps of the roots. The distance is the [reach report](/docs/reference/boundaries/)'s, over entities, on the inference `reach.via` states: every member of a root unit is at 0, a step is a call or an access (declared only, under `facts`) or the step from an operation into a lambda written inside it. A unit takes the smallest distance of its members, so a cycle is one unit at its nearest member's distance. A type or a module is not reached by calls: it is at a distance only as a root, and comes in through `closure: "containers"`.
+
+```json
+{
+  "kind": "codegraph.walk/1",
+  "name": "near-the-edge",
+  "levels": ["operation", "type"],
+  "roots": { "entry": { "kind": "unclassified" } },
+  "reach": { "maxDepth": 1, "via": "facts" },
+  "closure": "containers",
+  "prompt": { "task": "Say which use case this code serves." }
+}
+```
+
+Order of the rules: `select`/`exclude` per entity (rule 1), levels, cycles and `trivial`, then reach, then closure; `exclude` wins over all of them. On operations `r → a → b`, `b ⇄ d` (one unit), `b → c`, with `r` the root: `maxDepth: 1` asks `r` and `a`; `maxDepth: 2` adds the cycle `{b, d}`; no bound adds `c`; an `exclude` of `d` bars the cycle whatever the bound; `containers` adds the types and the package above `r` and `a`.
+
+The plan prices each depth before any spend — one plan per bound, with no budget — so choosing a depth is choosing a price. On the Java fixture, from the operations nothing calls (the `spring` table classifies none of them there):
+
+```text
+$ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Say what it does." --roots entry:unclassified --boundaries plugin/references/stacks/spring.json --max-depth 1 --closure containers --estimate --price-in 0.10 --price-out 0.60
+  reach: from entry:unclassified (32 root units) via facts, max depth 1; the reach ends at depth 2
+    depth        units   calls   input tokens  output tokens       cost
+    0               49      49         29 102         28 020    $0.0197
+    ≤ 1             56      56         32 697         31 640    $0.0223
+    all (≤ 2)       58      58         33 728         32 640    $0.0230
+```
+
+The last row, under a bound the reach goes past, is the whole reach: what lifting the bound would cost. `--json` carries the table as `reach.depths`. Under `--max-calls`, the calls go to the nearest units first: `skip-budget` falls on the farthest (ties in walk order). Without `roots` the budget is spent in walk order, dependencies first, as before.
+
+The walk stays the one built over the whole model: roots, reach and the boundaries file move no unit, no cycle, no layer, and no fingerprint but through a dependency they leave without a record — so what a bounded run buys, a deeper run reuses.
+
 **Rule 1 tries the whole selector on each of the three.** A `not` inside `select` is therefore rarely what is meant: `{ "all": [{ "module": "com.acme.order**" }, { "not": { "file": "**/legacy/**" } }] }` still asks everything in `com.acme.order.legacy`, because that package — the members' nearest module — matches both halves (a package has no file). Say it with `exclude`:
 
 ```json
@@ -298,11 +342,11 @@ The `selection:` line counts the direct dependencies of asked units that are not
 
 That plans 58 calls on the Java fixture: none in `legacy/`, none for the types something extends (`AbstractOrder`, `Priceable`) nor for their members — and none for `Money`, which shares a type cycle with `Priceable`: one excluded member leaves the whole cycle unasked (rule 3).
 
-**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version, the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, and the entity instructions that reach its members. `name`, `select`, `exclude`, `levels`, `closure` and `trivial` are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
+**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version, the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, and the entity instructions that reach its members. `name`, `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `trivial` and the boundaries file are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
 
 ## Customizing explain with a file
 
-`codegraph explain --walk FILE` reads the same format, restricted to what leaves explain's answer alone: `select`, `exclude`, `levels`, `closure`, `context`, `prompt.instructions` and `prompt.entities`. It may restate the built-in exactly — `"name": "explain"`, `"version": "2"`, `"answer": { "builtin": "specy.domain/3" }` — and is refused for `prompt.task`, `answer.fields`, `answer.label`, `trivial` (explain templates trivial members: they are never asked nor skipped), another name, another version or another built-in. Explain's blocks are what its readers, the glossary and the Specy skill depend on.
+`codegraph explain --walk FILE` reads the same format, restricted to what leaves explain's answer alone: `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `context`, `prompt.instructions` and `prompt.entities`. It may restate the built-in exactly — `"name": "explain"`, `"version": "2"`, `"answer": { "builtin": "specy.domain/3" }` — and is refused for `prompt.task`, `answer.fields`, `answer.label`, `trivial` (explain templates trivial members: they are never asked nor skipped), another name, another version or another built-in. Explain's blocks are what its readers, the glossary and the Specy skill depend on.
 
 ```json
 {
@@ -371,7 +415,8 @@ A flag folded over a key is named with it — `name (from --name): "explain" is 
 - `context.source: false` (a walk over facts alone) is read and refused until the engine can leave source out of a prompt and of its hash; `context.sections` (which facts a prompt shows) does not exist.
 - A different task per entity subset inside one walk: per-entity text is instructions; a different task is a second walk with its own selection.
 - An answer schema beyond the grammar, and prompt templates: the user message's layout is the engine's.
-- Selectors over measures or roles (`metric:`, `stereotype:`) or over another walk's answers, and a walk that quotes another walk's descriptions.
+- Selectors over measures (`metric:`), stereotypes or another walk's answers, and a walk that quotes another walk's descriptions.
+- A boundaries file named inside a definition: it is the `--boundaries` flag's.
 - Selectors on `analyze`, `city` and `navigator`.
 
 ## See also

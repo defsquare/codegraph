@@ -10,7 +10,7 @@ Ask a question of every selected unit, bottom-up, with an LLM: a prompt or a wal
 ## Synopsis
 
 ```
-codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-file FILE] [--instructions TEXT|@FILE] [--name N] [--print-definition] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--max-scc N] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
+codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-file FILE] [--instructions TEXT|@FILE] [--name N] [--print-definition] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--max-scc N] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--roots SEL|entries|sources] [--max-depth N] [--via <facts|candidates|dispatch>] [--boundaries FILE] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
 ```
 
 ## Arguments
@@ -41,10 +41,14 @@ codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-
 | `--concurrency N` | Model calls in flight at once. | `4` |
 | `--max-lines N` | Source lines shown per unit before the middle is elided. Replaces the definition's `context.maxLines`. | the definition's, `200` |
 | `--max-scc N` | Members of a dependency cycle asked in one call; larger cycles are chunked. | `12` |
-| `--include SEL` | Ask only the units whose member — itself, its nearest type or its nearest module — matches this [selector term](/docs/reference/walk-definition/#selectors): `id:ID`, `kind:K`, `trait:T`, `lang:L`, `name:GLOB`, `module:GLOB`, `file:GLOB`, `edge:KIND[>TERM]`, `edge-in:KIND[<TERM]`. Repeatable: several are any of them. The walk is still built over the whole model. | everything |
+| `--include SEL` | Ask only the units whose member — itself, its nearest type or its nearest module — matches this [selector term](/docs/reference/walk-definition/#selectors): `id:ID`, `kind:K`, `trait:T`, `lang:L`, `name:GLOB`, `module:GLOB`, `file:GLOB`, `edge:KIND[>TERM]`, `edge-in:KIND[<TERM]`, and with `--boundaries` `entry[:KIND]`, `outbound[:KIND]`, `rule:NAME`. Repeatable: several are any of them. The walk is still built over the whole model. | everything |
 | `--exclude SEL` | Never ask a unit whose member (itself, its nearest type or module) matches this term; wins over --include. Repeatable. | nothing |
 | `--levels LEVELS` | Comma-separated levels to ask: operation, type, module. | all three |
 | `--closure <none\|dependencies\|containers\|all>` | Also ask what the selection leans on: dependencies (every unit it depends on, so each asked prompt sees its callees answered), containers (the type and module above it), all (both). | `none` |
+| `--roots SEL\|entries\|sources` | Ask only the units within `--max-depth` breadth-first steps of these roots: a selector term (rule 1, as `--include`), `entries` (the `entry` term: the classified entry points, with `--boundaries`) or `sources` (the units nothing of their level depends on). Replaces the definition's `roots`. Types and modules come in through `--closure containers`. See [reach](/docs/reference/walk-definition/#reach-what-lies-near-the-roots). | none |
+| `--max-depth N` | With `--roots`: at most N steps from a root (0: the roots alone). Replaces `reach.maxDepth`. | the whole reach |
+| `--via <facts\|candidates\|dispatch>` | With `--roots`: the inferences a step may take, each adding to the one before. Replaces `reach.via`. | `facts` |
+| `--boundaries FILE` | The [boundaries file](/docs/reference/boundaries/) (or an M23 stack table) the `entry`, `outbound` and `rule` terms read, in `--include`, `--exclude`, `--roots` and the definition's selectors. A term without it is refused; a file no selector reads is said and not applied. Its rules enter the walk's digest when a selector reads them. | — |
 | `--framework <spring>` | Add a framework's stereotypes and entry points to the facts shown. | — |
 | `--internal-only` | Drop stub (external) entities and every edge touching one. | — |
 | `--declared-only` | Keep only `declared` facts; drop derived and dynamic-candidate edges. A selector's `edge` terms then see declared edges only. | — |
@@ -61,7 +65,7 @@ codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-
 | `--json` | Print the same information as a machine-readable JSON object on stdout. | — |
 | `-h, --help` | Show this help. | — |
 
-**A flag replaces the definition's key, and the result is what is checked and recorded.** `--name`, `--prompt`/`--prompt-file`, `--instructions`, `--include` (one term is the selector, several are `{ "any": […] }`), `--exclude`, `--levels`, `--closure`, `--depth` and `--max-lines` are folded into the definition's JSON before it is parsed, so a fault names its flag (`name (from --name): …`) and the store records the effective definition's digest: `--walk FILE --closure all` is the same walk as the file with that key edited.
+**A flag replaces the definition's key, and the result is what is checked and recorded.** `--name`, `--prompt`/`--prompt-file`, `--instructions`, `--include` (one term is the selector, several are `{ "any": […] }`), `--exclude`, `--levels`, `--closure`, `--roots`, `--max-depth` (`reach.maxDepth`), `--via` (`reach.via`), `--depth` and `--max-lines` are folded into the definition's JSON before it is parsed, so a fault names its flag (`name (from --name): …`) and the store records the effective definition's digest: `--walk FILE --closure all` is the same walk as the file with that key edited.
 
 **`--walk explain`** runs the built-in on explain's store, with this command's JSON kinds and titles (`walk plan (explain)`). It takes `--instructions` and the selection flags, which customize explain as `codegraph explain` would, and refuses `--prompt`, `--prompt-file` and `--name`. `--terms` and `--scope` are `explain`'s own flags.
 
@@ -90,7 +94,7 @@ Declined, nothing is written.
 | `codegraph.walkEstimate/1` | `--estimate --json` | `kind, walk, models, depth, units, layers, calls, promptTokens, completionTokens, byLevel, byStatus[, priceIn, priceOut, cost], assumptions[, price]` |
 | `codegraph.walkSummary/1` | a run with `--json` | `kind, walk, out, counts, usage, failures[, aborted]` |
 
-`walk` is `{ name, version, digest }`; under `--walk explain` it appears only when explain is customized. `price` appears when the selection leaves a dependency unwalked: `{ closure, selected, added: { none, dependencies, containers, all }, asked, leftOut, notWalked: { unselected, excluded, outsideLevels, trivial }, templated }`, each a count per level. `assumptions` is `{ promptTokens, completionTokens, excluded }`, each in words: `completionTokens` names the measured figures below and what they were measured on. Under `--json`, the changed-definition notice goes to stderr, so stdout stays one document.
+`walk` is `{ name, version, digest }`; under `--walk explain` it appears only when explain is customized. `price` appears when the selection leaves a dependency unwalked: `{ closure, selected, added: { none, dependencies, containers, all }, asked, leftOut, notWalked: { unselected, unreached?, excluded, outsideLevels, trivial }, templated }`, each a count per level (`unreached`, with `--roots` only: past the bound or not reached). With `--roots`, `reach` is the price of each depth: `{ roots, via, maxDepth, rootUnits, deepest, depths: [{ maxDepth, whole, asked, reused, calls, promptTokens, completionTokens, cost? }] }` — one plan per bound, with no budget; `whole` marks the row past the bound, the whole reach; `cost` is there with both prices. `assumptions` is `{ promptTokens, completionTokens, excluded }`, each in words: `completionTokens` names the measured figures below and what they were measured on. Under `--json`, the changed-definition notice goes to stderr, so stdout stays one document.
 
 ## Cost
 

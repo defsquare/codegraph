@@ -504,7 +504,7 @@ describe("the text grammar", () => {
   });
 
   it("names its prefixes once", () => {
-    expect(SELECTOR_TERMS).toEqual(["id", "kind", "trait", "lang", "name", "module", "file", "edge", "edge-in"]);
+    expect(SELECTOR_TERMS).toEqual(["id", "kind", "trait", "lang", "name", "module", "file", "edge", "edge-in", "entry", "outbound", "rule"]);
   });
 });
 

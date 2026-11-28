@@ -1030,3 +1030,185 @@ these types did: a key that is absent must leave `definitionToJson` — and so
 `label` are), the strict answer schemas (`answerDigestOf`) and the system
 messages unchanged, and the fingerprint's `walk` input byte for byte. The
 pinned digests of `checked-fields.test.ts` and the golden suite are the test.
+
+## IN-11 · Reach as selection: breadth-first decides what is asked (M24c)
+
+"Walk from the entry points" in its cheap half: a walk can be told to ASK only
+what lies within N breadth-first steps of its roots, while the walk itself —
+its units, its cycles, its layers, its order and every fingerprint — stays the
+one built over the whole model (PLAN.md §25.5). Every record a bounded run buys
+is reused by a deeper one, or by an unbounded one, whenever its inputs match.
+
+### Two definition keys, four flags
+
+```json
+{
+  "kind": "codegraph.walk/1",
+  "name": "entry-surface",
+  "levels": ["operation", "type"],
+  "roots": "entries",
+  "reach": { "maxDepth": 2, "via": "facts" },
+  "closure": "containers",
+  "prompt": { "task": "Say which use case this code serves, from its source and its callers." }
+}
+```
+
+- **`roots`**: a selector (JSON, as `select`), `"entries"` — the `entry` term:
+  the inventory's classified rows, which needs `--boundaries FILE` — or
+  `"sources"`: the units nothing OF THEIR LEVEL depends on (an operation no
+  operation calls, a type no type uses, a module no module imports; the
+  containment edges every operation has towards its type do not count, or
+  only modules would ever be sources). A selector root follows rule 1: an
+  entity is a root when it, its nearest type or its nearest module matches,
+  so `{ "name": "*Controller" }` roots every operation of a controller.
+- **`reach`**: `{ "maxDepth": N | null, "via": "facts" | "candidates" |
+  "dispatch" }`; `maxDepth` `null` (the default) is the whole reach, `via`
+  defaults to `facts`. `reach` without `roots` is a fault at `reach`; `roots`
+  alone is the whole reach along facts.
+- **The flags**, on `walk` and `explain` alike, in the style of `--include`:
+  `--roots SEL|entries|sources` (a term, or one of the two words — a term
+  always holds a `:`, so neither word can be one), `--max-depth N` (0 asks the
+  roots alone), `--via INFERENCE`, and `--boundaries FILE`, the file the
+  `entry`, `outbound` and `rule` terms read wherever they sit (`--include`,
+  `--exclude`, `--roots`, `select`, `exclude`, `roots`, `prompt.entities`).
+  A flag replaces its key of the `--walk` file, as every flag does;
+  `--max-depth` or `--via` with no roots anywhere is a usage error.
+  `--retry-failed` refuses the three reach flags: its selection is the
+  failures'.
+
+```bash
+codegraph walk model.jsonl --src DIR --prompt "Say which use case this serves." \
+  --roots entries --boundaries plugin/references/stacks/spring.json --max-depth 2 --closure containers --estimate
+codegraph explain model.jsonl --src DIR --roots 'name:*Controller' --max-depth 1 --dry-run
+```
+
+A definition names no file today (the task, the instructions and the
+definition itself arrive through flags), so the boundaries file is a flag
+only; a key for it would be the first path inside a definition.
+
+### Distance: the analyzer's, over entities, per unit
+
+`unitReach` (`reach.ts`) seeds the analyzer's `reach` with every member of a
+root unit and reads its breadth-first distances on the stated inference —
+the very slice `analyze --report reach` prints. A unit takes the smallest
+distance of its members, so a cycle is one unit at its nearest member's
+distance; a root unit is at 0. Steps are the slice's: an invocation or an
+access (declared only, under `facts`), and the step from an operation into a
+lambda or local function written inside it — so a call made inside a lambda
+is two steps from the operation that holds it, as the reach report counts it.
+A type or a module is not reached by calls: it is at a distance only as a
+root, and comes in through `closure: "containers"`. Distances are computed
+once, unbounded; the bound only says which are within it.
+
+### The composition, in order
+
+1. **Rule 1** per entity: it, its nearest type or its nearest module matches
+   an include (none = everything) and none of the three an exclude.
+2. **Levels**, **cycles** (existential, exclude wins) and **`trivial`**, as
+   before.
+3. **Reach**: a unit selected so far that is farther than `maxDepth` from
+   the roots, or not reached at all, is `unreached` — a new standing, after
+   `unselected`. Reach only narrows.
+4. **Closure** adds from the selected units, as before. `unreached` is not
+   barred: `containers` brings back the type and module above a reached
+   operation, and `dependencies` every callee of an asked unit, past the bound
+   (that is what it is for: each asked prompt then sees its callees answered).
+5. **Not asked = `skip-scope`**, shown NOT EXPLAINED to its dependents,
+   unchanged.
+
+A worked example: operations `r → a → b`, `b → c`, `b ⇄ d` (a cycle, one unit
+`{b, d}`), and `lone`, uncalled; `r`, `a`, `b`, `c` in type `C`, `d` and
+`lone` in `D` (so `C ⇄ D` is one type unit); all in package `p`. With
+`roots: { "id": "…C.r()" }`, the distances are `r` 0, `a` 1, `{b, d}` 2, `c`
+3; `lone`, the type unit and the package are at none.
+
+| selection | asked |
+|---|---|
+| `maxDepth: 1` | `r`, `a` |
+| `maxDepth: 2` | `r`, `a`, `{b, d}` |
+| no bound | `r`, `a`, `{b, d}`, `c` |
+| no bound, `exclude: { "id": "…D.d()" }` | `r`, `a`, `c` — one excluded member bars the cycle |
+| `maxDepth: 1`, `closure: "containers"` | `r`, `a`, the unit `{C, D}`, `p` |
+| `maxDepth: 1`, `closure: "dependencies"` | `r`, `a`, `{b, d}`, `c` — the callees, past the bound |
+
+(`reach.test.ts`, "the composition", holds this table.)
+
+### Filter-blind, by test
+
+- `buildWalk` and `collectUnits` are untouched and know nothing of reach
+  (`boundary.test.ts` stands as it was). The property in `reach.test.ts`,
+  over the Java and Elixir fixtures with their stack tables and generated
+  roots, depths and inferences: the plan's units, members, dependencies and
+  layers equal the unfiltered plan's; a unit whose dependency cone holds no
+  `skip-scope` unit keeps its unfiltered fingerprint; and the same asked set
+  given as a plain predicate plans the same steps byte for byte — reach is
+  only a way to NAME a set.
+- **Nothing of reach enters a fingerprint.** `roots`, `reach` and the
+  boundaries file are not in the spec's `walk` input; a definition that
+  differs only by them plans the same fingerprints (a test). They move a
+  fingerprint only through `missingDependencies`, as every selection does.
+- **Compatibility.** A definition without the two keys emits neither in its
+  canonical form, so it digests to the same bytes as before: the pinned
+  digests of `checked-fields.test.ts` and explain's golden suite pass with no
+  snapshot updated. `roots` alone and `roots` with the default `reach`
+  spelled digest the same (`reach` is always spelled when `roots` is set).
+- **Where the selection is hashed.** Not in any fingerprint, and not in
+  explain's identity (`explainWalkIdentity` hashes the instructions alone).
+  It IS in a walk's DEFINITION digest — `select`, `exclude`, `closure` always
+  were, and `roots` and `reach` now are — which the store's header records to
+  say "the definition changed". So the boundaries file enters there, and only
+  there: `definitionDigest(definition, boundaries)` adds
+  `boundariesDigestOf(file)` (every rule's name and word in file order, the
+  conventional names, the language; never a `why`) exactly when a selector
+  of the definition reads one (`definitionUsesBoundaries`). Another file under
+  the same text is another digest; a file no selector reads moves nothing
+  (and the CLI says it is not read).
+
+### The price of each depth
+
+`priceDepths(selection, env, plan)` makes one plan per bound — depth 0, ≤ 1,
+… up to `maxDepth` (to the deepest reached unit when unbounded, or when the
+reach ends sooner), plus, under a bound the reach goes past, a row for the
+whole reach — each with no budget, so a warm store's reuse is priced as it
+would run. `--dry-run` and `--estimate` print it after the selection's price,
+and their `--json` documents carry it as `reach: { roots, via, maxDepth,
+rootUnits, deepest, depths: [{ maxDepth, whole, asked, reused, calls,
+promptTokens, completionTokens, cost? }] }`. On the Java fixture, the rows no
+rule classifies as roots (Spring's table finds no framework entry there):
+
+```text
+$ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Say what it does." \
+    --roots entry:unclassified --boundaries plugin/references/stacks/spring.json --max-depth 1 --closure containers \
+    --estimate --price-in 0.10 --price-out 0.60
+  reach: from entry:unclassified (32 root units) via facts, max depth 1; the reach ends at depth 2
+    depth        units   calls   input tokens  output tokens       cost
+    0               49      49         29 102         28 020    $0.0197
+    ≤ 1             56      56         32 697         31 640    $0.0223
+    all (≤ 2)       58      58         33 728         32 640    $0.0230
+```
+
+A document without roots has no `reach` key, and its selection price no
+`unreached` count: its bytes are the ones it had.
+
+### The budget follows distance
+
+Under `--max-calls`, a selection with roots hands `planRun` a `priority`:
+each asked unit's distance, a unit closure added taking the smallest distance
+of the selected units it was added from (the closure's own walk, run one
+distance at a time from the nearest). `planRun` then plans once with no
+budget, grants the calls in priority order — ties in walk order — until one
+unit does not fit, and plans again with that grant: `skip-budget` falls on the
+farthest units. A unit that only the skips made unreusable (its dependency is
+now missing) is not granted either, so the calls never exceed the budget.
+Without roots there is no priority, and the budget is the walk-order prefix it
+always was (both are tested).
+
+### What the next step imports
+
+`resolveSelection(selection, env).reach` is the `UnitReach`: `rootUnits` (the
+root unit ids, sorted), `distance(unitId)` (unbounded, `undefined` when not
+reached), `within(unitId)`, `deepest`, `bound`, and `bounded(maxDepth)` for
+the same distances under another bound; `unitReach(env, roots, bound)` builds
+it alone, from `{ graph, view, walk, boundaries? }`. A top-down order
+(`direction: "down"`, M24f) starts from `rootUnits` and layers by `distance`;
+the walk builders still name no selection.
