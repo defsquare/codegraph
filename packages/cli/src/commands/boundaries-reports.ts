@@ -19,6 +19,7 @@ import {
   type Selector,
 } from "@codegraph/analyzer";
 import type { AnalyzeOptions } from "../args.js";
+import { checkConceptLabels, projectionOf, readConcepts, type ConceptReading } from "./concepts.js";
 import { EXIT, UsageError, type ExitCode } from "../exit.js";
 import { errLine, outLines, type IoSink } from "../io.js";
 import type { AnalysisSource } from "../source.js";
@@ -36,8 +37,9 @@ import { readJson, realInputFs, type InputFs } from "./walk-input.js";
 /** Read and check the file before any model is opened: a faulty file costs no import. */
 export function readBoundaries(path: string, fs: InputFs = realInputFs()): Boundaries {
   const json = readJson(fs, path, "--boundaries");
+  let boundaries: Boundaries;
   try {
-    return parseBoundaries(json);
+    boundaries = parseBoundaries(json);
   } catch (error) {
     if (!(error instanceof BoundariesError)) throw error;
     const lines = error.issues.map((issue) => `  ${issue.path === "" ? "(boundaries)" : issue.path}: ${issue.message}`);
@@ -47,6 +49,8 @@ export function readBoundaries(path: string, fs: InputFs = realInputFs()): Bound
       { cause: error },
     );
   }
+  checkConceptLabels(boundaries, path);
+  return boundaries;
 }
 
 /**
@@ -91,13 +95,18 @@ interface Context {
   readonly path: string;
   readonly boundaries: Boundaries;
   readonly source: AnalysisSource;
+  /** What the file's concepts rules were read against (M24g): `unused` for a file without one, which prints as before. */
+  readonly concepts: ConceptReading;
 }
 
 export function boundaryReport(source: AnalysisSource, options: AnalyzeOptions, boundaries: Boundaries, io: IoSink): ExitCode {
+  const concepts = readConcepts(boundaries, source.paths[0] ?? "", options.insights);
+  if (options.insights !== undefined && concepts.status === "unused") errLine(io, `note: --insights ${options.insights} is not read: the boundaries file holds no concepts rule.`);
   const graph = source.graph();
-  const context: Context = { report: options.report as Context["report"], path: options.boundaries ?? "", boundaries, source };
+  const context: Context = { report: options.report as Context["report"], path: options.boundaries ?? "", boundaries, source, concepts };
   noteLanguage(graph, boundaries, io);
-  const result = applyBoundaries(graph, boundaries);
+  const projection = projectionOf(concepts);
+  const result = applyBoundaries(graph, boundaries, projection === undefined ? {} : { concepts: projection });
   const exitCode = source.clean ? EXIT.OK : EXIT.FINDINGS;
   switch (context.report) {
     case "entrypoints":
@@ -136,9 +145,33 @@ function headerLines(context: Context): string[] {
     `codegraph analyze — ${context.report}`,
     `models: ${context.source.paths.join(", ")}`,
     `boundaries: ${context.path}${named === "" ? "" : ` — ${named}`}${read}`,
+    ...conceptsHeader(context.concepts),
     `layer:  ${LAYER}`,
     "",
   ];
+}
+
+/** Where the concept labels came from, or why the concepts rules were not evaluated; nothing for a file without one. */
+function conceptsHeader(concepts: ConceptReading): string[] {
+  switch (concepts.status) {
+    case "unused":
+      return [];
+    case "read":
+      return [`insights: ${concepts.path} — ${concepts.projection.size} types labelled (read-only; a label is explain's inference, never a fact)`];
+    case "not evaluated":
+      return [`insights: not read — ${concepts.reason}; the concepts rules are not evaluated`];
+  }
+}
+
+function conceptsJson(concepts: ConceptReading): Record<string, unknown> {
+  switch (concepts.status) {
+    case "unused":
+      return {};
+    case "read":
+      return { insights: { store: concepts.path, evaluated: true, reason: null, labelled: concepts.projection.size } };
+    case "not evaluated":
+      return { insights: { store: concepts.path, evaluated: false, reason: concepts.reason, labelled: null } };
+  }
 }
 
 function envelope(context: Context): Record<string, unknown> {
@@ -149,6 +182,7 @@ function envelope(context: Context): Record<string, unknown> {
     modelClean: context.source.clean,
     layer: LAYER,
     boundaries: { file: context.path, name: context.boundaries.name ?? null, lang: context.boundaries.lang ?? null, stackTable: context.boundaries.stackTable },
+    ...conceptsJson(context.concepts),
   };
 }
 
@@ -166,20 +200,34 @@ const dash = (value: string | null): string => value ?? "-";
 
 const hasConceptRules = (boundaries: Boundaries): boolean => boundaries.rules.some((rule) => rule.map === "concepts");
 
-/** What each rule found, the rules that found nothing named: they are the ones to drop or fix. */
-function rulesLines(result: BoundaryResult, half: "inbound" | "outbound"): string[] {
+/**
+ * What each rule found, the rules that found nothing named: they are the ones to drop or fix. A concepts rule
+ * applied without the store was not asked, which is not finding nothing: counted apart, with the reason.
+ */
+function rulesLines(result: BoundaryResult, half: "inbound" | "outbound", concepts: ConceptReading): string[] {
   const rules = result.rules.filter((count) => count.rule.half === half);
   if (rules.length === 0) return [`rules: none in the ${half} half`];
-  const empty = rules.filter((count) => count.rows === 0);
-  const lines = [`rules: ${rules.length} ${half}, ${rules.length - empty.length} found rows, ${empty.length} found nothing`];
+  const unasked = rules.filter((count) => !count.evaluated);
+  const empty = rules.filter((count) => count.evaluated && count.rows === 0);
+  const found = rules.length - empty.length - unasked.length;
+  const notEvaluated = concepts.status === "unused" ? "" : `, ${unasked.length} not evaluated`;
+  const lines = [`rules: ${rules.length} ${half}, ${found} found rows, ${empty.length} found nothing${notEvaluated}`];
   if (empty.length > 0) lines.push(`  found nothing: ${empty.map((count) => count.rule.name).join(", ")}`);
+  if (unasked.length > 0 && concepts.status === "not evaluated") lines.push(`  not evaluated (${concepts.reason}): ${unasked.map((count) => count.rule.name).join(", ")}`);
   return lines;
 }
 
 function rulesJson(result: BoundaryResult, half: "inbound" | "outbound"): unknown[] {
   return result.rules
     .filter((count) => count.rule.half === half)
-    .map((count) => ({ name: count.rule.name, kind: count.rule.kind, why: count.rule.why ?? null, matched: count.matched, rows: count.rows }));
+    .map((count) => ({
+      name: count.rule.name,
+      kind: count.rule.kind,
+      why: count.rule.why ?? null,
+      matched: count.matched,
+      rows: count.rows,
+      ...(count.rule.map === "concepts" ? { evaluated: count.evaluated } : {}),
+    }));
 }
 
 // ---------------------------------------------------------------------------
@@ -193,9 +241,15 @@ function entrypointsReport(result: BoundaryResult, context: Context, json: boole
   // The concept layer is named only when the file holds a concept rule: a file without one prints as before.
   const layers = ENTRY_LAYERS.filter((layer) => layer !== "concept" || hasConceptRules(context.boundaries));
   const byLayer = layers.map((layer) => `${rows.filter((row) => row.layer === layer).length} ${layer}`);
-  const unclassified = rows.filter((row) => row.stimulus === null).length;
+  const unclassified = rows.filter((row) => row.stimulus === null);
+  // A concept row keeps the entity's unclassified `no caller` row beside it (the report only adds): say how many.
+  const byConcept = new Set(rows.filter((row) => row.layer === "concept").map((row) => row.entry));
+  const reclassified = unclassified.filter((row) => byConcept.has(row.entry)).length;
   const lines = headerLines(context);
-  lines.push(`entry points: ${rows.length} rows — ${byLayer.join(", ")}; ${unclassified} unclassified (no rule names them)`);
+  lines.push(
+    `entry points: ${rows.length} rows — ${byLayer.join(", ")}; ${unclassified.length} unclassified (no rule names them)` +
+      (context.concepts.status === "unused" ? "" : `, ${reclassified} of them classified by a concepts rule`),
+  );
   lines.push("order: layer, classified first, calls descending, entry");
   lines.push(
     ...table(
@@ -204,7 +258,7 @@ function entrypointsReport(result: BoundaryResult, context: Context, json: boole
     ),
   );
   if (rows.some((row) => row.kind === null)) lines.push("", "kind '-': an entries id the model does not declare.");
-  lines.push("", ...rulesLines(result, "inbound"));
+  lines.push("", ...rulesLines(result, "inbound", context.concepts));
   outLines(io, lines);
 }
 
@@ -221,9 +275,12 @@ function outboundReport(result: BoundaryResult, context: Context, json: boolean,
   const lines = headerLines(context);
   const bySystem = SYSTEM_KINDS.map((kind) => [kind, rows.filter((row) => row.system === kind).length] as const).filter(([, count]) => count > 0);
   const named = rows.filter((row) => row.member !== null).length;
-  lines.push(`outbound: ${rows.length} ${rows.length === 1 ? "edge crosses" : "edges cross"} to a stub a rule names${bySystem.length === 0 ? "" : ` — ${bySystem.map(([kind, count]) => `${kind} ${count}`).join(", ")}`}`);
-  lines.push(`members named: ${named} of ${rows.length} (an edge names its member when the extractor writes MM-6's member)`);
-  lines.push("order: stub, member, from, anchor");
+  // A concept row is a labelled type, not an edge: counted apart, printed after every edge row.
+  const edges = rows.filter((row) => row.edge !== null).length;
+  const typed = context.concepts.status === "unused" ? "" : `, ${rows.length - edges} ${rows.length - edges === 1 ? "type" : "types"} a concepts rule names`;
+  lines.push(`outbound: ${edges} ${edges === 1 ? "edge crosses" : "edges cross"} to a stub a rule names${typed}${bySystem.length === 0 ? "" : ` — ${bySystem.map(([kind, count]) => `${kind} ${count}`).join(", ")}`}`);
+  lines.push(`members named: ${named} of ${edges} (an edge names its member when the extractor writes MM-6's member)`);
+  lines.push(`order: stub, member, from, anchor${context.concepts.status === "unused" ? "" : "; the concepts rows last, by type (stub '-', effect '- (no edge)')"}`);
   lines.push(
     ...table(
       ["SYSTEM", "STUB", "MEMBER", "EFFECT", "FROM", "ANCHOR", "RULE"],
@@ -238,7 +295,7 @@ function outboundReport(result: BoundaryResult, context: Context, json: boolean,
       ]),
     ),
   );
-  lines.push("", ...rulesLines(result, "outbound"));
+  lines.push("", ...rulesLines(result, "outbound", context.concepts));
   outLines(io, lines);
 }
 

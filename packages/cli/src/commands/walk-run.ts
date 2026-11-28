@@ -2,7 +2,7 @@ import { closeSync, existsSync, openSync, renameSync, rmSync, statSync, writeSyn
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { ModelBuilder, readModelRecordsSync } from "@codegraph/core";
-import { FRAMEWORK_PROFILES, applyBoundaries, buildDomainFacts, formatTerm, loadSqlite, selectorToJson, type Boundaries } from "@codegraph/analyzer";
+import { FRAMEWORK_PROFILES, applyBoundaries, buildDomainFacts, formatTerm, loadSqlite, selectorToJson, type Boundaries, type ConceptProjection } from "@codegraph/analyzer";
 import {
   InsightsStoreError,
   LEVELS,
@@ -270,6 +270,8 @@ export interface WalkRun {
   readonly journal: boolean;
   /** The boundaries file a selector reads (`--boundaries`), applied to the walk's graph; undefined: none is read. */
   readonly boundaries: Boundaries | undefined;
+  /** What explain's store says each type is, for the file's concepts rules (M24g); absent: they are not evaluated. */
+  readonly concepts?: ConceptProjection;
   /** The spec over the walk's graph. */
   spec(env: EntityEnv): WalkSpec;
   /** The selection, checked against the graph; undefined: no predicate at all, every unit in scope. */
@@ -322,7 +324,7 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     let vocabulary: VocabularyArtifact | undefined;
     const speller = { words: definitionSpeller(graph), ranked: (id: string) => rankedWords((vocabulary ??= buildVocabulary(graph, { view })), id) };
     // The rules are applied to the base graph, as the boundary reports apply them; the selectors then match inside the view.
-    const boundaries = walk.boundaries === undefined ? undefined : applyBoundaries(graph, walk.boundaries);
+    const boundaries = walk.boundaries === undefined ? undefined : applyBoundaries(graph, walk.boundaries, walk.concepts === undefined ? {} : { concepts: walk.concepts });
     const entityEnv: EntityEnv = { graph, view, units, walk: order, ...(boundaries === undefined ? {} : { boundaries }) };
     const spec = walk.spec(entityEnv);
     const env: PlanEnv = { graph, facts, units, reader, unitOf: order.unitOf, speller, spec };

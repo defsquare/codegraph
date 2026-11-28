@@ -244,6 +244,14 @@ export const ANALYZE_SPEC: CommandSpec = {
       placeholder: "FILE",
     },
     {
+      name: "insights",
+      type: "string",
+      describe:
+        "The insights store whose concept labels a boundaries file's concepts rules read, opened read-only. " +
+        "Default: <model>.insights.db beside the first model; with none, those rules are not evaluated and the report says why.",
+      placeholder: "FILE",
+    },
+    {
       name: "from",
       type: "string",
       describe: "reach: walk from every classified entry point (`entries`) or from one entity id.",
@@ -894,6 +902,14 @@ const SELECTION_OPTIONS: readonly OptionSpec[] = [
     describe:
       "The codegraph.boundaries/1 file (or an M23 stack table) the entry, outbound and rule terms read — in --include, " +
       "--exclude, --roots and the definition's selectors. Its rules enter the walk's digest when a selector reads them.",
+    placeholder: "FILE",
+  },
+  {
+    name: "insights",
+    type: "string",
+    describe:
+      "The insights store whose concept labels the boundaries file's concepts rules read, opened read-only. " +
+      "Default: <model>.insights.db beside the first model; with none, a selector naming a concepts rule is refused.",
     placeholder: "FILE",
   },
 ];
@@ -1598,6 +1614,8 @@ export interface AnalyzeOptions extends ModelInputOptions, ViewOptions, CacheOpt
   readonly report: ReportName;
   /** `--boundaries FILE`: set exactly for the boundary reports. */
   readonly boundaries: string | undefined;
+  /** `--insights FILE`: the store a concepts rule reads (M24g); absent = `<model>.insights.db` beside the first model. */
+  readonly insights?: string;
   /** `--from`: `"entries"` or an entity id; set exactly for `reach`. */
   readonly from: string | undefined;
   readonly via: ReachInference;
@@ -1746,6 +1764,8 @@ export interface SelectionFlags {
   readonly via: ReachInference | undefined;
   /** `--boundaries FILE`: the file the boundary terms read; read by the command, before any model. */
   readonly boundaries: string | undefined;
+  /** `--insights FILE`: the store a concepts rule reads (M24g); absent = `<model>.insights.db` beside the first model. */
+  readonly insights?: string;
 }
 
 export interface ExplainOptions extends RunFlags, SelectionFlags {
@@ -2796,7 +2816,18 @@ function selectionOf(values: ParsedValues): SelectionFlags {
     maxDepth: maxDepthOf(stringOf(values, "max-depth")),
     via: stringOf(values, "via") as ReachInference | undefined,
     boundaries: stringOf(values, "boundaries"),
+    ...optionalInsights(values),
   };
+}
+
+/** `--insights FILE`, only with `--boundaries`: the store is read for the file's concepts rules alone. */
+function optionalInsights(values: ParsedValues): { readonly insights?: string } {
+  const insights = stringOf(values, "insights");
+  if (insights === undefined) return {};
+  if (stringOf(values, "boundaries") === undefined) {
+    throw new UsageError("--insights does not apply without --boundaries", "--insights names the store whose concept labels a boundaries file's concepts rules read.");
+  }
+  return { insights };
 }
 
 /** `walk`'s own flags over the run and selection flags; `--walk explain` takes neither a task nor a name. */
@@ -2985,6 +3016,7 @@ function analyzeOf(values: ParsedValues): Omit<AnalyzeOptions, "models"> {
     from,
     via: (stringOf(values, "via") ?? "facts") as ReachInference,
     maxDepth: integerOf(values, "max-depth"),
+    ...optionalInsights(values),
   };
 }
 

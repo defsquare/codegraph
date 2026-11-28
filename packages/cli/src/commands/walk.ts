@@ -1,4 +1,4 @@
-import { selectorToJson, type Boundaries, type Selector } from "@codegraph/analyzer";
+import { selectorToJson, type Boundaries, type ConceptProjection, type Selector } from "@codegraph/analyzer";
 import {
   DEFAULT_WALK_DEFINITION,
   EXPLAIN_WALK_DEFINITION,
@@ -22,6 +22,7 @@ import { DEFAULT_TERMS, type WalkOptions } from "../args.js";
 import { EXIT, UsageError, type ExitCode } from "../exit.js";
 import { errLine, outLine, type IoSink } from "../io.js";
 import { boundariesFor } from "./boundaries-reports.js";
+import { conceptsFor } from "./concepts.js";
 import { asUsageError, instructionsOf, readJson, realInputFs, textOf, type InputFs } from "./walk-input.js";
 import type { RunWords, WalkRun, WalkSeam } from "./walk-run.js";
 
@@ -64,8 +65,10 @@ export async function walkCommand(options: WalkOptions, io: IoSink, seam?: WalkS
   }
   const fs = seam?.fs ?? realInputFs();
   const definition = effectiveDefinition(options, fs);
-  const boundaries = boundariesFor(definitionSelectors(definition), options.boundaries, options.walk ?? "the default definition with these flags", fs, (line) => errLine(io, line));
-  const run = definedRun(compileDefinition(definition, boundaries === undefined ? {} : { boundaries }), options, boundaries);
+  const selectors = definitionSelectors(definition);
+  const boundaries = boundariesFor(selectors, options.boundaries, options.walk ?? "the default definition with these flags", fs, (line) => errLine(io, line));
+  const concepts = conceptsFor(selectors, boundaries, options.models[0] ?? "", options.insights, (line) => errLine(io, line));
+  const run = definedRun(compileDefinition(definition, boundaries === undefined ? {} : { boundaries }), options, boundaries, concepts);
   const runner = await import("./walk-run.js");
   return runner.runWalk(options, run, io, seam ?? runner.realSeam());
 }
@@ -144,7 +147,7 @@ function definitionSelectors(definition: WalkDefinition): readonly (readonly [st
 }
 
 /** A defined walk, as the runner runs it: its own store and kinds, its selection always, its completion the measured table's. */
-function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Boundaries | undefined): WalkRun {
+function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Boundaries | undefined, concepts: ConceptProjection | undefined): WalkRun {
   const format = walkRecords(compiled);
   const out = options.out ?? walkSidecarPathFor(options.models[0] ?? "model.jsonl", compiled.name);
   const words: RunWords = {
@@ -171,6 +174,7 @@ function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Bo
     completion: outputAssumption(),
     journal: false,
     boundaries,
+    ...(concepts === undefined ? {} : { concepts }),
     spec: (env) => compiled.spec(env),
     selection: () => compiled.selection,
     header: (run): WalkRecordsHeader => ({

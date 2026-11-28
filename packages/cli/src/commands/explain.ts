@@ -24,6 +24,7 @@ import {
   UNBOUNDED_REACH,
 } from "@codegraph/insights";
 import { boundariesFor } from "./boundaries-reports.js";
+import { conceptsFor } from "./concepts.js";
 import type { Selector } from "@codegraph/analyzer";
 import type { ExplainOptions, RunFlags, SelectionFlags } from "../args.js";
 import { UsageError, type ExitCode } from "../exit.js";
@@ -124,6 +125,7 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
     ...customization.entities.map((entry, i) => [`prompt.entities[${i}].select`, entry.select] as const),
   ];
   const boundaries = boundariesFor(selectors, inputs.boundaries, inputs.walkFile ?? "explain", seam.fs, note);
+  const concepts = conceptsFor(selectors, boundaries, inputs.models[0] ?? "", inputs.insights, note);
   // Only the selection inputs `--scope` did not have are priced: `--scope` alone prints what it always printed.
   const priced = inputs.include.length > 0 || inputs.exclude.length > 0 || inputs.levels !== undefined || inputs.closure !== undefined || roots !== undefined || file !== undefined;
 
@@ -141,6 +143,7 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
     completion: outputAssumption(),
     journal: true,
     boundaries,
+    ...(concepts === undefined ? {} : { concepts }),
     spec: (env) => customizeExplain(EXPLAIN_WALK, customization, env),
     selection: (env): Selection | undefined => {
       // With nothing that filters, no predicate at all: the plan every explain before M21 made.
