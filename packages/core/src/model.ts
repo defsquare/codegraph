@@ -2,8 +2,13 @@ import { z } from "zod";
 import { Edge } from "./edges.js";
 import { Entity } from "./entity.js";
 
-/** Version of the interchange contract carried by every model.json. */
-export const SCHEMA_VERSION = "1.0.0";
+/**
+ * Version of the interchange contract carried by every model.json. 1.1.0 added
+ * the optional edge `member` (MM-6); a reader accepts any version it is
+ * handed, so a 1.0.0 file decodes unchanged, and an extractor states the
+ * version it writes.
+ */
+export const SCHEMA_VERSION = "1.1.0";
 
 /**
  * Provenance of the model itself. Loose on purpose: extractor-specific flags

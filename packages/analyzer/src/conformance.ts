@@ -1,7 +1,9 @@
 import {
   PROVENANCES,
+  MEMBER_EDGE_KINDS,
   getProfile,
   isStubEntity,
+  memberViolations,
   selfReferences,
   unknownReferences,
   validateModel,
@@ -55,6 +57,7 @@ export const CONFORMANCE_RULES = [
   "profile",
   "anchor",
   "duplicate-id",
+  "member",
 ] as const;
 export type ConformanceRule = (typeof CONFORMANCE_RULES)[number];
 
@@ -72,6 +75,8 @@ export const CONFORMANCE_CODES = [
   "anchor-span-reversed",
   "duplicate-id-conflict",
   "unknown-profile",
+  "member-kind",
+  "member-target-not-stub",
 ] as const;
 export type ConformanceCode = (typeof CONFORMANCE_CODES)[number] | ValidationCode;
 
@@ -118,6 +123,13 @@ export interface ConformanceSubject {
   readonly sources: readonly string[];
   /** Langs with no profile in core's registry: profile validity could not run for them. */
   readonly unknownProfiles: readonly string[];
+  /**
+   * MM-6 coverage: the `invocation`, `access` and `reference` edges whose
+   * target is a stub — the edges a member may name — and how many name one.
+   * Printed by `validate` as `members named: N of M edges to stubs`.
+   */
+  readonly edgesToStubs: number;
+  readonly membersNamed: number;
 }
 
 export interface ConformanceReport {
@@ -261,6 +273,22 @@ export function checkConformance(union: ModelUnion, options: ConformanceOptions 
         self.path,
         self.edge.from,
         `${self.path}: ${self.edge.edge} edge from "${self.edge.from}" to itself — every edge must satisfy from !== to`,
+      );
+    }
+
+    // ---- MEMBER (MM-6): only where a stub has none ---------------------------
+    for (const violation of memberViolations(model)) {
+      const { edge, path } = violation;
+      const kind = violation.reason === "kind";
+      at(
+        "error",
+        "member",
+        kind ? "member-kind" : "member-target-not-stub",
+        `${path}.member`,
+        edge.from,
+        kind
+          ? `${path}: a ${edge.edge} edge names member "${String(edge.member)}"; only ${MEMBER_EDGE_KINDS.join(", ")} edges may`
+          : `${path}: names member "${String(edge.member)}" of "${edge.to}", which is not a stub — a corpus member is an entity, point the edge at it`,
       );
     }
 
@@ -431,6 +459,16 @@ export function checkConformance(union: ModelUnion, options: ConformanceOptions 
     });
   }
 
+  const stubIds = new Set<EntityId>(union.entities.filter(isStubEntity).map((entity) => entity.id));
+  const memberKinds: ReadonlySet<string> = new Set(MEMBER_EDGE_KINDS);
+  let edgesToStubs = 0;
+  let membersNamed = 0;
+  for (const edge of union.edges) {
+    if (!memberKinds.has(edge.edge) || !stubIds.has(edge.to)) continue;
+    edgesToStubs += 1;
+    if (edge.member !== undefined) membersNamed += 1;
+  }
+
   const all = findings.sorted();
   const kept = truncate(all, options.maxPerRule ?? 0);
   const counts = countFindings(all, all.length - kept.length);
@@ -447,6 +485,8 @@ export function checkConformance(union: ModelUnion, options: ConformanceOptions 
       langs: union.langs,
       sources: union.sources.map((source) => source.label),
       unknownProfiles: [...unknownProfiles].sort(compareIds),
+      edgesToStubs,
+      membersNamed,
     },
   };
 }

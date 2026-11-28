@@ -81,7 +81,8 @@ SELECT e.id AS ref,
 
 CREATE TEMP VIEW dep AS
 SELECT x.id AS ref, x.from_id AS from_ref, x.to_id AS to_ref,
-       ek.name AS kind, p.name AS provenance, f.path AS file, x.anchor_start AS line
+       ek.name AS kind, p.name AS provenance, f.path AS file, x.anchor_start AS line,
+       x.member AS member
   FROM edge x JOIN edge_kind ek ON ek.id = x.kind_id
        JOIN provenance p ON p.id = x.provenance_id
        JOIN file f ON f.id = x.anchor_file_id;

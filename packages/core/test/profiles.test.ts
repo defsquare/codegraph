@@ -103,6 +103,14 @@ describe("the eleven shipped profiles", () => {
   it.each(profiles)("%s documents its static-analysis blind spots", (_lang, profile) => {
     expect(profile.notes?.length ?? 0).toBeGreaterThan(0);
   });
+
+  // MM-6 (PLAN §25.1): until an extractor names the member of a stub, its
+  // profile says so. Each extractor step replaces the note with its spelling.
+  it.each(["java", "csharp", "ts", "ex", "rb", "python"])("%s says whether its extractor names a stub's member", (lang) => {
+    const notes = getProfile(lang)?.notes?.join("\n") ?? "";
+    expect(notes).toMatch(/MM-6/);
+    expect(notes).toMatch(/names no member yet/);
+  });
 });
 
 // These are claims about the languages themselves. They must fail loudly if a

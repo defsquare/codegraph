@@ -9,7 +9,11 @@ use crate::model::{Anchor, Edge, Entity, Key, Literal, Model, utf16_cmp};
 use std::collections::HashMap;
 use std::io::{self, Write};
 
+/// The contract version a file states: 1.1.0 added the edge `member` (MM-6).
+/// A model that names no member is written as 1.0.0, byte for byte what it
+/// was, so an extractor's snapshot moves only when it starts naming members.
 const SCHEMA_VERSION: &str = "1.0.0";
+const SCHEMA_VERSION_MEMBER: &str = "1.1.0";
 
 #[derive(Debug)]
 pub enum WriteError {
@@ -131,7 +135,15 @@ pub fn write(model: &Model, out: &mut dyn Write) -> Result<Counts, WriteError> {
     let mut line = String::with_capacity(256);
 
     line.push_str("{\"t\":\"header\",\"schemaVersion\":");
-    json::string(&mut line, SCHEMA_VERSION);
+    let names_a_member = model.edges.iter().any(|edge| edge.member.is_some());
+    json::string(
+        &mut line,
+        if names_a_member {
+            SCHEMA_VERSION_MEMBER
+        } else {
+            SCHEMA_VERSION
+        },
+    );
     line.push_str(",\"lang\":");
     json::string(&mut line, lang);
     line.push_str(",\"extractor\":");
@@ -253,7 +265,8 @@ pub fn write(model: &Model, out: &mut dyn Write) -> Result<Counts, WriteError> {
         out.write_all(line.as_bytes())?;
     }
 
-    // Edges: by `f`, `o`, edge kind, anchor (file, start, end), provenance.
+    // Edges: by `f`, `o`, edge kind, anchor (file, start, end), provenance,
+    // member (absent first: `None < Some`).
     let mut edges: Vec<(usize, usize, &Edge)> = Vec::with_capacity(model.edges.len());
     for edge in &model.edges {
         edges.push((
@@ -270,6 +283,10 @@ pub fn write(model: &Model, out: &mut dyn Write) -> Result<Counts, WriteError> {
             .then(a.anchor.start.cmp(&b.anchor.start))
             .then(a.anchor.end.cmp(&b.anchor.end))
             .then_with(|| utf16_cmp(a.provenance, b.provenance))
+            .then_with(|| match (&a.member, &b.member) {
+                (Some(a), Some(b)) => utf16_cmp(a, b),
+                (a, b) => a.is_some().cmp(&b.is_some()),
+            })
     });
     for (from, to, edge) in &edges {
         line.clear();
@@ -277,6 +294,11 @@ pub fn write(model: &Model, out: &mut dyn Write) -> Result<Counts, WriteError> {
             "{{\"t\":\"x\",\"k\":{},\"f\":{from},\"o\":{to},\"p\":{}",
             edge_kind_ref[edge.kind], provenance_ref[edge.provenance]
         ));
+        // core's EDGE_KEY_ORDER: member, candidates, arguments, isRead, isWrite, anchor.
+        if let Some(member) = &edge.member {
+            line.push_str(",\"member\":");
+            json::string(&mut line, member);
+        }
         if let Some(candidates) = &edge.candidates {
             let refs = candidates
                 .iter()
@@ -428,6 +450,7 @@ mod tests {
             access: None,
             candidates: Some(vec![b.key.clone(), c.key.clone()]),
             arguments: None,
+            member: None,
         };
         let text = written(&model(vec![a, b, c], vec![edge]));
         // core's key order (packages/core/src/jsonl.ts): candidates, isRead, isWrite, anchor.
@@ -476,6 +499,7 @@ mod tests {
                     value: Literal::Type(class.key.clone()),
                 },
             ]),
+            member: None,
         };
         let text = written(&model(vec![a, class, variable], vec![edge]));
         // core's ENTITY_KEY_ORDER: name, signature, declaredType, isStub, …, value, anchor.
@@ -505,6 +529,7 @@ mod tests {
             access: None,
             candidates: None,
             arguments: Some(Vec::new()),
+            member: None,
         });
         assert!(written(&bare).contains(r#""p":0,"anchor":[0,1,1]}"#));
     }
@@ -526,6 +551,7 @@ mod tests {
             access: None,
             candidates: None,
             arguments: None,
+            member: None,
         };
         let text = written(&model(vec![b, a], vec![edge]));
         let lines: Vec<&str> = text.lines().collect();
@@ -542,6 +568,61 @@ mod tests {
             ]
         );
         assert!(text.ends_with("}\n"));
+    }
+
+    /// MM-6: two calls on one line to two members of one stub stay two edges,
+    /// ordered by member with the absent one first, whatever the input order;
+    /// `member` is written first among the optional keys, as core writes it.
+    #[test]
+    fn writes_the_member_of_a_stub_in_cores_place_and_order() {
+        let a = file("a.ex");
+        let mut repo = Entity::new(
+            Key::module("Ecto.Repo"),
+            "module",
+            &["TNamed", "TModule", "TWithChildren"],
+        );
+        repo.is_stub = Some(true);
+        repo.defined_in = Some(Vec::new());
+        let call = |member: Option<&str>| Edge {
+            kind: "access",
+            from: a.key.clone(),
+            to: repo.key.clone(),
+            provenance: "declared",
+            anchor: Anchor {
+                file: "a.ex".into(),
+                start: 4,
+                end: 4,
+            },
+            access: Some((true, false)),
+            candidates: None,
+            arguments: None,
+            member: member.map(str::to_owned),
+        };
+        let edges = vec![
+            call(Some("insert/2")),
+            call(None),
+            call(Some("délai\"")),
+            call(Some("get/2")),
+        ];
+        let mut reversed = edges.clone();
+        reversed.reverse();
+        let forward = written(&model(vec![a.clone(), repo.clone()], edges));
+        assert_eq!(forward, written(&model(vec![a, repo], reversed)));
+        let x: Vec<&str> = forward.lines().filter(|line| line.starts_with(r#"{"t":"x""#)).collect();
+        assert_eq!(
+            x,
+            vec![
+                r#"{"t":"x","k":0,"f":1,"o":0,"p":0,"isRead":true,"isWrite":false,"anchor":[0,4,4]}"#,
+                r#"{"t":"x","k":0,"f":1,"o":0,"p":0,"member":"délai\"","isRead":true,"isWrite":false,"anchor":[0,4,4]}"#,
+                r#"{"t":"x","k":0,"f":1,"o":0,"p":0,"member":"get/2","isRead":true,"isWrite":false,"anchor":[0,4,4]}"#,
+                r#"{"t":"x","k":0,"f":1,"o":0,"p":0,"member":"insert/2","isRead":true,"isWrite":false,"anchor":[0,4,4]}"#,
+            ]
+        );
+        // A model that names a member is a 1.1.0 file; one that names none keeps 1.0.0's bytes.
+        assert!(
+            forward.starts_with(r#"{"t":"header","schemaVersion":"1.1.0","#),
+            "{forward}"
+        );
     }
 
     #[test]

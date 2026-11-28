@@ -177,8 +177,8 @@ export function writeModelRows(db: SqliteDatabase, jsonlPath: string): ImportRes
     edge: db.prepare(
       `INSERT INTO edge(id, kind_id, from_id, to_id, provenance_id,
                         anchor_file_id, anchor_start, anchor_end, arguments,
-                        is_read, is_write, source_file_id, candidate_count, extra)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        is_read, is_write, source_file_id, member, candidate_count, extra)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     candidate: db.prepare(
       "INSERT INTO edge_candidate(edge_id, ord, candidate_id) VALUES (?, ?, ?)",
@@ -271,6 +271,7 @@ export function writeModelRows(db: SqliteDatabase, jsonlPath: string): ImportRes
           bool(record.isRead),
           bool(record.isWrite),
           record.sourceFile ?? null,
+          record.member ?? null,
           record.candidates === undefined ? null : record.candidates.length,
           extraOf(record, TYPED_EDGE_KEYS),
         );
@@ -502,7 +503,7 @@ const ENTITY_COLUMNS =
 
 const EDGE_COLUMNS =
   "id, kind_id, from_id, to_id, provenance_id, anchor_file_id, anchor_start, anchor_end, " +
-  "arguments, is_read, is_write, source_file_id, candidate_count, extra";
+  "arguments, is_read, is_write, source_file_id, member, candidate_count, extra";
 
 /** NULL means the key was absent; anything else is a value the wire carried. */
 function put(record: Record<string, unknown>, key: string, value: unknown): void {
@@ -559,9 +560,9 @@ function entityRecordOf(
 
 function edgeRecordOf(row: SqliteValue[], candidates: Map<number, unknown[]>): EdgeRec {
   const [id, kindId, fromId, toId, provenanceId, anchorFile, anchorStart, anchorEnd,
-         args, isRead, isWrite, sourceFileId, candidateCount, extra] = row as [
+         args, isRead, isWrite, sourceFileId, member, candidateCount, extra] = row as [
     number, number, number, number, number, number, number, number,
-    string | null, number | null, number | null, number | null, number | null, string | null,
+    string | null, number | null, number | null, number | null, string | null, number | null, string | null,
   ];
 
   const record: Record<string, unknown> = {
@@ -572,6 +573,7 @@ function edgeRecordOf(row: SqliteValue[], candidates: Map<number, unknown[]>): E
     p: provenanceId,
     anchor: [anchorFile, anchorStart, anchorEnd],
   };
+  put(record, "member", member);
   // Presence from the count column, contents from the rows: an empty
   // `candidates` array has no rows, and no trait would vouch for the key.
   if (candidateCount !== null) record["candidates"] = candidates.get(id) ?? [];

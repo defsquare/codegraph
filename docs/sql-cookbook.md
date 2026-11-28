@@ -90,7 +90,8 @@ SELECT x.id            AS ref,
        ek.name         AS kind,
        p.name          AS provenance,
        f.path          AS file,
-       x.anchor_start  AS line
+       x.anchor_start  AS line,
+       x.member        AS member
   FROM edge x
   JOIN edge_kind  ek ON ek.id = x.kind_id
   JOIN provenance p  ON p.id  = x.provenance_id

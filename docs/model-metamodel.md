@@ -96,6 +96,91 @@ Canonical order belongs to the *model* (it is what makes extractor
 cross-validation and snapshot diffs meaningful), even though each encoding
 decides how order manifests physically.
 
+## MM-6 An edge to a stub names the member it reaches
+
+Status: **accepted 2026-11-26, core shipped in M24a (PLAN.md §25.1)**.
+
+A stub has no members (METAMODEL §6): `Repo.insert/2` and `Repo.get/2` fold
+into the same edge to the same stub, and a read cannot be told from a write on
+any storage API. The member's name is a written fact the fold threw away.
+
+- **The attribute.** An edge gains an optional `member: string` — the member's
+  name as written at the site, in the spelling the language profile states. A
+  string, never an id: no entity is fabricated, §6 stands as written, closure
+  is untouched.
+- **Where it is legal.** On `invocation`, `access` and `reference`, and only
+  when `to` is a stub. Core's `Edge` schema refuses it on the other eight
+  kinds; `memberViolations` (and `codegraph validate`, rule `member`) reports
+  one on an edge to a corpus entity — a member of a corpus type is an entity,
+  and the edge already points at it.
+- **Not identity — but part of the edge.** The member takes no part in any
+  entity's natural key. It does take part in an edge's: two calls on one line
+  to two members of one stub are two edges, and stay two.
+- **Coverage is stated.** `validate` prints `members named: N of M edges to
+  stubs`, M counting the `invocation`, `access` and `reference` edges whose
+  target is a stub.
+
+### The decision, from each encoder's code (written before any extractor change)
+
+Line numbers are those of `feat/m24-boundaries`, before this change.
+
+**1. Who merges edges today.** Four producers fold two edges with equal
+(from, to, kind, anchor, provenance), and a member must join each one's key:
+
+| Producer | Where | Key today | With MM-6 |
+|---|---|---|---|
+| Java | `extractors/java/.../spoon/EdgeExtractor.java:155` `LinkedHashSet<Edge>`; `Edge` is a record (`model/Edge.java:24`), equal on every component | the whole edge | joins the key once `member` is a record component |
+| Java, accesses | `EdgeExtractor.java:1155`, `:1232` `AccessKey(from, to, provenance, anchor)` — a read and a write at one site merge into one edge with both flags | from, to, provenance, anchor | **`member` must be added to `AccessKey`**, or `:ets.lookup`/`:ets.insert`-style accesses on one line merge |
+| C# | `extractors/csharp/.../EdgeExtractor.cs:21`, `:387` `seen` tuple | kind, from, to, file, start, end, provenance, isRead, isWrite | **`member` must be added to the tuple** — it is a hand-listed key |
+| Ruby | `extractors/ruby/src/extraction.rs:228`, `:334` `HashSet<Edge>` over `codegraph_model::Edge` (`#[derive(Hash, Eq)]`, `extractors/model-rs/src/model.rs:182`) | the whole edge | joins automatically: `member` is a field of that struct |
+| Python | `extractors/python/src/extraction.rs:332` `push_edge` (hash bucket + `==` on the same struct) | the whole edge | joins automatically |
+| TypeScript | `extractors/typescript/src/edges.ts:510` `push` | none — no merge | nothing to do |
+| Elixir | `extractors/elixir/lib/codegraph_elixir/extraction.ex:155` `close` | none — no merge | nothing to do |
+| core encoder | `packages/core/src/jsonl.ts` `encodeModel` | none — no merge | nothing to do |
+
+Measured on the snapshots: `fixtures/elixir` holds 7 edge lines that repeat
+another byte for byte and `fixtures/typescript` 3 — the two producers that do
+not merge; Java, C#, Ruby and Python hold none. In Elixir such repeats are
+exactly the case MM-6 splits: they become distinct lines once they name
+different members. The analyzer and `model.db` merge nothing (one row per
+record, `store/schema.ts`). The metrics pass copies every non-entity line
+byte for byte (`extractors/metrics/src/model.rs:256`), proven for a member by
+`copies_an_edge_naming_a_member_byte_for_byte`.
+
+**2. Canonical order.** Every writer sorts edges by `f`, `o`, kind, anchor
+(file, start, end), provenance — core `jsonl.ts:251`, model-rs
+`writer.rs:265`, the TypeScript writer `writer.ts:154`, Elixir `writer.ex:163`,
+Java `Edge.java:139` and C# `JsonlWriter.cs:141`. Two edges that differ only in
+`member` tie on all of it, and a stable sort would leave them in the
+producer's order. So **`member` is the last tiebreak, the absent one first,
+then UTF-16 code units** — an edge without one compares as before and never
+moves. On the record it is written **first among the optional keys**, right
+after `p` (`EDGE_KEY_ORDER = member, candidates, arguments, isRead, isWrite,
+sourceFile, anchor`), since it qualifies `o`. An edge without one writes no key,
+so its bytes are unchanged: every committed fixture re-encodes byte for byte
+through core (`packages/core/test/member.test.ts`).
+
+**3. The schema version.** Core's `SCHEMA_VERSION` (`packages/core/src/model.ts`)
+is 1.1.0. Nothing compares versions: the header schema takes any non-empty
+string (`wire.ts` `HeaderRec`), no reader tests it, and each extractor writes
+its own constant — Java `Model.java:26`, C# `JsonlWriter.cs:14`, TypeScript
+`writer.ts:12`, Elixir `writer.ex:13` — so bumping core changes no fixture. A
+1.0.0 file decodes and keeps the version it states. Each extractor moves to
+1.1.0 in the change that makes it name members. The shared Rust writer states
+the version of what it writes: 1.1.0 when an edge names a member, else 1.0.0
+(`extractors/model-rs/src/writer.rs`), so Ruby and Python move independently.
+Core's own published schemas carry 1.1.0 in their `$id`.
+
+### Spelling, per language (for the extractor steps)
+
+The profile states it; until an extractor names members, its profile note
+says so. Recommended: Elixir and Erlang `name/arity` (`insert/2`,
+`:ets.lookup` → `lookup/2`) — arity is identity there; Java and C# the simple
+name (`save`), since an external method's erased parameter types need a
+classpath; TypeScript the property name; Ruby the method name as written
+(`find_by`, `save!`); Python the attribute name. A field read or written is
+`access` with the field's simple name.
+
 ## Task list (metamodel track)
 
 - [x] METAMODEL.md: restate identity as the natural key (MM-1, §1.1), extend the

@@ -17,7 +17,19 @@ const edgeBase = {
   anchor: SourceAnchor,
   candidates: z.array(EntityId).optional(),
   sourceFile: z.string().min(1).optional(),
+  // Refused rather than stripped on every kind but the three below (MM-6).
+  member: z.never().optional(),
 };
+
+/**
+ * MM-6: the member an edge to a STUB reaches, as written at the site, in the
+ * spelling the profile states (Elixir `insert/2`, Java `save`). A string, never
+ * an id — a stub has no members (METAMODEL.md §6) and none is fabricated. Legal
+ * on these three kinds only; that the target is a stub is `memberViolations`'s
+ * to say, since it needs the entity.
+ */
+export const MEMBER_EDGE_KINDS = ["invocation", "access", "reference"] as const;
+const member = { member: z.string().min(1).optional() };
 
 /** Module → Module. The first-class cross-language comparison layer. */
 export const ImportEdge = z.object({ edge: z.literal("import"), ...edgeBase });
@@ -32,18 +44,19 @@ export const InterfaceImplementationEdge = z.object({
 });
 
 /** Invocable → Invocable. Uncertain dispatch: `dynamic-candidate` + `candidates`. */
-export const InvocationEdge = z.object({ edge: z.literal("invocation"), ...edgeBase });
+export const InvocationEdge = z.object({ edge: z.literal("invocation"), ...edgeBase, ...member });
 
 /** Invocable → Structural. Both flags are required: a read-modify-write sets both. */
 export const AccessEdge = z.object({
   edge: z.literal("access"),
   ...edgeBase,
+  ...member,
   isRead: z.boolean(),
   isWrite: z.boolean(),
 });
 
 /** Entity → Type: type usage that is none of the other kinds (generics, casts, annotations). */
-export const ReferenceEdge = z.object({ edge: z.literal("reference"), ...edgeBase });
+export const ReferenceEdge = z.object({ edge: z.literal("reference"), ...edgeBase, ...member });
 
 /** Type → Type. Go `struct { Base }` — method promotion, neither inheritance nor attribute. */
 export const EmbeddingEdge = z.object({ edge: z.literal("embedding"), ...edgeBase });

@@ -83,6 +83,9 @@ describe("checkConformance on the committed Spoon snapshot", () => {
       langs: ["java"],
       sources: ["fixtures/java"],
       unknownProfiles: [],
+      // MM-6: the Java extractor names no member yet.
+      edgesToStubs: 60,
+      membersNamed: 0,
     });
   });
 

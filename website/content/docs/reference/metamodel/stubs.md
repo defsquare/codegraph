@@ -12,6 +12,8 @@ Not a separate node type — an entity with `isStub: true`, representing somethi
 
 A **member** (method, field) is deliberately *not* stubbable: an external member folds up to its declaring type's stub. Fabricating a `class` named `bill(Order)` to close an endpoint is the one thing stub synthesis exists to prevent — an unresolvable member id is reported and left dangling instead.
 
+What the fold loses is the member's **name**, and that is kept on the edge instead: an edge to a stub may say `member: "insert/2"` ([the member of a stub](/docs/reference/metamodel/edges/#the-member-of-a-stub)). The stub gains no member entity, and its shape above is unchanged.
+
 ## A stub's parent
 
 The one non-degraded thing a stub type may hold is `TChildOf` — the external **module** it belongs to — and a stub module lists such types among its children. Two rules bound it, both extractor-side obligations:

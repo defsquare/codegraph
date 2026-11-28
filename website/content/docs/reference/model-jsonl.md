@@ -4,7 +4,7 @@ linkTitle: model.jsonl
 weight: 2
 ---
 
-The interchange format: one model, one JSONL file. Contract version **1.0.0**. The canonical source is [`schemas/`](https://github.com/defsquare/codegraph/tree/main/schemas) in the repository — one JSON Schema per record type plus the prose container contract; those files are generated from `@codegraph/core` by `pnpm run gen:schemas`.
+The interchange format: one model, one JSONL file. Contract version **1.1.0** (1.1.0 added the edge `member`; a 1.0.0 file still reads, and each extractor states the version it writes). The canonical source is [`schemas/`](https://github.com/defsquare/codegraph/tree/main/schemas) in the repository — one JSON Schema per record type plus the prose container contract; those files are generated from `@codegraph/core` by `pnpm run gen:schemas`.
 
 A model is one **JSONL** file: one JSON object per line, UTF-8, LF-terminated, with the record type in the leading `t` key. Every line validates against the per-record JSON Schema of its type.
 
@@ -154,6 +154,7 @@ Required: `t`, `k`, `f`, `o`, `p`, `anchor`.
 | `f` | surrogate | source entity |
 | `o` | surrogate | target entity |
 | `p` | integer ≥ 0 | index into `dict.provenance` |
+| `member` | non-empty string | since 1.1.0: the member of a stub `o` the edge reaches, as written (`insert/2`, `save`); `invocation`, `access` and `reference` edges only |
 | `anchor` | `[file, start, end]` | where the edge was observed |
 | `candidates` | surrogate[] | possible targets when dispatch is uncertain |
 | `isRead` | boolean | `access` edges |
@@ -196,11 +197,12 @@ A conforming file satisfies all of:
 - **Closure** — every surrogate resolves: `0 ≤ ref < eof.counts.entities`. External entities are stubs, which are declared entities like any other; a reference to something no record declares is an error, not a stub.
 - **No self-reference** — `f ≠ o` on every edge.
 - **Provenance and anchor on every edge** — a dependency claim with no evidence, or of unknown fact/inference status, is not representable.
+- **A member only where a stub has none** — `member` is legal only on an `invocation`, `access` or `reference` edge whose `o` is a stub. A member of a corpus entity is an entity, and the edge points at it. The member is a string, never a reference: no entity is made for it.
 - **Counts** — `eof.counts` states how many `f`, `e` and `x` records were written.
 
 ## Canonical order and determinism
 
-Entities are sorted by natural key — `lang`, then `module`, then `symbol`, then `disambiguator` with the absent one first — comparing by UTF-16 code unit. That order **is** the surrogate assignment. Edges follow, sorted by `f`, then `o`, then edge kind, then anchor (file, start, end), then provenance. File records are sorted by path; dictionary entries are sorted.
+Entities are sorted by natural key — `lang`, then `module`, then `symbol`, then `disambiguator` with the absent one first — comparing by UTF-16 code unit. That order **is** the surrogate assignment. Edges follow, sorted by `f`, then `o`, then edge kind, then anchor (file, start, end), then provenance, then `member` with the absent one first. Within an edge record the keys are written `t`, `k`, `f`, `o`, `p`, then `member`, `candidates`, `arguments`, `isRead`, `isWrite`, `sourceFile`, `anchor`, each optional key only when present. File records are sorted by path; dictionary entries are sorted.
 
 Consequence: two runs of one extractor over one unchanged corpus produce byte-identical files.
 

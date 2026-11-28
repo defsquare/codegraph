@@ -33,7 +33,7 @@ test("the attributes it shows are the edge record's keys, all of them", () => {
   assert.deepEqual([...drawn].sort(), onTheWire.sort());
   for (const name of Object.keys(EDGE.wire)) assert.ok(EDGE.sub.some((line) => line.startsWith(name) || line.includes(` ${name}`)), `the edge does not show ${name}`);
   for (const kind of kinds) {
-    for (const key of kind.keys) assert.ok(kind.extra?.includes(key), `${kind.name} claims ${key} and does not show it`);
+    for (const key of kind.keys) assert.ok([kind.extra ?? []].flat().some((line) => line.includes(key)), `${kind.name} claims ${key} and does not show it`);
   }
 });
 

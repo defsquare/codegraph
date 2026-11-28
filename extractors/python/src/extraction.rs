@@ -325,6 +325,8 @@ impl Extractor<'_> {
             access,
             candidates: None,
             arguments: arguments.filter(|arguments| !arguments.is_empty()),
+            // MM-6: no member named yet (a later step of M24a).
+            member: None,
         })
     }
 

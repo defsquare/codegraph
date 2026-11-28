@@ -330,6 +330,8 @@ impl Extractor<'_> {
             access,
             candidates: None,
             arguments: None,
+            // MM-6: no member named yet (a later step of M24a).
+            member: None,
         };
         if self.seen_edges.insert(edge.clone()) {
             self.edges.push(edge);
@@ -495,6 +497,8 @@ impl Extractor<'_> {
                 access: None,
                 candidates: Some(candidates),
                 arguments: None,
+                // MM-6: no member named yet (a later step of M24a).
+                member: None,
             };
             if self.seen_edges.insert(edge.clone()) {
                 self.edges.push(edge);

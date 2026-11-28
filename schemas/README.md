@@ -1,4 +1,4 @@
-# Codegraph interchange contract (`model.jsonl`, 1.0.0)
+# Codegraph interchange contract (`model.jsonl`, 1.1.0)
 
 **Generated from `@codegraph/core` — edit the source and re-run `pnpm run gen:schemas`, never these files.**
 
@@ -146,6 +146,11 @@ A conforming file satisfies all of:
 - **No self-reference** — `f ≠ o` on every edge.
 - **Provenance and anchor on every edge** — a dependency claim with no evidence,
   or of unknown fact/inference status, is not representable.
+- **A member only where a stub has none** (since 1.1.0) — an edge's `member`,
+  the name of the member it reaches as written at the site, is legal only on
+  an `invocation`, `access` or `reference` edge whose `o` is a stub. A
+  member of a corpus entity is an entity, and the edge points at it. The
+  member is a string, never a reference: no entity is made for it.
 - **Counts** — `eof.counts` states how many `f`, `e` and `x` records were
   written. A reader that reaches end-of-input without an `eof`, or whose tallies
   disagree with it, must reject the file: that is how a truncated or killed run
@@ -159,7 +164,10 @@ Entities are sorted by natural key — `lang`, then `module`, then `symbol`, the
 order **is** the surrogate assignment.
 
 Edges follow, sorted by `f`, then `o`, then edge kind, then anchor
-(file, start, end), then provenance.
+(file, start, end), then provenance, then `member` with the absent one first
+(UTF-16 code units). Within an edge record the keys are written `t`, `k`,
+`f`, `o`, `p`, then `member`, `candidates`, `arguments`, `isRead`,
+`isWrite`, `sourceFile`, `anchor` — each optional key only when present.
 
 File records are sorted by path; dictionary entries are sorted.
 

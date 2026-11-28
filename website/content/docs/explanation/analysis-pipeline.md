@@ -248,7 +248,7 @@ health panel must all get the same answer.
 It **composes** what already exists — closure and self-reference from core,
 profile validity from core's validator — and adds only what nothing else checked.
 Its rules are named individually (`closure`, `self-reference`, `provenance`,
-`candidates`, `profile`, `anchor`, `duplicate-id`) and each finding names exactly
+`candidates`, `profile`, `anchor`, `duplicate-id`, `member`) and each finding names exactly
 one, because an extractor author fixes a *rule*, not a list of unrelated
 messages.
 

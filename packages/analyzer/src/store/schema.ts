@@ -98,7 +98,7 @@ export const STORE_OPEN_OPTIONS: SqliteOpenOptions = { enableForeignKeyConstrain
  * (A store that holds revisions is the one exception: the cache refuses to
  * touch it, because K snapshots cost K extractions — see `cache.ts`.)
  */
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 /**
  * `meta` keys the importer writes. Values are TEXT; anything structured is
@@ -180,6 +180,8 @@ export const EDGE_KEY_STORAGE = {
   isRead: { table: "edge", columns: ["is_read"] },
   isWrite: { table: "edge", columns: ["is_write"] },
   sourceFile: { table: "edge", columns: ["source_file_id"] },
+  // MM-6: the member a stub target is reached by, as written. NULL = none named.
+  member: { table: "edge", columns: ["member"] },
   // The same, for an annotation use's arguments: absent column = absent key,
   // which on the wire means the empty list the edge kind implies.
   arguments: { table: "edge", columns: ["arguments"] },
@@ -303,6 +305,7 @@ CREATE TABLE edge (
   is_read        INTEGER,
   is_write       INTEGER,
   source_file_id INTEGER REFERENCES file,
+  member         TEXT,                              -- MM-6: the stub's member, as written
   -- NULL = the key was absent; N = present with N rows in edge_candidate.
   -- Unlike the entity lists, candidates is contributed by no trait, so nothing
   -- else could tell an EMPTY array from an absent one.

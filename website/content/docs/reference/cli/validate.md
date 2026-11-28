@@ -36,8 +36,9 @@ codegraph validate <model.jsonl...> [--json]
 $ codegraph validate fixtures/java/expected/model.jsonl
 checked 1 model — 179 entities (27 stubs), 188 edges, lang java
   fixtures/java/expected/model.jsonl
+members named: 0 of 60 edges to stubs
 
-OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids.
+OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids, members.
 ```
 
 ## See also

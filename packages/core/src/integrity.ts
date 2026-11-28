@@ -1,6 +1,6 @@
 import type { TraitName } from "./names.js";
 import type { Entity } from "./entity.js";
-import type { Edge } from "./edges.js";
+import { MEMBER_EDGE_KINDS, type Edge } from "./edges.js";
 import { argumentReferences, literalReferences, type Literal } from "./literal.js";
 import type { Model } from "./model.js";
 
@@ -115,6 +115,36 @@ export function unknownReferences(
   const declared = new Set<string>(known);
   for (const entity of model.entities) declared.add(entity.id);
   return references(model).filter((ref) => !declared.has(ref.id));
+}
+
+/** Why an edge may not carry its `member` (MM-6). */
+export type MemberViolationReason = "kind" | "target-not-stub";
+
+export interface MemberViolation {
+  readonly path: string;
+  readonly edge: Edge;
+  readonly reason: MemberViolationReason;
+}
+
+/**
+ * MM-6's rule: `member` present ⇒ the kind is one of `MEMBER_EDGE_KINDS` AND
+ * the target is a stub. A member of a corpus type is an entity, and the edge
+ * already points at it. A target this model does not declare is closure's
+ * finding, not this one's, so it is not reported twice.
+ */
+export function memberViolations(model: Model): MemberViolation[] {
+  const stub = new Map<string, boolean>();
+  for (const entity of model.entities) {
+    stub.set(entity.id, (entity as unknown as Record<string, unknown>)["isStub"] === true);
+  }
+  const out: MemberViolation[] = [];
+  model.edges.forEach((edge, index) => {
+    if (edge.member === undefined) return;
+    const path = `edges[${index}]`;
+    if (!(MEMBER_EDGE_KINDS as readonly string[]).includes(edge.edge)) out.push({ path, edge, reason: "kind" });
+    else if (stub.get(edge.to) === false) out.push({ path, edge, reason: "target-not-stub" });
+  });
+  return out;
 }
 
 /** Edges whose `from` equals its `to` — forbidden by METAMODEL.md §4. */
