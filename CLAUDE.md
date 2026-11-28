@@ -298,6 +298,8 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   a codegraph.boundaries/1 file (an M23 stack table reads as its inbound half): rules as data, applied in
 #   @codegraph/analyzer (src/boundaries/), never stored; the inventory equals entry-points.sql and the slice
 #   reach.sql on every fixture (boundaries-oracle.test.ts); docs/boundaries.md, website reference/boundaries
+#   inbound.concepts / outbound.concepts match explain's type concepts: the store beside the model is opened READ-ONLY
+#   ([--insights FILE] names another, on analyze, walk and explain); without one those rules are not evaluated (BD-11)
 ./bin/codegraph boundaries propose model.jsonl [--out FILE] --estimate   # a model writes a boundaries file from censuses (two calls)
 #   checked on receipt: a name the census did not show, a rule with no row, dropped and listed; a broad rule flagged;
 #   a file a person edited is never replaced (FILE.proposed + a diff on stdout); docs/boundaries.md BD-10

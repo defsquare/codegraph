@@ -561,7 +561,8 @@ export function receiveProposal(graph: CodeGraph, census: BoundaryCensus, answer
     const { rule: found } = count;
     if (found.half === "inbound") draft.inbound[found.map as "annotations"].delete(found.key);
     else if (found.map === "effects") draft.outbound.effects.get(found.key)?.delete(found.member);
-    else draft.outbound[found.map].delete(found.key);
+    // A proposal holds no concepts rule (no census shows labels): every system rule here is a modules or types one.
+    else draft.outbound[found.map as "modules" | "types"].delete(found.key);
   }
   for (const [stub, members] of [...draft.outbound.effects]) {
     if (draft.outbound.modules.has(stub) || draft.outbound.types.has(stub)) continue;

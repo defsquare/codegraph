@@ -779,6 +779,10 @@ function boundaryIndexOf(result: BoundaryResult): BoundaryIndex {
       add(entries, row.stimulus, row.entry);
     }
   }
+  // A concept row classifies an entity whose unclassified `no caller` row the report keeps: classified wins here.
+  const classified = entries.get("*");
+  const unclassified = entries.get(UNCLASSIFIED_ENTRY);
+  if (classified !== undefined && unclassified !== undefined) for (const id of classified) unclassified.delete(id);
   const outbound = new Map<SystemKind | "*", Set<EntityId>>();
   for (const row of result.outbound) {
     add(outbound, "*", row.from);

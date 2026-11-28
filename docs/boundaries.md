@@ -193,3 +193,60 @@ answers. `propose.ts` in `@codegraph/insights` is pure: the call is injected
   store over the same sample as a precision per rule (yes over yes and no;
   unsure apart) and lists a rule under the threshold (0.8) for removal.
   Nothing is rewritten.
+
+## BD-11 · Rules over insights: `concepts` (M24g)
+
+`inbound.concepts` and `outbound.concepts` (PLAN §25.3, last bullet) map a
+concept label to a stimulus kind or a system kind. The label is the `concept`
+of an explain TYPE record (`TypeBlock.concept`, the closed vocabulary
+`DOMAIN_CONCEPTS` of `@codegraph/insights`, camel-cased: `repository`,
+`applicationService`), compared exactly.
+
+- **The analyzer reads no store.** `applyBoundaries(graph, file, { concepts })`
+  takes a `ConceptProjection`, a `ReadonlyMap<EntityId, string>`: no store type
+  crosses. Without it a concepts rule is NOT EVALUATED: no row, and its count
+  carries `evaluated: false`, so "not asked" is never read as "found nothing".
+  A projection handed to a file without concepts rules changes nothing.
+- **The analyzer takes any non-empty label; the CLI refuses one the
+  vocabulary cannot hold**, naming the valid ones (BD-2: never a row nobody can
+  file). A label is exact: no pattern, and no `effects` on it (a concept row
+  has no edge, so no member).
+- **Inbound: the uncalled operations, in a layer of its own, last.** A
+  concepts rule classifies the UNCALLED operations of a labelled type, as
+  `supertypes` and `types` rules do: one meaning of "entry" for every
+  type-level inbound rule (lead's ruling, 2026-11-28). The first build took
+  every operation of the type, called or not; on PetClinic that made six
+  controller helpers, each called inside the corpus, entries: false positives.
+  Now, on PetClinic, `applicationService` matches the controllers' 25 uncalled
+  operations and adds no row, their annotations classifying them first: the rule
+  earns its keep where a framework wires by convention and no annotation or
+  supertype says so. The layer `concept` comes after `no caller` and yields only
+  to a row a rule CLASSIFIED. An uncalled operation no structural rule
+  classifies therefore has two rows in the inventory: its unclassified
+  `no caller` row, kept as it was, and the `concept` row that classifies it —
+  so a report with the store equals the one without plus the concept rows, in
+  the same relative order (a property over the five fixtures, with random
+  projections). The entity counts as classified: the selector terms `entry` and
+  `entry:KIND` match it, `entry:unclassified` does not, and the text report says
+  how many unclassified rows a concepts rule classifies.
+- **Outbound: a type, not an edge.** A corpus type whose label an
+  `outbound.concepts` rule names is one row, after every edge row, by type:
+  `stub`, `member`, `effect`, `edge` and `provenance` null, `missing` `no edge`,
+  `from` the type, `anchor` the type's own (a type without one gets no row). It
+  is filed whether or not an edge row exists for it: a Spring Data interface's
+  inherited `save` leaves no edge (§25.7, M24a Java), which is the case this
+  answers.
+- **The CLI's reader is M16c's.** Only when the file holds a concepts rule, the
+  CLI opens `<model>.insights.db` beside the first model (`--insights FILE` on
+  `analyze`, `walk` and `explain` names another): `existsSync` first, an ordinary
+  connection under `query_only`, no migration, `query({ level: "type" })` (the
+  indexed column, never a block), closed at once. A store missing or refused at
+  the default path leaves the rules not evaluated, with the reason in the header,
+  the rules lines and `--json` (`insights`, and `evaluated` on each concepts
+  rule); named with `--insights`, it is a usage error. A walk whose selector
+  names a concepts rule that cannot be evaluated is refused (its complement
+  would ask everything); `entry` and `outbound` then read the other rules, and a
+  note says so.
+- **A claim never becomes a fact** (§25.4). Nothing writes the store, the model
+  or the file; the rows are never stored (BD-8). A file without concepts rules
+  never opens a store and prints the same bytes as before.

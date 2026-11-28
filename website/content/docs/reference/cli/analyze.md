@@ -8,7 +8,7 @@ Report dependencies, cycles, coupling, framework wiring, or the entry points, ou
 ## Synopsis
 
 ```
-codegraph analyze [model.jsonl...] [--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach>] [--boundaries FILE] [--from entries|ID] [--via <facts|candidates|dispatch>] [--max-depth N] [--level <type|module>] [--internal-only] [--declared-only] [--no-cache] [--top N] [--json]
+codegraph analyze [model.jsonl...] [--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach>] [--boundaries FILE] [--insights FILE] [--from entries|ID] [--via <facts|candidates|dispatch>] [--max-depth N] [--level <type|module>] [--internal-only] [--declared-only] [--no-cache] [--top N] [--json]
 ```
 
 ## Arguments
@@ -23,6 +23,7 @@ codegraph analyze [model.jsonl...] [--report <deps|cycles|coupling|wiring|entryp
 |---|---|---|
 | `--report <deps\|cycles\|coupling\|wiring\|entrypoints\|outbound\|reach>` | Which analysis to run. | `deps` |
 | `--boundaries FILE` | The `codegraph.boundaries/1` file (or an M23 stack table) `entrypoints`, `outbound` and `reach` apply; required by those three, refused by the others. | — |
+| `--insights FILE` | The insights store whose type concepts the file's [`concepts` rules](/docs/reference/boundaries/#concepts-rules-over-insights) read, opened read-only; missing or refused there, a usage error. Read only when the file holds a `concepts` rule. | `<model>.insights.db` beside the first model; none there: those rules are not evaluated, and the report says why |
 | `--from entries\|ID` | `reach`: walk from every classified entry point, or from one entity id. Required by `reach`. | — |
 | `--via <facts\|candidates\|dispatch>` | `reach`: the inferences the walk takes, each adding to the one before. | `facts` |
 | `--max-depth N` | `reach`: stop N hops from the start. | no bound |

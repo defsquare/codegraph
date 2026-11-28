@@ -52,8 +52,8 @@ Every key but `kind` is optional, and every object is strict: an unknown key is 
 | `name` | a name for the file, printed in each report's header |
 | `lang` | the language it was written for (`java`, `ex`, …); a report on a model of another language prints a warning and still applies it |
 | `proposal` | `{ "digest": … }`, written by [`boundaries propose`](/docs/reference/cli/boundaries/): the sha256 of the file without this key, so an edit is noticed and the file never overwritten. No rule reads it |
-| `inbound` | the six maps of an M23 stack table, below |
-| `outbound` | `modules`, `types` and `effects`, below |
+| `inbound` | the six maps of an M23 stack table, and `concepts`, below |
+| `outbound` | `modules`, `types`, `effects` and `concepts`, below |
 
 ### Inbound: where the outside comes in
 
@@ -70,7 +70,7 @@ The maps of a [stack table](/docs/discover/stimuli/#the-stack-table), read as [`
 
 An **uncalled operation** is one nothing in the model calls: not the target of an invocation, not a candidate of any edge, not an operation of a type below a called one with the same name and number of parameters, not a constructor, not a stub, and not written inside another operation. Every uncalled operation that no rule classifies is still a row, with no stimulus: **unclassified**.
 
-A row found by two layers is printed under the stronger one, in the order of the table: `annotation`, `supertype`, `by hand`, `type name`, `no caller`.
+A row found by two layers is printed under the stronger one, in the order of the table: `annotation`, `supertype`, `by hand`, `type name`, `no caller` — and last `concept`, from [`concepts`](#concepts-rules-over-insights).
 
 ### Outbound: where the code goes out
 
@@ -81,6 +81,32 @@ A row found by two layers is printed under the stronger one, in the order of the
 | `effects` | a key of `modules` or `types` | an object of member patterns, each with an effect: what a call of that member does to the system |
 
 A row is an `invocation` or an `access` edge to a stub a rule names. A `reference` (a member named without being called) is not a crossing. The `types` rules are tried first, then the `modules` rules, each in file order: the first that matches files the edge. The effect is the first pattern of its stub's `effects`, in file order, that matches the member the edge names ([MM-6](/docs/reference/model-jsonl/): `insert/2` in Elixir, `save` in Java). When there is none, the row says why: `no member` (the edge names none: the extractor does not write members, or the call is not to a member) or `no effect rule`.
+
+### Concepts: rules over insights
+
+`inbound.concepts` and `outbound.concepts` name what [`codegraph explain`](/docs/reference/cli/explain/) judged a type to be — the `concept` of its type record, as `codegraph insights` prints it — instead of a name or a mark the code carries:
+
+```json
+{
+  "kind": "codegraph.boundaries/1",
+  "name": "petclinic",
+  "lang": "java",
+  "inbound": { "concepts": { "applicationService": "inbound request" } },
+  "outbound": { "concepts": { "repository": { "kind": "database", "why": "a Spring Data interface: its save is inherited, so no edge says so" } } }
+}
+```
+
+| Map | A key is | It finds |
+|---|---|---|
+| `inbound.concepts` | a concept, exactly as the store spells it | the uncalled operations of the types of that concept, as `supertypes` and `types` find theirs, in the layer `concept`, last: a row another layer classified wins |
+| `outbound.concepts` | a concept, exactly | each corpus type of that concept, as an adapter towards the system: one row per type, edge or no edge |
+
+- **The concept is explain's word.** A key is one of the concepts a type record takes — `boundedContext`, `module`, `interface`, `operation`, `command`, `query`, `reaction`, `entity`, `readOnlyEntity`, `aggregate`, `stateMachine`, `repository`, `event`, `valueType`, `enum`, `domainService`, `applicationService`, `infrastructureService`, `invariant`, `precondition`, `postcondition`, `agreement`, `reconciliation`, `notDomain`, `unknown` — compared exactly; any other key is refused, with that list. No pattern, and no `effects` on a concept: a concept row has no edge, hence no member.
+- **Where the labels come from.** The report opens `<model>.insights.db` beside the first model, read-only (`--insights FILE` names another): it never creates, migrates or writes a store, it is not blocked by a run in progress, and it reads the type records' concept and nothing else. A label is an inference a model made, never a fact; nothing here writes it anywhere.
+- **Without a store, not evaluated.** With no store there, or one this build refuses (an older one, say), the concepts rules find no row and are counted as **not evaluated**, apart from the rules that found nothing; the report's header and its rules say why. Every other row is the same with and without the store: a store only adds rows.
+- **Beside a `no caller` row.** An uncalled operation of a labelled type keeps its unclassified `no caller` row, and gains a `concept` row: the inventory shows both, the text report counts how many unclassified rows a concepts rule classifies, and the selector term `entry:unclassified` no longer matches it, `entry` does.
+- **Where it earns its keep.** On Spring PetClinic, `"applicationService": "inbound request"` matches the controllers' uncalled operations and adds no row: their `@GetMapping` and `@PostMapping` classify them first. A concepts rule finds what no annotation, supertype or name says: a framework that wires by convention.
+- **In a walk.** `rule:inbound.concepts:applicationService` and the other terms read the concept rows too; a walk whose selector names a concepts rule that cannot be evaluated is refused, since its complement would ask everything.
 
 ### Values
 
@@ -146,6 +172,7 @@ Every rule has a stable name, which each row carries and each report counts by, 
 | an inbound key | `inbound.MAP:KEY`: `inbound.annotations:GetMapping`, `inbound.types:*Controller`, `inbound.entries:java:com.acme/Batch.run()` |
 | a system | `outbound.modules:Ecto.Repo`, `outbound.types:RestTemplate` |
 | an effect | `outbound.effects:STUB>MEMBER`: `outbound.effects:Ecto.Repo>insert*` |
+| a concept | `inbound.concepts:applicationService`, `outbound.concepts:repository` |
 
 The name splits at its first `:`, and an effect's key at its first `>`. `conventional` is not a rule: it finds nothing. An unclassified row carries no rule.
 
@@ -157,7 +184,7 @@ What a file finds is also a set of entities a walk can ask, through five selecto
 |---|---|
 | `entry` | an entity of the inventory a rule classified |
 | `entry:KIND` | the same, of one kind of stimulus; `entry:unclassified`, a row no rule classifies |
-| `outbound` | an operation that writes an edge crossing to a stub an outbound rule names |
+| `outbound` | an operation that writes an edge crossing to a stub an outbound rule names, or a type an `outbound.concepts` rule names |
 | `outbound:KIND` | the same, to one system kind |
 | `rule:NAME` | what one rule found: an inbound rule's entries, an outbound or effect rule's crossing operations |
 
@@ -194,8 +221,8 @@ One row per entry point and layer, in the order of `entry-points.sql`: layer, cl
 |---|---|
 | `entry` | the entity, or the id an `entries` rule names |
 | `kind` | its kind; none for an `entries` id the model does not declare |
-| `layer` | `annotation`, `supertype`, `by hand`, `type name`, `no caller` |
-| `evidence` | the annotation, the supertype or the pattern |
+| `layer` | `annotation`, `supertype`, `by hand`, `type name`, `no caller`, `concept` |
+| `evidence` | the annotation, the supertype, the pattern or the concept |
 | `stimulus` | the rule's kind of stimulus; none: unclassified |
 | `rule` | the rule that found the row |
 | `calls` | the invocations the entity writes |
@@ -210,12 +237,19 @@ One row per call into a stub a rule names, by stub, member, caller and line.
 | Column | |
 |---|---|
 | `system` | the rule's kind of system |
-| `stub` | the stub the edge reaches |
+| `stub` | the stub the edge reaches; none on a concept row |
 | `member` | the member the edge names, as written |
-| `effect` | the effect, or why there is none: `no member`, `no effect rule` |
-| `from` | the corpus entity that writes the edge: the adapter |
-| `anchor` | where |
+| `effect` | the effect, or why there is none: `no member`, `no effect rule`, `no edge` (a concept row) |
+| `from` | the corpus entity that writes the edge, or the labelled type: the adapter |
+| `anchor` | where; the type's own anchor on a concept row |
 | `rule`, `effectRule` | the rules that filed it |
+
+A concept row comes after every edge row, by type; in `--json` its `stub`, `member`, `effect`, `edge` and `provenance` are `null`. With a concepts rule in the file, `--json` also carries `insights` (`store`, `evaluated`, `reason`, `labelled`) and each concepts rule its `evaluated`.
+
+```bash
+codegraph analyze petclinic.jsonl --report outbound --boundaries petclinic.json
+codegraph analyze petclinic.jsonl --report outbound --boundaries petclinic.json --insights elsewhere/petclinic.insights.db
+```
 
 ### `--report reach`
 
