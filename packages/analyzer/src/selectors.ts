@@ -9,6 +9,8 @@ import {
   type EntityId,
   type TraitName,
 } from "@codegraph/core";
+import type { BoundaryResult } from "./boundaries/apply.js";
+import { STIMULUS_KINDS, SYSTEM_KINDS, parseRuleName, type Boundaries, type RuleName, type StimulusKind, type SystemKind } from "./boundaries/parse.js";
 import { folderFor } from "./fold.js";
 import { entityName, type CodeGraph } from "./graph.js";
 import { compareIds } from "./order.js";
@@ -25,14 +27,30 @@ import { identityView, includesEdge, type View, type ViewDescriptor } from "./vi
  * "have" its methods' invocations, and a module does not contain its types
  * here — what a filter means for a walk (the nearest-container rule) is the
  * caller's business.
+ *
+ * THREE TERMS READ A BOUNDARIES FILE (PLAN §25.2, `docs/boundaries.md` BD-8):
+ * `entry[:KIND]`, `outbound[:KIND]`, `rule:NAME` match what `applyBoundaries`
+ * found. Parsing needs no file; compiling takes the applied result in its
+ * context, and without one such a term is an error, never an empty match.
  */
 
-/** The text prefixes, closed. A term is `PREFIX:PAYLOAD`. */
-export const SELECTOR_TERMS = ["id", "kind", "trait", "lang", "name", "module", "file", "edge", "edge-in"] as const;
+/** The terms that read a boundaries file: `entry` and `outbound` stand alone too, or take a kind after `:`. */
+export const BOUNDARY_TERMS = ["entry", "outbound", "rule"] as const;
+export type BoundaryTerm = (typeof BOUNDARY_TERMS)[number];
+
+/** The text prefixes, closed. A term is `PREFIX:PAYLOAD`; `entry` and `outbound` may also be written bare. */
+export const SELECTOR_TERMS = ["id", "kind", "trait", "lang", "name", "module", "file", "edge", "edge-in", ...BOUNDARY_TERMS] as const;
 export type SelectorTerm = (typeof SELECTOR_TERMS)[number];
 
+/**
+ * `entry:unclassified`: the inventory's rows no rule classifies (layer `no caller`, no stimulus). Not a kind of
+ * stimulus — the vocabulary holds none of one word, and a test pins that it never will hold this one.
+ */
+export const UNCLASSIFIED_ENTRY = "unclassified";
+export type EntryKind = StimulusKind | typeof UNCLASSIFIED_ENTRY;
+
 /** The keys of a JSON selector node, closed: one per node. */
-const JSON_KEYS = ["id", "kind", "trait", "lang", "name", "module", "file", "edge", "edgeIn", "all", "any", "not"] as const;
+const JSON_KEYS = ["id", "kind", "trait", "lang", "name", "module", "file", "edge", "edgeIn", "entry", "outbound", "rule", "all", "any", "not"] as const;
 
 export interface IdSelector {
   readonly type: "id";
@@ -74,6 +92,21 @@ export interface EdgeInSelector {
   readonly from?: Selector;
   readonly member?: string;
 }
+/** An entity of the entry inventory a rule classified (`kind` undefined), of one stimulus kind, or one no rule classifies. */
+export interface EntrySelector {
+  readonly type: "entry";
+  readonly kind?: EntryKind;
+}
+/** A corpus entity that writes an edge crossing to a stub a rule names (an outbound row's `from`), of any or one system kind. */
+export interface OutboundSelector {
+  readonly type: "outbound";
+  readonly kind?: SystemKind;
+}
+/** What one rule found: an inbound rule's entries, an outbound or effect rule's crossing entities. */
+export interface RuleSelector {
+  readonly type: "rule";
+  readonly name: RuleName;
+}
 export interface AllSelector {
   readonly type: "all";
   readonly of: readonly Selector[];
@@ -95,6 +128,9 @@ export type Selector =
   | GlobSelector
   | EdgeSelector
   | EdgeInSelector
+  | EntrySelector
+  | OutboundSelector
+  | RuleSelector
   | AllSelector
   | AnySelector
   | NotSelector;
@@ -110,6 +146,9 @@ export type SelectorJson =
   | { readonly file: string }
   | { readonly edge: { readonly kind: string; readonly to?: SelectorJson; readonly member?: string } }
   | { readonly edgeIn: { readonly kind: string; readonly from?: SelectorJson; readonly member?: string } }
+  | { readonly entry: { readonly kind?: string } }
+  | { readonly outbound: { readonly kind?: string } }
+  | { readonly rule: string }
   | { readonly all: readonly SelectorJson[] }
   | { readonly any: readonly SelectorJson[] }
   | { readonly not: SelectorJson };
@@ -131,6 +170,10 @@ export const SELECTOR_ERROR_CODES = [
   "unknown-key",
   "missing-key",
   "wrong-type",
+  "unknown-stimulus",
+  "unknown-system",
+  "unknown-rule",
+  "no-boundaries",
 ] as const;
 export type SelectorErrorCode = (typeof SELECTOR_ERROR_CODES)[number];
 
@@ -190,6 +233,34 @@ const checkLang = (v: string, where: string, path = ""): string =>
 const checkEdgeKind = (v: string, where: string, path = "", hint = ""): EdgeKind =>
   checkName<EdgeKind>(v, EDGE_SET, EDGE_KINDS, "unknown-edge-kind", "edge kind", where, path, hint);
 
+const ENTRY_KINDS: readonly EntryKind[] = [...STIMULUS_KINDS, UNCLASSIFIED_ENTRY];
+const ENTRY_SET: ReadonlySet<string> = new Set(ENTRY_KINDS);
+const SYSTEM_SET: ReadonlySet<string> = new Set(SYSTEM_KINDS);
+
+/** A kind with a space is written as is after the colon; on a command line the whole term is one quoted word. */
+const SPACED_KIND_HINT = " (a kind is written as the vocabulary spells it, spaces included: quote the whole term on a command line, --include 'entry:inbound request')";
+
+/** `text`: the fault sits in a text term, so the valid spellings are whole terms (`entry:inbound request`). */
+function checkBoundaryKind<T extends string>(term: "entry" | "outbound", value: string, where: string, path: string, text: boolean): T {
+  const [set, valid, code, what] =
+    term === "entry"
+      ? ([ENTRY_SET, ENTRY_KINDS, "unknown-stimulus", "kind of stimulus"] as const)
+      : ([SYSTEM_SET, SYSTEM_KINDS, "unknown-system", "system kind"] as const);
+  if (set.has(value)) return value as T;
+  const spelled = text ? valid.map((kind) => `${term}:${kind}`) : valid;
+  throw new SelectorError(code, `${where}: unknown ${what} "${value}"${text ? SPACED_KIND_HINT : ""}; valid: ${spelled.join(", ")}`, path, valid);
+}
+
+/** A rule name has the shape `HALF.MAP:KEY` (an effect `outbound.effects:STUB>MEMBER`); whether the file holds it is the compiler's to say. */
+function checkRuleShape(name: string, where: string, path: string): RuleName {
+  if (parseRuleName(name) !== undefined) return name;
+  throw new SelectorError(
+    "unknown-rule",
+    `${where}: "${name}" is not a rule name: a rule is named HALF.MAP:KEY (inbound.types:*Controller), an effect outbound.effects:STUB>MEMBER, as 'codegraph analyze --report entrypoints|outbound' prints them`,
+    path,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Text form
 // ---------------------------------------------------------------------------
@@ -199,16 +270,20 @@ const checkEdgeKind = (v: string, where: string, path = "", hint = ""): EdgeKind
  * one). `id:` and the glob payloads run verbatim to the end. `edge:KIND>TERM`
  * splits at the first `>` and `edge-in:KIND<TERM` at the first `<` — no edge
  * kind holds either — and the nested TERM is parsed whole, so it may nest again.
+ * `entry` and `outbound` stand alone or take a kind, written as the vocabulary
+ * spells it (`entry:inbound request`); `rule:` takes the WHOLE remainder as the
+ * rule's name, whose `:`, `>`, `*` and dots are its own.
  */
 export function parseTerm(text: string): Selector {
   return parseTermIn(text, `"${text}"`);
 }
 
 function parseTermIn(text: string, where: string): Selector {
+  if (text === "entry" || text === "outbound") return { type: text };
   const colon = text.indexOf(":");
   const prefix = colon < 0 ? text : text.slice(0, colon);
   if (colon < 0 || !TERM_SET.has(prefix)) {
-    const terms = SELECTOR_TERMS.map((term) => `${term}:`);
+    const terms = [...SELECTOR_TERMS.map((term) => `${term}:`), "entry", "outbound"];
     throw new SelectorError(
       "unknown-term",
       `${where}: ${colon < 0 ? "a term is PREFIX:VALUE" : `unknown term "${prefix}:"`}; valid: ${terms.join(", ")}`,
@@ -247,6 +322,12 @@ function parseTermIn(text: string, where: string): Selector {
       if (nested === "") throw new SelectorError("empty", `${where}: "edge-in:${kind}<" needs a term after "<"`);
       return { type: "edgeIn", kind, from: parseTermIn(nested, where) };
     }
+    case "entry":
+      return { type: "entry", kind: checkBoundaryKind<EntryKind>("entry", payload, where, "", true) };
+    case "outbound":
+      return { type: "outbound", kind: checkBoundaryKind<SystemKind>("outbound", payload, where, "", true) };
+    case "rule":
+      return { type: "rule", name: checkRuleShape(payload, where, "") };
   }
 }
 
@@ -283,6 +364,11 @@ export function formatTerm(selector: Selector): string | undefined {
       const from = formatTerm(selector.from);
       return from === undefined ? undefined : `edge-in:${selector.kind}<${from}`;
     }
+    case "entry":
+    case "outbound":
+      return selector.kind === undefined ? selector.type : `${selector.type}:${selector.kind}`;
+    case "rule":
+      return `rule:${selector.name}`;
     case "all":
     case "any":
     case "not":
@@ -326,6 +412,12 @@ export function selectorToJson(selector: Selector): SelectorJson {
           ...(selector.member === undefined ? {} : { member: selector.member }),
         },
       };
+    case "entry":
+      return { entry: selector.kind === undefined ? {} : { kind: selector.kind } };
+    case "outbound":
+      return { outbound: selector.kind === undefined ? {} : { kind: selector.kind } };
+    case "rule":
+      return { rule: selector.name };
     case "all":
       return { all: selector.of.map(selectorToJson) };
     case "any":
@@ -400,6 +492,15 @@ function parseNode(json: unknown, path: string): Selector {
       const { kind, nested, member } = edgeAt(value, here, "from");
       return { type: "edgeIn", kind, ...(nested === undefined ? {} : { from: nested }), ...(member === undefined ? {} : { member }) };
     }
+    case "entry":
+    case "outbound": {
+      const kind = boundaryKindAt(name, value, here);
+      return name === "entry"
+        ? { type: "entry", ...(kind === undefined ? {} : { kind: kind as EntryKind }) }
+        : { type: "outbound", ...(kind === undefined ? {} : { kind: kind as SystemKind }) };
+    }
+    case "rule":
+      return { type: "rule", name: checkRuleShape(stringAt(value, here), here, here) };
     case "all":
     case "any":
       return { type: name, of: arrayAt(value, here).map((member, i) => parseNode(member, `${here}[${i}]`)) };
@@ -428,6 +529,22 @@ function arrayAt(value: unknown, path: string): readonly unknown[] {
     throw new SelectorError("wrong-type", `${path}: expected an array of selectors, got ${describeValue(value)}`, path);
   }
   return value;
+}
+
+/** `{}` or `{ kind }` for `entry` and `outbound` — no other key; the kind checked against its vocabulary. */
+function boundaryKindAt(term: "entry" | "outbound", value: unknown, path: string): string | undefined {
+  if (!isPlainObject(value)) {
+    throw new SelectorError("wrong-type", `${path}: expected an object, {} or { kind }, got ${describeValue(value)}`, path, ["kind"]);
+  }
+  for (const name of Object.keys(value)) {
+    if (name !== "kind") {
+      const here = key(path, name);
+      throw new SelectorError("unknown-key", `${here}: unknown key "${name}"; valid: kind`, here, ["kind"]);
+    }
+  }
+  if (!Object.hasOwn(value, "kind")) return undefined;
+  const kindPath = key(path, "kind");
+  return checkBoundaryKind(term, stringAt(value["kind"], kindPath), kindPath, kindPath, false);
 }
 
 /** `{ kind, to?, member? }` for `edge`, `{ kind, from?, member? }` for `edgeIn` — no other key. */
@@ -566,15 +683,139 @@ function anchorFile(entity: Entity): string | undefined {
   return typeof file === "string" ? file : undefined;
 }
 
+/** What a selector may read beyond its graph and view. */
+export interface SelectorContext {
+  /** `applyBoundaries(graph, file)` of the SAME graph: what `entry`, `outbound` and `rule` match. */
+  readonly boundaries?: BoundaryResult;
+}
+
+/** Whether the selector holds an `entry`, `outbound` or `rule` term at any depth: it then needs a boundaries file. */
+export function usesBoundaries(selector: Selector): boolean {
+  switch (selector.type) {
+    case "entry":
+    case "outbound":
+    case "rule":
+      return true;
+    case "edge":
+      return selector.to !== undefined && usesBoundaries(selector.to);
+    case "edgeIn":
+      return selector.from !== undefined && usesBoundaries(selector.from);
+    case "all":
+    case "any":
+      return selector.of.some(usesBoundaries);
+    case "not":
+      return usesBoundaries(selector.of);
+    default:
+      return false;
+  }
+}
+
+/**
+ * The boundary terms checked against a parsed file, before any graph: none
+ * without a file (the error names `--boundaries FILE`), and every `rule:` a rule
+ * the file holds — one that found nothing is valid and selects nothing.
+ */
+export function checkBoundaryTerms(selector: Selector, boundaries: Boundaries | undefined): void {
+  const walk = (node: Selector): void => {
+    switch (node.type) {
+      case "entry":
+      case "outbound":
+      case "rule": {
+        const term = formatTerm(node) ?? node.type;
+        if (boundaries === undefined) {
+          throw new SelectorError(
+            "no-boundaries",
+            `"${term}": ${node.type === "rule" ? "a rule" : `the ${node.type} term`} reads a boundaries file, and none was given: pass --boundaries FILE (a codegraph.boundaries/1 file or an M23 stack table)`,
+          );
+        }
+        if (node.type === "rule" && !boundaries.rules.some((rule) => rule.name === node.name)) {
+          const valid = boundaries.rules.map((rule) => rule.name);
+          throw new SelectorError("unknown-rule", `"${term}": the boundaries file holds no rule "${node.name}"; valid: ${valid.length === 0 ? "(none: the file holds no rule)" : valid.join(", ")}`, "", valid);
+        }
+        return;
+      }
+      case "edge":
+        if (node.to !== undefined) walk(node.to);
+        return;
+      case "edgeIn":
+        if (node.from !== undefined) walk(node.from);
+        return;
+      case "all":
+      case "any":
+        node.of.forEach(walk);
+        return;
+      case "not":
+        walk(node.of);
+        return;
+      default:
+        return;
+    }
+  };
+  walk(selector);
+}
+
+/** The entities each boundary term matches, from the applied result; computed once per result. */
+interface BoundaryIndex {
+  readonly entries: ReadonlyMap<EntryKind | "*", ReadonlySet<EntityId>>;
+  readonly outbound: ReadonlyMap<SystemKind | "*", ReadonlySet<EntityId>>;
+  rule(name: RuleName): ReadonlySet<EntityId>;
+}
+
+const BOUNDARY_INDEXES = new WeakMap<BoundaryResult, BoundaryIndex>();
+
+function boundaryIndexOf(result: BoundaryResult): BoundaryIndex {
+  const cached = BOUNDARY_INDEXES.get(result);
+  if (cached !== undefined) return cached;
+  const add = <K>(map: Map<K, Set<EntityId>>, key: K, id: EntityId): void => {
+    const set = map.get(key);
+    if (set === undefined) map.set(key, new Set([id]));
+    else set.add(id);
+  };
+  const entries = new Map<EntryKind | "*", Set<EntityId>>();
+  for (const row of result.entries) {
+    if (row.stimulus === null) add(entries, UNCLASSIFIED_ENTRY, row.entry);
+    else {
+      add(entries, "*", row.entry);
+      add(entries, row.stimulus, row.entry);
+    }
+  }
+  const outbound = new Map<SystemKind | "*", Set<EntityId>>();
+  for (const row of result.outbound) {
+    add(outbound, "*", row.from);
+    add(outbound, row.system, row.from);
+  }
+  const rules = new Map<RuleName, ReadonlySet<EntityId>>();
+  const index: BoundaryIndex = {
+    entries,
+    outbound,
+    rule: (name) => {
+      let found = rules.get(name);
+      if (found === undefined) {
+        const rows = result.rowsOf(name);
+        rules.set(name, (found = new Set([...rows.entries.map((row) => row.entry), ...rows.outbound.map((row) => row.from)])));
+      }
+      return found;
+    },
+  };
+  BOUNDARY_INDEXES.set(result, index);
+  return index;
+}
+
+const NONE: ReadonlySet<EntityId> = new Set();
+
 /**
  * Compile once, evaluate per entity. A selector matches within the view's
  * projection (`projectView`): an entity the view drops matches nothing, and an
  * edge term sees only what `includesEdge` keeps, read from `outgoing` or the
  * derived `incoming`. Edge nodes memoize per id, so nesting stays linear.
+ * A boundary term matches the rows `context.boundaries` holds — applied to the
+ * base graph, as the reports apply it — and is an error without them.
  */
-export function compileSelector(selector: Selector, graph: CodeGraph, view: View = identityView): SelectorMatcher {
+export function compileSelector(selector: Selector, graph: CodeGraph, view: View = identityView, context: SelectorContext = {}): SelectorMatcher {
   validate(selector);
+  checkBoundaryTerms(selector, context.boundaries?.boundaries);
   const folder = folderFor(graph);
+  const boundaryIndex = (): BoundaryIndex => boundaryIndexOf(context.boundaries as BoundaryResult);
 
   /** The qualifier separator core's profile states for this entity's kind; none = one segment. */
   const separatorOf = (id: EntityId, entity: Entity): string => {
@@ -661,6 +902,18 @@ export function compileSelector(selector: Selector, graph: CodeGraph, view: View
           return false;
         });
       }
+      case "entry": {
+        const ids = boundaryIndex().entries.get(node.kind ?? "*") ?? NONE;
+        return (id) => ids.has(id);
+      }
+      case "outbound": {
+        const ids = boundaryIndex().outbound.get(node.kind ?? "*") ?? NONE;
+        return (id) => ids.has(id);
+      }
+      case "rule": {
+        const ids = boundaryIndex().rule(node.name);
+        return (id) => ids.has(id);
+      }
       case "all": {
         const members = node.of.map(compile);
         return (id, entity) => members.every((member) => member(id, entity));
@@ -746,6 +999,15 @@ function validate(selector: Selector): void {
       checkEdgeKind(selector.kind, where);
       if (selector.member === "") throw new SelectorError("empty", `${where}: a member glob must not be empty`);
       if (selector.from !== undefined) validate(selector.from);
+      return;
+    case "entry":
+      if (selector.kind !== undefined) checkBoundaryKind("entry", selector.kind, where, "", false);
+      return;
+    case "outbound":
+      if (selector.kind !== undefined) checkBoundaryKind("outbound", selector.kind, where, "", false);
+      return;
+    case "rule":
+      checkRuleShape(selector.name, where, "");
       return;
     case "all":
     case "any":

@@ -31,7 +31,7 @@ const PUBLIC_API = {
   views: ["projectView", "composeViews", "makeView", "provenanceOnly", "includesEntity", "includesEdge"],
   fold: ["foldGraph", "createFolder", "folderFor", "containingType", "containingModule"],
   // PLAN §22.3: the selector vocabulary — one AST, a text and a JSON surface.
-  selectors: ["parseTerm", "parseSelector", "formatTerm", "selectorToJson", "compileSelector", "SelectorError", "memberMatcher"],
+  selectors: ["parseTerm", "parseSelector", "formatTerm", "selectorToJson", "compileSelector", "SelectorError", "memberMatcher", "usesBoundaries", "checkBoundaryTerms"],
   // PLAN §25.2: boundary rules, applied; the forward slice on three inferences.
   boundaries: [
     "parseBoundaries",
@@ -118,6 +118,8 @@ const PUBLIC_VALUES = [
   "declaredOnly",
   "SELECTOR_TERMS",
   "SELECTOR_ERROR_CODES",
+  "BOUNDARY_TERMS",
+  "UNCLASSIFIED_ENTRY",
   "BOUNDARIES_KIND",
   "STIMULUS_KINDS",
   "SYSTEM_KINDS",
