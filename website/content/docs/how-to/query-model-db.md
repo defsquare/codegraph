@@ -134,7 +134,7 @@ SELECT (SELECT value FROM meta WHERE key = 'lang')     AS lang,
 
 | lang | entities | stubs | edges | files |
 |---|---|---|---|---|
-| java | 179 | 27 | 188 | 16 |
+| java | 179 | 27 | 189 | 16 |
 
 Fan-in — what everything depends on. `edge_to` is an *index* over the stored
 outgoing facts, so this is a `GROUP BY` and it can never disagree with the
@@ -170,7 +170,7 @@ SELECT d.provenance, d.kind, count(*) AS n
 |---|---|---|
 | derived | import | 3 |
 
-Three derived imports out of 188 edges: on this corpus almost everything is a
+Three derived imports out of 189 edges: on this corpus almost everything is a
 fact the extractor read.
 
 The most complex invocables:
