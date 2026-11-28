@@ -156,6 +156,27 @@ Corpus membership is a **whitelist of the type symbols declared in the analyzed 
 
 Edges to stubs are kept; the internal-only view is the analyzer-side filter. `using` directives, `global using` and aliases fold to module-level `import` edges to the namespace, never to individual types. See [Stubs](/docs/reference/metamodel/stubs/) and [Extracting without compiling](/docs/explanation/extracting-without-compiling/).
 
+## The member on an edge to a stub
+
+A stub has no members, so the edge names the one the site wrote: the optional `member` key (MM-6, contract 1.1.0), the **simple name as written**, with no parameter types and no type arguments. Only an `invocation`, `access` or `reference` to a stub carries one.
+
+| Site | Edge | `member` |
+|---|---|---|
+| a method call on a stub type | `invocation` | the method: `builder.Append(x)` → `Append` |
+| a static call, with or without its type | `invocation` | `Console.WriteLine(x)` → `WriteLine`; `Round(v)` under `using static System.Math` → `Round` |
+| an extension method call | `invocation` of the declaring static class | `xs.Select(…)` → `Select` on `System.Linq/Enumerable` |
+| a delegate's `Invoke` written out | `invocation` | `f.Invoke(x)` → `Invoke` |
+| a field, property or event read or written | `access` | `DateTime.Today` → `Today`, `b.Length = 0` → `Length`, `AppDomain.CurrentDomain.ProcessExit += h` → `ProcessExit` |
+| a method group used as a value | `reference` | `Action<string> w = Console.WriteLine` → `WriteLine` |
+| a constructor call: `new T()`, `new()`, `base(…)`, `this(…)` | `invocation` | none — the edge to the type says all the site wrote |
+| a delegate call `f(x)` | `invocation` | none — the site writes no member of the delegate type |
+| an indexer `xs[0]` | `access` | none — no name is written; the flags are the fact |
+| a user-defined operator `a - b` | `invocation` | none |
+| `typeof`, `nameof`, an attribute, a written type use, an unbound receiver (`JsonConvert` in `JsonConvert.SerializeObject(x)`) | `reference`, `annotationUse`, … | none |
+| anything whose target is a corpus entity | any | none — the member is an entity there, and the edge points at it |
+
+The member is part of the edge. `values.Count == 0 ? null : values[0]` is two accesses of `List<T>` (`Count`, and the indexer naming none) where it used to be one, and `amounts.Select(…).DefaultIfEmpty(0L).Max()` three invocations of `Enumerable`; in the canonical order the member is the last tiebreak, the absent one first. A read and a write of one member at one site (`b.Length = b.Length + 1`) stay two accesses, one per flag pair, as before. `codegraph validate` prints the coverage: `members named: 16 of 119 edges to stubs` on the reference corpus.
+
 ## Measures emitted
 
 Carried in the `TMetrics` map, computed on syntax so they are immune to the resolution ceiling. See [Measures and literals](/docs/reference/metamodel/measures-literals/).
@@ -205,6 +226,7 @@ The documented blind spots, verbatim from the profile.
 - Primitives resolve: `int` IS `System.Int32`, so unlike Java they become BCL stubs rather than being omitted. `void`, `dynamic`, anonymous types, pointer types and type parameters are not entities and leave declaredType absent.
 - Neither a `.sln` nor a `.csproj` is read: the extractor parses every `*.cs` under the source roots into ONE compilation (no MSBuild, no restore), so a legacy tree with no restorable project graph still extracts, and a missing package is a stub rather than a build failure. Consequences: one preprocessor configuration is parsed (no `--define` yet); source-generated and XAML/Razor code-behind partials are absent unless their output is under the roots; a name declared twice across projects that never see each other collides as one entity.
 - The metrics pass (`codegraph-metrics`, PLAN.md §18): a property with accessors is joined to its accessor spaces — `{ get; set; }` is two, so it carries the pass's charged keys only (cognitive, exits, ABC). An implicit constructor (anchored on the type's name) and a record's positional members have no space and carry none of its keys. tree-sitter-c-sharp 0.23.5 misparses a C# 14 extension block: its members go unmeasured by the pass, and the enclosing class is joined by containment (charged keys only). tree-sitter does not evaluate `#if`: in a file with conditional blocks big-code-analysis measures EVERY branch, where Roslyn — and so this extractor's `sloc` — keeps the active one; on Humanizer such files are the 37 exact joins whose `sloc` and big-code-analysis's `ploc` disagree.
+- MM-6 (an edge's `member`, contract 1.1.0): an edge to a stub names the member the site wrote, by its SIMPLE name as written — no parameter types, no type arguments (`Select<T>(…)` → `Select`). A method call on a stub type is an `invocation` naming the method (`builder.Append(x)` → `Append`); so is a static call, with or without its type (`Console.WriteLine(x)` → `WriteLine`, `Round(v)` under `using static System.Math` → `Round`), and so is an extension method call, on the static class that declares it (`xs.Select(…)` → `Select` on `System.Linq/Enumerable`); `d.Invoke(x)` on a delegate names `Invoke`. A field, property or event read or written is an `access` naming it (`DateTime.Today` → `Today`, `b.Length = 0` → `Length`, `AppDomain.CurrentDomain.ProcessExit += h` → `ProcessExit`); a method group used as a value is a `reference` naming the method (`Action<string> w = Console.WriteLine` → `WriteLine`). A call in a field initializer is an invocation from the field and names its method alike. Named nowhere: a constructor call (`new T()`, `new()`, `base(…)`, `this(…)` — the edge to the type says all the site wrote), a delegate call (`first()` writes no member of `Action`), an indexer (`xs[0]` writes no name; the access and its read/write flags are the fact), a user-defined operator (`a - b` on `DateTime`), `typeof`, `nameof`, an attribute use, a written type use, an unbound receiver (`JsonConvert.SerializeObject(x)` is a reference to the type `<unresolved>/JsonConvert`; the method binds to nothing), and every edge to a corpus entity — its member is an entity, and the edge points at it; a call to a member Roslyn synthesizes on a corpus record folds to the record and names none. The member is part of the edge (EdgeExtractor's `seen` key): `values.Count == 0 ? null : values[0]` is two accesses of `List<T>` (`Count`, and the indexer naming none) where it was one, `amounts.Select(…).DefaultIfEmpty(0L).Max()` three invocations of `Enumerable`; a read and a write of one member at one site stay two accesses, one per flag pair, as before. Measured on the reference corpus: 16 of 119 edges to stubs named, 292 edges become 295.
 
 ## The reference corpus
 

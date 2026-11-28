@@ -106,7 +106,7 @@ describe("the eleven shipped profiles", () => {
 
   // MM-6 (PLAN §25.1): until an extractor names the member of a stub, its
   // profile says so. Each extractor step replaces the note with its spelling.
-  it.each(["csharp", "rb", "python"])("%s says whether its extractor names a stub's member", (lang) => {
+  it.each(["rb", "python"])("%s says whether its extractor names a stub's member", (lang) => {
     const notes = getProfile(lang)?.notes?.join("\n") ?? "";
     expect(notes).toMatch(/MM-6/);
     expect(notes).toMatch(/names no member yet/);
@@ -128,6 +128,17 @@ describe("the eleven shipped profiles", () => {
     expect(notes).toMatch(/MM-6.*by its SIMPLE name/);
     expect(notes).toMatch(/Named nowhere: a constructor call or reference/);
     expect(notes).toMatch(/a class literal/);
+  });
+
+  // M24a: the C# extractor names members by the simple name as written.
+  it("csharp states its member spelling and the sites that name none", () => {
+    const notes = getProfile("csharp")?.notes?.join("\n") ?? "";
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/MM-6.*by its SIMPLE name as written/);
+    expect(notes).toMatch(/an extension method/);
+    expect(notes).toMatch(/Named nowhere: a constructor call/);
+    expect(notes).toMatch(/a delegate call/);
+    expect(notes).toMatch(/an indexer/);
   });
 
   it("ts states its member spelling: the property name, a module's exported name, and where it names none", () => {
