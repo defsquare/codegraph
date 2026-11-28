@@ -52,7 +52,10 @@ export type OutboundMap = (typeof OUTBOUND_MAPS)[number];
 
 /** The root keys of an M23 stack table (`plugin/references/stacks/*.json`). */
 export const STACK_TABLE_KEYS = ["stack", "lang", "annotations", "supertypes", "types", "operations", "conventional", "entries"] as const;
-const ROOT_KEYS = ["kind", "name", "lang", "inbound", "outbound"] as const;
+const ROOT_KEYS = ["kind", "name", "lang", "proposal", "inbound", "outbound"] as const;
+
+/** BD-10: the header `boundaries propose` writes, `{ "digest": sha256 hex }`. Checked, then ignored: no rule reads it. */
+export const PROPOSAL_KEY = "proposal";
 const INBOUND_KEYS = [...INBOUND_MAPS, "conventional"] as const;
 
 /**
@@ -269,6 +272,7 @@ export function parseBoundaries(json: unknown): Boundaries {
     }
     name = optionalText(json["name"], "name", issues);
     lang = langAt(json["lang"], "lang", issues);
+    proposalAt(json[PROPOSAL_KEY], PROPOSAL_KEY, issues);
     inbound = json["inbound"];
     outbound = json["outbound"];
     inboundPath = "inbound";
@@ -290,6 +294,18 @@ export function parseBoundariesText(text: string): Boundaries {
     throw new BoundariesError([{ path: "", message: `not JSON: ${(error as Error).message}`, valid: [] }]);
   }
   return parseBoundaries(json);
+}
+
+function proposalAt(value: unknown, path: string, issues: Issues): void {
+  if (value === undefined) return;
+  if (!isPlainObject(value)) {
+    fault(issues, path, `expected the header a proposal writes, { "digest": … }, got ${describeValue(value)}`);
+    return;
+  }
+  unknownKeys(value, ["digest"], path, issues);
+  if (typeof value["digest"] !== "string" || !/^[0-9a-f]{64}$/u.test(value["digest"])) {
+    fault(issues, field(path, "digest"), `expected a sha256 in lowercase hex, got ${describeValue(value["digest"])}`);
+  }
 }
 
 function inboundAt(value: unknown, path: string, rules: BoundaryRule[], issues: Issues): readonly string[] {
