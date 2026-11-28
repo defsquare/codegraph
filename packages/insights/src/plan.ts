@@ -80,6 +80,13 @@ export interface PlanOptions {
   readonly terms: number;
   /** What the transport adds to every prompt, for the estimate; the caller's to know (absent = nothing). */
   readonly promptOverhead?: PromptOverhead;
+  /**
+   * Under `maxCalls`, who gets the calls first: the lowest value, ties in walk
+   * order — a selection with roots passes each unit's distance, so `skip-budget`
+   * falls on the farthest. Absent: walk order, so what runs is a
+   * dependency-consistent prefix (the budget as it always was).
+   */
+  readonly priority?: ((unit: Unit) => number) | undefined;
 }
 
 /**
@@ -207,6 +214,31 @@ export function planRun(
   env: PlanEnv,
   options: PlanOptions,
 ): RunPlan {
+  const { priority } = options;
+  if (priority === undefined || options.maxCalls === undefined) return planWith(walk, existing, env, options, undefined);
+  // The budget by priority: plan with none, grant calls nearest first until one does not fit, then plan with that grant.
+  // A unit the grant left out is `skip-budget` — and so is one only the skips made unreusable: the total never grows.
+  const free = planWith(walk, existing, env, { ...options, maxCalls: undefined }, undefined);
+  const index = new Map(walk.units.map((unit, i) => [unit.id, i]));
+  const wanting = free.steps.filter((step) => step.status === "llm");
+  wanting.sort((a, b) => priority(a.unit) - priority(b.unit) || (index.get(a.unit.id) ?? 0) - (index.get(b.unit.id) ?? 0));
+  const granted = new Set<string>();
+  let left = options.maxCalls;
+  for (const step of wanting) {
+    if (step.calls > left) break;
+    left -= step.calls;
+    granted.add(step.unit.id);
+  }
+  return planWith(walk, existing, env, options, granted);
+}
+
+function planWith(
+  walk: WalkPlan,
+  existing: RecordSource | ReadonlyMap<string, WalkRecord>,
+  env: PlanEnv,
+  options: PlanOptions,
+  granted: ReadonlySet<string> | undefined,
+): RunPlan {
   const records = sourceOf(existing, env.spec);
   const contextEnv: ContextEnv = { ...env, records, depth: options.depth, maxLines: options.maxLines, terms: options.terms };
   const hashes = new Map<string, UnitHashes>();
@@ -262,7 +294,7 @@ export function planRun(
     else if (options.inScope !== undefined && !options.inScope(unit)) status = "skip-scope";
     else {
       prompts = renderPrompts(pack, options.maxScc);
-      if (exhausted || prompts.length > budget) {
+      if (granted !== undefined ? !granted.has(unit.id) || prompts.length > budget : exhausted || prompts.length > budget) {
         exhausted = true;
         status = "skip-budget";
         prompts = [];
