@@ -1212,3 +1212,82 @@ the same distances under another bound; `unitReach(env, roots, bound)` builds
 it alone, from `{ graph, view, walk, boundaries? }`. A top-down order
 (`direction: "down"`, M24f) starts from `rootUnits` and layers by `distance`;
 the walk builders still name no selection.
+
+## IN-12 · A walk may show a stub's member; three shipped walks (M24d)
+
+MM-6 put the member an edge to a stub reaches on the edge (`println`,
+`lookup/2`), and the walk dropped it: `collectUnits` folds it away so that
+explain's paid prompts stay what they were (MM-6's fold). A walk that asks
+"which system, read or write" needs it. A definition now opts in.
+
+### `context.members`
+
+- **The key.** `"context": { "members": true }`. Absent or `false` (the
+  default spelled) is today's behaviour, and the canonical form then carries
+  no `members` key, so `definitionToJson` and the definition digest of every
+  earlier definition keep their bytes. `true` is spelled in the canonical form
+  and parses back.
+- **The units.** `collectUnits(graph, facts, { members: true })` keeps each
+  fact as the domain facts hold it: `member` kept, and a set producer's split
+  facts NOT folded (Java's `v.isEmpty() ? null : v.get(0)` is two calls). The
+  trivial-member rule still reads the folded facts, so the opt-in moves no
+  template and no unit in or out of `trivial: "skip"`. The CLI hands the
+  definition's opt-in to `collectUnits` (`walk-run.ts`); explain never does.
+- **The pack.** `CallFact` and `AccessSummary` gain an optional `member`, set
+  only when the fact has one: a pack built without the opt-in has no such key,
+  so its facts digest is unchanged.
+- **The lines.** With a member, a call is `- MEMBER of STUB` and an access
+  `- MODE STUB.MEMBER`, the stub named once (qualified by its type only when
+  that is another name). Without one, the line is as it always was. On the
+  fixtures:
+
+  | | default (explain, every walk not opted in) | `context.members: true` |
+  |---|---|---|
+  | Java `Notifications.log` | `- PrintStream of PrintStream (external)`, `- read System.System (external)` | `- println of PrintStream (external)`, `- read System.out (external)` |
+  | Java `Reporting.first` | `- List of List (external)` | `- get of List (external)`, `- isEmpty of List (external)` |
+  | Elixir `Line.clear_errors/1` | `- read Ecto.Changeset.Ecto.Changeset (external)`, `- write Ecto.Changeset.Ecto.Changeset (external)` | `- read Ecto.Changeset.valid? (external)`, `- write Ecto.Changeset.errors (external)` |
+  | Elixir `Stock.available?/1` | `- ets of ets (external)` | `- lookup/2 of ets (external)` |
+
+  The default rendering is deliberately left as it is, the stub written
+  twice: paid stores (PetClinic's among them) hold prompts with those lines.
+- **Hashed when set.** The spec's `walk` fingerprint input gains
+  `members: true` for an opted-in definition, and nothing otherwise; the
+  definition digest moves with the canonical form. So turning it on re-asks
+  the walk's units even where no edge names a member.
+- **Explain refuses it.** `parseExplainFile` faults `context.members: true`
+  (`false` passes): a customized explain renders explain's lines.
+- **Compatibility, by test.** The pinned digests of
+  `checked-fields.test.ts` and the explain golden suite pass with no snapshot
+  touched; `member-opt-in.test.ts` holds the key, the units, the lines and the
+  fingerprint.
+
+### The shipped walks (`plugin/walks/`)
+
+PLAN.md §25.4's three definitions, each a `codegraph.walk/1` file with a
+README beside it, tested by `packages/cli/test/plugin-walks.test.ts` (parse
+and round-trip, a plan on a fixture, one fake-client run each in which a
+fabricated anchor is dropped and counted and a true one kept, the kept claims
+read back with `insights --claims`).
+
+| Walk | Selector | Levels | Boundaries file | Asked on the fixtures |
+|---|---|---|---|---|
+| `entry-residue` | `{ "entry": { "kind": "unclassified" } }` | operation | inbound rules (a stack table) | Java + `spring.json`: 30; Elixir + `phoenix.json`: 30 |
+| `outbound-systems` | `{ "outbound": {} }`, `context.members: true` | operation | an `outbound` half: `plugin/walks/example.boundaries.json` (fictional: ETS a cache, `Ecto.Repo` a database) | Elixir: the 4 `AcmeOrder.Stock` operations that touch the ETS table |
+| `process-state` | `invocation` of `__using__/1` on `GenServer`, or `interfaceImplementation` of `GenServer` / `gen_server` | type | none | Elixir: `AcmeOrder.Stock` |
+
+Every checked list mentions a sibling (`evidence[].token`,
+`crossings[].call`, `keys[].key`), so an anchor must hold the name it claims.
+
+What §25.4 asks and a selector cannot say:
+
+- **"The file-modules a rule names as wiring"** (entry-residue). A
+  boundaries file has no map for wiring files: §25.3's census shows paths
+  that look like wiring (`router.ex`, `routes.rb`), but no rule kind names
+  them, so no `rule:` term selects one. A `file` or `name` glob could, but
+  that is a list written into the definition, not a rule. Left out.
+- **"A type a rule names as a process"** (process-state). On the Elixir
+  fixture `inbound.supertypes:GenServer` finds nothing: `use GenServer` is an
+  `invocation` of `__using__/1`, not a supertype edge, and the rules that do
+  find rows (`inbound.operations:init`, `start_link`) name operations, while a
+  selector has no term from a type down to its operations. The definition
+  selects by the edge instead, and needs no boundaries file.

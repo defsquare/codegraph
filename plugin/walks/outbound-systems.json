@@ -1,0 +1,28 @@
+{
+  "kind": "codegraph.walk/1",
+  "name": "outbound-systems",
+  "version": "1",
+  "levels": ["operation"],
+  "select": { "outbound": {} },
+  "context": { "members": true },
+  "prompt": {
+    "task": "This operation crosses the boundary of the code: it calls into, or reads or writes, an external module or type that a rule of the boundaries file names as a system. For each crossing its source shows, say which system it reaches, of which kind, whether it reads, writes, sends or receives, and what data goes out or comes back.",
+    "instructions": "Each crossing is one item of `crossings`. `system` names the system as the code lets you name it (a table, a queue, a host, a bucket, the external module). `kind` and `effect` are the closed words of the schema. `what` says what is sent, read or written, in domain words. `call` is the name of the member called, exactly as the source line writes it, without arity or arguments (`lookup`, `insert`, `post`); the call and field-access facts list each crossing as `member of Stub`. `at` is that line. A crossing whose line is not shown, or whose line does not hold `call`, is removed: list only what the shown source holds."
+  },
+  "answer": {
+    "fields": {
+      "operation": {
+        "crossings": {
+          "list": {
+            "system": "string",
+            "kind": { "enum": ["database", "cache", "broker", "http api", "filesystem", "mail", "object storage", "other service"] },
+            "effect": { "enum": ["read", "write", "send", "receive"] },
+            "what": "string",
+            "call": "string",
+            "at": { "anchor": { "mentions": "call" } }
+          }
+        }
+      }
+    }
+  }
+}

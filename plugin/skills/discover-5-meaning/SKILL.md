@@ -199,6 +199,12 @@ The page's rules, and only those. Define each term once (`words.md`).
 Say what this language does not give (`capabilities.md`) before the person
 finds out.
 
+Narrower questions than explain's, each answer carrying a source line the
+engine checks, are the shipped walks of `${CLAUDE_PLUGIN_ROOT}/walks/README.md`
+(the unclassified entry points, the outbound crossings, a process's state):
+offer one when a reading asks it, priced with `--estimate` and run only after
+the same yes.
+
 ## Ask
 
 Only a person knows these. Ask them together; each can be skipped.

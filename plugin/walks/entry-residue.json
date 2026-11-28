@@ -1,0 +1,36 @@
+{
+  "kind": "codegraph.walk/1",
+  "name": "entry-residue",
+  "version": "1",
+  "levels": ["operation"],
+  "select": { "entry": { "kind": "unclassified" } },
+  "prompt": {
+    "task": "Nothing in the corpus calls this operation, and no rule of the boundaries file classifies it as an entry point. Say what calls it from outside the code shown, or that nothing does: a framework or a router by convention, a scheduler, a message consumer, a command line, the code itself through a dispatch the analysis cannot follow (a protocol, a behaviour or interface callback, reflection), a test only, or no one (dead code). Point at the line of its source that shows it.",
+    "instructions": "`stimulus` is the kind of what calls it: one of the eight kinds of stimulus when the outside calls it; `corpus dispatch` when the code itself calls it through a dispatch the static analysis cannot follow; `test only`, `dead code`, or `unknown` when the source does not let you decide. `caller` names the caller as precisely as the source allows (a framework callback name, a route, a cron expression, the protocol), or is empty when you answer `dead code` or `unknown`. Each item of `evidence` is one shown line that shows it (an annotation, a callback or interface name, an `@impl`, a route): `token` the name on that line that shows it, exactly as written, and `at` the line. An item whose line is not shown, or does not hold `token`, is removed; an empty list says no shown line shows it."
+  },
+  "answer": {
+    "label": "stimulus",
+    "fields": {
+      "operation": {
+        "stimulus": {
+          "enum": [
+            "inbound command",
+            "inbound query",
+            "inbound request",
+            "external event",
+            "internal event",
+            "temporal",
+            "lifecycle",
+            "framework callback",
+            "corpus dispatch",
+            "test only",
+            "dead code",
+            "unknown"
+          ]
+        },
+        "caller": "string",
+        "evidence": { "list": { "token": "string", "at": { "anchor": { "mentions": "token" } } } }
+      }
+    }
+  }
+}

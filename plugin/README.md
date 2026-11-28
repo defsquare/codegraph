@@ -64,6 +64,9 @@ Text and SQL, nothing executable: no binary, no MCP server, no hook.
   step 4: which names mean "called from outside", per framework (`stacks/`).
 - `queries/` — the SQL the steps run with `codegraph query`. The same
   statements the documentation shows, held equal by a test.
+- `walks/` — three `codegraph walk` definitions whose answers carry checked
+  source lines (`entry-residue`, `outbound-systems`, `process-state`) and a
+  fictional boundaries file to run the second with; paid, offered at step 5.
 - `evals/` — the `claude plugin eval` cases: the guide chosen for the right
   request and not for a bug fix, step 5 waiting for a yes, step 2 saying what
   a language cannot give. Not read by any skill.

@@ -98,6 +98,8 @@ export interface CallFact {
   readonly stereotype: string | undefined;
   readonly external: boolean;
   readonly provenance: string;
+  /** The stub's member the site names: present only under `context.members` (units.ts), so a pack without it hashes as before. */
+  readonly member?: string;
 }
 
 export interface AccessSummary {
@@ -105,6 +107,8 @@ export interface AccessSummary {
   readonly ownerType: string | undefined;
   readonly mode: "read" | "write" | "read/write";
   readonly external: boolean;
+  /** As `CallFact.member`. */
+  readonly member?: string;
 }
 
 export interface FieldSummary {
@@ -371,12 +375,14 @@ function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossi
       stereotype: c.targetStereotype,
       external: c.external,
       provenance: c.provenance,
+      ...(c.member === undefined ? {} : { member: c.member }),
     })),
     accesses: fact.accesses.map((a) => ({
       field: a.field ?? a.to,
       ownerType: a.ownerTypeName,
       mode: a.isRead && a.isWrite ? "read/write" : a.isWrite ? "write" : "read",
       external: a.external,
+      ...(a.member === undefined ? {} : { member: a.member }),
     })),
     throws: fact.throws.map((t) => ({ name: t.name ?? t.to, external: t.external })),
     fields: [],

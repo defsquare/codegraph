@@ -1,6 +1,6 @@
 import type { EntityId } from "@codegraph/core";
 import type { Shown } from "./checks.js";
-import type { ContextPack, DependencySummary, MemberPack } from "./context.js";
+import type { AccessSummary, CallFact, ContextPack, DependencySummary, MemberPack } from "./context.js";
 import { responseSchemaName } from "./schema.js";
 import type { SourceSlice } from "./source.js";
 import type { WalkSpec } from "./spec.js";
@@ -75,6 +75,26 @@ function summaryLines(items: readonly DependencySummary[], indent: string): stri
   return lines;
 }
 
+/** A stub's name once, qualified by its type only when that is another entity's name. */
+function stubName(name: string, type: string | undefined): string {
+  return type === undefined || type === name ? name : `${type}.${name}`;
+}
+
+/**
+ * A call's target. Without a member (explain, every walk not opted in, a site naming none), as it always rendered:
+ * `PrintStream of PrintStream`. With one (`context.members`): the member of the stub, `println of PrintStream`.
+ */
+function callTarget(c: CallFact): string {
+  if (c.member === undefined) return `${c.target}${c.targetType === undefined ? "" : ` of ${c.targetType}`}`;
+  return `${c.member} of ${stubName(c.target, c.targetType)}`;
+}
+
+/** An access's field: `System.System` without a member, as before; `System.out` with one. */
+function accessTarget(a: AccessSummary): string {
+  if (a.member === undefined) return `${a.ownerType === undefined ? "" : `${a.ownerType}.`}${a.field}`;
+  return `${stubName(a.field, a.ownerType)}.${a.member}`;
+}
+
 function memberSection(member: MemberPack, full: boolean, spec: WalkSpec): string[] {
   const lines: string[] = [];
   const where = [member.containingType === undefined ? undefined : `in type ${member.containingType}`, member.containingModule === undefined ? undefined : `in module ${member.containingModule}`]
@@ -114,10 +134,10 @@ function memberSection(member: MemberPack, full: boolean, spec: WalkSpec): strin
     lines.push("Injected by the container:", ...member.injectionPoints.map((p) => `- ${p.name}${p.declaredType === undefined ? "" : `: ${p.declaredType}`}${p.candidates.length === 0 ? "" : ` ← ${p.candidates.join(" | ")}`}`));
   }
   if (member.calls.length > 0) {
-    lines.push("Calls:", ...member.calls.map((c) => `- ${c.target}${c.targetType === undefined ? "" : ` of ${c.targetType}`}${c.stereotype === undefined ? "" : ` [${c.stereotype}]`} (${c.external ? "external" : "corpus"}${c.provenance === "declared" ? "" : `, ${c.provenance}`})`));
+    lines.push("Calls:", ...member.calls.map((c) => `- ${callTarget(c)}${c.stereotype === undefined ? "" : ` [${c.stereotype}]`} (${c.external ? "external" : "corpus"}${c.provenance === "declared" ? "" : `, ${c.provenance}`})`));
   }
   if (member.accesses.length > 0) {
-    lines.push("Field accesses:", ...member.accesses.map((a) => `- ${a.mode} ${a.ownerType === undefined ? "" : `${a.ownerType}.`}${a.field}${a.external ? " (external)" : ""}`));
+    lines.push("Field accesses:", ...member.accesses.map((a) => `- ${a.mode} ${accessTarget(a)}${a.external ? " (external)" : ""}`));
   }
   if (member.throws.length > 0) lines.push("Throws:", ...member.throws.map((t) => `- ${t.name}${t.external ? " (external)" : ""}`));
   if (member.imports.length > 0) lines.push("Imports:", ...member.imports.map((i) => `- ${i.name} ×${i.count}${i.external ? " (external)" : ""}`));

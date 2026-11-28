@@ -100,7 +100,14 @@ export interface Machine {
 
 /** `confirm`: the answer to every question; `null`, a session with no terminal to ask on. */
 export function machine(
-  options: { env?: Record<string, string | undefined>; confirm?: boolean | null; files?: ReadonlyMap<string, string>; refuse?: (request: LlmRequest) => boolean } = {},
+  options: {
+    env?: Record<string, string | undefined>;
+    confirm?: boolean | null;
+    files?: ReadonlyMap<string, string>;
+    refuse?: (request: LlmRequest) => boolean;
+    /** What the fake answers; by default, any walk from its response schema (`schemaAnswer`). */
+    respond?: (request: LlmRequest) => unknown;
+  } = {},
 ): Machine {
   const dir = mkdtempSync(join(tmpdir(), "walk-machine-"));
   const disk = new Map<string, string>([...SOURCES, ...(options.files ?? [])]);
@@ -111,7 +118,7 @@ export function machine(
   const fake = fakeLlmClient({
     respond: (request) => {
       requests.push(request);
-      return schemaAnswer(request);
+      return (options.respond ?? schemaAnswer)(request);
     },
     usage: () => ({ promptTokens: 100, completionTokens: 20, cost: 0.0001 }),
   });

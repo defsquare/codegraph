@@ -164,7 +164,7 @@ function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Bo
     format,
     kinds: WALK_KINDS,
     identity: { name: compiled.name, version: compiled.version, digest: compiled.digest },
-    context: { depth: compiled.context.depth, maxLines: compiled.context.maxLines },
+    context: { depth: compiled.context.depth, maxLines: compiled.context.maxLines, ...(compiled.context.members === true ? { members: true } : {}) },
     terms: DEFAULT_TERMS,
     priced: true,
     priceInJson: true,
