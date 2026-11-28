@@ -202,7 +202,8 @@ impl Extractor<'_> {
                 let (key, landed) = self.fold_key(&fold);
                 Some((key, landed, inferred))
             }
-            Typed::Folded { fold, inferred } => {
+            // A type use names no member (MM-6), as in Java and TypeScript: the stub is the type.
+            Typed::Folded { fold, inferred, .. } => {
                 let (key, landed) = self.fold_key(&fold);
                 Some((key, landed, inferred))
             }
@@ -338,7 +339,7 @@ impl Extractor<'_> {
                     .unwrap_or_default();
                 (key, Landed::Corpus, inferred, parameters)
             }
-            (None, Typed::Folded { fold, inferred }) => {
+            (None, Typed::Folded { fold, inferred, .. }) => {
                 let (key, landed) = self.fold_key(&fold);
                 (key, landed, inferred, Vec::new())
             }

@@ -1183,3 +1183,218 @@ fn a_trace_adds_the_bases_and_the_calls_no_line_writes_and_never_a_key() {
         assert!(summary.contains(line), "{line}{summary}");
     }
 }
+
+// --------------------------------------------------------------- MM-6 ----
+
+/// Every invocation, access and reference to a stub, as `(kind, to, member, line)`, sorted.
+fn members(extraction: &Extraction) -> Vec<(&'static str, String, Option<String>, u32)> {
+    let stubs: std::collections::HashSet<String> = extraction
+        .model
+        .entities
+        .iter()
+        .filter(|e| e.is_stub == Some(true))
+        .map(|e| e.key.render(ids::LANG))
+        .collect();
+    for edge in &extraction.model.edges {
+        if edge.member.is_some() {
+            assert!(matches!(edge.kind, "invocation" | "access" | "reference"), "{edge:?}");
+            assert!(
+                stubs.contains(&edge.to.render(ids::LANG)),
+                "a member on an edge to the corpus: {edge:?}"
+            );
+        }
+    }
+    let mut out: Vec<_> = extraction
+        .model
+        .edges
+        .iter()
+        .filter(|e| matches!(e.kind, "invocation" | "access" | "reference") && stubs.contains(&e.to.render(ids::LANG)))
+        .map(|e| {
+            let to = e.to.render(ids::LANG).trim_start_matches("python:").to_owned();
+            (e.kind, to, e.member.clone(), e.anchor.start)
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+fn on_line(extraction: &Extraction, line: u32) -> Vec<(&'static str, String, Option<String>)> {
+    members(extraction)
+        .into_iter()
+        .filter(|row| row.3 == line)
+        .map(|(kind, to, member, _)| (kind, to, member))
+        .collect()
+}
+
+fn m(name: &str) -> Option<String> {
+    Some(name.to_owned())
+}
+
+#[test]
+fn an_attribute_of_a_library_module_is_the_member_dotted_below_the_stub() {
+    let extraction = extract_sources(&[(
+        "m.py",
+        "\
+import json
+import os
+import sys
+from collections import namedtuple
+from json import loads as parse
+
+def go(x):
+    json.dumps(x)
+    os.path.join(x, x)
+    os.environ.get(x)
+    if sys.platform == x:
+        sys.path = []
+    namedtuple(x, x)
+    parse(x)
+",
+    )]);
+    let json = "<stdlib>%2Fjson".to_owned();
+    assert_eq!(on_line(&extraction, 8), vec![("invocation", json.clone(), m("dumps"))]);
+    // `os.path` is a module of its own: the member is below the deepest module.
+    assert_eq!(
+        on_line(&extraction, 9),
+        vec![("invocation", "<stdlib>%2Fos.path".to_owned(), m("join"))]
+    );
+    // `os.environ` is a value of `os`: what is called on it is a dotted path below the stub.
+    assert_eq!(
+        on_line(&extraction, 10),
+        vec![("invocation", "<stdlib>%2Fos".to_owned(), m("environ.get"))]
+    );
+    // A read is a `reference`, a write an `access`, each naming the attribute.
+    assert_eq!(
+        on_line(&extraction, 11),
+        vec![("reference", "<stdlib>%2Fsys".to_owned(), m("platform"))]
+    );
+    assert_eq!(
+        on_line(&extraction, 12),
+        vec![("access", "<stdlib>%2Fsys".to_owned(), m("path"))]
+    );
+    // A name imported from a module and called directly: the name the module has, not the alias.
+    assert_eq!(
+        on_line(&extraction, 13),
+        vec![("invocation", "<stdlib>%2Fcollections".to_owned(), m("namedtuple"))]
+    );
+    assert_eq!(on_line(&extraction, 14), vec![("invocation", json, m("loads"))]);
+}
+
+#[test]
+fn two_members_of_one_stub_at_one_site_are_two_edges() {
+    let extraction = extract_sources(&[(
+        "m.py",
+        "import json\n\ndef go(s):\n    return json.dumps(json.loads(s))\n",
+    )]);
+    let json = "<stdlib>%2Fjson".to_owned();
+    assert_eq!(
+        on_line(&extraction, 4),
+        vec![
+            ("invocation", json.clone(), m("dumps")),
+            ("invocation", json, m("loads")),
+        ],
+        "one site, two members: one edge before MM-6"
+    );
+}
+
+#[test]
+fn a_member_a_library_ancestor_answers_names_the_attribute_path() {
+    let extraction = extract_sources(&[(
+        "m.py",
+        "\
+import unittest
+from django.db import models
+
+class T(unittest.TestCase):
+    def test(self):
+        self.assertTrue(1)
+        super().setUp()
+
+class Tracked(models.Model):
+    def recent(self):
+        return Tracked.objects.filter()
+    def make(self):
+        return Tracked.objects.create()
+",
+    )]);
+    let case = "<stdlib>%2Funittest.case/TestCase".to_owned();
+    assert_eq!(
+        on_line(&extraction, 6),
+        vec![("invocation", case.clone(), m("assertTrue"))]
+    );
+    assert_eq!(on_line(&extraction, 7), vec![("invocation", case, m("setUp"))]);
+    // The manager's method below the attribute the ancestor answers: a read told from a write.
+    let model = "<site>%2Fdjango.db.models/Model".to_owned();
+    assert_eq!(
+        on_line(&extraction, 11),
+        vec![("invocation", model.clone(), m("objects.filter"))]
+    );
+    assert_eq!(
+        on_line(&extraction, 13),
+        vec![("invocation", model, m("objects.create"))]
+    );
+}
+
+#[test]
+fn a_class_called_names_none_its_instance_names_its_attributes_and_a_result_names_none() {
+    let extraction = extract_sources(&[(
+        "m.py",
+        "\
+import json
+from enum import Enum
+from typing import TypeVar
+
+T = TypeVar(\"T\")
+
+def go(s, r: Enum):
+    Enum(\"R\", \"UP\")
+    r.name
+    json.loads(s).get(s)
+    e = Enum(\"R\", \"UP\")
+    e.value
+",
+    )]);
+    let enum_ = "<stdlib>%2Fenum/Enum".to_owned();
+    // A class called is a construction: the stub is the class, and no member is written.
+    assert_eq!(
+        on_line(&extraction, 5),
+        vec![("invocation", "<stdlib>%2Ftyping/TypeVar".to_owned(), None)]
+    );
+    assert_eq!(on_line(&extraction, 8), vec![("invocation", enum_.clone(), None)]);
+    // An instance typed as a library class names what is read of it.
+    assert_eq!(on_line(&extraction, 9), vec![("reference", enum_.clone(), m("name"))]);
+    // What a call returns is no member of the stub: the call names `loads`, the call on its result none.
+    let json = "<stdlib>%2Fjson".to_owned();
+    assert_eq!(
+        on_line(&extraction, 10),
+        vec![("invocation", json.clone(), None), ("invocation", json, m("loads"))]
+    );
+    assert_eq!(on_line(&extraction, 12), vec![("reference", enum_, m("value"))]);
+}
+
+#[test]
+fn an_exception_an_annotation_and_every_edge_to_the_corpus_name_no_member() {
+    let extraction = extract_sources(&[(
+        "m.py",
+        "\
+from enum import Enum
+
+class Mine:
+    def run(self): pass
+
+def go(x: Enum) -> Mine:
+    try:
+        Mine().run()
+    except KeyError:
+        raise ValueError(x)
+",
+    )]);
+    for (kind, to, member, line) in members(&extraction) {
+        assert_eq!(member, None, "{kind} {to} at {line}");
+    }
+    assert!(
+        extraction.model.edges.iter().all(|e| e.member.is_none()),
+        "{:?}",
+        extraction.model.edges
+    );
+}

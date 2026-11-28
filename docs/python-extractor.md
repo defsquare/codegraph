@@ -101,6 +101,14 @@ is true before it does:
   dropped, with its reason — evidence about the class, never a resolution of
   the member. Not for the class's own member (its edge names the class), not
   for the language (`Order.__name__`), never through `self` or `cls`.
+- **An edge into a stub names the attribute path below it** (MM-6, schema
+  1.1.0): `member` is `dumps` for `json.dumps(x)`, `environ.get` for
+  `os.environ.get(k)`, `assertTrue` for an ancestor-attributed
+  `self.assertTrue(…)`, `objects.filter` for `Tracked.objects.filter()`; a
+  `from` import is named under the module's own name. A library class called,
+  a type annotation, a caught exception, what a call returns and every edge to
+  a corpus entity name none. `member` is a field of `codegraph_model::Edge`,
+  so `push_edge` keeps two members of one stub at one site apart.
 
 ## 3. Options and exit codes
 

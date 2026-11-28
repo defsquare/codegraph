@@ -42,8 +42,13 @@ pub(super) enum Typed {
         function: usize,
         inferred: Inferred,
     },
-    /// A library's class or module, which takes every step below it.
-    Folded { fold: Fold, inferred: Inferred },
+    /// A library's class or module, which takes every step below it, and what the site has
+    /// written below it so far.
+    Folded {
+        fold: Fold,
+        below: Below,
+        inferred: Inferred,
+    },
     /// A name below a library module, as written: a class on evidence, else its module's.
     External {
         module: ModuleRef,
@@ -70,6 +75,40 @@ pub(super) enum Fold {
         symbol: String,
     },
     Module(ModuleRef),
+}
+
+/// MM-6: the attributes a site writes below the library entity it folds to, as a path
+/// (`Tracked.objects.filter` → `objects`, `filter`); empty for the entity itself or an instance
+/// of a library class; `None` once a call's result stands for it — what a library call returns
+/// is no member of the stub, and nothing below it is either.
+pub(super) type Below = Option<Vec<String>>;
+
+/// The member an edge to the stub names: the path, dotted; none for the stub itself or a result.
+fn named(below: &Below) -> Option<String> {
+    below
+        .as_ref()
+        .filter(|path| !path.is_empty())
+        .map(|path| path.join("."))
+}
+
+/// One attribute further below.
+fn then(below: Below, name: &str) -> Below {
+    below.map(|mut path| {
+        path.push(name.to_owned());
+        path
+    })
+}
+
+/// What a library name written at a site names below its stub: on a module, its dotted path
+/// (`json.dumps` → `dumps`, a `from` import under its own name, not the alias); a class, none.
+fn written_below(fold: &Fold, symbol: &[String]) -> Option<String> {
+    matches!(fold, Fold::Module(_)).then(|| symbol.join("."))
+}
+
+/// What calling a library name returns: an instance of the class it is (`Enum(…)`), whose
+/// attributes are members again; else a result, which names none.
+fn returned(fold: &Fold) -> Below {
+    (!matches!(fold, Fold::Module(_))).then(Vec::new)
 }
 
 /// Where a resolved site landed, for the summary.
@@ -287,7 +326,12 @@ impl Extractor<'_> {
                 let caught = self.eval(ctx, &site.chain)?;
                 match self.exception(ctx, &caught.typed) {
                     Some((to, landed, inferred)) => {
-                        self.emit(ctx, "reference", to, inferred, None);
+                        // A class below a library class (`except Lib.Error`) is that member of the stub.
+                        let member = match &caught.typed {
+                            Typed::Folded { below, .. } => named(below),
+                            _ => None,
+                        };
+                        self.emit_member(ctx, "reference", to, member, inferred, None);
                         Ok(landed)
                     }
                     None => self.read(ctx, caught),
@@ -343,9 +387,9 @@ impl Extractor<'_> {
                 }
                 None => Ok(Landed::Nothing),
             },
-            Typed::Folded { fold, inferred } => {
+            Typed::Folded { fold, below, inferred } => {
                 let (to, landed) = self.fold_key(&fold);
-                self.emit(ctx, "reference", to, inferred, None);
+                self.emit_member(ctx, "reference", to, named(&below), inferred, None);
                 Ok(landed)
             }
             Typed::External {
@@ -354,9 +398,9 @@ impl Extractor<'_> {
                 kind,
                 inferred,
             } => {
-                let fold = self.external_fold(module, symbol, kind);
+                let fold = self.external_fold(module, symbol.clone(), kind);
                 let (to, landed) = self.fold_key(&fold);
-                self.emit(ctx, "reference", to, inferred, None);
+                self.emit_member(ctx, "reference", to, written_below(&fold, &symbol), inferred, None);
                 Ok(landed)
             }
             Typed::Builtin(_) | Typed::Language => Ok(Landed::Language),
@@ -426,10 +470,16 @@ impl Extractor<'_> {
                 let returns = self.returns(file, function);
                 Ok((Landed::Corpus, returns))
             }
-            Typed::Folded { fold, inferred } => {
+            Typed::Folded { fold, below, inferred } => {
                 let (to, landed) = self.fold_key(&fold);
-                self.emit(ctx, "invocation", to, inferred, None);
-                Ok((landed, Typed::Folded { fold, inferred }))
+                self.emit_member(ctx, "invocation", to, named(&below), inferred, None);
+                // A method's result, or what calling an instance returns: no member below.
+                let returned = Typed::Folded {
+                    fold,
+                    below: None,
+                    inferred,
+                };
+                Ok((landed, returned))
             }
             Typed::External {
                 module,
@@ -437,10 +487,11 @@ impl Extractor<'_> {
                 kind,
                 inferred,
             } => {
-                let fold = self.external_fold(module, symbol, kind);
+                let fold = self.external_fold(module, symbol.clone(), kind);
                 let (to, landed) = self.fold_key(&fold);
-                self.emit(ctx, "invocation", to, inferred, None);
-                Ok((landed, Typed::Folded { fold, inferred }))
+                self.emit_member(ctx, "invocation", to, written_below(&fold, &symbol), inferred, None);
+                let below = returned(&fold);
+                Ok((landed, Typed::Folded { fold, below, inferred }))
             }
             Typed::Builtin(_) | Typed::Language => Ok((Landed::Language, Typed::Language)),
             Typed::Module(..) | Typed::Super { .. } | Typed::Untyped => {
@@ -525,9 +576,9 @@ impl Extractor<'_> {
             return Ok(Landed::Corpus);
         }
         match written.typed {
-            Typed::Folded { fold, inferred } => {
+            Typed::Folded { fold, below, inferred } => {
                 let (to, landed) = self.fold_key(&fold);
-                self.emit(ctx, "access", to, inferred, access);
+                self.emit_member(ctx, "access", to, named(&below), inferred, access);
                 Ok(landed)
             }
             Typed::External {
@@ -536,9 +587,9 @@ impl Extractor<'_> {
                 kind,
                 inferred,
             } => {
-                let fold = self.external_fold(module, symbol, kind);
+                let fold = self.external_fold(module, symbol.clone(), kind);
                 let (to, landed) = self.fold_key(&fold);
-                self.emit(ctx, "access", to, inferred, access);
+                self.emit_member(ctx, "access", to, written_below(&fold, &symbol), inferred, access);
                 Ok(landed)
             }
             Typed::Builtin(_) | Typed::Language => Ok(Landed::Language),
@@ -590,6 +641,7 @@ impl Extractor<'_> {
             Typed::Folded {
                 fold: fold @ (Fold::Class(_) | Fold::Written { .. }),
                 inferred,
+                ..
             } => {
                 let (key, landed) = self.fold_key(fold);
                 Some((key, landed, *inferred))
@@ -716,7 +768,11 @@ impl Extractor<'_> {
             Typed::Super { order, dynamic, of } => {
                 self.member_of_order(ctx, &order, dynamic, name, false, None, true, None, Some(of))
             }
-            Typed::Folded { fold, inferred } => Ok(step(Typed::Folded { fold, inferred })),
+            Typed::Folded { fold, below, inferred } => Ok(step(Typed::Folded {
+                fold,
+                below: then(below, name),
+                inferred,
+            })),
             Typed::External {
                 module,
                 mut symbol,
@@ -735,7 +791,20 @@ impl Extractor<'_> {
                             inferred,
                         }
                     }
-                    fold => Typed::Folded { fold, inferred },
+                    fold => {
+                        // Below a module, the path from it (`environ.get`); below a class, from the class.
+                        let mut path = if matches!(fold, Fold::Module(_)) {
+                            symbol
+                        } else {
+                            Vec::new()
+                        };
+                        path.push(name.to_owned());
+                        Typed::Folded {
+                            fold,
+                            below: Some(path),
+                            inferred,
+                        }
+                    }
                 }))
             }
             Typed::Builtin(_) | Typed::Language => Ok(step(Typed::Language)),
@@ -860,6 +929,7 @@ impl Extractor<'_> {
             Found::Library(could) => match could.as_slice() {
                 [only] => Ok(step(Typed::Folded {
                     fold: Fold::Class(only.clone()),
+                    below: Some(vec![name.to_owned()]),
                     inferred: inferred.or(Some("ancestor-attributed")),
                 })),
                 several => {
@@ -1053,11 +1123,15 @@ impl Extractor<'_> {
                 }) => Typed::Untyped,
                 Some(Typed::External {
                     module, symbol, kind, ..
-                }) => Typed::Folded {
+                }) => {
                     // A class, or what a library's module makes: the library's either way.
-                    fold: self.external_fold(module, symbol, kind),
-                    inferred: Some("flow-typed"),
-                },
+                    let fold = self.external_fold(module, symbol, kind);
+                    Typed::Folded {
+                        below: returned(&fold),
+                        fold,
+                        inferred: Some("flow-typed"),
+                    }
+                }
                 Some(Typed::Builtin(_)) => Typed::Language,
                 _ => Typed::Untyped,
             }
@@ -1139,6 +1213,7 @@ impl Extractor<'_> {
                         module,
                         symbol: symbol.join("."),
                     },
+                    below: Some(Vec::new()),
                     inferred,
                 }),
                 Typed::Builtin(_) => Some(Typed::Language),
@@ -1308,11 +1383,25 @@ impl Extractor<'_> {
 
     /// One edge from the entity running the site; a `derived` one counted by its inference.
     fn emit(&mut self, ctx: &Ctx<'_>, kind: &'static str, to: Key, inferred: Inferred, access: Option<(bool, bool)>) {
+        self.emit_member(ctx, kind, to, None, inferred, access);
+    }
+
+    /// `emit`, naming the member of the stub `to` the site reaches (MM-6).
+    fn emit_member(
+        &mut self,
+        ctx: &Ctx<'_>,
+        kind: &'static str,
+        to: Key,
+        member: Option<String>,
+        inferred: Inferred,
+        access: Option<(bool, bool)>,
+    ) {
         if !ctx.emit {
             return;
         }
         let provenance = if inferred.is_some() { "derived" } else { "declared" };
-        if self.edge_with(kind, &ctx.from, to, provenance, ctx.anchor.clone(), access, None) {
+        let anchor = ctx.anchor.clone();
+        if self.edge_naming(kind, &ctx.from, to, provenance, anchor, access, None, member) {
             match kind {
                 "invocation" => {
                     self.invokes.insert(ctx.from.clone());
