@@ -32,6 +32,7 @@
  *   glossary.ts     the readers of the words: by word, polysemy, concerns (M19c)
  *   claims.ts       every walk's answers as claims (`codegraph.claims/1`): the one reader a consumer reads (M24d)
  *   propose.ts      `boundaries propose`: censuses shown to a model, its rules checked on receipt (M24e)
+ *   audit.ts        `boundaries audit`: the audit walk's answers as a precision per rule (M24e)
  */
 export * from "./spec.js";
 export * from "./explain-spec.js";
@@ -59,3 +60,4 @@ export * from "./store-sqlite.js";
 export * from "./glossary.js";
 export * from "./claims.js";
 export * from "./propose.js";
+export * from "./audit.js";
