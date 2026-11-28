@@ -46,6 +46,7 @@ export const COMMAND_NAMES = [
   "explain",
   "walk",
   "insights",
+  "boundaries",
   "scm",
   "snapshots",
   "history",
@@ -1578,6 +1579,47 @@ export const PROFILES_SPEC: CommandSpec = {
   ],
 };
 
+/** `boundaries` verbs (PLAN.md §25.3): a model writes the rules; a shipped walk audits them. */
+export const BOUNDARIES_VERBS = ["propose", "audit"] as const;
+export type BoundariesVerb = (typeof BOUNDARIES_VERBS)[number];
+
+const runOption = (name: string, describe?: string): OptionSpec => {
+  const option = RUN_OPTIONS.find((candidate) => candidate.name === name);
+  if (option === undefined) throw new Error(`no run option --${name}`);
+  return describe === undefined ? option : { ...option, describe };
+};
+
+export const BOUNDARIES_SPEC: CommandSpec = {
+  name: "boundaries",
+  summary: "propose: a model writes a boundaries file from censuses of the model, checked on receipt; audit: the audit walk's precision per rule.",
+  positional: {
+    name: "propose|audit",
+    describe: "propose: show a model the censuses and write the boundaries file it answers; audit: read the boundaries-audit walk's store as a precision per rule.",
+    variadic: false,
+    required: true,
+    second: { name: "model.jsonl", describe: "The model (one language). Defaults to <current-dir>-codegraph.jsonl." },
+  },
+  options: [
+    { name: "out", type: "string", describe: "propose: the boundaries file to write. Defaults to <model>.boundaries.json; a file a person wrote or edited is never replaced (FILE.proposed and a diff instead).", placeholder: "FILE" },
+    { name: "name", type: "string", describe: "propose: the file's name key.", placeholder: "NAME", defaultValue: "proposed" },
+    runOption("provider"),
+    runOption("claude-path"),
+    runOption("model", `propose: the model slug. Defaults per provider: ${DEFAULT_EXPLAIN_MODEL} on openrouter and cloudflare, ${DEFAULT_CLAUDE_CODE_MODEL} on claude-code.`),
+    runOption("max-tokens"),
+    { name: "boundaries", type: "string", describe: "audit: the boundaries file the audit walk was run with.", placeholder: "FILE" },
+    { name: "store", type: "string", describe: "audit: the walk's store, if not <model>.boundaries-audit.walk.db.", placeholder: "FILE" },
+    { name: "per-rule", type: "string", describe: "audit: rows sampled per rule; the shipped walk's sample.perRule.", placeholder: "N", integer: true, defaultValue: "5" },
+    { name: "threshold", type: "string", describe: "audit: a rule whose precision is below this is listed for removal.", placeholder: "P", defaultValue: "0.8" },
+    NO_CACHE_OPTION,
+    runOption("dry-run", "propose: print the two prompts as they would be sent, and make no call."),
+    runOption("estimate", "propose: print the calls and the token volume they would move, and make no call."),
+    runOption("price-in"),
+    runOption("price-out"),
+    runOption("yes"),
+    JSON_OPTION,
+  ],
+};
+
 export const COMMAND_SPECS: readonly CommandSpec[] = [
   VALIDATE_SPEC,
   ANALYZE_SPEC,
@@ -1592,6 +1634,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   EXPLAIN_SPEC,
   WALK_SPEC,
   INSIGHTS_SPEC,
+  BOUNDARIES_SPEC,
   SCM_SPEC,
   SNAPSHOTS_SPEC,
   HISTORY_SPEC,
@@ -1809,6 +1852,28 @@ export interface WalkOptions extends RunFlags, SelectionFlags {
   readonly quotes: string | undefined;
 }
 
+export interface BoundariesOptions extends CacheOptions {
+  readonly verb: BoundariesVerb;
+  /** One model: a boundaries file holds one language's rules. */
+  readonly models: readonly string[];
+  readonly out: string | undefined;
+  readonly name: string;
+  readonly provider: ExplainProvider;
+  readonly claudePath: string | undefined;
+  readonly model: string | undefined;
+  readonly maxTokens: number | undefined;
+  readonly boundaries: string | undefined;
+  readonly store: string | undefined;
+  readonly perRule: number;
+  readonly threshold: number;
+  readonly dryRun: boolean;
+  readonly estimate: boolean;
+  readonly priceIn: number | undefined;
+  readonly priceOut: number | undefined;
+  readonly yes: boolean;
+  readonly json: boolean;
+}
+
 /** What `insights` prints: exactly one of these, decided by the flags. */
 export type InsightsMode = "summary" | "list" | "one" | "word" | "glossary" | "polysemy" | "concerns" | "failures" | "runs" | "claims";
 
@@ -1957,6 +2022,7 @@ export type Invocation =
   | { readonly kind: "run"; readonly command: "vocabulary"; readonly options: VocabularyOptions }
   | { readonly kind: "run"; readonly command: "serve"; readonly options: ServeOptions }
   | { readonly kind: "run"; readonly command: "insights"; readonly options: InsightsOptions }
+  | { readonly kind: "run"; readonly command: "boundaries"; readonly options: BoundariesOptions }
   | { readonly kind: "run"; readonly command: "domain-facts"; readonly options: DomainFactsOptions }
   | { readonly kind: "run"; readonly command: "explain"; readonly options: ExplainOptions }
   | { readonly kind: "run"; readonly command: "walk"; readonly options: WalkOptions }
@@ -2388,6 +2454,8 @@ export function parseInvocation(argv: readonly string[]): Invocation {
   // `walk --print-definition [explain]` and `query --views` read no model: a positional, if any, is not one.
   const printing = spec.name === "walk" && flagOf(values, "print-definition");
   const isViews = spec.name === "query" && flagOf(values, "views");
+  // `boundaries VERB [model.jsonl]`: the verb first, the model defaulted after it.
+  if (spec.name === "boundaries") return { kind: "run", command: "boundaries", options: boundariesOf(values, spec, parsed.positionals) };
   const models = isApp || printing || isViews ? parsed.positionals : positionalsOf(spec, parsed.positionals);
 
   switch (spec.name) {
@@ -2725,6 +2793,51 @@ function checkRetrySelection(values: ParsedValues, verb: string): void {
 }
 
 /** The run flags `explain` and `walk` share (`RUN_OPTIONS`), with the checks that span two of them. */
+function boundariesOf(values: ParsedValues, spec: CommandSpec, positionals: readonly string[]): BoundariesOptions {
+  const [verb, model, ...rest] = positionals;
+  if (verb === undefined || !(BOUNDARIES_VERBS as readonly string[]).includes(verb)) {
+    throw new UsageError(verb === undefined ? "boundaries needs a verb" : `unknown boundaries verb '${verb}'`, `Verbs: ${BOUNDARIES_VERBS.join(", ")}.\n${usageLine(spec)}`);
+  }
+  if (rest.length > 0) throw new UsageError(`boundaries ${verb} takes one model (got '${rest[0] ?? ""}' too)`, "A boundaries file holds the rules of one language: propose one model at a time.");
+  const only = (flags: readonly string[], of: BoundariesVerb): void => {
+    for (const flag of flags) {
+      if (verb !== of && (flagOf(values, flag) || stringOf(values, flag) !== undefined)) throw new UsageError(`--${flag} is a flag of 'boundaries ${of}', not of 'boundaries ${verb}'`, usageLine(spec));
+    }
+  };
+  only(["out", "name", "provider", "claude-path", "model", "max-tokens", "dry-run", "estimate", "price-in", "price-out", "yes"], "propose");
+  only(["boundaries", "store", "per-rule", "threshold"], "audit");
+  if (verb === "audit" && stringOf(values, "boundaries") === undefined) throw new UsageError("boundaries audit requires --boundaries FILE", "The file the audit walk was run with: its rules are what is sampled and judged.");
+  const provider = (stringOf(values, "provider") ?? "auto") as ExplainProvider;
+  const claudePath = stringOf(values, "claude-path");
+  if (claudePath !== undefined && provider !== "auto" && provider !== "claude-code") {
+    throw new UsageError(`--claude-path names a binary that --provider ${provider} would never run`, "Drop --claude-path, or pass --provider claude-code (or auto, which it implies).");
+  }
+  const rawThreshold = stringOf(values, "threshold") ?? "0.8";
+  const threshold = Number(rawThreshold);
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) throw new UsageError(`--threshold must be a share between 0 and 1, got '${rawThreshold}'`, "Example: --threshold 0.8");
+  return {
+    verb: verb as BoundariesVerb,
+    models: [model ?? readableDefault(spec, defaultModelPath())],
+    out: stringOf(values, "out"),
+    name: stringOf(values, "name") ?? "proposed",
+    provider,
+    claudePath,
+    model: stringOf(values, "model"),
+    maxTokens: integerOf(values, "max-tokens"),
+    boundaries: stringOf(values, "boundaries"),
+    store: stringOf(values, "store"),
+    perRule: integerOf(values, "per-rule") ?? 5,
+    threshold,
+    noCache: flagOf(values, "no-cache"),
+    dryRun: flagOf(values, "dry-run"),
+    estimate: flagOf(values, "estimate"),
+    priceIn: priceOf(values, "price-in"),
+    priceOut: priceOf(values, "price-out"),
+    yes: flagOf(values, "yes"),
+    json: flagOf(values, "json"),
+  };
+}
+
 function runFlagsOf(values: ParsedValues, models: readonly string[]): RunFlags {
   if (flagOf(values, "export") && stringOf(values, "import") !== undefined) {
     throw new UsageError(

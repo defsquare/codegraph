@@ -1462,3 +1462,35 @@ untouched; a reader holding no definition reads either.
   quote them; the order is laid out from the definition's own reach.
 - The live run — PetClinic, down from the 32 entries, depth ≤ 3, quoting
   explain — is owed, and with it any measure of a down prompt's tokens.
+
+## IN-14 · A sample of a boundaries file's rows: `sample` (M24e)
+
+The audit of a proposed boundaries file (BD-10) asks a few rows of every
+rule, not every row: a rule that finds 400 operations is judged by five.
+
+- **The key.** `"sample": { "perRule": N }`, N ≥ 1. Absent, the canonical
+  form carries no `sample` key, so `definitionToJson` and the digest of every
+  earlier definition keep their bytes. Present, it needs `--boundaries FILE`
+  (the term check of BD-9 reports its absence at `sample`), and the file's
+  rules enter the definition digest (`definitionUsesBoundaries` is true), as
+  for a selector that reads it: other rules, another walk. It enters no
+  fingerprint. `explain --walk FILE` refuses it.
+- **What is drawn** (`sample.ts`, `boundarySample`). For each INBOUND rule of
+  the file, in file order: the distinct entities its rows carry (an `entries`
+  id the model lacks is none), ordered by `sha256(id)`, then id, and the first
+  N taken. So the sample is a function of the ids alone: the same on every
+  run and on any order of the model's records (a property, on shuffled
+  fixtures), the sample of N is a prefix of the sample of N + 1, and a new row
+  displaces at most one sampled row. Outbound rules are not sampled: their
+  rows are edges, which the audit's question is not about.
+- **In the selection.** The sample narrows rule 1: an entity is included only
+  when it is itself sampled (not through its type or module), so `select`
+  still applies and `exclude` still wins; a cycle with a sampled member is
+  asked whole, as rule 3 says. Levels, closure and reach compose as before.
+  The plan shows the drawn units as `llm` and the rest `skip-scope`.
+- **The shipped audit** (`plugin/walks/boundaries-audit.json`): `select
+  entry`, `sample.perRule` 5 (pinned equal to `AUDIT_PER_RULE`), operations and
+  types, `trivial: "ask"`; fields `entry` (`yes`, `no`, `unsure`), `stimulus`
+  (the eight kinds, or `none`) and `wiring`, a list of anchors that mention
+  their `token`. Its prompt names no rule: the answer is about the entity,
+  and the reader (`auditRules`) compares it with the rule afterwards.
