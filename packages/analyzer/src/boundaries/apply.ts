@@ -307,18 +307,27 @@ interface CompiledSystemRule {
 }
 
 /**
- * A `types` rule names the stub type (the nearest type at or above the
- * target); a `modules` rule its module, through the selectors' `name` and
- * `module` terms. `types` rules are tried first, then `modules`, each in file
+ * A `types` rule names the stub's type (the nearest type at or above the
+ * target); a `modules` rule the stub or any container above it — an Elixir
+ * module is a type in the model and a Java package a module, and both are
+ * what a person calls the module. Both match names through the selectors'
+ * `name` term. `types` rules are tried first, then `modules`, each in file
  * order: the first that matches files the edge.
  */
+/** The entity and every container above it, nearest first; a parent cycle ends the walk. */
+function containersOf(graph: CodeGraph, id: EntityId): readonly EntityId[] {
+  const chain: EntityId[] = [];
+  for (let cursor: EntityId | undefined = id; cursor !== undefined && !chain.includes(cursor); cursor = graph.parentOf(cursor)) chain.push(cursor);
+  return chain;
+}
+
 function outboundRows(graph: CodeGraph, boundaries: Boundaries): OutboundRow[] {
   const folder = folderFor(graph);
   const effects = boundaries.rules.filter((rule): rule is EffectRule => rule.map === "effects");
   const systems = boundaries.rules.filter((rule): rule is SystemRule => rule.half === "outbound" && rule.map !== "effects");
   const compiled: CompiledSystemRule[] = [...systems.filter((rule) => rule.map === "types"), ...systems.filter((rule) => rule.map === "modules")].map((rule) => ({
     rule,
-    matcher: compileSelector({ type: rule.map === "types" ? "name" : "module", glob: wholeNameGlob(rule.key) }, graph),
+    matcher: compileSelector({ type: "name", glob: wholeNameGlob(rule.key) }, graph),
     effects: effects.filter((effect) => effect.key === rule.key).map((effect) => ({ rule: effect, test: memberMatcher(effect.member) })),
   }));
   if (compiled.length === 0) return [];
@@ -328,7 +337,8 @@ function outboundRows(graph: CodeGraph, boundaries: Boundaries): OutboundRow[] {
     let hit = byStub.get(stub);
     if (hit !== undefined) return hit;
     const type = folder.containingType(stub) ?? stub;
-    hit = compiled.find(({ rule, matcher }) => matcher.matches(rule.map === "types" ? type : stub)) ?? null;
+    const chain = containersOf(graph, stub);
+    hit = compiled.find(({ rule, matcher }) => (rule.map === "types" ? matcher.matches(type) : chain.some((id) => matcher.matches(id)))) ?? null;
     byStub.set(stub, hit);
     return hit;
   };
