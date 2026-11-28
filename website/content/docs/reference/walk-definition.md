@@ -75,6 +75,7 @@ Every key but `kind` is optional. Every object is strict: an unknown key, at any
 | `context.depth` | integer ≥ 1 | `1` | how many levels of dependency answers a prompt carries (`--depth`) |
 | `context.maxLines` | integer ≥ 1 | `200` | source lines shown per member before the middle is elided (`--max-lines`) |
 | `context.source` | `true` | `true` | `false` is refused, "not supported yet": the engine always shows source |
+| `context.members` | `true`, `false` | `false` | `true`: a call or a field access into a stub names the member it reaches, each one its own line ([members](#members-of-a-stub-contextmembers)); `false` is the default spelled, absent from the canonical form. Refused by `explain --walk` |
 | `prompt.task` | string, or `{ operation?, type?, module? }` of strings | a neutral task per level | a string is every level's task; a level the object leaves out keeps its default. Trimmed, not empty |
 | `prompt.instructions` | string | `""` (none) | appended to every unit's system message, under `## Instructions` |
 | `prompt.entities` | array of `{ select, instructions }` | `[]` | `select` is required, `instructions` not empty; kept in file order. Each closes the section of every member its selector selects by [rule 1](#what-a-selection-means-for-the-walk), under `Instructions for this member:` |
@@ -215,6 +216,19 @@ A passed check proves that the line was shown and holds the name — never that 
 
 A definition that declares no checked field digests, prompts and fingerprints exactly as before these types existed; one that does has another answer digest, so it is another walk with its own store.
 
+### Members of a stub: `context.members`
+
+An edge into an external module or type names the member it reaches when the extractor writes it (`member`, [MM-6](/docs/reference/model-jsonl/)): `println` on the call into `PrintStream`, `lookup/2` on the call into `:ets`. A prompt does not show it unless the definition asks, so that explain's paid records and every earlier walk keep their prompts. With `"context": { "members": true }` each call and each field access into a stub is shown with its member, and an extractor that merges equal edges (Java, C#, Ruby, Python) shows one line per member where it would show one line for the stub:
+
+| On the fixtures | Without (explain, and any definition that does not opt in) | With `context.members: true` |
+|---|---|---|
+| Java, `System.out.println(message)` | `- PrintStream of PrintStream (external)` and `- read System.System (external)` | `- println of PrintStream (external)` and `- read System.out (external)` |
+| Java, `v.isEmpty() ? null : v.get(0)` | `- List of List (external)` | `- get of List (external)` and `- isEmpty of List (external)` |
+| Elixir, `%Ecto.Changeset{valid?: true}`, `%Ecto.Changeset{changeset \| errors: []}` | `- read Ecto.Changeset.Ecto.Changeset (external)` and `- write Ecto.Changeset.Ecto.Changeset (external)` | `- read Ecto.Changeset.valid? (external)` and `- write Ecto.Changeset.errors (external)` |
+| Elixir, `:ets.lookup(@table, sku)` | `- ets of ets (external)` | `- lookup/2 of ets (external)` |
+
+An edge that names no member renders as it always did. The opt-in is hashed: it is in the definition digest and in every unit's fingerprint, so turning it on asks the walk's units again; a definition without it digests and fingerprints as before. Trivial members are decided on the facts without members either way, so the opt-in moves no unit in or out of a `trivial: "skip"` walk.
+
 ## Selectors
 
 A selector names entities. It has two spellings of one grammar: a **term** of text, which is what `--include` and `--exclude` take (one term per flag), and **JSON**, which is what a file's `select`, `exclude` and `prompt.entities[].select` hold, and which alone can compose.
@@ -342,11 +356,30 @@ The walk stays the one built over the whole model: roots, reach and the boundari
 
 That plans 58 calls on the Java fixture: none in `legacy/`, none for the types something extends (`AbstractOrder`, `Priceable`) nor for their members — and none for `Money`, which shares a type cycle with `Priceable`: one excluded member leaves the whole cycle unasked (rule 3).
 
-**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version, the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, and the entity instructions that reach its members. `name`, `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `trivial` and the boundaries file are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
+**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version, the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, the entity instructions that reach its members, and `context.members` when it is `true` (with the members its facts then show). `name`, `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `trivial` and the boundaries file are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
+
+## The shipped walks
+
+Three definitions ship with the [plugin](/docs/how-to/discover-with-claude-code/), in `plugin/walks/`, each asking for checked evidence. A boundaries file is never named inside a definition: it is passed with `--boundaries`.
+
+| Walk | Asks | Selects | Its answer | Needs |
+|---|---|---|---|---|
+| `entry-residue` | what calls an operation nothing calls and no rule classifies, or that nothing does | `{ "entry": { "kind": "unclassified" } }`, operations | `stimulus` (a kind of stimulus, `corpus dispatch`, `test only`, `dead code`, `unknown`; the label), `caller`, `evidence`: a list of `{ token, at }`, `at` an anchor that mentions `token` | a stack table or boundaries file with inbound rules |
+| `outbound-systems` | which system an operation that crosses the boundary reaches, whether it reads, writes, sends or receives, and what goes out or comes back | `{ "outbound": {} }`, operations; `context.members: true` | `crossings`: a list of `{ system, kind, effect, what, call, at }`, `at` an anchor that mentions `call` | a boundaries file with an `outbound` half (`plugin/walks/example.boundaries.json`, fictional, for an Elixir application) |
+| `process-state` | the keys of a process's state and whether it is a record or a dictionary | Elixir types that `use GenServer` or implement `GenServer` or `:gen_server` (edge selectors, no boundaries file) | `shape` (`record`, `dictionary`, `other`, `none`; the label), `keys`: a list of `{ key, at }`, `at` an anchor that mentions `key`, `initializedBy` an entity | nothing |
+
+```bash
+codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --walk plugin/walks/entry-residue.json --boundaries plugin/references/stacks/spring.json --estimate
+codegraph walk fixtures/elixir/expected/model.jsonl --src fixtures/elixir/src --walk plugin/walks/outbound-systems.json --boundaries plugin/walks/example.boundaries.json --estimate
+codegraph walk fixtures/elixir/expected/model.jsonl --src fixtures/elixir/src --walk plugin/walks/process-state.json --estimate
+codegraph insights fixtures/elixir/expected/model.jsonl --claims
+```
+
+On the fixtures they ask 30 operations (Java, `spring`; 30 on Elixir with `phoenix`), the 4 operations of `AcmeOrder.Stock` that read or write its ETS table, and the one GenServer, `AcmeOrder.Stock`. The stack tables of `plugin/references/stacks/` hold inbound rules only, so `outbound-systems` runs with a file written for the code at hand; the example names ETS as a cache and `Ecto.Repo` as the database.
 
 ## Customizing explain with a file
 
-`codegraph explain --walk FILE` reads the same format, restricted to what leaves explain's answer alone: `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `context`, `prompt.instructions` and `prompt.entities`. It may restate the built-in exactly — `"name": "explain"`, `"version": "2"`, `"answer": { "builtin": "specy.domain/3" }` — and is refused for `prompt.task`, `answer.fields`, `answer.label`, `trivial` (explain templates trivial members: they are never asked nor skipped), another name, another version or another built-in. Explain's blocks are what its readers, the glossary and the Specy skill depend on.
+`codegraph explain --walk FILE` reads the same format, restricted to what leaves explain's answer alone: `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `context` (but `context.members: true`: explain's prompts never name a member), `prompt.instructions` and `prompt.entities`. It may restate the built-in exactly — `"name": "explain"`, `"version": "2"`, `"answer": { "builtin": "specy.domain/3" }` — and is refused for `prompt.task`, `answer.fields`, `answer.label`, `trivial` (explain templates trivial members: they are never asked nor skipped), another name, another version or another built-in. Explain's blocks are what its readers, the glossary and the Specy skill depend on.
 
 ```json
 {
