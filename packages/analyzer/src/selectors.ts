@@ -697,7 +697,14 @@ function memberTest(glob: string | undefined): (edge: Edge) => boolean {
   return (edge) => edge.member !== undefined && compiled.test(edge.member, "");
 }
 
-function memoize(evaluate: (id: EntityId) => boolean): Matcher {
+/** The member test of an edge term, compiled once, on its own: `insert*` matches `insert/2`; one segment, whole text. */
+export function memberMatcher(glob: string): (member: string) => boolean {
+  if (glob === "") throw new SelectorError("empty", "selector: a member glob must not be empty");
+  const compiled = new Glob(glob);
+  return (member) => compiled.test(member, "");
+}
+
+function memoize(evaluate:(id: EntityId) => boolean): Matcher {
   const memo = new Map<EntityId, boolean>();
   return (id) => {
     let hit = memo.get(id);
