@@ -149,6 +149,8 @@ export interface WalkContext {
   readonly maxLines: number;
   /** A member's source is shown. Only `true` is accepted until the engine can leave it out (PLAN.md §22.7). */
   readonly source: true;
+  /** The MM-6 member on each fact, unfolded, named on call and access lines (IN-12); absent: as before. Never explain's. */
+  readonly members?: true;
 }
 
 export const DEFAULT_WALK_CONTEXT: WalkContext = Object.freeze({ depth: 1, maxLines: 200, source: true });
@@ -314,7 +316,12 @@ export const WalkDefinitionFile = strictObject(
     closure: oneOf(CLOSURES, "closure").optional(),
     trivial: oneOf(TRIVIAL_POLICIES, "trivial policy").optional(),
     context: strictObject(
-      { depth: positive.optional(), maxLines: positive.optional(), source: z.boolean({ error: (issue) => `expected true or false, got ${describeValue(issue.input)}` }).optional() },
+      {
+        depth: positive.optional(),
+        maxLines: positive.optional(),
+        source: z.boolean({ error: (issue) => `expected true or false, got ${describeValue(issue.input)}` }).optional(),
+        members: z.boolean({ error: (issue) => `expected true or false, got ${describeValue(issue.input)}` }).optional(),
+      },
       "context",
     ).optional(),
     prompt: strictObject(
@@ -397,7 +404,7 @@ function contextAt(raw: DefinitionFile["context"], issues: Issues): WalkContext 
   if (raw?.source === false) {
     issues.push({ path: "context.source", message: "false is not supported yet: the engine shows every member's source (leaving it out is deferred with context.sections, PLAN.md §22.7)" });
   }
-  return { depth: raw?.depth ?? DEFAULT_WALK_CONTEXT.depth, maxLines: raw?.maxLines ?? DEFAULT_WALK_CONTEXT.maxLines, source: true };
+  return { depth: raw?.depth ?? DEFAULT_WALK_CONTEXT.depth, maxLines: raw?.maxLines ?? DEFAULT_WALK_CONTEXT.maxLines, source: true, ...(raw?.members === true ? { members: true } : {}) };
 }
 
 function tasksAt(raw: unknown, issues: Issues): Readonly<Record<Level, string>> {
@@ -746,7 +753,8 @@ export function definitionToJson(definition: WalkDefinition): WalkDefinitionJson
     ...(definition.roots === undefined ? {} : { roots: rootsJson(definition.roots), reach: reachJson(definition.reach ?? UNBOUNDED_REACH) }),
     closure: definition.closure,
     trivial: definition.trivial,
-    context: { depth: context.depth, maxLines: context.maxLines, source: context.source },
+    // `members` absent unless set: a definition without it keeps the bytes it digested to before.
+    context: { depth: context.depth, maxLines: context.maxLines, source: context.source, ...(context.members === true ? { members: true } : {}) },
     prompt: {
       task: { operation: prompt.task.operation, type: prompt.task.type, module: prompt.task.module },
       instructions: prompt.instructions,
@@ -1005,6 +1013,8 @@ function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.Z
       answer: digest(`answer ${pack.level}`, () => digestOf(strictJsonSchema(answer[pack.level]))),
       label: label ?? null,
       instructions: pack.members.map((member) => [...instructionsFor(member.id)]),
+      // The opt-in changes the facts a prompt shows: hashed when set, absent otherwise (an earlier walk keeps its bytes).
+      ...(definition.context.members === true ? { members: true } : {}),
     }),
   };
   return spec;
@@ -1105,6 +1115,12 @@ export function parseExplainFile(json: unknown): ExplainFile {
     issues.push({
       path: "prompt.task",
       message: "explain asks its own task: the Specy domain questions its readers depend on. A file handed to explain may add prompt.instructions and prompt.entities; a task of your own is a walk of your own (`codegraph walk --walk FILE`)",
+    });
+  }
+  if (file.context?.members === true) {
+    issues.push({
+      path: "context.members",
+      message: "explain's prompts never name a stub's member: its paid stores hold the lines it renders. A walk that needs the member is a walk of your own (`codegraph walk --walk FILE`)",
     });
   }
   if (file.answer?.fields !== undefined) issues.push({ path: "answer.fields", message: SPECY_ANSWER });

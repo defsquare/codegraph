@@ -93,8 +93,9 @@ export function classifyTemplate(op: OperationFact, type: TypeDossier): Template
  * MM-6 FOLD. The facts the walk sees are the multiset the producer emitted
  * before it named members, so a store is not re-asked after a mere extractor
  * upgrade: the rendered lines, the facts digest, the fingerprint and the token
- * estimate all see what they saw before. The member is dropped from every fact
- * (a walk definition may later opt in to it: here is where it would be kept).
+ * estimate all see what they saw before. The member is dropped from every fact,
+ * unless a walk definition opts in (`context.members`, `collectUnits`'s
+ * `members`): then every fact keeps it and nothing is folded.
  *
  * How many facts that is depends on the PRODUCER, as its profile states
  * (`edgeMultiplicity`):
@@ -145,7 +146,12 @@ function multiplicityOf(graph: CodeGraph): (id: EntityId) => EdgeMultiplicity | 
   return (id) => byId.get(id);
 }
 
-export function collectUnits(graph: CodeGraph, facts: DomainFacts): UnitSet {
+export interface CollectOptions {
+  /** Keep each fact's MM-6 member, a set producer's split facts unfolded (a definition's `context.members`). */
+  readonly members?: boolean;
+}
+
+export function collectUnits(graph: CodeGraph, facts: DomainFacts, options: CollectOptions = {}): UnitSet {
   const multiplicity = multiplicityOf(graph);
   const operations = new Map<EntityId, OperationUnit>();
   const types = new Map<EntityId, TypeDossier>();
@@ -155,12 +161,13 @@ export function collectUnits(graph: CodeGraph, facts: DomainFacts): UnitSet {
     types.set(dossier.id, dossier);
     for (const raw of dossier.operations) {
       if (raw.kind === "lambda") continue;
-      const fact = foldedFact(raw, multiplicity(raw.id));
-      operations.set(fact.id, {
-        id: fact.id,
+      const folded = foldedFact(raw, multiplicity(raw.id));
+      operations.set(raw.id, {
+        id: raw.id,
         typeId: dossier.id,
-        fact,
-        template: classifyTemplate(fact, dossier),
+        fact: options.members === true ? raw : folded,
+        // On the folded facts either way: the opt-in names members, it moves no template.
+        template: classifyTemplate(folded, dossier),
       });
     }
   }
