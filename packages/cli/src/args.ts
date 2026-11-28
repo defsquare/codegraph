@@ -13,7 +13,7 @@ import {
   type ReachInference,
   type Selector,
 } from "@codegraph/analyzer";
-import { CLOSURES, EXPLAIN_WALK_NAME, ROOTS_KEYWORDS, WALK_NAME_PATTERN, type Closure, type RootsSpec } from "@codegraph/insights";
+import { CLOSURES, DIRECTIONS, EXPLAIN_WALK_NAME, LAYERINGS, ROOTS_KEYWORDS, WALK_NAME_PATTERN, type Closure, type Direction, type Layering, type RootsSpec } from "@codegraph/insights";
 import { METRIC_PREFIXES, SCALES, metricNames } from "@codegraph/city";
 import { SCOPE_LEVELS, TERM_CLASSES, WEIGHT_KEYS, type ScopeLevel, type TermClass, type WeightKey } from "@codegraph/vocabulary";
 import { defaultDataDir } from "./app/store.js";
@@ -993,6 +993,37 @@ export const WALK_SPEC: CommandSpec = {
       placeholder: "N",
     },
     {
+      name: "direction",
+      type: "string",
+      describe:
+        "up (the default): a unit is asked after what it depends on; down: after the operations in reach that call it, " +
+        "shown what reaches it (needs --roots and --levels operation). Replaces the definition's direction. A down walk is another walk: name it apart.",
+      choices: DIRECTIONS,
+    },
+    {
+      name: "layering",
+      type: "string",
+      describe:
+        "A down walk's order: nearest (the default: by distance from a root, quoting the callers nearer than itself) or " +
+        "all-callers (every caller in reach asked first and quoted). Replaces the definition's layering.",
+      choices: LAYERINGS,
+    },
+    {
+      name: "max-dependents",
+      type: "string",
+      describe: "A down walk's cap: a unit called by more operations in reach quotes none of them (20 by default). Replaces context.maxDependents.",
+      placeholder: "N",
+      integer: true,
+    },
+    {
+      name: "quotes",
+      type: "string",
+      describe:
+        "Quote another walk's answers, read from its store (explain's, or <model>.N.walk.db), never written: its " +
+        "description of each unit and of its callees. Replaces context.quotes; the store must exist.",
+      placeholder: "NAME",
+    },
+    {
       name: "print-definition",
       type: "boolean",
       describe: "Print the default walk definition as JSON — or, followed by `explain`, explain's — and stop: a file to start from. No model is read.",
@@ -1771,6 +1802,11 @@ export interface WalkOptions extends RunFlags, SelectionFlags {
   readonly name: string | undefined;
   /** `--print-definition [explain]`: print that definition and stop; every other field is then a default. */
   readonly printDefinition: "default" | "explain" | undefined;
+  /** `--direction`, `--layering`, `--max-dependents`, `--quotes` (PLAN.md §25.6): each replaces its definition key. */
+  readonly direction: Direction | undefined;
+  readonly layering: Layering | undefined;
+  readonly maxDependents: number | undefined;
+  readonly quotes: string | undefined;
 }
 
 /** What `insights` prints: exactly one of these, decided by the flags. */
@@ -2809,6 +2845,13 @@ function walkOptionsOf(values: ParsedValues, models: readonly string[]): WalkOpt
     throw new UsageError("--prompt and --prompt-file both give the task", "Pass one of them: the task is one text, asked at every level.");
   }
   if (walk === "explain") {
+    const down = ["direction", "layering", "max-dependents", "quotes"].find((flag) => stringOf(values, flag) !== undefined);
+    if (down !== undefined) {
+      throw new UsageError(
+        `--${down} does not apply to --walk explain`,
+        "explain walks up and quotes no other walk: its blocks are the Specy ones its readers read bottom-up. A down walk, or one quoting explain, is a walk of your own: --prompt TEXT or --walk FILE.",
+      );
+    }
     const stray = prompt !== undefined ? "--prompt" : promptFile !== undefined ? "--prompt-file" : name !== undefined ? "--name" : undefined;
     if (stray !== undefined) {
       throw new UsageError(
@@ -2826,6 +2869,10 @@ function walkOptionsOf(values: ParsedValues, models: readonly string[]): WalkOpt
     instructions: stringOf(values, "instructions"),
     name,
     printDefinition: undefined,
+    direction: stringOf(values, "direction") as Direction | undefined,
+    layering: stringOf(values, "layering") as Layering | undefined,
+    maxDependents: integerOf(values, "max-dependents"),
+    quotes: stringOf(values, "quotes"),
   };
 }
 

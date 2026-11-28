@@ -525,7 +525,7 @@ describe("walk, and the run flags it shares with explain", () => {
   };
 
   it("takes every run flag explain takes, through one table, in the same order", () => {
-    const own = { explain: ["terms", "scope", "include", "exclude", "levels", "closure", "instructions", "walk"], walk: ["walk", "prompt", "prompt-file", "instructions", "name", "print-definition", "include", "exclude", "levels", "closure"] };
+    const own = { explain: ["terms", "scope", "include", "exclude", "levels", "closure", "instructions", "walk"], walk: ["walk", "prompt", "prompt-file", "instructions", "name", "direction", "layering", "max-dependents", "quotes", "print-definition", "include", "exclude", "levels", "closure"] };
     const shared = (spec: typeof WALK_SPEC, mine: readonly string[]) => spec.options.map((o) => o.name).filter((name) => !mine.includes(name));
     expect(shared(WALK_SPEC, own.walk)).toEqual(shared(EXPLAIN_SPEC, own.explain));
     expect(shared(WALK_SPEC, own.walk)).toEqual(expect.arrayContaining(["src", "provider", "model", "rollup-model", "depth", "max-calls", "max-tokens", "concurrency", "max-lines", "max-scc", "internal-only", "declared-only", "dry-run", "estimate", "price-in", "price-out", "force", "retry-failed", "export", "import", "yes", "json"]));

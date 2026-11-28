@@ -4,6 +4,7 @@ import { REACH_INFERENCES, SelectorError, parseSelector, selectorToJson, usesBou
 import { checkBlock, checkedKinds } from "./checks.js";
 import type { ContextPack, MemberPack } from "./context.js";
 import { digestOf, sha256, type JsonValue } from "./fingerprint.js";
+import { LAYERINGS, type Layering } from "./order.js";
 import { trivialKindOf } from "./plan.js";
 import { FENCE, type Prompt } from "./prompt.js";
 import { ROOTS_KEYWORDS, UNBOUNDED_REACH, type ReachBound, type RootsSpec } from "./reach.js";
@@ -151,9 +152,19 @@ export interface WalkContext {
   readonly source: true;
   /** The MM-6 member on each fact, unfolded, named on call and access lines (IN-12); absent: as before. Never explain's. */
   readonly members?: true;
+  /** A down walk's: a unit with more dependents in reach than this quotes none (a hub). Set exactly on a down walk. */
+  readonly maxDependents?: number;
+  /** Another walk whose store a prompt quotes, read-only: its description of the unit and of its callees. */
+  readonly quotes?: string;
 }
 
 export const DEFAULT_WALK_CONTEXT: WalkContext = Object.freeze({ depth: 1, maxLines: 200, source: true });
+
+/** Which way a walk asks (PLAN.md §25.6): `up`, dependencies first, or `down`, what reaches a unit first. */
+export const DIRECTIONS = ["up", "down"] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+/** A down walk's cap on the dependents a unit quotes, when its file gives none. */
+export const DEFAULT_MAX_DEPENDENTS = 20;
 
 /** Instructions added to the section of every member a selector selects by rule 1 (PLAN.md §22.3). */
 export interface EntityInstruction {
@@ -175,6 +186,9 @@ export interface WalkDefinition {
   readonly roots: RootsSpec | undefined;
   /** Set exactly when `roots` is: the bound, defaulted to the whole reach along facts. */
   readonly reach: ReachBound | undefined;
+  readonly direction: Direction;
+  /** Set exactly on a down walk. */
+  readonly layering: Layering | undefined;
   readonly closure: Closure;
   readonly trivial: TrivialPolicy;
   readonly context: WalkContext;
@@ -214,6 +228,20 @@ export const GENERIC_RULES: readonly string[] = Object.freeze([
   "`answer` is your full response to the task. `description` summarizes it in at most 60 words of plain prose for a reader who will see only that line: it is what the units depending on this one are shown of it, so it must stand on its own.",
   "Answer with the JSON document only, following the schema you were given exactly: every field is required, null where the schema allows it and nothing applies.",
 ]);
+
+/** A down walk's rule in place of the dependencies' (`GENERIC_RULES[4]`): what reaches a unit is what it is shown answered. */
+export const DOWN_RULE =
+  "The operations that reach this unit, already answered, are shown under 'What reaches this' by the `description` written for each: they say what this code is used for. One listed by its signature alone is not answered yet. What this unit calls is shown by its facts and, when another walk answered it, by that walk's description; one marked NOT EXPLAINED is unknown to you: do not invent its behaviour, and say so when your answer depends on it.";
+
+/** A quoting walk's rule: another walk's answers are context, never this walk's task. */
+export const QUOTES_RULE = (walk: string): string =>
+  `Lines under 'What the walk \`${walk}\` says' were written by another walk, about the same code, to its own question: read them as context, and answer this walk's task.`;
+
+/** The rules a walk's system message opens with, per direction; an up walk's are `GENERIC_RULES`, byte for byte. */
+function rulesOf(direction: Direction, quotes: string | undefined): readonly string[] {
+  const rules = direction === "down" ? GENERIC_RULES.map((rule, i) => (i === 4 ? DOWN_RULE : rule)) : GENERIC_RULES;
+  return quotes === undefined ? rules : [...rules.slice(0, 5), QUOTES_RULE(quotes), ...rules.slice(5)];
+}
 
 const CYCLE_RULE =
   "The members listed under '## Cycle members' depend on each other, so they are answered together: return `members`, one entry per listed id, with that exact `id` and its block.";
@@ -313,6 +341,8 @@ export const WalkDefinitionFile = strictObject(
       },
       "reach",
     ).optional(),
+    direction: oneOf(DIRECTIONS, "direction").optional(),
+    layering: oneOf(LAYERINGS, "layering").optional(),
     closure: oneOf(CLOSURES, "closure").optional(),
     trivial: oneOf(TRIVIAL_POLICIES, "trivial policy").optional(),
     context: strictObject(
@@ -321,6 +351,8 @@ export const WalkDefinitionFile = strictObject(
         maxLines: positive.optional(),
         source: z.boolean({ error: (issue) => `expected true or false, got ${describeValue(issue.input)}` }).optional(),
         members: z.boolean({ error: (issue) => `expected true or false, got ${describeValue(issue.input)}` }).optional(),
+        maxDependents: positive.optional(),
+        quotes: text("a walk name").optional(),
       },
       "context",
     ).optional(),
@@ -404,11 +436,18 @@ function contextAt(raw: DefinitionFile["context"], issues: Issues): WalkContext 
   if (raw?.source === false) {
     issues.push({ path: "context.source", message: "false is not supported yet: the engine shows every member's source (leaving it out is deferred with context.sections, PLAN.md §22.7)" });
   }
-  return { depth: raw?.depth ?? DEFAULT_WALK_CONTEXT.depth, maxLines: raw?.maxLines ?? DEFAULT_WALK_CONTEXT.maxLines, source: true, ...(raw?.members === true ? { members: true } : {}) };
+  return {
+    depth: raw?.depth ?? DEFAULT_WALK_CONTEXT.depth,
+    maxLines: raw?.maxLines ?? DEFAULT_WALK_CONTEXT.maxLines,
+    source: true,
+    ...(raw?.members === true ? { members: true } : {}),
+    ...(raw?.maxDependents === undefined ? {} : { maxDependents: raw.maxDependents }),
+    ...(raw?.quotes === undefined ? {} : { quotes: raw.quotes.trim() }),
+  };
 }
 
-function tasksAt(raw: unknown, issues: Issues): Readonly<Record<Level, string>> {
-  if (raw === undefined) return DEFAULT_TASKS;
+function tasksAt(raw: unknown, issues: Issues, defaults: Readonly<Record<Level, string>> = DEFAULT_TASKS): Readonly<Record<Level, string>> {
+  if (raw === undefined) return defaults;
   if (typeof raw === "string") {
     const task = textAt(raw, "prompt.task", issues, true);
     return { operation: task, type: task, module: task };
@@ -417,7 +456,7 @@ function tasksAt(raw: unknown, issues: Issues): Readonly<Record<Level, string>> 
     issues.push({ path: "prompt.task", message: `a task is a string (every level's) or an object of strings by level { operation?, type?, module? }; got ${describeValue(raw)}` });
     return DEFAULT_TASKS;
   }
-  const tasks: Record<Level, string> = { ...DEFAULT_TASKS };
+  const tasks: Record<Level, string> = { ...defaults };
   for (const [key, value] of Object.entries(raw)) {
     const path = `prompt.task.${key}`;
     if (!(LEVELS as readonly string[]).includes(key)) issues.push({ path, message: `unknown key "${key}"; valid keys: ${LEVELS.join(", ")}` });
@@ -666,6 +705,49 @@ function reachAt(raw: DefinitionFile["reach"], roots: unknown, issues: Issues): 
   return { maxDepth: raw?.maxDepth ?? UNBOUNDED_REACH.maxDepth, via: raw?.via ?? UNBOUNDED_REACH.via };
 }
 
+/** A down walk's default task: what an operation is for, from what reaches it. */
+export const DOWN_TASKS: Readonly<Record<Level, string>> = Object.freeze({
+  ...DEFAULT_TASKS,
+  operation:
+    "Answer this walk's instructions about this operation, the general ones and any given for it in the prompt, from its source, its facts and what the operations that reach it are said to do. Where none applies, say what it is used for.",
+});
+
+/** What a down walk is, and the keys only it reads: refused with the reason, never ignored. */
+function downAt(file: DefinitionFile, levels: readonly Level[], closure: Closure, issues: Issues): { direction: Direction; layering: Layering | undefined; maxDependents: number | undefined } {
+  const direction = file.direction ?? "up";
+  if (direction === "up") {
+    if (file.layering !== undefined) issues.push({ path: "layering", message: 'layering orders a down walk, and this walk walks up: set "direction": "down"' });
+    if (file.context?.maxDependents !== undefined) {
+      issues.push({ path: "context.maxDependents", message: 'maxDependents caps what a down walk\'s unit quotes of what reaches it, and this walk walks up: set "direction": "down"' });
+    }
+    return { direction, layering: undefined, maxDependents: undefined };
+  }
+  if (file.roots === undefined) issues.push({ path: "direction", message: 'a down walk needs roots: it asks each unit after what reaches it from them. Add "roots" (a selector, "entries" or "sources")' });
+  if (levels.length !== 1 || levels[0] !== "operation") {
+    issues.push({
+      path: "levels",
+      message: 'a down walk asks operations only (levels: ["operation"]): cross-level edges point downward in an up walk, and turning them over is its own design (PLAN.md §25.9)',
+    });
+  }
+  if (closure !== "none") {
+    issues.push({
+      path: "closure",
+      message: "a down walk asks what lies in reach of its roots, ordered from them; closure would add units that order does not place (callees past the bound, types and modules). Raise reach.maxDepth instead",
+    });
+  }
+  return { direction, layering: file.layering ?? "nearest", maxDependents: file.context?.maxDependents ?? DEFAULT_MAX_DEPENDENTS };
+}
+
+/** `context.quotes`: explain, or another walk by name. */
+function quotesAt(quotes: string | undefined, name: string, issues: Issues): void {
+  if (quotes === undefined) return;
+  if (quotes !== EXPLAIN_WALK_NAME && (!WALK_NAME_PATTERN.test(quotes) || quotes === "insights")) {
+    issues.push({ path: "context.quotes", message: `expected a walk name (${WALK_NAME_PATTERN.source}) or "${EXPLAIN_WALK_NAME}", got ${JSON.stringify(quotes)}` });
+  } else if (quotes === name) {
+    issues.push({ path: "context.quotes", message: `a walk quotes another walk's store, and "${quotes}" is this one's: what it answers itself, it already shows` });
+  }
+}
+
 /** What a walk file and an explain file read alike: the selection's keys, the context, the instructions. */
 function commonAt(file: DefinitionFile, issues: Issues) {
   return {
@@ -688,7 +770,9 @@ export function parseWalkDefinition(json: unknown): WalkDefinition {
   const name = nameAt(file.name, issues);
   const version = versionAt(file.version, issues);
   const common = commonAt(file, issues);
-  const task = tasksAt(file.prompt?.task, issues);
+  const down = downAt(file, common.levels, common.closure, issues);
+  quotesAt(common.context.quotes, name, issues);
+  const task = tasksAt(file.prompt?.task, issues, down.direction === "down" ? DOWN_TASKS : DEFAULT_TASKS);
   const answer = answerAt(file.answer, issues);
   if (issues.length > 0) throw new WalkDefinitionError(issues);
   return {
@@ -700,9 +784,11 @@ export function parseWalkDefinition(json: unknown): WalkDefinition {
     exclude: common.exclude,
     roots: common.roots,
     reach: common.reach,
+    direction: down.direction,
+    layering: down.layering,
     closure: common.closure,
     trivial: file.trivial ?? "skip",
-    context: common.context,
+    context: down.maxDependents === undefined ? common.context : { ...common.context, maxDependents: down.maxDependents },
     prompt: { task, instructions: common.instructions, entities: common.entities },
     answer,
   };
@@ -751,10 +837,19 @@ export function definitionToJson(definition: WalkDefinition): WalkDefinitionJson
     ...(definition.exclude === undefined ? {} : { exclude: selectorToJson(definition.exclude) }),
     // Absent unless set: a definition without roots keeps the bytes it digested to before reach existed.
     ...(definition.roots === undefined ? {} : { roots: rootsJson(definition.roots), reach: reachJson(definition.reach ?? UNBOUNDED_REACH) }),
+    // Absent on an up walk: every definition from before the down walk keeps its digest.
+    ...(definition.direction === "down" ? { direction: "down", layering: definition.layering ?? "nearest" } : {}),
     closure: definition.closure,
     trivial: definition.trivial,
-    // `members` absent unless set: a definition without it keeps the bytes it digested to before.
-    context: { depth: context.depth, maxLines: context.maxLines, source: context.source, ...(context.members === true ? { members: true } : {}) },
+    // `members`, `maxDependents` and `quotes` absent unless set: a definition without them keeps the bytes it digested to before.
+    context: {
+      depth: context.depth,
+      maxLines: context.maxLines,
+      source: context.source,
+      ...(context.members === true ? { members: true } : {}),
+      ...(context.maxDependents === undefined ? {} : { maxDependents: context.maxDependents }),
+      ...(context.quotes === undefined ? {} : { quotes: context.quotes }),
+    },
     prompt: {
       task: { operation: prompt.task.operation, type: prompt.task.type, module: prompt.task.module },
       instructions: prompt.instructions,
@@ -874,6 +969,11 @@ export interface CompiledWalk {
   /** `trivial` set explicitly (a definition skips trivial members by default; `UNFILTERED_SELECTION` asks them). */
   readonly selection: Selection;
   readonly context: WalkContext;
+  readonly direction: Direction;
+  /** A down walk's order (order.ts `buildDownWalk`); undefined on an up walk. */
+  readonly down: { readonly layering: Layering; readonly maxDependents: number } | undefined;
+  /** The walk whose store a prompt quotes (`context.quotes`); undefined: none. */
+  readonly quotes: string | undefined;
   /** The block per level, the field grammar compiled. */
   readonly answer: Readonly<Record<Level, z.ZodObject>>;
   /** The system message per level and shape. */
@@ -949,7 +1049,7 @@ export function compileDefinition(definition: WalkDefinition, options: CompileOp
       const evidence = evidenceRules(definition.answer.fields[level]);
       const checked = evidence.length === 0 ? "" : `\n\n## Evidence\n${evidence.join("\n")}`;
       const instructions = definition.prompt.instructions === "" ? "" : `\n\n## Instructions\n${definition.prompt.instructions}`;
-      systems.set(key, (found = `${GENERIC_RULES.join("\n")}\n\n## Your task\n${definition.prompt.task[level]}${cycle}${checked}${instructions}\n`));
+      systems.set(key, (found = `${rulesOf(definition.direction, definition.context.quotes).join("\n")}\n\n## Your task\n${definition.prompt.task[level]}${cycle}${checked}${instructions}\n`));
     }
     return found;
   };
@@ -968,6 +1068,12 @@ export function compileDefinition(definition: WalkDefinition, options: CompileOp
     digest: definitionDigest(definition, options.boundaries),
     selection,
     context: definition.context,
+    direction: definition.direction,
+    down:
+      definition.direction === "down"
+        ? { layering: definition.layering ?? "nearest", maxDependents: definition.context.maxDependents ?? DEFAULT_MAX_DEPENDENTS }
+        : undefined,
+    quotes: definition.context.quotes,
     answer,
     system,
     spec: (env) => walkSpec(definition, answer, system, env),
@@ -1015,6 +1121,8 @@ function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.Z
       instructions: pack.members.map((member) => [...instructionsFor(member.id)]),
       // The opt-in changes the facts a prompt shows: hashed when set, absent otherwise (an earlier walk keeps its bytes).
       ...(definition.context.members === true ? { members: true } : {}),
+      // Hashed only when down: an up walk's fingerprints keep their bytes (§22.1's compatibility rule).
+      ...(definition.direction === "down" ? { direction: "down", layering: definition.layering ?? "nearest" } : {}),
     }),
   };
   return spec;
@@ -1122,6 +1230,13 @@ export function parseExplainFile(json: unknown): ExplainFile {
       path: "context.members",
       message: "explain's prompts never name a stub's member: its paid stores hold the lines it renders. A walk that needs the member is a walk of your own (`codegraph walk --walk FILE`)",
     });
+  }
+  if (file.direction === "down" || file.layering !== undefined || file.context?.maxDependents !== undefined) {
+    const path = file.direction === "down" ? "direction" : file.layering !== undefined ? "layering" : "context.maxDependents";
+    issues.push({ path, message: "explain walks up: its blocks quote what a unit depends on, and its readers read them so. A down walk is a walk of your own (`codegraph walk --walk FILE`)" });
+  }
+  if (file.context?.quotes !== undefined) {
+    issues.push({ path: "context.quotes", message: "explain quotes no other walk: its prompt is the Specy one its readers depend on. A walk of your own may quote explain (`context.quotes: \"explain\"`)" });
   }
   if (file.answer?.fields !== undefined) issues.push({ path: "answer.fields", message: SPECY_ANSWER });
   if (file.answer?.label !== undefined) issues.push({ path: "answer.label", message: SPECY_ANSWER });
