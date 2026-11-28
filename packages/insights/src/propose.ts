@@ -248,7 +248,7 @@ const countLines = (list: CensusList<CensusCount>): string[] => list.shown.map((
 /** The inbound half of the material: what an inbound rule may name. */
 export function inboundMaterial(census: BoundaryCensus): string {
   return [
-    `# Census of a ${census.lang} codebase: ${census.uncalled} operations nothing in the code calls`,
+    `# Census of a codebase (lang ${census.lang}): ${census.uncalled} operations nothing in the code calls`,
     section("Annotations, by uses", census.annotations, countLines(census.annotations)),
     section("Supertypes, by the uncalled operations of the types below them", census.supertypes, countLines(census.supertypes)),
     section("Names of uncalled operations, by how many share the name", census.operations, countLines(census.operations)),
@@ -266,7 +266,7 @@ export function outboundMaterial(census: BoundaryCensus): string {
     return `${stub.name}${stub.modules.length === 0 ? "" : ` in ${stub.modules.join(", ")}`} (${stub.count})${members === "" ? "" : `: ${members}${more}`}`;
   });
   return [
-    `# Census of a ${census.lang} codebase: the external code it calls`,
+    `# Census of a codebase (lang ${census.lang}): the external code it calls`,
     section("Stub types, by the calls and accesses reaching them, with their members as written", census.stubs, stubLines),
     section("Containers above the stub types, by the same calls", census.modules, countLines(census.modules)),
   ].join("\n\n");
