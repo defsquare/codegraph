@@ -96,12 +96,14 @@ describe("codegraph validate on clean output", () => {
     // which name no member; 61 was 60 before Reporting.first's `get` and `isEmpty`
     // on one line became two edges. TypeScript (M24a): 14 of 18 — the other 4 are
     // two `String(x)` call signatures, a `super` call and a type reference.
+    // Ruby (M24a): 13 of 24 — the other 11 are constant reads (the stub is the
+    // constant written); nothing splits, so 24 is unchanged.
     const counts: Record<string, [number, number]> = {
       csharp: [0, 116],
       elixir: [37, 42],
       java: [20, 61],
       python: [0, 25],
-      ruby: [0, 24],
+      ruby: [13, 24],
       typescript: [14, 18],
     };
     for (const [lang, [named, edges]] of Object.entries(counts)) {

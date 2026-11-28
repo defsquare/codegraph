@@ -882,9 +882,17 @@ fn a_library_type_is_a_stub_the_call_lands_on() {
             ("rb:<gems>/JSON".to_owned(), "declared", 3),
             ("rb:<gems>/Nokogiri::HTML".to_owned(), "declared", 4),
             ("rb:<gems>/Logger".to_owned(), "declared", 5),
+            // `Logger.new($stderr).info('x')`: two members of one stub at one site, two edges (MM-6).
+            ("rb:<gems>/Logger".to_owned(), "declared", 6),
             ("rb:<gems>/Logger".to_owned(), "declared", 6),
         ]
     );
+    let line_6: Vec<_> = members_to_stubs(&run)
+        .into_iter()
+        .filter(|(_, _, member, line)| *line == 6 && member.is_some())
+        .map(|(_, _, member, _)| member)
+        .collect();
+    assert_eq!(line_6, vec![named("info"), named("new")]);
     assert_eq!(from(&run, "reference", "rb:a.rb/Client.go").len(), 4);
     // Instantiated: a class. Only named: a module, which every class is.
     assert_eq!(entity(&run, "rb:<gems>/Logger").kind, "class");
@@ -1267,4 +1275,213 @@ fn a_trace_counts_the_methods_no_def_writes_and_never_adds_an_entity() {
     for edge in &plain.model.edges {
         assert!(run.model.edges.contains(edge), "{edge:?}");
     }
+}
+
+// --------------------------------------------------------------- MM-6 ----
+
+/// Every invocation, access and reference to a stub, as `(from, to, member, line)`, sorted.
+fn members_to_stubs(extraction: &Extraction) -> Vec<(String, String, Option<String>, u32)> {
+    let stubs: HashSet<String> = extraction
+        .model
+        .entities
+        .iter()
+        .filter(|e| e.is_stub == Some(true))
+        .map(|e| e.key.render(LANG))
+        .collect();
+    let mut out: Vec<_> = extraction
+        .model
+        .edges
+        .iter()
+        .filter(|e| matches!(e.kind, "invocation" | "access" | "reference") && stubs.contains(&e.to.render(LANG)))
+        .map(|e| (e.from.render(LANG), e.to.render(LANG), e.member.clone(), e.anchor.start))
+        .collect();
+    out.sort();
+    out
+}
+
+/// No edge to a corpus entity, and no edge of another kind, names a member.
+fn assert_members_only_on_stub_edges(extraction: &Extraction) {
+    let stubs: HashSet<String> = extraction
+        .model
+        .entities
+        .iter()
+        .filter(|e| e.is_stub == Some(true))
+        .map(|e| e.key.render(LANG))
+        .collect();
+    for edge in &extraction.model.edges {
+        if edge.member.is_some() {
+            assert!(matches!(edge.kind, "invocation" | "access" | "reference"), "{edge:?}");
+            assert!(stubs.contains(&edge.to.render(LANG)), "a member on an edge to the corpus: {edge:?}");
+        }
+    }
+}
+
+fn named(member: &str) -> Option<String> {
+    Some(member.to_owned())
+}
+
+#[test]
+fn a_call_on_a_library_constant_names_the_method_as_written() {
+    let run = one(concat!(
+        "class Pay\n",
+        "  def charge(x)\n",
+        "    Stripe::Charge.create(x)\n",
+        "    Stripe::Charge.retrieve!(x)\n",
+        "    Stripe::Charge.paid?(x)\n",
+        "    Stripe::Charge.amount = x\n",
+        "  end\n",
+        "end\n",
+    ));
+    assert_members_only_on_stub_edges(&run);
+    let invocations: Vec<_> = members_to_stubs(&run)
+        .into_iter()
+        .filter(|(_, _, member, _)| member.is_some())
+        .map(|(_, to, member, line)| (to, member, line))
+        .collect();
+    let charge = "rb:<gems>/Stripe::Charge".to_owned();
+    assert_eq!(
+        invocations,
+        vec![
+            (charge.clone(), named("amount="), 6),
+            (charge.clone(), named("create"), 3),
+            (charge.clone(), named("paid?"), 5),
+            (charge.clone(), named("retrieve!"), 4),
+        ]
+    );
+    // The constant read itself names none: the stub IS what the site writes.
+    let reference = edge(&run, "reference", "rb:a.rb/Pay.charge", "rb:<gems>/Stripe::Charge");
+    assert_eq!(reference.member, None);
+}
+
+#[test]
+fn two_members_of_one_stub_at_one_site_are_two_edges() {
+    let run = one(concat!(
+        "class Pay\n",
+        "  def charge(x)\n",
+        "    Stripe::Charge.create(Stripe::Charge.retrieve(x))\n",
+        "  end\n",
+        "end\n",
+    ));
+    let calls: Vec<_> = run
+        .model
+        .edges
+        .iter()
+        .filter(|e| e.kind == "invocation")
+        .map(|e| (e.to.render(LANG), e.member.clone(), e.anchor.start))
+        .collect();
+    let charge = "rb:<gems>/Stripe::Charge".to_owned();
+    assert_eq!(
+        calls.len(),
+        2,
+        "one site, two members: {calls:?} (folded into one edge before MM-6)"
+    );
+    assert!(calls.contains(&(charge.clone(), named("create"), 3)), "{calls:?}");
+    assert!(calls.contains(&(charge, named("retrieve"), 3)), "{calls:?}");
+}
+
+#[test]
+fn a_core_class_names_the_method_and_new_is_a_method_like_any_other() {
+    let run = one(concat!(
+        "class Paths\n",
+        "  def build(a)\n",
+        "    File.join(a, \"b\")\n",
+        "    Dir[\"lib/**/*.rb\"]\n",
+        "    Time.zone\n",
+        "    Faraday.new(a)\n",
+        "    Module.new\n",
+        "  end\n",
+        "end\n",
+    ));
+    assert_members_only_on_stub_edges(&run);
+    let from = "rb:a.rb/Paths.build".to_owned();
+    let named_calls: Vec<_> = members_to_stubs(&run)
+        .into_iter()
+        .filter(|(f, _, member, _)| *f == from && member.is_some())
+        .map(|(_, to, member, line)| (to, member, line))
+        .collect();
+    assert_eq!(
+        named_calls,
+        vec![
+            ("rb:<gems>/Faraday".to_owned(), named("new"), 6),
+            ("rb:<ruby>/Dir".to_owned(), named("[]"), 4),
+            ("rb:<ruby>/File".to_owned(), named("join"), 3),
+            ("rb:<ruby>/Module".to_owned(), named("new"), 7),
+            // A method some library adds to a core class: still the method written.
+            ("rb:<ruby>/Time".to_owned(), named("zone"), 5),
+        ]
+    );
+}
+
+#[test]
+fn a_call_answered_by_a_library_or_core_ancestor_names_the_method() {
+    let run = one(concat!(
+        "class Ledger < ActiveRecord::Base\n",
+        "  has_many :entries\n",
+        "  def self.current\n",
+        "    where(closed: false)\n",
+        "  end\n",
+        "  def close\n",
+        "    save!\n",
+        "  end\n",
+        "  def save\n",
+        "    super\n",
+        "  end\n",
+        "end\n",
+        "class Label < String\n",
+        "  def initialize(text)\n",
+        "    super(text.strip)\n",
+        "  end\n",
+        "  def shout\n",
+        "    upcase\n",
+        "  end\n",
+        "end\n",
+    ));
+    assert_members_only_on_stub_edges(&run);
+    let calls: Vec<_> = members_to_stubs(&run)
+        .into_iter()
+        .filter(|(_, _, member, _)| member.is_some())
+        .map(|(from, to, member, line)| (from, to, member, line))
+        .collect();
+    let base = "rb:<gems>/ActiveRecord::Base".to_owned();
+    let string = "rb:<ruby>/String".to_owned();
+    assert_eq!(
+        calls,
+        vec![
+            ("rb:a.rb/Label.initialize".to_owned(), string.clone(), named("initialize"), 15),
+            ("rb:a.rb/Label.shout".to_owned(), string, named("upcase"), 18),
+            ("rb:a.rb/Ledger".to_owned(), base.clone(), named("has_many"), 2),
+            ("rb:a.rb/Ledger.close".to_owned(), base.clone(), named("save!"), 7),
+            ("rb:a.rb/Ledger.current#self".to_owned(), base.clone(), named("where"), 4),
+            // `super` calls the method of the enclosing `def`'s name, one step up.
+            ("rb:a.rb/Ledger.save".to_owned(), base, named("save"), 10),
+        ]
+    );
+}
+
+#[test]
+fn a_constant_read_and_every_edge_to_the_corpus_name_no_member() {
+    let run = one(concat!(
+        "require \"json\"\n",
+        "class Order < Base\n",
+        "  include Comparable\n",
+        "  def total\n",
+        "    Faraday::VERSION\n",
+        "    raise ArgumentError\n",
+        "  end\n",
+        "  def again\n",
+        "    total\n",
+        "    Order.new\n",
+        "  end\n",
+        "end\n",
+    ));
+    assert_members_only_on_stub_edges(&run);
+    let references: Vec<_> = members_to_stubs(&run)
+        .into_iter()
+        .filter(|(_, to, _, _)| to.contains("VERSION") || to.ends_with("/Comparable"))
+        .collect();
+    assert!(!references.is_empty());
+    for (_, to, member, _) in &references {
+        assert_eq!(*member, None, "{to}");
+    }
+    assert_eq!(edge(&run, "invocation", "rb:a.rb/Order.again", "rb:a.rb/Order.total").member, None);
 }
