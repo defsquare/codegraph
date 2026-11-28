@@ -310,7 +310,14 @@ export const ViewDescriptorSchema =z.object({ name: z.string(), filters: z.array
  * Which walk wrote a file, and under which definition: `digest` is what tells a changed definition of the same name.
  * `answerDigest` (a defined walk's, `answerDigestOf`) is the shape of its blocks: another one is ANOTHER walk.
  */
-export const WalkIdentity = z.object({ name: z.string(), version: z.string(), digest: z.string(), answerDigest: z.string().optional() });
+export const WalkIdentity = z.object({
+  name: z.string(),
+  version: z.string(),
+  digest: z.string(),
+  answerDigest: z.string().optional(),
+  /** A down walk's (PLAN.md §25.6): absent walking up, so every header written before keeps its bytes. */
+  direction: z.literal("down").optional(),
+});
 export type WalkIdentity = z.infer<typeof WalkIdentity>;
 
 export const InsightsHeader = z.object({
