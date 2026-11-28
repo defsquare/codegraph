@@ -47,7 +47,11 @@ const PAGE_TABLE = write("page.json", {
   entries: { "java:com.acme.order/Notifications.notifyShipped(com.acme.order.Order)": "internal event" },
 });
 
-/** The Elixir fixture with MM-6 members written on its four calls into `:ets` and its one into `Ecto.Repo`; its call into `Ecto.Schema` names none. */
+/**
+ * The Elixir fixture with MM-6 members written on its four calls into `:ets` and its one into `Ecto.Repo`; its call into
+ * `Ecto.Schema` names none, and neither do its two accesses to a field of `%Ecto.Changeset{}` (`clear_errors/1`,
+ * line.ex:26 and :27), whose members the extractor names and this model drops like every other.
+ */
 const ELIXIR = (() => {
   const model = readModelFileSync(join(ROOT, "fixtures/elixir/expected/model.jsonl"));
   const members = ["new/2", "insert/2", "lookup/2", "delete/2"];
@@ -153,6 +157,8 @@ describe("--report outbound", () => {
     expect(result.code).toBe(EXIT.OK);
     const payload = JSON.parse(result.stdout) as { rows: { system: string; stub: string; member: string | null; effect: string | null; missing: string | null; rule: string; effectRule: string | null }[]; rules: { name: string; rows: number }[] };
     expect(payload.rows.map((row) => [row.system, row.stub, row.member, row.effect, row.missing])).toEqual([
+      ["database", "ex:<deps>/Ecto%2EChangeset", null, null, "no member"],
+      ["database", "ex:<deps>/Ecto%2EChangeset", null, null, "no member"],
       ["database", "ex:<deps>/Ecto%2ERepo", "__using__/1", null, "no effect rule"],
       ["database", "ex:<deps>/Ecto%2ESchema", null, null, "no member"],
       ["cache", "ex:<otp>/ets", "delete/2", "write", null],
@@ -162,7 +168,7 @@ describe("--report outbound", () => {
     ]);
     expect(payload.rules).toEqual([
       expect.objectContaining({ name: "outbound.modules:ets", rows: 4 }),
-      expect.objectContaining({ name: "outbound.modules:Ecto.*", rows: 2 }),
+      expect.objectContaining({ name: "outbound.modules:Ecto.*", rows: 4 }),
       expect.objectContaining({ name: "outbound.effects:ets>insert*", rows: 1 }),
       expect.objectContaining({ name: "outbound.effects:ets>delete*", rows: 1 }),
       expect.objectContaining({ name: "outbound.effects:ets>lookup*", rows: 1 }),
@@ -171,8 +177,8 @@ describe("--report outbound", () => {
 
   it("the text form counts by system and says how many edges name their member", () => {
     const result = run([ELIXIR, "--report", "outbound", "--boundaries", OUTBOUND, "--no-cache"]);
-    expect(result.stdout).toContain("outbound: 6 edges cross to a stub a rule names — database 2, cache 4");
-    expect(result.stdout).toContain("members named: 5 of 6");
+    expect(result.stdout).toContain("outbound: 8 edges cross to a stub a rule names — database 4, cache 4");
+    expect(result.stdout).toContain("members named: 5 of 8");
     expect(result.stdout).toContain("- (no effect rule)");
     expect(result.stdout).toContain("- (no member)");
     expect(result.stdout).toContain("rules: 5 outbound, 5 found rows, 0 found nothing");
