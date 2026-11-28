@@ -2,17 +2,21 @@ import {
   BoundariesError,
   ENTRY_LAYERS,
   SYSTEM_KINDS,
+  SelectorError,
   applyBoundaries,
+  checkBoundaryTerms,
   entrySeeds,
   parseBoundaries,
   reach,
   toJsonString,
+  usesBoundaries,
   type Boundaries,
   type BoundaryResult,
   type CodeGraph,
   type EntryRow,
   type OutboundRow,
   type ReachResult,
+  type Selector,
 } from "@codegraph/analyzer";
 import type { AnalyzeOptions } from "../args.js";
 import { EXIT, UsageError, type ExitCode } from "../exit.js";
@@ -43,6 +47,40 @@ export function readBoundaries(path: string, fs: InputFs = realInputFs()): Bound
       { cause: error },
     );
   }
+}
+
+/**
+ * The boundaries file a walk's selectors read (`--boundaries FILE` on `walk` and `explain`, IN-11), checked
+ * BEFORE any model: a boundary term with no file, and a `rule:` the file does not hold, are usage errors naming
+ * where the term sits. A file no selector reads is said and not applied — it would change nothing.
+ */
+export function boundariesFor(
+  selectors: readonly (readonly [string, Selector])[],
+  path: string | undefined,
+  origin: string,
+  fs: InputFs,
+  note: (line: string) => void,
+): Boundaries | undefined {
+  const boundaries = path === undefined ? undefined : readBoundaries(path, fs);
+  for (const [where, selector] of selectors) {
+    try {
+      checkBoundaryTerms(selector, boundaries);
+    } catch (error) {
+      if (!(error instanceof SelectorError)) throw error;
+      throw new UsageError(
+        `${origin}: ${where}: ${error.message}`,
+        error.code === "no-boundaries"
+          ? "entry, outbound and rule match what a boundaries file finds: pass --boundaries FILE (a stack table such as plugin/references/stacks/spring.json reads as its inbound half)."
+          : "'codegraph analyze MODEL --report entrypoints|outbound --boundaries FILE' prints every rule's name with what it found.",
+        { cause: error },
+      );
+    }
+  }
+  if (boundaries !== undefined && !selectors.some(([, selector]) => usesBoundaries(selector))) {
+    note(`note: --boundaries ${path} is not read: no selector uses entry, outbound or rule.`);
+    return undefined;
+  }
+  return boundaries;
 }
 
 const ARTEFACT_KIND = "codegraph.analyze/1";

@@ -1,4 +1,4 @@
-import { selectorToJson, type Selector } from "@codegraph/analyzer";
+import { selectorToJson, type Boundaries, type Selector } from "@codegraph/analyzer";
 import {
   DEFAULT_WALK_DEFINITION,
   EXPLAIN_WALK_DEFINITION,
@@ -19,8 +19,9 @@ import {
   type WalkRecordsHeader,
 } from "@codegraph/insights";
 import { DEFAULT_TERMS, type WalkOptions } from "../args.js";
-import { EXIT, type ExitCode } from "../exit.js";
-import { outLine, type IoSink } from "../io.js";
+import { EXIT, UsageError, type ExitCode } from "../exit.js";
+import { errLine, outLine, type IoSink } from "../io.js";
+import { boundariesFor } from "./boundaries-reports.js";
 import { asUsageError, instructionsOf, readJson, realInputFs, textOf, type InputFs } from "./walk-input.js";
 import type { RunWords, WalkRun, WalkSeam } from "./walk-run.js";
 
@@ -59,9 +60,12 @@ export async function walkCommand(options: WalkOptions, io: IoSink, seam?: WalkS
     const [{ explainRun }, runner] = await Promise.all([import("./explain.js"), import("./walk-run.js")]);
     const used = seam ?? runner.realSeam();
     const as = { kinds: WALK_KINDS, words: { command: "walk", planTitle: "walk plan (explain)", estimateTitle: "walk estimate (explain)" }, identity: true } as const;
-    return runner.runWalk(options, explainRun({ ...options, scope: [], terms: DEFAULT_TERMS, walkFile: undefined }, used, as), io, used);
+    return runner.runWalk(options, explainRun({ ...options, scope: [], terms: DEFAULT_TERMS, walkFile: undefined }, used, as, (line) => errLine(io, line)), io, used);
   }
-  const run = definedRun(compileDefinition(effectiveDefinition(options, seam?.fs ?? realInputFs())), options);
+  const fs = seam?.fs ?? realInputFs();
+  const definition = effectiveDefinition(options, fs);
+  const boundaries = boundariesFor(definitionSelectors(definition), options.boundaries, options.walk ?? "the default definition with these flags", fs, (line) => errLine(io, line));
+  const run = definedRun(compileDefinition(definition, boundaries === undefined ? {} : { boundaries }), options, boundaries);
   const runner = await import("./walk-run.js");
   return runner.runWalk(options, run, io, seam ?? runner.realSeam());
 }
@@ -109,6 +113,15 @@ export function effectiveDefinition(options: WalkOptions, fs: InputFs): WalkDefi
     fold(json, ["exclude"], selectorJson(options.exclude), "--exclude", folded);
     fold(json, ["levels"], options.levels === undefined ? undefined : [...options.levels], "--levels", folded);
     fold(json, ["closure"], options.closure, "--closure", folded);
+    fold(json, ["roots"], options.roots === undefined ? undefined : typeof options.roots === "string" ? options.roots : (selectorToJson(options.roots) as JsonValue), "--roots", folded);
+    fold(json, ["reach", "maxDepth"], options.maxDepth, "--max-depth", folded);
+    fold(json, ["reach", "via"], options.via, "--via", folded);
+    if (json["roots"] === undefined && (options.maxDepth !== undefined || options.via !== undefined)) {
+      throw new UsageError(
+        `${options.maxDepth !== undefined ? "--max-depth" : "--via"} bounds the distance from roots, and ${options.walk === undefined ? "none is given" : `${options.walk} names none`}`,
+        "Add --roots SEL|entries|sources (or roots in the --walk file): the distance is measured from them.",
+      );
+    }
     fold(json, ["context", "depth"], options.typed.depth, "--depth", folded);
     fold(json, ["context", "maxLines"], options.typed.maxLines, "--max-lines", folded);
   }
@@ -119,8 +132,19 @@ export function effectiveDefinition(options: WalkOptions, fs: InputFs): WalkDefi
   }
 }
 
+/** Every selector a definition holds, by where it sits: what a boundaries file is checked against. */
+function definitionSelectors(definition: WalkDefinition): readonly (readonly [string, Selector])[] {
+  const { roots } = definition;
+  return [
+    ...(definition.select === undefined ? [] : [["select", definition.select] as const]),
+    ...(definition.exclude === undefined ? [] : [["exclude", definition.exclude] as const]),
+    ...(roots === undefined || roots === "sources" ? [] : [["roots", roots === "entries" ? ({ type: "entry" } as const) : roots] as const]),
+    ...definition.prompt.entities.map((entry, i) => [`prompt.entities[${i}].select`, entry.select] as const),
+  ];
+}
+
 /** A defined walk, as the runner runs it: its own store and kinds, its selection always, its completion the measured table's. */
-function definedRun(compiled: CompiledWalk, options: WalkOptions): WalkRun {
+function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Boundaries | undefined): WalkRun {
   const format = walkRecords(compiled);
   const out = options.out ?? walkSidecarPathFor(options.models[0] ?? "model.jsonl", compiled.name);
   const words: RunWords = {
@@ -146,6 +170,7 @@ function definedRun(compiled: CompiledWalk, options: WalkOptions): WalkRun {
     priceInJson: true,
     completion: outputAssumption(),
     journal: false,
+    boundaries,
     spec: (env) => compiled.spec(env),
     selection: () => compiled.selection,
     header: (run): WalkRecordsHeader => ({
