@@ -106,10 +106,18 @@ describe("the eleven shipped profiles", () => {
 
   // MM-6 (PLAN §25.1): until an extractor names the member of a stub, its
   // profile says so. Each extractor step replaces the note with its spelling.
-  it.each(["java", "csharp", "ts", "ex", "rb", "python"])("%s says whether its extractor names a stub's member", (lang) => {
+  it.each(["java", "csharp", "ts", "rb", "python"])("%s says whether its extractor names a stub's member", (lang) => {
     const notes = getProfile(lang)?.notes?.join("\n") ?? "";
     expect(notes).toMatch(/MM-6/);
     expect(notes).toMatch(/names no member yet/);
+  });
+
+  it("ex states its spelling of a stub's member (M24a)", () => {
+    const notes = getProfile("ex")?.notes?.join("\n") ?? "";
+    expect(notes).toMatch(/MM-6/);
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/`name\/arity`/);
+    expect(notes).toMatch(/`lookup\/2`/);
   });
 });
 

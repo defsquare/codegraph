@@ -71,6 +71,22 @@ declares below `<deps>`, and a module declared under the roots is corpus —
 never decided by a name prefix. The header names the versions the table was
 made from (`extractor.elixir`, `extractor.otp`).
 
+A stub has no member entities, so an edge to one names the member its site
+writes (MM-6, `docs/model-metamodel.md`; the header says `schemaVersion`
+1.1.0): `"member":"lookup/2"` on the invocation `:ets.lookup(t, k)` makes,
+`name/arity` with the arity the site really has. Remote calls and macros
+(`Logger.info/1`), piped calls (the left side counts), captures (`&M.f/2`, a
+`reference`), a local call an import of the stub provides (`config/2` under
+`import Config`), `use M` (`__using__/1`), `defdelegate … to: M, as: :g`
+(`g/arity`), a remote type in a typespec (`String.t()` → `t/0`, a
+`reference`) and every `--trace` call name one. A module written as a value,
+an `import`/`throws`/`interfaceImplementation` edge and any edge to a corpus
+entity name none; a field of an external struct is still dropped
+(`field_external`). The writer sorts `member` last among the edge's
+tiebreaks, the absent one first, and writes it right after `p`.
+`codegraph validate` states the coverage: `members named: 35 of 38 edges to
+stubs` on the fixture, the 3 being modules written as values.
+
 The one thing it cannot see is code that exists only after macro expansion:
 what `use Ecto.Schema` injects, a Phoenix router's routes. Those are counted
 on stderr (`local_injected`) and recovered by the `--trace` enrichment
