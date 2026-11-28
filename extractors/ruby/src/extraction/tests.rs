@@ -1311,7 +1311,10 @@ fn assert_members_only_on_stub_edges(extraction: &Extraction) {
     for edge in &extraction.model.edges {
         if edge.member.is_some() {
             assert!(matches!(edge.kind, "invocation" | "access" | "reference"), "{edge:?}");
-            assert!(stubs.contains(&edge.to.render(LANG)), "a member on an edge to the corpus: {edge:?}");
+            assert!(
+                stubs.contains(&edge.to.render(LANG)),
+                "a member on an edge to the corpus: {edge:?}"
+            );
         }
     }
 }
@@ -1440,18 +1443,27 @@ fn a_call_answered_by_a_library_or_core_ancestor_names_the_method() {
     let calls: Vec<_> = members_to_stubs(&run)
         .into_iter()
         .filter(|(_, _, member, _)| member.is_some())
-        .map(|(from, to, member, line)| (from, to, member, line))
         .collect();
     let base = "rb:<gems>/ActiveRecord::Base".to_owned();
     let string = "rb:<ruby>/String".to_owned();
     assert_eq!(
         calls,
         vec![
-            ("rb:a.rb/Label.initialize".to_owned(), string.clone(), named("initialize"), 15),
+            (
+                "rb:a.rb/Label.initialize".to_owned(),
+                string.clone(),
+                named("initialize"),
+                15
+            ),
             ("rb:a.rb/Label.shout".to_owned(), string, named("upcase"), 18),
             ("rb:a.rb/Ledger".to_owned(), base.clone(), named("has_many"), 2),
             ("rb:a.rb/Ledger.close".to_owned(), base.clone(), named("save!"), 7),
-            ("rb:a.rb/Ledger.current#self".to_owned(), base.clone(), named("where"), 4),
+            (
+                "rb:a.rb/Ledger.current#self".to_owned(),
+                base.clone(),
+                named("where"),
+                4
+            ),
             // `super` calls the method of the enclosing `def`'s name, one step up.
             ("rb:a.rb/Ledger.save".to_owned(), base, named("save"), 10),
         ]
@@ -1483,5 +1495,8 @@ fn a_constant_read_and_every_edge_to_the_corpus_name_no_member() {
     for (_, to, member, _) in &references {
         assert_eq!(*member, None, "{to}");
     }
-    assert_eq!(edge(&run, "invocation", "rb:a.rb/Order.again", "rb:a.rb/Order.total").member, None);
+    assert_eq!(
+        edge(&run, "invocation", "rb:a.rb/Order.again", "rb:a.rb/Order.total").member,
+        None
+    );
 }
