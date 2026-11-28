@@ -131,6 +131,50 @@ public class MemberOnStubEdgeTest
         Assert.Single(accesses, e => e.IsRead == false && e.IsWrite == true);
     }
 
+    // ------------------------------------------------- unbound receivers --
+
+    private static List<Edge> ToUnresolved(ExtractedModel model, string from, string stub) =>
+        Of(model, "reference", from, "csharp:<unresolved>/" + stub);
+
+    [Fact]
+    public void AnUnboundReceiverNamesTheOneNameWrittenAfterIt()
+    {
+        var model = Run("public object R(object o, string s) {\nvar a = JsonConvert.SerializeObject(o);\nvar b = JsonConvert.Settings;\nreturn JsonConvert.Deserialize<object>(s);\n}");
+        const string from = "csharp:N/A.R(System.Object,System.String)";
+        Assert.Equal(["SerializeObject", "Settings", "Deserialize"], ToUnresolved(model, from, "JsonConvert").Select(e => e.Member));
+    }
+
+    [Fact]
+    public void ALongerChainNamesOnlyTheFirstNameAfterTheUnboundReceiver()
+    {
+        var model = Run("public void R() { Ledger.Client.Post(1); }");
+        Assert.Equal(["Client"], ToUnresolved(model, "csharp:N/A.R()", "Ledger").Select(e => e.Member));
+        Assert.DoesNotContain(model.Edges, e => e.Member is "Post");
+    }
+
+    [Fact]
+    public void TwoMembersOfOneUnboundReceiverAtOneSiteAreTwoEdges()
+    {
+        var model = Run("public string R(object o) => JsonConvert.SerializeObject(o) + JsonConvert.ToString(o);");
+        Assert.Equal(["SerializeObject", "ToString"], ToUnresolved(model, "csharp:N/A.R(System.Object)", "JsonConvert").Select(e => e.Member));
+    }
+
+    [Fact]
+    public void AnUnboundTypeUseNamesNone()
+    {
+        var model = Run("""
+            [Audit] public object R(Unbound u) {
+              Unbound v = new Unbound();
+              var t = typeof(Unbound);
+              var xs = new List<Unbound>();
+              return v;
+            }
+            """);
+        var refs = model.Edges.Where(e => e.To.Module == NaturalKey.UnresolvedModule).ToList();
+        Assert.NotEmpty(refs);
+        Assert.All(refs, e => Assert.Null(e.Member));
+    }
+
     // ------------------------------------------------------------ writer --
 
     [Fact]

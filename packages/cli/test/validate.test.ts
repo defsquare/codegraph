@@ -96,8 +96,9 @@ describe("codegraph validate on clean output", () => {
     // which name no member; 61 was 60 before Reporting.first's `get` and `isEmpty`
     // on one line became two edges. TypeScript (M24a): 14 of 18 — the other 4 are
     // two `String(x)` call signatures, a `super` call and a type reference.
-    // C# (M24a): 16 of 119 — the other 103 are type uses, constructor calls,
-    // delegate calls and indexers, which name no member; 119 was 116 before
+    // C# (M24a): 17 of 119 — the other 102 are type uses, constructor calls,
+    // delegate calls and indexers, which name no member (the 17th is the unbound
+    // receiver's `JsonConvert.SerializeObject`, LedgerAdapter.cs:24); 119 was 116 before
     // `values.Count == 0 ? null : values[0]` split in two and
     // `Select(…).DefaultIfEmpty(0L).Max()` in three (Reporting.cs:44, :60).
     // Ruby (M24a): 13 of 24 — the other 11 are constant reads (the stub is the
@@ -105,7 +106,7 @@ describe("codegraph validate on clean output", () => {
     // 25 — the other 9 are 5 caught builtins, 3 library classes called and one
     // class read; nothing splits, so 25 is unchanged.
     const counts: Record<string, [number, number]> = {
-      csharp: [16, 119],
+      csharp: [17, 119],
       elixir: [37, 42],
       java: [20, 61],
       python: [16, 25],

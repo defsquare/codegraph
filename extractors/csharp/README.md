@@ -158,8 +158,10 @@ as arrays, anything else `unevaluated`).
 method group `Action<string> w = Console.WriteLine`. A constructor call
 (`new()`, `base(…)`), a delegate call (`f(x)`; `f.Invoke(x)` names `Invoke`),
 an indexer, a user-defined operator, `typeof`, `nameof`, an attribute, a type
-use and an unbound receiver (`JsonConvert` in `JsonConvert.SerializeObject(x)`)
-name none, and an edge to a corpus entity never does. The member is part of
+use (an unbound one included) name none, and an edge to a corpus entity never
+does. A receiver Roslyn cannot bind names the one name written after it:
+`JsonConvert.SerializeObject(x)` is a reference to `<unresolved>/JsonConvert`
+naming `SerializeObject`; `A.B.C()` with `A` unbound names `B` only. The member is part of
 the `seen` key, so `amounts.Select(…).DefaultIfEmpty(0L).Max()` is three
 invocations of `Enumerable`, where it was one; a read and a write of one member
 at one site stay two accesses, as before.

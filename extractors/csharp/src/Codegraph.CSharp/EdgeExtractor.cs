@@ -246,9 +246,12 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
             case AliasQualifiedNameSyntax:
                 return;
         }
+        // MM-6: `JsonConvert.SerializeObject(x)` names the one name written after
+        // the unbound receiver; nothing is invented for the rest of a chain.
+        var member = name.Parent is MemberAccessExpressionSyntax { Expression: var head } after && head == name ? after.Name : null;
         var type = model.GetTypeInfo(name).Type as INamedTypeSymbol
             ?? model.GetSymbolInfo(name).CandidateSymbols.OfType<INamedTypeSymbol>().FirstOrDefault();
-        if (type is { TypeKind: TypeKind.Error, Name.Length: > 0 }) { Reference(name, type); return; }
+        if (type is { TypeKind: TypeKind.Error, Name.Length: > 0 }) { Reference(name, type, member); return; }
         stats.NoteTypeReference(resolved: false);
         if (type is not null && type.TypeKind != TypeKind.Error) return;
 
@@ -256,13 +259,13 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
         // (`JsonConvert.SerializeObject(x)`), and none in a type position it could
         // not even guess. The written name is still the fact: a stub named after
         // it, in <unresolved>, exactly as the type-position case above produces.
-        var isReceiver = name.Parent is MemberAccessExpressionSyntax { Expression: var receiver } && receiver == name;
-        if (!isReceiver && !SyntaxFacts.IsInTypeOnlyContext(name)) return;
+        if (member is null && !SyntaxFacts.IsInTypeOnlyContext(name)) return;
         var written = name.Identifier.Text + (name is GenericNameSyntax g ? "`" + g.TypeArgumentList.Arguments.Count : "");
         if (written.Length == 0 || written.Contains('#')) return;
         var from = declarations.OwnerOf(name);
         if (from is null) return;
-        Add(new Edge(EdgeKinds.Reference, from, new NaturalKey(NaturalKey.UnresolvedModule, written), Provenance.Declared, Syntax.AnchorOf(name)));
+        var to = new NaturalKey(NaturalKey.UnresolvedModule, written);
+        Add(new Edge(EdgeKinds.Reference, from, to, Provenance.Declared, Syntax.AnchorOf(name)) { Member = StubMember(to, member) });
     }
 
     private static bool InExcludedContext(SyntaxNode node)
@@ -333,7 +336,7 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
         }
     }
 
-    private void Reference(SyntaxNode site, ITypeSymbol? type)
+    private void Reference(SyntaxNode site, ITypeSymbol? type, SimpleNameSyntax? member = null)
     {
         if (type is { SpecialType: SpecialType.System_Void }) return; // `void` names no type
         var to = registry.Note(type);
@@ -341,7 +344,7 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
         if (to is null) return;
         var from = declarations.OwnerOf(site);
         if (from is null) return;
-        Add(new Edge(EdgeKinds.Reference, from, to, Provenance.Declared, Syntax.AnchorOf(site)));
+        Add(new Edge(EdgeKinds.Reference, from, to, Provenance.Declared, Syntax.AnchorOf(site)) { Member = StubMember(to, member) });
     }
 
     private void MethodGroup(SimpleNameSyntax name, IMethodSymbol method)

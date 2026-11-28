@@ -139,6 +139,8 @@ describe("the eleven shipped profiles", () => {
     expect(notes).toMatch(/Named nowhere: a constructor call/);
     expect(notes).toMatch(/a delegate call/);
     expect(notes).toMatch(/an indexer/);
+    expect(notes).toMatch(/the ONE name written right after it \(`JsonConvert.SerializeObject\(x\)` → `SerializeObject`/);
+    expect(notes).toMatch(/`A.B.C\(\)` with `A` unbound → `B`/);
   });
 
   it("rb states its member spelling: the method as written, `new` and `super` included, and where it names none", () => {
