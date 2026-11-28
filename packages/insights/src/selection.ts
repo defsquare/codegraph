@@ -3,6 +3,7 @@ import { compileSelector, folderFor, type BoundaryResult, type CodeGraph, type S
 import type { Unit, WalkPlan } from "./order.js";
 import { trivialKindOf, type RunPlan } from "./plan.js";
 import { UNBOUNDED_REACH, unitReach, type ReachBound, type RootsSpec, type UnitReach } from "./reach.js";
+import { boundarySample, type SampleSpec } from "./sample.js";
 import { LEVELS, type Level } from "./schema.js";
 import type { WalkSpec } from "./spec.js";
 import type { UnitSet } from "./units.js";
@@ -66,6 +67,8 @@ export interface Selection {
   readonly roots?: RootsSpec;
   /** The bound on that distance; undefined with `roots`: the whole reach, along facts. Never without `roots`. */
   readonly reach?: ReachBound;
+  /** IN-14: only the entities of N sampled rows per inbound rule may be selected (sample.ts); undefined: no sample. Needs the boundaries. */
+  readonly sample?: SampleSpec;
 }
 
 /** Everything, every level, no closure, trivial members asked: `planRun` with this plans as with no predicate. */
@@ -129,6 +132,12 @@ function matcherOf(selectors: readonly Selector[], graph: CodeGraph, view: View,
   return compileSelector(selectors.length === 1 ? (selectors[0] as Selector) : { type: "any", of: selectors }, graph, view, boundaries === undefined ? {} : { boundaries });
 }
 
+function sampleOf(selection: Selection, env: SelectionEnv): ReadonlySet<EntityId> | undefined {
+  if (selection.sample === undefined) return undefined;
+  if (env.boundaries === undefined) throw new RangeError("a sample draws rows of a boundaries file's rules, and no boundaries file is applied");
+  return boundarySample(env.boundaries, selection.sample).ids;
+}
+
 /** `reach` without `roots` means nothing to resolve; said, never ignored. */
 function checkReach(selection: Selection): void {
   if (selection.reach !== undefined && selection.roots === undefined) throw new RangeError("a selection's reach needs roots: the distance is measured from them");
@@ -164,7 +173,9 @@ function resolveWith(selection: Selection, env: SelectionEnv, reached: UnitReach
     };
   };
   const excludes = memo((id) => exclude !== undefined && nearest(exclude, id));
-  const includes = memo((id) => include === undefined || nearest(include, id));
+  const sampled = sampleOf(selection, env);
+  // A sample narrows rule 1 to the sampled entities themselves, never to what they contain.
+  const includes = memo((id) => (include === undefined || nearest(include, id)) && (sampled === undefined || sampled.has(id)));
   const selects = (id: EntityId): boolean => includes(id) && !excludes(id);
 
   const standings = new Map<string, UnitStanding>();

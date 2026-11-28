@@ -19,6 +19,7 @@
  *   template.ts     blocks for trivial members, no model call
  *   plan.ts         statuses and estimates before spending anything
  *   selection.ts    which units a walk asks: includes, excludes, levels, closure, trivial, reach → `inScope`
+ *   sample.ts       the audit's sample: N rows per inbound rule, by a hash of the ids (IN-14)
  *   reach.ts        breadth-first distance from the roots, per unit: the root units a top-down order starts from
  *   definition.ts   `codegraph.walk/1`: a walk as data → a spec + a selection; explain, customized
  *   checks.ts       the checked fields (anchor, entity): what `keep` refuses of an answer the prompt does not show
@@ -46,6 +47,7 @@ export * from "./template.js";
 export * from "./plan.js";
 export * from "./selection.js";
 export * from "./reach.js";
+export * from "./sample.js";
 export * from "./definition.js";
 export * from "./checks.js";
 export * from "./records.js";

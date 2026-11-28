@@ -8,6 +8,7 @@ import { trivialKindOf } from "./plan.js";
 import { FENCE, type Prompt } from "./prompt.js";
 import { ROOTS_KEYWORDS, UNBOUNDED_REACH, type ReachBound, type RootsSpec } from "./reach.js";
 import type { RecordSummary } from "./records.js";
+import type { SampleSpec } from "./sample.js";
 import { EXPLAIN_WALK_NAME, INSIGHTS_METAMODEL, LEVELS, PROMPT_VERSION, clampConfidence, strictJsonSchema, type Level, type WalkIdentity } from "./schema.js";
 import {
   CLOSURES,
@@ -175,6 +176,8 @@ export interface WalkDefinition {
   readonly roots: RootsSpec | undefined;
   /** Set exactly when `roots` is: the bound, defaulted to the whole reach along facts. */
   readonly reach: ReachBound | undefined;
+  /** IN-14: N sampled rows per inbound rule of the boundaries file; undefined: no sample. */
+  readonly sample: SampleSpec | undefined;
   readonly closure: Closure;
   readonly trivial: TrivialPolicy;
   readonly context: WalkContext;
@@ -313,6 +316,7 @@ export const WalkDefinitionFile = strictObject(
       },
       "reach",
     ).optional(),
+    sample: strictObject({ perRule: positive }, "sample").optional(),
     closure: oneOf(CLOSURES, "closure").optional(),
     trivial: oneOf(TRIVIAL_POLICIES, "trivial policy").optional(),
     context: strictObject(
@@ -700,6 +704,7 @@ export function parseWalkDefinition(json: unknown): WalkDefinition {
     exclude: common.exclude,
     roots: common.roots,
     reach: common.reach,
+    sample: file.sample === undefined ? undefined : { perRule: file.sample.perRule },
     closure: common.closure,
     trivial: file.trivial ?? "skip",
     context: common.context,
@@ -751,6 +756,8 @@ export function definitionToJson(definition: WalkDefinition): WalkDefinitionJson
     ...(definition.exclude === undefined ? {} : { exclude: selectorToJson(definition.exclude) }),
     // Absent unless set: a definition without roots keeps the bytes it digested to before reach existed.
     ...(definition.roots === undefined ? {} : { roots: rootsJson(definition.roots), reach: reachJson(definition.reach ?? UNBOUNDED_REACH) }),
+    // Absent unless set, as roots: a definition without a sample keeps its bytes.
+    ...(definition.sample === undefined ? {} : { sample: { perRule: definition.sample.perRule } }),
     closure: definition.closure,
     trivial: definition.trivial,
     // `members` absent unless set: a definition without it keeps the bytes it digested to before.
@@ -776,8 +783,10 @@ function reachJson(reach: ReachBound): JsonValue {
 }
 
 /** Whether a selector of the definition — select, exclude, roots, an entity's — reads a boundaries file. */
-export function definitionUsesBoundaries(definition: Pick<WalkDefinition, "select" | "exclude" | "roots" | "prompt">): boolean {
+export function definitionUsesBoundaries(definition: Pick<WalkDefinition, "select" | "exclude" | "roots" | "prompt"> & { readonly sample?: SampleSpec | undefined }): boolean {
   const { select, exclude, roots } = definition;
+  // A sample draws the rows of the file's rules.
+  if (definition.sample !== undefined) return true;
   const selectors = [select, exclude, roots === "sources" ? undefined : roots === "entries" ? ({ type: "entry" } as const) : roots, ...definition.prompt.entities.map((entry) => entry.select)];
   return selectors.some((selector) => selector !== undefined && usesBoundaries(selector));
 }
@@ -960,6 +969,7 @@ export function compileDefinition(definition: WalkDefinition, options: CompileOp
     closure: definition.closure,
     trivial: definition.trivial,
     ...(definition.roots === undefined ? {} : { roots: definition.roots, reach: definition.reach ?? UNBOUNDED_REACH }),
+    ...(definition.sample === undefined ? {} : { sample: definition.sample }),
   };
   return {
     definition,
@@ -1122,6 +1132,9 @@ export function parseExplainFile(json: unknown): ExplainFile {
       path: "context.members",
       message: "explain's prompts never name a stub's member: its paid stores hold the lines it renders. A walk that needs the member is a walk of your own (`codegraph walk --walk FILE`)",
     });
+  }
+  if (file.sample !== undefined) {
+    issues.push({ path: "sample", message: "a sample of a boundaries file's rows is an audit's, and explain's records are every unit's; sample in a walk of your own (`codegraph walk --walk FILE`)" });
   }
   if (file.answer?.fields !== undefined) issues.push({ path: "answer.fields", message: SPECY_ANSWER });
   if (file.answer?.label !== undefined) issues.push({ path: "answer.label", message: SPECY_ANSWER });
