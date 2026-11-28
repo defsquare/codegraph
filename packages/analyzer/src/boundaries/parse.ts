@@ -44,10 +44,14 @@ export type SystemKind = (typeof SYSTEM_KINDS)[number];
 export const EFFECTS = ["read", "write", "send", "receive"] as const;
 export type Effect = (typeof EFFECTS)[number];
 
-/** The inbound maps, in the order a stack table spells them; `conventional` is a list and finds nothing. */
-export const INBOUND_MAPS = ["annotations", "supertypes", "types", "operations", "entries"] as const;
+/**
+ * The inbound maps, in the order a stack table spells them; `conventional` is a list and finds nothing.
+ * `concepts` (M24g, BD-11) comes last in each half: rules over insights, matched on a projection of
+ * explain's store, never on the code; no stack table holds it.
+ */
+export const INBOUND_MAPS = ["annotations", "supertypes", "types", "operations", "entries", "concepts"] as const;
 export type InboundMap = (typeof INBOUND_MAPS)[number];
-export const OUTBOUND_MAPS = ["modules", "types", "effects"] as const;
+export const OUTBOUND_MAPS = ["modules", "types", "effects", "concepts"] as const;
 export type OutboundMap = (typeof OUTBOUND_MAPS)[number];
 
 /** The root keys of an M23 stack table (`plugin/references/stacks/*.json`). */
@@ -76,7 +80,8 @@ export interface InboundRule extends RuleBase {
 }
 export interface SystemRule extends RuleBase {
   readonly half: "outbound";
-  readonly map: "modules" | "types";
+  /** `concepts`: the key is a concept label, matched on a corpus type, never on a stub. */
+  readonly map: "modules" | "types" | "concepts";
   readonly kind: SystemKind;
 }
 export interface EffectRule extends RuleBase {
@@ -95,7 +100,7 @@ export interface Boundaries {
   readonly lang: string | undefined;
   /** True when the file was an M23 stack table, read as `inbound` alone. */
   readonly stackTable: boolean;
-  /** Every rule, in file order: inbound maps, then modules, types, effects. */
+  /** Every rule, in file order: inbound maps, then modules, types, effects, concepts. */
   readonly rules: readonly BoundaryRule[];
   /** The names the language itself calls: left out of the no-caller layer unless `operations` names them. */
   readonly conventional: readonly string[];
@@ -260,7 +265,7 @@ export function parseBoundaries(json: unknown): Boundaries {
     unknownKeys(json, STACK_TABLE_KEYS, "", issues, ` (a file without "kind" is an M23 stack table; a boundaries file says "kind": "${BOUNDARIES_KIND}")`);
     name = optionalText(json["stack"], "stack", issues);
     lang = langAt(json["lang"], "lang", issues);
-    inbound = Object.fromEntries(INBOUND_KEYS.filter((key) => Object.hasOwn(json, key)).map((key) => [key, json[key]]));
+    inbound = Object.fromEntries(INBOUND_KEYS.filter((key) => (STACK_TABLE_KEYS as readonly string[]).includes(key) && Object.hasOwn(json, key)).map((key) => [key, json[key]]));
     inboundPath = "";
   } else {
     unknownKeys(json, ROOT_KEYS, "", issues);
@@ -367,5 +372,11 @@ function outboundAt(value: unknown, path: string, rules: BoundaryRule[], issues:
         rules.push({ name: ruleName("outbound", "effects", stub, member), half: "outbound", map: "effects", key: stub, member, kind: word.kind, why: word.why });
       }
     }
+  }
+  // A concept label is exact, as the store spells it: no pattern, and no effect (a concept row has no edge).
+  const concepts = field(path, "concepts");
+  for (const [label, raw] of mapAt(value["concepts"], concepts, issues)) {
+    const word = wordAt(raw, SYSTEM_KINDS, "system kind", entry(concepts, label), issues);
+    if (word !== undefined) rules.push({ name: ruleName("outbound", "concepts", label), half: "outbound", map: "concepts", key: label, kind: word.kind, why: word.why });
   }
 }

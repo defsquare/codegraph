@@ -17,8 +17,12 @@ import { arityOf, hierarchyOf, isOperation } from "./structure.js";
  * the two equal on every fixture with a stack table).
  */
 
-/** The layers, in precedence order: a row of a later layer is dropped when an earlier one found the same entity. */
-export const ENTRY_LAYERS = ["annotation", "supertype", "by hand", "type name", "no caller"] as const;
+/**
+ * The layers, in precedence order: a row of a later layer is dropped when an earlier one found the same entity.
+ * `concept` (M24g) is last and yields only to a row a rule CLASSIFIED: an unclassified `no caller` row of
+ * the same entity is kept beside it, so a report with the store only adds rows to one without.
+ */
+export const ENTRY_LAYERS = ["annotation", "supertype", "by hand", "type name", "no caller", "concept"] as const;
 export type EntryLayer = (typeof ENTRY_LAYERS)[number];
 
 export interface EntryRow {
@@ -27,7 +31,7 @@ export interface EntryRow {
   /** The entity's kind; null for an `entries` id the model does not declare. */
   readonly kind: string | null;
   readonly layer: EntryLayer;
-  /** The annotation, supertype or pattern that found it; null for `by hand` and `no caller`. */
+  /** The annotation, supertype, pattern or concept label that found it; null for `by hand` and `no caller`. */
   readonly evidence: string | null;
   /** Null: no rule classifies it (a `no caller` row no `operations` rule names). */
   readonly stimulus: StimulusKind | null;
@@ -39,24 +43,29 @@ export interface EntryRow {
   readonly arguments: readonly NamedArgument[] | null;
 }
 
-/** Why an outbound row carries no effect. */
-export type MissingEffect = "no member" | "no effect rule";
+/** Why an outbound row carries no effect; `no edge`: a concept row, found on a type's label, not on an edge. */
+export type MissingEffect = "no member" | "no effect rule" | "no edge";
 
+/**
+ * One edge to a stub a `modules` or `types` rule names — or, from a `concepts` rule (M24g), one corpus type
+ * whose label the rule names: then `stub`, `member`, `effect`, `edge` and `provenance` are null, `missing` is
+ * `no edge`, `from` is the type and `anchor` its own.
+ */
 export interface OutboundRow {
   readonly system: SystemKind;
-  /** The stub the edge reaches. */
-  readonly stub: EntityId;
+  /** The stub the edge reaches; null on a concept row. */
+  readonly stub: EntityId | null;
   /** MM-6: the member as written; null when the edge names none. */
   readonly member: string | null;
   readonly effect: Effect | null;
   /** Null when `effect` is set; otherwise why it is not. */
   readonly missing: MissingEffect | null;
-  /** The corpus entity that writes the edge: the adapter. */
+  /** The corpus entity that writes the edge, or the labelled type: the adapter. */
   readonly from: EntityId;
-  readonly edge: EdgeKind;
-  readonly provenance: Provenance;
+  readonly edge: EdgeKind | null;
+  readonly provenance: Provenance | null;
   readonly anchor: SourceAnchor;
-  /** The `modules` or `types` rule that matched the stub. */
+  /** The `modules`, `types` or `concepts` rule that matched. */
   readonly rule: RuleName;
   /** The `effects` rule that matched the member; null when none did. */
   readonly effectRule: RuleName | null;
@@ -68,6 +77,19 @@ export interface RuleCount {
   readonly matched: number;
   /** Rows of the result that carry the rule (as `rule`, or as `effectRule`). */
   readonly rows: number;
+  /** False for a `concepts` rule applied without a projection: it found nothing because it was not asked. */
+  readonly evaluated: boolean;
+}
+
+/**
+ * What explain's store says each type IS: its concept label as the store spells it, by entity id. The CLI
+ * projects it from the store, as it hands explain a speller; the analyzer reads no store (PLAN §25.3).
+ */
+export type ConceptProjection = ReadonlyMap<EntityId, string>;
+
+export interface ApplyOptions {
+  /** Absent: every `concepts` rule is not evaluated — no row, `evaluated: false`. */
+  readonly concepts?: ConceptProjection;
 }
 
 export interface BoundaryResult {
@@ -85,9 +107,10 @@ export interface BoundaryResult {
 /** The edges that cross: what runs. A `reference` names a member without calling it. */
 export const OUTBOUND_EDGE_KINDS: readonly EdgeKind[] = ["invocation", "access"];
 
-export function applyBoundaries(graph: CodeGraph, boundaries: Boundaries): BoundaryResult {
-  const inbound = inboundRows(graph, boundaries);
-  const outbound = outboundRows(graph, boundaries);
+export function applyBoundaries(graph: CodeGraph, boundaries: Boundaries, options: ApplyOptions = {}): BoundaryResult {
+  const concepts = options.concepts;
+  const inbound = inboundRows(graph, boundaries, concepts);
+  const outbound = [...outboundRows(graph, boundaries), ...conceptAdapterRows(graph, boundaries, concepts)];
 
   const entriesByRule = new Map<RuleName, EntryRow[]>();
   for (const row of inbound.kept) if (row.rule !== null) push(entriesByRule, row.rule, row);
@@ -98,7 +121,7 @@ export function applyBoundaries(graph: CodeGraph, boundaries: Boundaries): Bound
   }
   const rules = boundaries.rules.map((rule) => {
     const rows = (entriesByRule.get(rule.name)?.length ?? 0) + (outboundByRule.get(rule.name)?.length ?? 0);
-    return { rule, matched: rule.half === "inbound" ? (inbound.matched.get(rule.name) ?? 0) : rows, rows };
+    return { rule, matched: rule.half === "inbound" ? (inbound.matched.get(rule.name) ?? 0) : rows, rows, evaluated: rule.map !== "concepts" || concepts !== undefined };
   });
   return {
     boundaries,
@@ -198,7 +221,28 @@ interface Found {
 /** `*` matches any run of characters, separators included: in the selectors' glob, that is `**`. */
 const wholeNameGlob = (pattern: string): string => pattern.replace(/\*+/g, "**");
 
-function inboundRows(graph: CodeGraph, boundaries: Boundaries): { kept: EntryRow[]; matched: Map<RuleName, number> } {
+/** The operations written directly in a type: what a type-level rule classifies, called or not, constructors aside. */
+function operationsOf(graph: CodeGraph, type: EntityId): EntityId[] {
+  return graph.childrenOf(type).filter((id) => {
+    const entity = graph.entity(id);
+    return entity !== undefined && isOperation(entity) && !graph.isStub(id) && entityName(entity) !== undefined && entity.kind !== "constructor";
+  });
+}
+
+/** The labelled corpus entities, by the rule of a half that names their label; none without a projection. */
+function labelled<R extends BoundaryRule>(graph: CodeGraph, rules: readonly R[], concepts: ConceptProjection | undefined): (readonly [EntityId, R])[] {
+  if (concepts === undefined) return [];
+  const byLabel = new Map<string, R>();
+  for (const rule of rules) if (rule.map === "concepts" && !byLabel.has(rule.key)) byLabel.set(rule.key, rule);
+  const hits: (readonly [EntityId, R])[] = [];
+  for (const [id, label] of concepts) {
+    const rule = byLabel.get(label);
+    if (rule !== undefined && graph.has(id) && !graph.isStub(id)) hits.push([id, rule]);
+  }
+  return hits.sort(([a], [b]) => compareIds(a, b));
+}
+
+function inboundRows(graph: CodeGraph, boundaries: Boundaries, concepts: ConceptProjection | undefined): { kept: EntryRow[]; matched: Map<RuleName, number> } {
   const hierarchy = hierarchyOf(graph);
   const uncalled = uncalledOf(graph);
   const rules = boundaries.rules.filter((rule): rule is InboundRule => rule.half === "inbound");
@@ -233,6 +277,7 @@ function inboundRows(graph: CodeGraph, boundaries: Boundaries): { kept: EntryRow
         break;
       }
       case "operations":
+      case "concepts":
         break;
     }
   }
@@ -244,6 +289,8 @@ function inboundRows(graph: CodeGraph, boundaries: Boundaries): { kept: EntryRow
     const rule = byName.get(name);
     if (rule !== undefined || !conventional.has(name)) add(ref, ref, "no caller", null, rule ?? null);
   }
+  // Rules over insights, last: the operations of a type whose label a rule names.
+  for (const [type, rule] of labelled(graph, rules, concepts)) for (const ref of operationsOf(graph, type)) add(ref, ref, "concept", rule.key, rule);
 
   const matched = new Map<RuleName, number>();
   for (const row of found) if (row.rule !== null) matched.set(row.rule.name, (matched.get(row.rule.name) ?? 0) + 1);
@@ -257,6 +304,8 @@ function inboundRows(graph: CodeGraph, boundaries: Boundaries): { kept: EntryRow
     "by hand": refsOf(["annotation", "supertype"]),
     "type name": refsOf(["annotation", "supertype", "by hand"]),
     "no caller": refsOf(["annotation", "supertype", "by hand", "type name"]),
+    // Only a CLASSIFIED row wins over a concept: an unclassified `no caller` row stays beside it.
+    concept: new Set(found.filter((row) => row.layer !== "concept" && row.rule !== null && row.ref !== null).map((row) => row.ref as EntityId)),
   };
   const kept = found
     .filter((row) => row.ref === null || !before[row.layer].has(row.ref))
@@ -324,7 +373,7 @@ function containersOf(graph: CodeGraph, id: EntityId): readonly EntityId[] {
 function outboundRows(graph: CodeGraph, boundaries: Boundaries): OutboundRow[] {
   const folder = folderFor(graph);
   const effects = boundaries.rules.filter((rule): rule is EffectRule => rule.map === "effects");
-  const systems = boundaries.rules.filter((rule): rule is SystemRule => rule.half === "outbound" && rule.map !== "effects");
+  const systems = boundaries.rules.filter((rule): rule is SystemRule => rule.half === "outbound" && (rule.map === "modules" || rule.map === "types"));
   const compiled: CompiledSystemRule[] = [...systems.filter((rule) => rule.map === "types"), ...systems.filter((rule) => rule.map === "modules")].map((rule) => ({
     rule,
     matcher: compileSelector({ type: "name", glob: wholeNameGlob(rule.key) }, graph),
@@ -366,12 +415,28 @@ function outboundRows(graph: CodeGraph, boundaries: Boundaries): OutboundRow[] {
   }
   return rows.sort(
     (a, b) =>
-      compareIds(a.stub, b.stub) ||
+      nullsFirst(a.stub, b.stub) ||
       nullsFirst(a.member, b.member) ||
       compareIds(a.from, b.from) ||
       compareIds(a.anchor.file, b.anchor.file) ||
       a.anchor.span[0] - b.anchor.span[0] ||
-      compareIds(a.edge, b.edge) ||
-      compareIds(a.provenance, b.provenance),
+      nullsFirst(a.edge, b.edge) ||
+      nullsFirst(a.provenance, b.provenance),
   );
+}
+
+/**
+ * Rules over insights, last: a corpus type whose label an `outbound.concepts` rule names is an adapter
+ * towards that system, edge or no edge (a Spring Data interface's inherited `save` leaves none). One row
+ * per type, after every edge row, by type; a type with no anchor of its own gets none (evidence everywhere).
+ */
+function conceptAdapterRows(graph: CodeGraph, boundaries: Boundaries, concepts: ConceptProjection | undefined): OutboundRow[] {
+  const rules = boundaries.rules.filter((rule): rule is SystemRule => rule.half === "outbound" && rule.map === "concepts");
+  const rows: OutboundRow[] = [];
+  for (const [type, rule] of labelled(graph, rules, concepts)) {
+    const anchor = (graph.entity(type) as { readonly anchor?: SourceAnchor } | undefined)?.anchor;
+    if (anchor === undefined) continue;
+    rows.push({ system: rule.kind, stub: null, member: null, effect: null, missing: "no edge", from: type, edge: null, provenance: null, anchor, rule: rule.name, effectRule: null });
+  }
+  return rows;
 }

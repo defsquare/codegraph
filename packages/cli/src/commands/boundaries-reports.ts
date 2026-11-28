@@ -164,6 +164,8 @@ function table(header: readonly string[], rows: readonly (readonly string[])[]):
 
 const dash = (value: string | null): string => value ?? "-";
 
+const hasConceptRules = (boundaries: Boundaries): boolean => boundaries.rules.some((rule) => rule.map === "concepts");
+
 /** What each rule found, the rules that found nothing named: they are the ones to drop or fix. */
 function rulesLines(result: BoundaryResult, half: "inbound" | "outbound"): string[] {
   const rules = result.rules.filter((count) => count.rule.half === half);
@@ -188,7 +190,9 @@ function entrypointsReport(result: BoundaryResult, context: Context, json: boole
     io.out(toJsonString({ ...envelope(context), total: rows.length, rows: rows.map(entryJson), rules: rulesJson(result, "inbound") }));
     return;
   }
-  const byLayer = ENTRY_LAYERS.map((layer) => `${rows.filter((row) => row.layer === layer).length} ${layer}`);
+  // The concept layer is named only when the file holds a concept rule: a file without one prints as before.
+  const layers = ENTRY_LAYERS.filter((layer) => layer !== "concept" || hasConceptRules(context.boundaries));
+  const byLayer = layers.map((layer) => `${rows.filter((row) => row.layer === layer).length} ${layer}`);
   const unclassified = rows.filter((row) => row.stimulus === null).length;
   const lines = headerLines(context);
   lines.push(`entry points: ${rows.length} rows — ${byLayer.join(", ")}; ${unclassified} unclassified (no rule names them)`);
@@ -225,7 +229,7 @@ function outboundReport(result: BoundaryResult, context: Context, json: boolean,
       ["SYSTEM", "STUB", "MEMBER", "EFFECT", "FROM", "ANCHOR", "RULE"],
       rows.map((row) => [
         row.system,
-        row.stub,
+        dash(row.stub),
         dash(row.member),
         row.effect ?? `- (${row.missing ?? ""})`,
         row.from,
