@@ -22,4 +22,7 @@ defmodule AcmeOrder.Line do
   end
 
   def for_sku(sku), do: from(l in __MODULE__, where: l.sku == ^sku)
+
+  def clear_errors(%Ecto.Changeset{valid?: true} = changeset), do: changeset
+  def clear_errors(changeset), do: %Ecto.Changeset{changeset | errors: []}
 end

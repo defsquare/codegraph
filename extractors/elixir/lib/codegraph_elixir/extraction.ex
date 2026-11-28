@@ -246,7 +246,8 @@ defmodule CodegraphElixir.Extraction do
   `name/arity` with the arity the site really has: a remote call or a capture
   `M.f/2` → `f/2` (a pipe's left side counts), a local call an import of the
   stub provides → `f/2`, `use M` → `__using__/1`, `defdelegate … to: M` → the
-  delegated `as/arity`, a remote type `M.t()` → `t/0`. Nil on an edge to a
+  delegated `as/arity`, a remote type `M.t()` → `t/0`; a field of a stub
+  struct `%M{k: v}` → its name `k`, no arity. Nil on an edge to a
   corpus entity (the edge already points at the member), on a module written
   as a value, and on every kind but `invocation`, `access`, `reference`.
   """
@@ -259,6 +260,7 @@ defmodule CodegraphElixir.Extraction do
   defp member_name({:function, _module, name, arity}), do: "#{name}/#{arity}"
   defp member_name({:local, _module, name, arity, _snapshot}), do: "#{name}/#{arity}"
   defp member_name({:type, _module, name, arity}), do: "#{name}/#{arity}"
+  defp member_name({:field, _module, name}), do: Atom.to_string(name)
   defp member_name(_target), do: nil
 
   @doc "The declared function of a corpus module covering `name/arity`, defaults folded."
@@ -502,11 +504,15 @@ defmodule CodegraphElixir.Extraction do
     end
   end
 
-  # A field of a stub module is nothing to point at: the struct reference already exists.
+  # A field of a stub struct has no entity: the access lands on the stub module
+  # and names the field (MM-6), read in a pattern, written otherwise.
   defp resolve_field(module, name, world, stubs) do
-    if Map.has_key?(world.whitelist, module),
-      do: resolve_member(module, :fields, name, :field_unbound, world, stubs),
-      else: {:drop, :field_external, stubs}
+    if Map.has_key?(world.whitelist, module) do
+      resolve_member(module, :fields, name, :field_unbound, world, stubs)
+    else
+      {key, stubs} = stub(module, stubs)
+      {:ok, key, nil, stubs, true}
+    end
   end
 
   # Fold-aware: `f/1` written as `def f(a, b \\\\ 1)` is the `f#2` entity.

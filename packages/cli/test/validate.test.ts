@@ -89,11 +89,12 @@ describe("codegraph validate on clean output", () => {
   // MM-6 (PLAN §25.1): the count each extractor step moves. M is hand-counted
   // from the snapshots: invocation, access and reference edges to a stub.
   it("states how many edges to stubs name their member, on every fixture", () => {
-    // [named, eligible]: Elixir names every member its sites write (M24a); its 3
-    // unnamed edges are modules written as values (`{Registry, keys: :unique}`).
+    // [named, eligible]: Elixir names every member its sites write (M24a); its 5
+    // unnamed edges are 3 modules written as values (`{Registry, keys: :unique}`) and
+    // 2 `%Ecto.Changeset{…}` struct references, whose fields are the named accesses.
     const eligible = {
       csharp: [0, 116],
-      elixir: [35, 38],
+      elixir: [37, 42],
       java: [0, 60],
       python: [0, 25],
       ruby: [0, 24],

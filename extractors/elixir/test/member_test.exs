@@ -70,6 +70,23 @@ defmodule CodegraphElixir.MemberTest do
     assert member_at(model, "reference", "ex:<otp>/String", "lib/acme_order/reporting.ex", 4) == "t/0"
   end
 
+  test "a field of a stub struct is an access naming the field: read in a pattern, written in an update",
+       %{model: model} do
+    line = "lib/acme_order/schema/line.ex"
+    changeset = "ex:<deps>/Ecto%2EChangeset"
+
+    assert [read] = at(model, "access", changeset, line, 26)
+    assert {read.member, read.is_read, read.is_write, read.provenance} == {"valid?", true, false, "declared"}
+
+    assert [write] = at(model, "access", changeset, line, 27)
+
+    assert {write.member, write.is_read, write.is_write, write.provenance} ==
+             {"errors", false, true, "declared"}
+
+    # The struct itself is still a reference to the stub module, naming nothing.
+    assert Enum.map(at(model, "reference", changeset, line, 26), & &1.member) == [nil]
+  end
+
   test "a module written as a value names no member", %{model: model} do
     assert member_at(model, "reference", "ex:<otp>/Registry", "lib/acme_order/application.ex", 10) == nil
   end
