@@ -10,7 +10,7 @@ Ask a question of every selected unit, bottom-up, with an LLM: a prompt or a wal
 ## Synopsis
 
 ```
-codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-file FILE] [--instructions TEXT|@FILE] [--name N] [--print-definition] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--max-scc N] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--roots SEL|entries|sources] [--max-depth N] [--via <facts|candidates|dispatch>] [--boundaries FILE] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
+codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-file FILE] [--instructions TEXT|@FILE] [--name N] [--print-definition] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--max-scc N] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--roots SEL|entries|sources] [--max-depth N] [--via <facts|candidates|dispatch>] [--boundaries FILE] [--insights FILE] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
 ```
 
 ## Arguments
@@ -49,6 +49,7 @@ codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-
 | `--max-depth N` | With `--roots`: at most N steps from a root (0: the roots alone). Replaces `reach.maxDepth`. | the whole reach |
 | `--via <facts\|candidates\|dispatch>` | With `--roots`: the inferences a step may take, each adding to the one before. Replaces `reach.via`. | `facts` |
 | `--boundaries FILE` | The [boundaries file](/docs/reference/boundaries/) (or an M23 stack table) the `entry`, `outbound` and `rule` terms read, in `--include`, `--exclude`, `--roots` and the definition's selectors. A term without it is refused; a file no selector reads is said and not applied. Its rules enter the walk's digest when a selector reads them. | — |
+| `--insights FILE` | The insights store whose type concepts the boundaries file's [`concepts` rules](/docs/reference/boundaries/#concepts-rules-over-insights) read, opened read-only; only with `--boundaries`, and read only when the file holds a `concepts` rule. With none, a selector naming a `concepts` rule is refused, and `entry` and `outbound` match the other rules alone. | `<model>.insights.db` beside the first model |
 | `--framework <spring>` | Add a framework's stereotypes and entry points to the facts shown. | — |
 | `--internal-only` | Drop stub (external) entities and every edge touching one. | — |
 | `--declared-only` | Keep only `declared` facts; drop derived and dynamic-candidate edges. A selector's `edge` terms then see declared edges only. | — |

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BOUNDARIES_KIND, EFFECTS, STIMULUS_KINDS, SYSTEM_KINDS, parseBoundaries, parseRuleName } from "@codegraph/analyzer";
+import { DOMAIN_CONCEPTS } from "@codegraph/insights";
 import { REPORTS, parseInvocation } from "../src/args.js";
 import { REPO_ROOT, commandLines, fences, readDoc } from "./plugin-support.js";
 
@@ -75,6 +76,12 @@ describe("the reference page", () => {
     const lines = commandLines(PAGE_PATH, PAGE).filter((line) => line.words[0] === "codegraph");
     expect(lines.length).toBeGreaterThanOrEqual(5);
     for (const line of lines) expect(() => parseInvocation(line.words.slice(1)), line.at).not.toThrow();
+  });
+
+  it("lists the concepts a concepts rule takes: explain's type vocabulary, word for word and in order", () => {
+    const listed = /a type record takes — (.+?) — compared exactly/su.exec(PAGE)?.[1];
+    expect(listed).toBeDefined();
+    expect([...listed!.matchAll(/`([^`]+)`/gu)].map((match) => match[1])).toEqual(DOMAIN_CONCEPTS);
   });
 
   it("the analyze page names every report", () => {

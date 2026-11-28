@@ -298,6 +298,8 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   a codegraph.boundaries/1 file (an M23 stack table reads as its inbound half): rules as data, applied in
 #   @codegraph/analyzer (src/boundaries/), never stored; the inventory equals entry-points.sql and the slice
 #   reach.sql on every fixture (boundaries-oracle.test.ts); docs/boundaries.md, website reference/boundaries
+#   inbound.concepts / outbound.concepts match explain's type concepts: the store beside the model is opened READ-ONLY
+#   ([--insights FILE] names another, on analyze, walk and explain); without one those rules are not evaluated (BD-11)
 ./bin/codegraph serve model.jsonl                  # navigator + City tab at http://localhost:4177
 #   binds EVERY interface by default; --host 127.0.0.1 keeps it local
 ./bin/codegraph serve --app --data-dir DIR --extractors registry.json   # the desktop app's daemon (M14a)
