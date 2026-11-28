@@ -2,7 +2,7 @@ import { dirname, resolve } from "node:path";
 import ts from "typescript";
 import type { Corpus } from "./corpus.js";
 import type { EntityTable } from "./entities.js";
-import { boundName, Ids, isInvocable, isKeyedDeclaration, isLocalOrParameter, isTypeDeclaration } from "./ids.js";
+import { boundName, Ids, isInvocable, isKeyedDeclaration, isLocalOrParameter, isTypeDeclaration, type ValueTarget } from "./ids.js";
 import { decoratorArguments } from "./literals.js";
 import { escapePath, keysEqual, type Key } from "./model/keys.js";
 import type { Anchor, Edge, EdgeKind } from "./model/model.js";
@@ -226,9 +226,9 @@ class EdgeVisitor {
     const signature = this.checker.getResolvedSignature(node);
     const declaration = signature?.declaration;
     if (declaration !== undefined && !ts.isJSDocSignature(declaration)) {
-      const to = this.invocationTarget(declaration);
-      if (to !== undefined) {
-        this.push({ kind: "invocation", from, to, provenance: "declared", anchor });
+      const target = this.invocationTarget(declaration);
+      if (target !== undefined) {
+        this.push({ kind: "invocation", from, to: target.key, provenance: "declared", anchor, ...memberOf(target) });
         this.markOwner(from, "TWithInvocations");
         return;
       }
@@ -245,29 +245,36 @@ class EdgeVisitor {
       this.stats.indirectCallsDropped += 1;
       return;
     }
-    for (const to of targets) this.push({ kind: "invocation", from, to, provenance: "declared", anchor });
+    for (const target of targets) {
+      this.push({ kind: "invocation", from, to: target.key, provenance: "declared", anchor, ...memberOf(target) });
+    }
     this.markOwner(from, "TWithInvocations");
   }
 
   /** A resolved signature's declaration as an edge target: the entity itself in the corpus, a fold outside. */
-  invocationTarget(declaration: ts.Node): Key | undefined {
+  invocationTarget(declaration: ts.Node): ValueTarget | undefined {
     if (this.ids.isCorpus(declaration)) {
-      // A signature written on a parameter or local of function type names no
-      // declared invocable; the target is unknown statically.
-      if (isLocalOrParameter(declaration, this.ids)) return undefined;
-      if (ts.isFunctionTypeNode(declaration) || ts.isConstructorTypeNode(declaration)) return undefined;
-      if (isKeyedDeclaration(declaration)) return this.ids.declarationKey(declaration);
-      // A call or construct signature inside a corpus interface: the interface is the target.
-      for (let current: ts.Node | undefined = declaration.parent; current !== undefined; current = current.parent) {
-        if (isTypeDeclaration(current)) return this.ids.declarationKey(current);
-        if (isKeyedDeclaration(current)) return this.ids.declarationKey(current);
-      }
-      return undefined;
+      const key = this.corpusInvocationTarget(declaration);
+      return key === undefined ? undefined : { key };
     }
-    return this.ids.valueTargetOfDeclaration(declaration);
+    return this.ids.valueTarget(declaration);
   }
 
-  calleeTargets(node: ts.CallLikeExpression, callee: ts.Expression | undefined): Key[] | "any" {
+  corpusInvocationTarget(declaration: ts.Node): Key | undefined {
+    // A signature written on a parameter or local of function type names no
+    // declared invocable; the target is unknown statically.
+    if (isLocalOrParameter(declaration, this.ids)) return undefined;
+    if (ts.isFunctionTypeNode(declaration) || ts.isConstructorTypeNode(declaration)) return undefined;
+    if (isKeyedDeclaration(declaration)) return this.ids.declarationKey(declaration);
+    // A call or construct signature inside a corpus interface: the interface is the target.
+    for (let current: ts.Node | undefined = declaration.parent; current !== undefined; current = current.parent) {
+      if (isTypeDeclaration(current)) return this.ids.declarationKey(current);
+      if (isKeyedDeclaration(current)) return this.ids.declarationKey(current);
+    }
+    return undefined;
+  }
+
+  calleeTargets(node: ts.CallLikeExpression, callee: ts.Expression | undefined): ValueTarget[] | "any" {
     if (callee === undefined) return [];
     const nameNode = ts.isPropertyAccessExpression(callee) ? callee.name : ts.isJsxOpeningLikeElement(node) ? node.tagName : callee;
     if (ts.isPropertyAccessExpression(callee) && this.isUntyped(callee.expression)) return "any";
@@ -277,19 +284,20 @@ class EdgeVisitor {
       return ts.isIdentifier(nameNode) && this.isUntyped(nameNode) ? "any" : [];
     }
     if (ts.isNewExpression(node) && resolved.flags & ts.SymbolFlags.Class) {
+      // `new T()` on a class: the edge to the type says all the site wrote — no member.
       const key = this.ids.typeKeyOfSymbol(resolved);
-      return key === undefined ? [] : [key];
+      return key === undefined ? [] : [{ key }];
     }
     // Every corpus declaration of the callee (a union receiver's synthetic
     // symbol holds one per constituent); outside the corpus, the primary one —
     // the lib's `String` is an interface, a var and an augmentation, one entity.
     const declarations = (resolved.declarations ?? []).filter((declaration) => this.ids.isCorpus(declaration));
     const candidates = declarations.length > 0 ? declarations : [this.ids.primaryDeclaration(resolved)].filter((d): d is ts.Declaration => d !== undefined);
-    const targets: Key[] = [];
+    const targets: ValueTarget[] = [];
     for (const declaration of candidates) {
       if (!isInvocable(declaration) && !isTypeDeclaration(declaration) && !ts.isVariableDeclaration(declaration) && !ts.isPropertyDeclaration(declaration)) continue;
-      const key = isInvocable(declaration) ? this.invocationTarget(declaration) : this.ids.valueTargetOfDeclaration(declaration);
-      if (key !== undefined && !targets.some((existing) => keysEqual(existing, key))) targets.push(key);
+      const target = isInvocable(declaration) ? this.invocationTarget(declaration) : this.ids.valueTarget(declaration);
+      if (target !== undefined && !targets.some((existing) => keysEqual(existing.key, target.key))) targets.push(target);
     }
     return targets;
   }
@@ -343,16 +351,19 @@ class EdgeVisitor {
     if (this.ids.isCorpus(declaration) && isLocalOrParameter(declaration, this.ids)) return;
     const anchor = this.anchorOf(node);
     if (resolved.flags & (ts.SymbolFlags.Property | ts.SymbolFlags.Variable | ts.SymbolFlags.EnumMember | ts.SymbolFlags.Accessor)) {
-      const to = this.ids.valueTargetOfDeclaration(declaration);
-      if (to === undefined) return;
-      this.push({ kind: "access", from, to, provenance: "declared", anchor, isRead, isWrite });
+      const target = this.ids.valueTarget(declaration);
+      if (target === undefined) return;
+      this.push({ kind: "access", from, to: target.key, provenance: "declared", anchor, ...memberOf(target), isRead, isWrite });
       this.markOwner(from, "TWithAccesses");
       return;
     }
     if (resolved.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Method | ts.SymbolFlags.Class | ts.SymbolFlags.Enum | ts.SymbolFlags.NamespaceModule | ts.SymbolFlags.ValueModule)) {
-      const to = resolved.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Enum) ? this.ids.typeKeyOfSymbol(resolved) : this.ids.valueTargetOfDeclaration(declaration);
-      if (to === undefined) return;
-      this.push({ kind: "reference", from, to, provenance: "declared", anchor });
+      // A class or enum used as a value targets the type itself: no member.
+      const target = resolved.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Enum)
+        ? keyOnly(this.ids.typeKeyOfSymbol(resolved))
+        : this.ids.valueTarget(declaration);
+      if (target === undefined) return;
+      this.push({ kind: "reference", from, to: target.key, provenance: "declared", anchor, ...memberOf(target) });
     }
   }
 
@@ -521,6 +532,17 @@ class EdgeVisitor {
     const end = this.source.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
     return { file: this.#relative, span: [start, Math.max(start, end)] };
   }
+}
+
+// --------------------------------------------------------------- members ----
+
+/** The `member` key an edge to this target carries, spread into the edge (absent when there is none). */
+function memberOf(target: ValueTarget): { member?: string } {
+  return target.member === undefined ? {} : { member: target.member };
+}
+
+function keyOnly(key: Key | undefined): ValueTarget | undefined {
+  return key === undefined ? undefined : { key };
 }
 
 // ----------------------------------------------------------------- syntax ----

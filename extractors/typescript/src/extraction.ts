@@ -4,7 +4,7 @@ import { extractEdges } from "./edges.js";
 import { extractEntities } from "./entities.js";
 import { Ids } from "./ids.js";
 import { keyIndex, LANG, renderKey } from "./model/keys.js";
-import type { Entity, Model, Repository } from "./model/model.js";
+import type { Edge, Entity, Model, Repository } from "./model/model.js";
 import type { Progress } from "./progress.js";
 import { ResolutionStats } from "./stats.js";
 import { Stubs } from "./stubs.js";
@@ -55,11 +55,17 @@ export function extract(options: ExtractOptions, progress: Progress, version: st
   // so, never aborts (schemas/README.md §5). Zero on every audited corpus is
   // the goal; a non-zero count names an id-scheme gap on stderr.
   const declared = new Set(entities.map((entity) => keyIndex(entity.key)));
-  const closed = edges.filter((edge) => {
-    const ok = declared.has(keyIndex(edge.from)) && declared.has(keyIndex(edge.to));
-    if (!ok) stats.unclosableEdgesDropped.push(`${edge.kind} ${renderKey(edge.from)} -> ${renderKey(edge.to)}`);
-    return ok;
-  });
+  // MM-6: a member is legal only on an edge to a STUB. An external declaration
+  // can fold onto a key the corpus declares (a merged global, an augmented
+  // ambient module); the corpus entity is the member there, so the name goes.
+  const corpusKeys = new Set(table.values().map((entity) => keyIndex(entity.key)));
+  const closed = edges
+    .filter((edge) => {
+      const ok = declared.has(keyIndex(edge.from)) && declared.has(keyIndex(edge.to));
+      if (!ok) stats.unclosableEdgesDropped.push(`${edge.kind} ${renderKey(edge.from)} -> ${renderKey(edge.to)}`);
+      return ok;
+    })
+    .map((edge) => (edge.member !== undefined && corpusKeys.has(keyIndex(edge.to)) ? withoutMember(edge) : edge));
   const model: Model = {
     lang: LANG,
     extractor: { name: EXTRACTOR_NAME, version, typescript: ts.version },
@@ -69,4 +75,9 @@ export function extract(options: ExtractOptions, progress: Progress, version: st
     edges: closed,
   };
   return { model, stats, stubs: stubEntities.length, corpus };
+}
+
+function withoutMember(edge: Edge): Edge {
+  const { member: _member, ...rest } = edge;
+  return rest;
 }

@@ -9,7 +9,8 @@ import type { Anchor, Edge, Entity, Literal, Model, NamedArgument } from "./mode
  * serializer, so the only thing to get right is the order of everything.
  */
 
-const SCHEMA_VERSION = "1.0.0";
+/** 1.1.0: edges to stubs name the member they reach (MM-6). */
+const SCHEMA_VERSION = "1.1.0";
 
 /** The key order every entity record is written in (core's ENTITY_KEY_ORDER). */
 const ENTITY_KEY_ORDER = [
@@ -159,7 +160,8 @@ export function* encode(model: Model): Generator<string> {
         fileRef(a.edge.anchor.file) - fileRef(b.edge.anchor.file) ||
         a.edge.anchor.span[0] - b.edge.anchor.span[0] ||
         a.edge.anchor.span[1] - b.edge.anchor.span[1] ||
-        compareText(a.edge.provenance, b.edge.provenance),
+        compareText(a.edge.provenance, b.edge.provenance) ||
+        compareMember(a.edge.member, b.edge.member),
     );
 
   for (const { edge, f, o } of edges) {
@@ -170,6 +172,8 @@ export function* encode(model: Model): Generator<string> {
       o,
       p: provenanceRef(edge.provenance),
     };
+    // First among the optional keys: it qualifies `o` (core's EDGE_KEY_ORDER).
+    if (edge.member !== undefined) record["member"] = edge.member;
     if (edge.candidates !== undefined) {
       record["candidates"] = edge.candidates.map((key) => refOf(key, "edge candidates"));
     }
@@ -238,6 +242,14 @@ export function* encode(model: Model): Generator<string> {
   function encodeArguments(args: readonly NamedArgument[], from: string): unknown[] {
     return args.map((argument) => ({ name: argument.name, value: encodeLiteral(argument.value, from) }));
   }
+}
+
+/** The last edge tiebreak (MM-6): no member first, then UTF-16 code units. */
+function compareMember(a: string | undefined, b: string | undefined): number {
+  if (a === b) return 0;
+  if (a === undefined) return -1;
+  if (b === undefined) return 1;
+  return compareText(a, b);
 }
 
 /** The whole file as one string — LF-terminated lines, UTF-8 when written. */

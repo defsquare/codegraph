@@ -89,11 +89,19 @@ describe("codegraph validate on clean output", () => {
   // MM-6 (PLAN §25.1): the count each extractor step moves. M is hand-counted
   // from the snapshots: invocation, access and reference edges to a stub.
   it("states how many edges to stubs name their member, on every fixture", () => {
-    const eligible = { csharp: 116, elixir: 38, java: 60, python: 25, ruby: 24, typescript: 18 };
-    for (const [lang, edges] of Object.entries(eligible)) {
+    // [named, eligible], one language per line.
+    const eligible: Record<string, readonly [number, number]> = {
+      csharp: [0, 116],
+      elixir: [0, 38],
+      java: [0, 60],
+      python: [0, 25],
+      ruby: [0, 24],
+      typescript: [14, 18],
+    };
+    for (const [lang, [named, edges]] of Object.entries(eligible)) {
       const path = fileURLToPath(new URL(`../../../fixtures/${lang}/expected/model.jsonl`, import.meta.url));
       const result = invoke(["validate", path]);
-      expect(result.stdout, lang).toContain(`members named: 0 of ${edges} edges to stubs`);
+      expect(result.stdout, lang).toContain(`members named: ${named} of ${edges} edges to stubs`);
       expect(result.stdout, lang).toContain("profile, anchors, ids, members.");
     }
   });
