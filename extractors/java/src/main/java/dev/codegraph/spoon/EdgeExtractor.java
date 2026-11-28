@@ -88,6 +88,12 @@ import spoon.reflect.visitor.filter.TypeFilter;
  *       what analyses fold to anyway) and no fabricated member entity claims to
  *       exist. Whether the target type is external is decided by
  *       {@link CorpusWhitelist#declares}, never by a package prefix.
+ *   <li><b>MM-6 — such an edge names the member the site wrote.</b> A method
+ *       call, a method reference and a field read or written on a stub carry
+ *       {@code member}: the simple name ({@code add}, {@code out}), on the
+ *       invocation, the access, or the reference a field initializer degrades
+ *       to. A constructor call names none. An edge to a corpus entity never
+ *       does: the member is an entity there, and the edge points at it.
  * </ul>
  *
  * <p><b>Every id this pass emits — {@code from}, {@code to} and every candidate —
@@ -475,7 +481,7 @@ public final class EdgeExtractor {
       droppedUnidentifiedTargets++;
       return;
     }
-    Target target = new Target(member.get(), type.get());
+    Target target = new Target(member.get(), type.get(), method.getSimpleName());
     emitCallTo(
         site,
         target,
@@ -519,12 +525,15 @@ public final class EdgeExtractor {
     String member = target.memberId();
     if (!whitelist.declares(member)) {
       // The member is external (or was never resolved): fold the fact up to its
-      // declaring type, the only granularity a stub can honestly represent.
-      emitTypeLevelCall(owner.get(), target.typeId(), provenance, anchor.get());
+      // declaring type, the only granularity a stub can honestly represent —
+      // naming the member the site wrote when that type is a stub (MM-6).
+      emitTypeLevelCall(
+          owner.get(), target.typeId(), stubMember(target.typeId(), target.simpleName()), provenance, anchor.get());
       return;
     }
     if (owner.get().kind() != OwnerKind.INVOCABLE) {
-      emitTypeLevelCall(owner.get(), target.typeId(), provenance, anchor.get());
+      // A corpus member, so a corpus type: its member is an entity, never a name.
+      emitTypeLevelCall(owner.get(), target.typeId(), null, provenance, anchor.get());
       return;
     }
 
@@ -537,18 +546,34 @@ public final class EdgeExtractor {
    * A call whose target member is not a corpus entity, or that is written
    * outside any invocable (a field initializer, a static block): the dependency
    * on the type is the part that is still true, and {@code reference} is the
-   * kind that states exactly that.
+   * kind that states exactly that. {@code member} is what {@link #stubMember}
+   * answered: the method's simple name when the type is a stub, else null.
    */
-  private void emitTypeLevelCall(Owner owner, String typeId, Provenance provenance, SourceAnchor anchor) {
+  private void emitTypeLevelCall(
+      Owner owner, String typeId, String member, Provenance provenance, SourceAnchor anchor) {
     if (UNKNOWN_TYPE_ID.equals(typeId)) {
       droppedUnidentifiedTargets++;
       return;
     }
     if (owner.kind() == OwnerKind.INVOCABLE) {
-      add(Edge.invocation(owner.id(), typeId, provenance, anchor, List.of()));
+      add(Edge.invocation(owner.id(), typeId, provenance, anchor, List.of()).naming(member));
     } else {
-      add(Edge.reference(owner.id(), typeId, provenance, anchor));
+      add(Edge.reference(owner.id(), typeId, provenance, anchor).naming(member));
     }
+  }
+
+  /**
+   * MM-6: the member an edge to {@code typeId} names — {@code simpleName} when
+   * the type is a stub (pass 4 stubs exactly the ids the whitelist does not
+   * declare), null when it is a corpus type, whose members are entities. The
+   * simple name, never a signature: an external method's erased parameter
+   * types need a classpath, and this extractor runs noClasspath.
+   */
+  private String stubMember(String typeId, String simpleName) {
+    if (simpleName == null || simpleName.isBlank() || whitelist.declares(typeId)) {
+      return null;
+    }
+    return simpleName;
   }
 
   /** {@code new Runnable() {…}} instantiates the anonymous class, which is an entity. */
@@ -657,17 +682,23 @@ public final class EdgeExtractor {
       if (!whitelist.declares(member.get()) || owner.get().kind() != OwnerKind.INVOCABLE) {
         // Same rule as calls: an external field folds up to its declaring type,
         // where a stub can exist; an access outside any invocable is a reference.
+        // On a stub the field's simple name is kept (MM-6): `System.out`. A
+        // class literal `Foo.class` reaches here as a read of a field named
+        // `class`; it is no member of Foo, so it names none — `class` is a
+        // keyword, so no real field carries that name.
         String typeId = ownerType.orElse(UNKNOWN_TYPE_ID);
+        String name =
+            stubMember(typeId, safe(field::getSimpleName).filter(n -> !n.equals("class")).orElse(null));
         if (UNKNOWN_TYPE_ID.equals(typeId)) {
           droppedUnidentifiedTargets++;
         } else if (owner.get().kind() == OwnerKind.INVOCABLE) {
-          addAccess(owner.get().id(), typeId, provenance.get(), anchor.get(), read, write);
+          addAccess(owner.get().id(), typeId, name, provenance.get(), anchor.get(), read, write);
         } else {
-          add(Edge.reference(owner.get().id(), typeId, provenance.get(), anchor.get()));
+          add(Edge.reference(owner.get().id(), typeId, provenance.get(), anchor.get()).naming(name));
         }
         continue;
       }
-      addAccess(owner.get().id(), member.get(), provenance.get(), anchor.get(), read, write);
+      addAccess(owner.get().id(), member.get(), null, provenance.get(), anchor.get(), read, write);
     }
   }
 
@@ -1082,7 +1113,10 @@ public final class EdgeExtractor {
     if (member.isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(new Target(member.get(), type));
+    // A constructor names no member (MM-6 in the Java profile): `new ArrayList<>()`
+    // and `ArrayList::new` already say all they wrote with the edge to the type.
+    String simpleName = executable.isConstructor() ? null : safe(executable::getSimpleName).orElse(null);
+    return Optional.of(new Target(member.get(), type, simpleName));
   }
 
   /**
@@ -1142,17 +1176,26 @@ public final class EdgeExtractor {
   }
 
   /**
-   * Accesses are merged per (from, to, provenance, anchor): {@code x = x + 1}
+   * Accesses are merged per (from, to, member, provenance, anchor): {@code x = x + 1}
    * writes and reads the same field on the same line, and the metamodel says
-   * that with two booleans on one edge rather than with two edges.
+   * that with two booleans on one edge rather than with two edges. The member
+   * is in the key (MM-6): {@code System.out} and {@code System.err} at one site
+   * are two accesses to the one stub, never one.
    */
   private void addAccess(
-      String from, String to, Provenance provenance, SourceAnchor anchor, boolean read, boolean write) {
+      String from,
+      String to,
+      String member,
+      Provenance provenance,
+      SourceAnchor anchor,
+      boolean read,
+      boolean write) {
     if (from.equals(to)) {
       droppedSelfReferences++;
       return;
     }
-    boolean[] flags = accesses.computeIfAbsent(new AccessKey(from, to, provenance, anchor), key -> new boolean[2]);
+    boolean[] flags =
+        accesses.computeIfAbsent(new AccessKey(from, to, member, provenance, anchor), key -> new boolean[2]);
     flags[0] |= read;
     flags[1] |= write;
   }
@@ -1166,7 +1209,7 @@ public final class EdgeExtractor {
       // An access is a read unless it is exclusively a write; Edge rejects an
       // access that claims to be neither.
       boolean read = entry.getValue()[0] || !write;
-      all.add(Edge.access(key.from(), key.to(), key.provenance(), key.anchor(), read, write));
+      all.add(Edge.access(key.from(), key.to(), key.provenance(), key.anchor(), read, write).naming(key.member()));
     }
     all.sort(TOTAL_ORDER);
     return List.copyOf(all);
@@ -1223,11 +1266,13 @@ public final class EdgeExtractor {
 
   private record Owner(String id, OwnerKind kind) {}
 
-  private record Target(String memberId, String typeId) {}
+  /** {@code simpleName}: the method as written ({@code save}); null for a constructor. */
+  private record Target(String memberId, String typeId, String simpleName) {}
 
   private record ImportTarget(String id, Provenance provenance) {}
 
   private record DeclaredType(String id, CtType<?> type) {}
 
-  private record AccessKey(String from, String to, Provenance provenance, SourceAnchor anchor) {}
+  /** {@code member} is null on an access to a corpus field and on a stub field Spoon could not name. */
+  private record AccessKey(String from, String to, String member, Provenance provenance, SourceAnchor anchor) {}
 }

@@ -110,7 +110,8 @@ class ModelSchemaValidationTest {
 
   @Test
   void theHeaderNamesTheContractAndTheProfile() {
-    assertEquals("1.0.0", run.header().path("schemaVersion").asText());
+    // 1.1.0: edges to stubs name the member the site wrote (MM-6).
+    assertEquals("1.1.0", run.header().path("schemaVersion").asText());
     assertEquals("java", run.header().path("lang").asText());
     assertEquals("codegraph-spoon", run.header().path("extractor").path("name").asText());
     assertTrue(run.header().path("extractor").path("noClasspath").asBoolean());

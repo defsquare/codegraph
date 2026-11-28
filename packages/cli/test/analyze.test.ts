@@ -472,10 +472,12 @@ describe("--json carries the same information as the text form (decision 8)", ()
 
   it("reports the fold diagnostics the stderr note states", () => {
     const payload = jsonOf({ report: "coupling", level: "type" });
-    expect(payload["foldDiagnostics"]).toMatchObject({ droppedEdges: 11, foldedEdges: 177 });
+    // 177 → 178 and 183 → 184 since MM-6: Reporting.first's two calls on the List
+    // stub are two edges, which fold into the one pair they were before.
+    expect(payload["foldDiagnostics"]).toMatchObject({ droppedEdges: 11, foldedEdges: 178 });
     expect(jsonOf({ report: "coupling", level: "module" })["foldDiagnostics"]).toMatchObject({
       droppedEdges: 5,
-      foldedEdges: 183,
+      foldedEdges: 184,
     });
   });
 
@@ -496,13 +498,13 @@ describe("stream discipline and exit codes (decisions 2 and 3)", () => {
   it("keeps the fold diagnostics on stderr, never in the artifact", () => {
     const result = analyze({ report: "deps", level: "type" });
     expect(result.stderr).toContain("11 dropped (an endpoint has no type container in this view)");
-    expect(result.stderr).toContain("177 base edges aggregated into 78");
+    expect(result.stderr).toContain("178 base edges aggregated into 78");
     expect(result.stdout).not.toContain("dropped (");
   });
 
   it("reports the module fold's 5 dropped edges — a smaller graph is never silent", () => {
     expect(analyze({ report: "coupling", level: "module" }).stderr).toContain(
-      "fold(module): 183 base edges aggregated into 14; 5 dropped",
+      "fold(module): 184 base edges aggregated into 14; 5 dropped",
     );
   });
 

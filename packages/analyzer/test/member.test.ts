@@ -26,8 +26,19 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const original = readModelFileSync(fixture);
 const isStub = new Set(original.entities.filter((e) => (e as Record<string, unknown>)["isStub"] === true).map((e) => e.id));
 
-/** The first invocation of the fixture whose target is a stub, named twice on its own line. */
-const site = original.edges.findIndex((edge) => edge.edge === "invocation" && isStub.has(edge.to));
+/**
+ * The members the Java extractor names itself (M24a): the two this file adds
+ * come on top of them, so every count below is the fixture's plus two.
+ */
+const fixtureMembers = original.edges.flatMap((edge) => (edge.member === undefined ? [] : [edge.member]));
+
+/**
+ * The first invocation of the fixture whose target is a stub and that names no
+ * member (a constructor call, in the Java fixture), named twice on its own line.
+ */
+const site = original.edges.findIndex(
+  (edge) => edge.edge === "invocation" && isStub.has(edge.to) && edge.member === undefined,
+);
 const named: Model = {
   ...original,
   schemaVersion: "1.1.0",
@@ -41,7 +52,9 @@ writeFileSync(namedPath, encodeModelToString(named), "utf8");
 describe("loading", () => {
   it("keeps the member on both entry points", () => {
     for (const union of [loadModels(named).union, loadDecodedModels([readModelFileSync(namedPath)]).union]) {
-      expect(union.edges.filter((e) => e.member !== undefined).map((e) => e.member).sort()).toEqual(["findById", "save"]);
+      expect(union.edges.filter((e) => e.member !== undefined).map((e) => e.member).sort()).toEqual(
+        [...fixtureMembers, "findById", "save"].sort(),
+      );
     }
   });
 });
@@ -56,7 +69,9 @@ describe("model.db", () => {
   it("holds the member in `edge.member`, not in `extra`", () => {
     const db = openStore(dbPath);
     try {
-      const rows = db.prepare("SELECT member, extra FROM edge WHERE member IS NOT NULL ORDER BY id").all();
+      const all = db.prepare("SELECT count(*) AS n FROM edge WHERE member IS NOT NULL AND extra IS NULL").get() as { n: number };
+      expect(all.n).toBe(fixtureMembers.length + 2);
+      const rows = db.prepare("SELECT member, extra FROM edge WHERE member IN ('findById', 'save') ORDER BY id").all();
       expect(rows).toEqual([
         { member: "findById", extra: null },
         { member: "save", extra: null },
@@ -83,7 +98,7 @@ describe("model.db", () => {
       const counts = db
         .prepare("SELECT count(*) AS edges, count(member) AS named FROM dep")
         .get() as { edges: number; named: number };
-      expect(counts).toEqual({ edges: named.edges.length, named: 2 });
+      expect(counts).toEqual({ edges: named.edges.length, named: fixtureMembers.length + 2 });
       const members = db.prepare("SELECT member FROM dep WHERE member GLOB 'find*'").all();
       expect(members).toEqual([{ member: "findById" }]);
     } finally {
@@ -136,9 +151,11 @@ describe("conformance", () => {
   it("counts the members named against the edges to stubs that could name one", () => {
     const eligible = original.edges.filter((e) => ["invocation", "access", "reference"].includes(e.edge) && isStub.has(e.to)).length;
     const before = checkConformance(loadModels(original).union).subject;
-    expect([before.membersNamed, before.edgesToStubs]).toEqual([0, eligible]);
+    // The Java extractor names members (M24a), so the fixture counts some itself.
+    expect(fixtureMembers.length).toBeGreaterThan(0);
+    expect([before.membersNamed, before.edgesToStubs]).toEqual([fixtureMembers.length, eligible]);
     const after = checkConformance(loadModels(named).union).subject;
-    expect([after.membersNamed, after.edgesToStubs]).toEqual([2, eligible + 1]);
+    expect([after.membersNamed, after.edgesToStubs]).toEqual([fixtureMembers.length + 2, eligible + 1]);
   });
 
   it("is an error to name a member on an edge to a corpus entity", () => {

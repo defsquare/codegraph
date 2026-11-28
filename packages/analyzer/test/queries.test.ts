@@ -181,17 +181,19 @@ describe("typeDependencyGraph over the committed Java snapshot", () => {
     expect(folded.view).toEqual({ name: "all", filters: [] });
   });
 
-  it("folds all 188 edges: 177 aggregate into 78 pairs, 11 have no type", () => {
+  it("folds all 189 edges: 178 aggregate into 78 pairs, 11 have no type", () => {
     const folded = typeDependencyGraph(graph);
     expect(folded.edges).toHaveLength(78);
     expect(folded.nodes).toHaveLength(39);
     const weight = folded.edges.reduce((sum, e) => sum + e.count, 0);
-    expect(weight).toBe(177);
+    // 178 since MM-6: Reporting.first calls `get` and `isEmpty` on one line, two
+    // edges that fold into one pair, Reporting → List, of weight 2.
+    expect(weight).toBe(178);
     expect(weight).toBe(folded.diagnostics.foldedEdges);
     // The 11 dropped edges are the module-level imports: a package has no
     // containing TYPE. Reported, never silently discarded.
     expect(folded.diagnostics.droppedEdges).toBe(11);
-    expect(weight + folded.diagnostics.droppedEdges).toBe(188);
+    expect(weight + folded.diagnostics.droppedEdges).toBe(graph.edges.length);
     // Packages have no containing TYPE — the corpus's three plus the seven
     // external modules external types now hang off. Reported, never hidden.
     expect(folded.diagnostics.unfoldableEntities).toEqual([

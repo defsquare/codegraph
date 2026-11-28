@@ -98,6 +98,63 @@ class JsonlWriterTest {
     }
   }
 
+  /** MM-6: an extractor that names members writes the version that defines them. */
+  @Test
+  void theHeaderStatesSchemaVersionOneOneZero() {
+    JsonNode header = records(write(representativeModel()), "header").get(0);
+    assertEquals("1.1.0", header.path("schemaVersion").asText());
+  }
+
+  /**
+   * MM-6 on the wire: {@code member} is the first optional key, right after
+   * {@code p}; two edges that tie on everything else sort by it, the absent one
+   * first; an edge naming none writes no key.
+   */
+  @Test
+  void aMemberIsWrittenAfterProvenanceAndBreaksTheLastTie() {
+    String stub = "java:java.util/List";
+    String method = "java:com.acme.order/OrderService.bill(com.acme.order.Order)";
+    SourceAnchor anchor = SourceAnchor.of("com/acme/order/OrderService.java", 12, 12);
+    List<Entity> entities =
+        List.of(
+            Entity.builder("java:com.acme.order", "package").named("com.acme.order").build(),
+            Entity.builder("java:java.util", "package").named("java.util").build(),
+            Entity.builder("java:com.acme.order/OrderService", "class").named("OrderService").type(true).build(),
+            Entity.builder(method, "method")
+                .named("bill")
+                .invocable("bill(com.acme.order.Order)")
+                .childOf("java:com.acme.order/OrderService")
+                .build(),
+            Entity.builder(stub, "class").named("List").type(true).childOf("java:java.util").build());
+    List<Edge> edges =
+        List.of(
+            Edge.invocation(method, stub, Provenance.DECLARED, anchor, List.of()).naming("remove"),
+            Edge.invocation(method, stub, Provenance.DECLARED, anchor, List.of()),
+            Edge.invocation(method, stub, Provenance.DECLARED, anchor, List.of()).naming("add"));
+    Model model =
+        Model.sorted(new ExtractorInfo("codegraph-spoon", "0.1.0", Boolean.TRUE), "/corpus", entities, edges);
+
+    List<String> lines =
+        write(model).lines().filter(line -> line.startsWith("{\"t\":\"x\"")).toList();
+    assertEquals(3, lines.size(), () -> String.join("\n", lines));
+    assertFalse(lines.get(0).contains("member"), lines.get(0));
+    assertTrue(lines.get(1).matches("\\{\"t\":\"x\",\"k\":\\d+,\"f\":\\d+,\"o\":\\d+,\"p\":\\d+,\"member\":\"add\",\"anchor\":.*"), lines.get(1));
+    assertTrue(lines.get(2).contains(",\"member\":\"remove\","), lines.get(2));
+    List<String> violations = ExtractorHarness.schemaViolations(write(model));
+    assertTrue(violations.isEmpty(), () -> "schema violations: " + violations);
+  }
+
+  @Test
+  void onlyInvocationAccessAndReferenceNameAMember() {
+    SourceAnchor anchor = SourceAnchor.of("A.java", 1, 1);
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> Edge.throwsEdge("java:p/A.m()", "java:java.lang/Error", Provenance.DECLARED, anchor).naming("x"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> Edge.reference("java:p/A.m()", "java:java.lang/Error", Provenance.DECLARED, anchor).naming(" "));
+  }
+
   /** Every reference is an integer; a rendered id in a reference slot is a bug. */
   @Test
   void everyReferenceIsASurrogate() {

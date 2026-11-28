@@ -752,7 +752,7 @@ class EdgeExtractorTest {
    * still throws, but pass 3's behaviour is defined entirely by what the
    * whitelist answers, so it has to be a faithful one.
    */
-  private static CorpusWhitelist whitelistOf(CtModel model, Path root) {
+  static CorpusWhitelist whitelistOf(CtModel model, Path root) {
     Anchors anchors = new Anchors(root);
     Set<String> ids = new TreeSet<>();
     for (CtType<?> type : model.getElements(new TypeFilter<CtType<?>>(CtType.class))) {
