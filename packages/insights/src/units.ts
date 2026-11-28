@@ -1,4 +1,4 @@
-import type { EntityId } from "@codegraph/core";
+import { getProfile, type EdgeMultiplicity, type EntityId } from "@codegraph/core";
 import {
   hasTrait,
   type CodeGraph,
@@ -90,40 +90,63 @@ export function classifyTemplate(op: OperationFact, type: TypeDossier): Template
 }
 
 /**
- * MM-6 FOLD. An extractor that names members splits one site into one edge per
- * member it reaches (`v.isEmpty() ? null : v.get(0)`: `isEmpty` and `get` on the
- * `List` stub), where its own set used to merge them. A prompt never shows the
- * member, so facts equal on everything but `member` count as ONE here — the
- * rendered lines, the facts digest, the fingerprint and the token estimate all
- * see what they saw before the extractor named members, and a store is not
- * re-asked after a mere extractor upgrade. The member is dropped from what the
- * walk sees (a walk definition may later opt in to it: here is where it would
- * be kept). The fold is on `member` alone: among facts equal on everything
- * else, those naming the first member seen are kept, so two byte-identical
- * facts (a non-merging extractor's repeat) stay two, and facts that differ by
- * anchor, flags or provenance are untouched.
+ * MM-6 FOLD. The facts the walk sees are the multiset the producer emitted
+ * before it named members, so a store is not re-asked after a mere extractor
+ * upgrade: the rendered lines, the facts digest, the fingerprint and the token
+ * estimate all see what they saw before. The member is dropped from every fact
+ * (a walk definition may later opt in to it: here is where it would be kept).
+ *
+ * How many facts that is depends on the PRODUCER, as its profile states
+ * (`edgeMultiplicity`):
+ *  - `set` (Java…): the extractor merged equal edges, so naming members split
+ *    one edge into one per member (`v.isEmpty() ? null : v.get(0)`). Among
+ *    facts equal on everything but `member`, those naming the first member seen
+ *    are kept, the others folded: the one edge is one again;
+ *  - `repeat` (Elixir, TypeScript), or no value: the extractor wrote one edge
+ *    per occurrence and still does, so N facts stay N, member dropped.
+ * Facts that differ by anchor, flags or provenance are never touched.
  */
-export function foldMembers<F extends { readonly member?: string }>(facts: readonly F[]): Omit<F, "member">[] {
+export function foldMembers<F extends { readonly member?: string }>(
+  facts: readonly F[],
+  multiplicity: EdgeMultiplicity | undefined,
+): Omit<F, "member">[] {
   const first = new Map<string, string | undefined>();
   const kept: Omit<F, "member">[] = [];
   for (const fact of facts) {
     const { member, ...rest } = fact;
-    const key = JSON.stringify(rest);
-    if (!first.has(key)) first.set(key, member);
-    else if (first.get(key) !== member) continue;
+    if (multiplicity === "set") {
+      const key = JSON.stringify(rest);
+      if (!first.has(key)) first.set(key, member);
+      else if (first.get(key) !== member) continue;
+    }
     kept.push(rest);
   }
   return kept;
 }
 
-function foldedFact(fact: OperationFact): OperationFact {
+function foldedFact(fact: OperationFact, multiplicity: EdgeMultiplicity | undefined): OperationFact {
   if (!fact.invocations.some((c) => c.member !== undefined) && !fact.accesses.some((a) => a.member !== undefined)) {
     return fact;
   }
-  return { ...fact, invocations: foldMembers(fact.invocations), accesses: foldMembers(fact.accesses) };
+  return {
+    ...fact,
+    invocations: foldMembers(fact.invocations, multiplicity),
+    accesses: foldMembers(fact.accesses, multiplicity),
+  };
+}
+
+/** Each entity's producer multiplicity, read from its model's header `lang` and that profile. */
+function multiplicityOf(graph: CodeGraph): (id: EntityId) => EdgeMultiplicity | undefined {
+  const byId = new Map<EntityId, EdgeMultiplicity | undefined>();
+  for (const model of graph.union.models) {
+    const multiplicity = getProfile(model.lang)?.edgeMultiplicity;
+    for (const entity of model.entities) if (!byId.has(entity.id)) byId.set(entity.id, multiplicity);
+  }
+  return (id) => byId.get(id);
 }
 
 export function collectUnits(graph: CodeGraph, facts: DomainFacts): UnitSet {
+  const multiplicity = multiplicityOf(graph);
   const operations = new Map<EntityId, OperationUnit>();
   const types = new Map<EntityId, TypeDossier>();
   const modules = new Map<EntityId, ModuleFact>();
@@ -132,7 +155,7 @@ export function collectUnits(graph: CodeGraph, facts: DomainFacts): UnitSet {
     types.set(dossier.id, dossier);
     for (const raw of dossier.operations) {
       if (raw.kind === "lambda") continue;
-      const fact = foldedFact(raw);
+      const fact = foldedFact(raw, multiplicity(raw.id));
       operations.set(fact.id, {
         id: fact.id,
         typeId: dossier.id,

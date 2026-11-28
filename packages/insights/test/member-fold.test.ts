@@ -44,8 +44,8 @@ const read = (extra: Record<string, unknown> = {}, flags = { isRead: true, isWri
   edge("access", F, SYSTEM, "declared", { anchor: SITE, ...flags, ...extra });
 
 /** What explain sees of the unit `f`: its pack's facts digest, its prompt, its fingerprint. */
-function seen(edges: readonly Edge[]) {
-  const graph = graphOf(ENTITIES, edges);
+function seen(edges: readonly Edge[], lang = "java") {
+  const graph = graphOf(ENTITIES, edges, lang);
   const { facts, units } = prepared(graph);
   const plan = buildWalk(units, graph);
   const env: ContextEnv = {
@@ -72,7 +72,35 @@ function seen(edges: readonly Edge[]) {
   };
 }
 
-describe("explain folds edges that differ by member alone", () => {
+/**
+ * A producer that writes one edge per occurrence (profile `edgeMultiplicity:
+ * "repeat"`: Elixir, TypeScript) wrote `:ets.lookup(t, k); :ets.delete(t, k)`
+ * on one line as TWO equal edges before it named members. Naming them must not
+ * fold the two into one: the facts the walk sees are the multiset the producer
+ * emitted before MM-6, member dropped, N staying N.
+ */
+describe("a repeating producer: members are dropped, nothing is folded", () => {
+  it("two edges on one anchor naming two members are the two member-less equal edges", () => {
+    const named = seen([call({ member: "lookup/2" }), call({ member: "delete/2" })], "ex");
+    const before = seen([call(), call()], "ex");
+    expect(named).toEqual(before);
+    expect(named.user[0]!.match(/^- List of List \(external\)$/gmu)).toHaveLength(2);
+  });
+
+  it("two edges naming the same member twice stay two", () => {
+    expect(seen([call({ member: "reverse/1" }), call({ member: "reverse/1" })], "ex")).toEqual(seen([call(), call()], "ex"));
+  });
+
+  it("two accesses naming two members stay two", () => {
+    expect(seen([read({ member: "a" }), read({ member: "b" })], "ts")).toEqual(seen([read(), read()], "ts"));
+  });
+
+  it("a profile that states no multiplicity folds nothing either", () => {
+    expect(seen([call({ member: "f" }), call({ member: "g" })], "go")).toEqual(seen([call(), call()], "go"));
+  });
+});
+
+describe("a set producer (Java): explain folds edges that differ by member alone", () => {
   it("two calls to one stub that differ only by member are the one member-less call", () => {
     const named = seen([call({ member: "get" }), call({ member: "isEmpty" })]);
     const before = seen([call()]);
