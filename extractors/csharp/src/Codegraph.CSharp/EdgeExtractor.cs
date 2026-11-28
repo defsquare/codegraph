@@ -18,7 +18,8 @@ namespace Codegraph.CSharp;
 public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declarations, TypeRegistry registry, ResolutionStats stats)
 {
     // Read and write are two facts: `n = 1; var x = n;` on one line is both.
-    private readonly HashSet<(string, NaturalKey, NaturalKey, string, int, int, string, bool?, bool?)> seen = [];
+    // The member is part of the key (MM-6): `xs.Count + xs.Capacity` is two accesses.
+    private readonly HashSet<(string, NaturalKey, NaturalKey, string, int, int, string, string?, bool?, bool?)> seen = [];
     private SemanticModel model = null!;
     private List<Edge> edges = null!;
 
@@ -171,8 +172,30 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
         var to = declarations.TargetOf(method, registry);
         if (to is null) return;
         stats.NoteTypeReference(resolved: method.ContainingType?.TypeKind != TypeKind.Error);
-        Add(new Edge(EdgeKinds.Invocation, from, to, Provenance.Declared, Syntax.AnchorOf(anchor)));
+        var written = site is InvocationExpressionSyntax invocation ? InvokedName(invocation) : null;
+        Add(new Edge(EdgeKinds.Invocation, from, to, Provenance.Declared, Syntax.AnchorOf(anchor)) { Member = StubMember(to, written) });
     }
+
+    /// <summary>
+    /// The method name an invocation writes: `x.Save()`, `Save()`, `x?.Save()`.
+    /// None when the name binds to something else (`first()` on a delegate
+    /// parameter writes no member; `first.Invoke()` writes `Invoke`).
+    /// </summary>
+    private SimpleNameSyntax? InvokedName(InvocationExpressionSyntax invocation)
+    {
+        SimpleNameSyntax? name = invocation.Expression switch
+        {
+            SimpleNameSyntax simple => simple,
+            MemberAccessExpressionSyntax access => access.Name,
+            MemberBindingExpressionSyntax binding => binding.Name,
+            _ => null,
+        };
+        return name is not null && model.GetSymbolInfo(name).Symbol is IMethodSymbol ? name : null;
+    }
+
+    /// <summary>MM-6: a member is named only on an edge to a stub; a corpus member is an entity, and the edge points at it.</summary>
+    private string? StubMember(NaturalKey to, SimpleNameSyntax? written) =>
+        written is not null && !declarations.Declares(to) ? written.Identifier.ValueText : null;
 
     /// <summary>
     /// Every simple name is one of: a member (→ access), a type (→ reference),
@@ -223,9 +246,12 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
             case AliasQualifiedNameSyntax:
                 return;
         }
+        // MM-6: `JsonConvert.SerializeObject(x)` names the one name written after
+        // the unbound receiver; nothing is invented for the rest of a chain.
+        var member = name.Parent is MemberAccessExpressionSyntax { Expression: var head } after && head == name ? after.Name : null;
         var type = model.GetTypeInfo(name).Type as INamedTypeSymbol
             ?? model.GetSymbolInfo(name).CandidateSymbols.OfType<INamedTypeSymbol>().FirstOrDefault();
-        if (type is { TypeKind: TypeKind.Error, Name.Length: > 0 }) { Reference(name, type); return; }
+        if (type is { TypeKind: TypeKind.Error, Name.Length: > 0 }) { Reference(name, type, member); return; }
         stats.NoteTypeReference(resolved: false);
         if (type is not null && type.TypeKind != TypeKind.Error) return;
 
@@ -233,13 +259,13 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
         // (`JsonConvert.SerializeObject(x)`), and none in a type position it could
         // not even guess. The written name is still the fact: a stub named after
         // it, in <unresolved>, exactly as the type-position case above produces.
-        var isReceiver = name.Parent is MemberAccessExpressionSyntax { Expression: var receiver } && receiver == name;
-        if (!isReceiver && !SyntaxFacts.IsInTypeOnlyContext(name)) return;
+        if (member is null && !SyntaxFacts.IsInTypeOnlyContext(name)) return;
         var written = name.Identifier.Text + (name is GenericNameSyntax g ? "`" + g.TypeArgumentList.Arguments.Count : "");
         if (written.Length == 0 || written.Contains('#')) return;
         var from = declarations.OwnerOf(name);
         if (from is null) return;
-        Add(new Edge(EdgeKinds.Reference, from, new NaturalKey(NaturalKey.UnresolvedModule, written), Provenance.Declared, Syntax.AnchorOf(name)));
+        var to = new NaturalKey(NaturalKey.UnresolvedModule, written);
+        Add(new Edge(EdgeKinds.Reference, from, to, Provenance.Declared, Syntax.AnchorOf(name)) { Member = StubMember(to, member) });
     }
 
     private static bool InExcludedContext(SyntaxNode node)
@@ -278,7 +304,13 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
         if (to is null) return;
         stats.NoteTypeReference(resolved: member.ContainingType?.TypeKind != TypeKind.Error);
         var (read, write) = ReadWrite(site);
-        Add(new Edge(EdgeKinds.Access, from, to, Provenance.Declared, Syntax.AnchorOf(anchor)) { IsRead = read, IsWrite = write });
+        // An indexer (`xs[0]`) writes no member name; a named field, property or event does.
+        Add(new Edge(EdgeKinds.Access, from, to, Provenance.Declared, Syntax.AnchorOf(anchor))
+        {
+            Member = StubMember(to, site as SimpleNameSyntax),
+            IsRead = read,
+            IsWrite = write,
+        });
     }
 
     /// <summary>Written when the expression is an assignment target or `out` argument; read as well for compound forms.</summary>
@@ -304,7 +336,7 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
         }
     }
 
-    private void Reference(SyntaxNode site, ITypeSymbol? type)
+    private void Reference(SyntaxNode site, ITypeSymbol? type, SimpleNameSyntax? member = null)
     {
         if (type is { SpecialType: SpecialType.System_Void }) return; // `void` names no type
         var to = registry.Note(type);
@@ -312,7 +344,7 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
         if (to is null) return;
         var from = declarations.OwnerOf(site);
         if (from is null) return;
-        Add(new Edge(EdgeKinds.Reference, from, to, Provenance.Declared, Syntax.AnchorOf(site)));
+        Add(new Edge(EdgeKinds.Reference, from, to, Provenance.Declared, Syntax.AnchorOf(site)) { Member = StubMember(to, member) });
     }
 
     private void MethodGroup(SimpleNameSyntax name, IMethodSymbol method)
@@ -320,7 +352,7 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
         var from = declarations.OwnerOf(name);
         var to = declarations.TargetOf(method, registry);
         if (from is null || to is null) return;
-        Add(new Edge(EdgeKinds.Reference, from, to, Provenance.Declared, Syntax.AnchorOf(name)));
+        Add(new Edge(EdgeKinds.Reference, from, to, Provenance.Declared, Syntax.AnchorOf(name)) { Member = StubMember(to, name) });
     }
 
     private void Throws(SyntaxNode site, ExpressionSyntax thrown)
@@ -384,7 +416,7 @@ public sealed class EdgeExtractor(CorpusWhitelist whitelist, Declarations declar
     private void Add(Edge edge)
     {
         if (edge.From.Equals(edge.To)) { stats.SelfEdgesDropped++; return; }
-        if (!seen.Add((edge.Kind, edge.From, edge.To, edge.Anchor.File, edge.Anchor.StartLine, edge.Anchor.EndLine, edge.Provenance, edge.IsRead, edge.IsWrite))) return;
+        if (!seen.Add((edge.Kind, edge.From, edge.To, edge.Anchor.File, edge.Anchor.StartLine, edge.Anchor.EndLine, edge.Provenance, edge.Member, edge.IsRead, edge.IsWrite))) return;
         edges.Add(edge);
     }
 }

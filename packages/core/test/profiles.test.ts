@@ -104,12 +104,12 @@ describe("the eleven shipped profiles", () => {
     expect(profile.notes?.length ?? 0).toBeGreaterThan(0);
   });
 
-  // MM-6 (PLAN §25.1): until an extractor names the member of a stub, its
-  // profile says so. Each extractor step replaces the note with its spelling.
-  it.each(["csharp"])("%s says whether its extractor names a stub's member", (lang) => {
+  // MM-6 (PLAN §25.1): once all six extractors name members (M24a), no profile of a
+  // shipped extractor may still say it names none; each states its spelling below.
+  it.each(["csharp", "ex", "java", "python", "rb", "ts"])("%s no longer says its extractor names no member", (lang) => {
     const notes = getProfile(lang)?.notes?.join("\n") ?? "";
     expect(notes).toMatch(/MM-6/);
-    expect(notes).toMatch(/names no member yet/);
+    expect(notes).not.toMatch(/names no member yet/);
   });
 
   it("ex states its spelling of a stub's member (M24a)", () => {
@@ -128,6 +128,19 @@ describe("the eleven shipped profiles", () => {
     expect(notes).toMatch(/MM-6.*by its SIMPLE name/);
     expect(notes).toMatch(/Named nowhere: a constructor call or reference/);
     expect(notes).toMatch(/a class literal/);
+  });
+
+  // M24a: the C# extractor names members by the simple name as written.
+  it("csharp states its member spelling and the sites that name none", () => {
+    const notes = getProfile("csharp")?.notes?.join("\n") ?? "";
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/MM-6.*by its SIMPLE name as written/);
+    expect(notes).toMatch(/an extension method/);
+    expect(notes).toMatch(/Named nowhere: a constructor call/);
+    expect(notes).toMatch(/a delegate call/);
+    expect(notes).toMatch(/an indexer/);
+    expect(notes).toMatch(/the ONE name written right after it \(`JsonConvert.SerializeObject\(x\)` → `SerializeObject`/);
+    expect(notes).toMatch(/`A.B.C\(\)` with `A` unbound → `B`/);
   });
 
   it("rb states its member spelling: the method as written, `new` and `super` included, and where it names none", () => {

@@ -150,6 +150,22 @@ positional arguments named after the bound constructor's parameters and values
 as written: constants folded, enum members by name, `typeof` as a type, arrays
 as arrays, anything else `unevaluated`).
 
+**An edge to a stub names the member the site wrote** (MM-6, schema 1.1.0):
+`member` is the simple name as written — `Append` for `builder.Append(x)`,
+`WriteLine` for `Console.WriteLine`, `Round` under `using static System.Math`,
+`Select` for the extension call `xs.Select(…)` (on `System.Linq/Enumerable`),
+`Today` for `DateTime.Today`, `ProcessExit` for an event, `WriteLine` for the
+method group `Action<string> w = Console.WriteLine`. A constructor call
+(`new()`, `base(…)`), a delegate call (`f(x)`; `f.Invoke(x)` names `Invoke`),
+an indexer, a user-defined operator, `typeof`, `nameof`, an attribute, a type
+use (an unbound one included) name none, and an edge to a corpus entity never
+does. A receiver Roslyn cannot bind names the one name written after it:
+`JsonConvert.SerializeObject(x)` is a reference to `<unresolved>/JsonConvert`
+naming `SerializeObject`; `A.B.C()` with `A` unbound names `B` only. The member is part of
+the `seen` key, so `amounts.Select(…).DefaultIfEmpty(0L).Max()` is three
+invocations of `Enumerable`, where it was one; a read and a write of one member
+at one site stay two accesses, as before.
+
 **Ids of locals carry line AND column** (`#local:name:line:column`) — two
 declarations of one name on one line are legal (`for … for …`), and a column is
 a source fact where an ordinal would depend on walk order.
