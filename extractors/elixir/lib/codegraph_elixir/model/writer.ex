@@ -10,7 +10,8 @@ defmodule CodegraphElixir.Model.Writer do
   alias CodegraphElixir.Model
   alias CodegraphElixir.Model.{Edge, Entity, Json, Key}
 
-  @schema_version "1.0.0"
+  # 1.1.0: edges to stubs name their member (MM-6).
+  @schema_version "1.1.0"
 
   defmodule WriteError do
     defexception [:message]
@@ -162,7 +163,11 @@ defmodule CodegraphElixir.Model.Writer do
       end)
       |> Enum.sort_by(fn {edge, f, o} ->
         {file, start_line, end_line} = edge.anchor
-        {f, o, Key.utf16(edge.kind), file_ref.(file), start_line, end_line, Key.utf16(edge.provenance)}
+        # `member` is the last tiebreak (MM-6): absent first, then UTF-16 code units.
+        member = if edge.member == nil, do: {0, <<>>}, else: {1, Key.utf16(edge.member)}
+
+        {f, o, Key.utf16(edge.kind), file_ref.(file), start_line, end_line, Key.utf16(edge.provenance),
+         member}
       end)
 
     edge_lines =
@@ -175,6 +180,7 @@ defmodule CodegraphElixir.Model.Writer do
             {"o", o},
             {"p", Map.fetch!(provenance_ref, edge.provenance)}
           ] ++
+            if(edge.member == nil, do: [], else: [{"member", edge.member}]) ++
             if(edge.candidates == nil,
               do: [],
               else: [{"candidates", Enum.map(edge.candidates, &ref_of.(&1, "edge candidates"))}]

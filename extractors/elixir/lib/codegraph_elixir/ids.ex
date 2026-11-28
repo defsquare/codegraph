@@ -23,6 +23,9 @@ defmodule CodegraphElixir.Ids do
   def otp_module, do: @otp
   def deps_module, do: @deps
 
+  @doc "A key below a reserved module — a stub, never a corpus entity."
+  def stub_key?(%Key{module: module}), do: module in [@otp, @deps]
+
   def escape_path(text) do
     text |> String.replace("%", "%25") |> String.replace("/", "%2F") |> String.replace("#", "%23")
   end

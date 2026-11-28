@@ -135,11 +135,11 @@ defmodule CodegraphElixir.EntitiesTest do
     price = ids["ex:lib%2Fx.ex/B.price#2"]
     assert price.kind == "callback"
     refs = for e <- acc.edges, e.kind == "reference", do: {Key.render(e.from), e.to}
-    assert {"ex:lib%2Fx.ex/B.price#2", {:module, Acme.Line}} in refs
-    assert {"ex:lib%2Fx.ex/B.price#2", {:module, Acme.Money}} in refs
-    assert {"ex:lib%2Fx.ex/B.run#1", {:module, Acme.Order}} in refs
+    assert {"ex:lib%2Fx.ex/B.price#2", {:type, Acme.Line, :t, 0}} in refs
+    assert {"ex:lib%2Fx.ex/B.price#2", {:type, Acme.Money, :t, 0}} in refs
+    assert {"ex:lib%2Fx.ex/B.run#1", {:type, Acme.Order, :t, 0}} in refs
     # A spec naming no function of the module references from the module.
-    assert {"ex:lib%2Fx.ex/B", {:module, Acme.Lost}} in refs
+    assert {"ex:lib%2Fx.ex/B", {:type, Acme.Lost, :t, 0}} in refs
   end
 
   test "sloc counts token-bearing lines and cyclomatic counts the branches of every clause" do

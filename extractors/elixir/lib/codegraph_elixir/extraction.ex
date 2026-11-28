@@ -181,6 +181,7 @@ defmodule CodegraphElixir.Extraction do
                 # A candidate set is what makes a dispatch dynamic (METAMODEL.md §1.3).
                 provenance: if(candidates == nil, do: raw.provenance, else: "dynamic-candidate"),
                 anchor: raw.anchor,
+                member: member(raw, to),
                 candidates: candidates,
                 is_read: raw.is_read,
                 is_write: raw.is_write
@@ -225,6 +226,7 @@ defmodule CodegraphElixir.Extraction do
         {:handler, m, {f, a}} -> "#{Scope.module_name(m)}.#{f}/#{a}"
         {:attribute, m, n} -> "#{Scope.module_name(m)}.@#{n}"
         {:field, m, n} -> "%#{Scope.module_name(m)}{#{n}}"
+        {:type, m, t, a} -> "#{Scope.module_name(m)}.#{t}/#{a} (type)"
         {:file_of, m} -> Scope.module_name(m)
         {:module, m} -> Scope.module_name(m)
         _ -> "?"
@@ -238,6 +240,26 @@ defmodule CodegraphElixir.Extraction do
 
   @doc "Resolve an edge END (a key, or a module atom) — shared with the trace merge."
   def resolve_endpoint(target, world, stubs), do: resolve_end(target, world, stubs)
+
+  @doc """
+  The member an edge to a STUB names (MM-6, docs/model-metamodel.md), spelled
+  `name/arity` with the arity the site really has: a remote call or a capture
+  `M.f/2` → `f/2` (a pipe's left side counts), a local call an import of the
+  stub provides → `f/2`, `use M` → `__using__/1`, `defdelegate … to: M` → the
+  delegated `as/arity`, a remote type `M.t()` → `t/0`. Nil on an edge to a
+  corpus entity (the edge already points at the member), on a module written
+  as a value, and on every kind but `invocation`, `access`, `reference`.
+  """
+  def member(%{kind: kind, to: target}, %Key{} = to) when kind in ["invocation", "access", "reference"] do
+    if Ids.stub_key?(to), do: member_name(target), else: nil
+  end
+
+  def member(_raw, _to), do: nil
+
+  defp member_name({:function, _module, name, arity}), do: "#{name}/#{arity}"
+  defp member_name({:local, _module, name, arity, _snapshot}), do: "#{name}/#{arity}"
+  defp member_name({:type, _module, name, arity}), do: "#{name}/#{arity}"
+  defp member_name(_target), do: nil
 
   @doc "The declared function of a corpus module covering `name/arity`, defaults folded."
   def declared_function(world, module, name, arity) do
@@ -283,6 +305,10 @@ defmodule CodegraphElixir.Extraction do
         resolve_import(atom, world, stubs)
 
       {:module, atom} ->
+        ok(resolve_end({:module, atom}, world, stubs), world, atom)
+
+      # A remote type closes on its module: types are not entities (M15).
+      {:type, atom, _name, _arity} ->
         ok(resolve_end({:module, atom}, world, stubs), world, atom)
 
       %Key{} = key ->

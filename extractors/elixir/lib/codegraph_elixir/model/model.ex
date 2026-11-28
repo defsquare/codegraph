@@ -36,8 +36,22 @@ defmodule CodegraphElixir.Model do
   end
 
   defmodule Edge do
-    @moduledoc "One outgoing edge between two keys, with its evidence and its fact/inference status."
+    @moduledoc """
+    One outgoing edge between two keys, with its evidence and its fact/inference
+    status. `member` (MM-6): on an edge to a stub, the member the site names,
+    `name/arity` — a stub has no member entities to point at.
+    """
     @enforce_keys [:kind, :from, :to, :provenance, :anchor]
-    defstruct [:kind, :from, :to, :provenance, :anchor, candidates: nil, is_read: nil, is_write: nil]
+    defstruct [
+      :kind,
+      :from,
+      :to,
+      :provenance,
+      :anchor,
+      member: nil,
+      candidates: nil,
+      is_read: nil,
+      is_write: nil
+    ]
   end
 end
