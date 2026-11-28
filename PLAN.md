@@ -8739,6 +8739,39 @@ asks for anchors.
     census bounds, the broad share, the list of wiring file names.
   - For the checks, the reader and the CLI, the code came before the tests;
     each test was then shown red by breaking what it guards.
+- **M24g** (2026-11-28, `m24/g-concepts`; BD-11 in `docs/boundaries.md`).
+  - A label is the `concept` of an explain TYPE record, a closed vocabulary
+    in the store's spelling (`applicationService`, `repository`). Contradicts
+    §25.3's examples: `application service` is refused, with the valid ones.
+    The CLI checks the label; the analyzer takes any non-empty one, since it
+    may not import insights.
+  - The projection is a map from entity id to label, handed to
+    `applyBoundaries`. No store type crosses into the analyzer.
+  - Without a store, or with one the reader refuses, a concepts rule is
+    "not evaluated", counted apart from "found nothing"; the report says why.
+    A walk whose selector names such a rule by `rule:` is refused; under
+    `entry` or `outbound` it gets a note. `--insights FILE` names another
+    store.
+  - Inbound: the uncalled operations of a labelled type, in a layer
+    `concept`, last. A structural rule that classified the entity wins. An
+    entity only a concept classifies keeps its unclassified `no caller` row
+    and gains a `concept` row, so a report with the store is the report
+    without it plus rows; `entry:unclassified` leaves that entity out.
+  - Outbound: one row per labelled corpus type, with no stub, no member and
+    `missing: "no edge"`, after every edge row.
+  - The store is opened read-only: its bytes and time are unchanged after
+    six reports, and it is read while another handle holds a write
+    transaction. A file without concepts rules never opens one, and its
+    reports keep their bytes.
+  - Measured on a copy of PetClinic's paid store: 25 types labelled;
+    `outbound.concepts: { "repository": "database" }` finds its three
+    repository interfaces, which no edge reaches (the Java bullet above).
+    `inbound.concepts: { "applicationService": "inbound request" }` adds no
+    row: the controllers' 25 uncalled operations are classified by their
+    annotations first. The rule earns its keep where a framework wires by
+    convention.
+  - A concepts rule does not tell a read from a write: an adapter found this
+    way has no member.
 - **Known on this machine, older than the phase:** the website build stops
   on Hugo (`unknown output format "llms" for kind "home"`), and
   `scale.test.ts` can time out at its 5 s under a loaded full run; it passes
@@ -8841,7 +8874,7 @@ asks for anchors.
 | M24d | Boundaries — claims | in progress on `feat/m24-boundaries` (§25.7 as built): fields, reader, `context.members` and the three shipped walk definitions done; the live run owed. The `anchor` and `entity` answer fields, checked in `keep`; `codegraph insights --claims` (`codegraph.claims/1`); three shipped walk definitions; `decode → import → export` still the identity |
 | M24e | Boundaries — `boundaries propose` | built on `feat/m24-boundaries` (§25.7 as built), the live runs owed: the rules written by a model from censuses, three checks on receipt, the audit as a sampled walk; live on PetClinic and Plausible against the shipped `spring` and `phoenix` tables |
 | M24f | Boundaries — the walk turned over | built on `feat/m24-boundaries` (§25.7 as built), the live run owed: `direction: "down"` at operation level, layerings `nearest` and `all-callers`, `context.quotes`; every quoted dependent precedes its unit; an up walk's fingerprints byte-identical |
-| M24g | Boundaries — rules over insights | planned: `concepts` in a boundaries file, matched on a projection the CLI hands the report; M16c's read-only handle test |
+| M24g | Boundaries — rules over insights | built on `feat/m24-boundaries` (§25.7 as built): `concepts` in a boundaries file, matched on a projection the CLI hands the report; M16c's read-only handle test |
 
 ## 27. Decisions made in this plan (deltas vs. the design doc)
 
