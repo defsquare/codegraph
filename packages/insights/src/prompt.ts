@@ -1,6 +1,6 @@
 import type { EntityId } from "@codegraph/core";
 import type { Shown } from "./checks.js";
-import type { ContextPack, DependencySummary, MemberPack } from "./context.js";
+import type { ContextPack, DependencySummary, MemberPack, QuotedPack, ReachingPack } from "./context.js";
 import { responseSchemaName } from "./schema.js";
 import type { SourceSlice } from "./source.js";
 import type { WalkSpec } from "./spec.js";
@@ -155,10 +155,40 @@ function userPrompt(pack: ContextPack, full: readonly MemberPack[], signaturesOn
     for (const member of signaturesOnly) lines.push(...memberSection(member, false, pack.spec));
     lines.push("");
   }
+  if (pack.reaching !== undefined) lines.push(...reachingSection(pack.reaching), "");
   lines.push("## What the dependencies do");
   lines.push(pack.dependencies.length === 0 ? "(no dependencies inside the corpus)" : summaryLines(pack.dependencies, "").join("\n"));
   lines.push("");
+  if (pack.quoted !== undefined) lines.push(...quotedSection(pack.quoted), "");
   return lines.join("\n");
+}
+
+/** The heading a down walk's prompt shows what reaches its unit under. */
+export const REACHING_HEADING = "## What reaches this";
+
+/** A down walk's section (PLAN.md §25.6): the dependents answered, the chain to the nearest root, the rest by signature. */
+function reachingSection(reaching: ReachingPack): string[] {
+  const lines = [REACHING_HEADING];
+  if (reaching.hub !== undefined) {
+    const { dependents, entries, max } = reaching.hub;
+    lines.push(`Reached from ${dependents} operations, under ${entries} entr${entries === 1 ? "y" : "ies"}: more than this walk quotes (${max}), so none is shown.`);
+    return lines;
+  }
+  if (reaching.dependents.length === 0 && reaching.also.length === 0) lines.push(reaching.root ? "(a root of this walk: no operation in reach calls it)" : "(no operation in reach calls it)");
+  if (reaching.dependents.length > 0) lines.push(...summaryLines(reaching.dependents, ""));
+  if (reaching.chain.length > 0) lines.push("Farther up, on the way from the nearest root (root first):", ...summaryLines(reaching.chain, ""));
+  if (reaching.also.length > 0) {
+    lines.push(
+      "Also reached from (not answered before this unit; by signature):",
+      ...reaching.also.map((d) => `- ${d.name} [operation] (${d.id})${d.signature === undefined ? "" : `: ${fenced(d.signature)}`}`),
+    );
+  }
+  return lines;
+}
+
+/** What another walk answered of the unit and, going up, of its callees. */
+function quotedSection(quoted: QuotedPack): string[] {
+  return [`## What the walk \`${quoted.walk}\` says`, ...summaryLines([...quoted.members, ...quoted.callees], "")];
 }
 
 function idsOf(items: readonly DependencySummary[], into: Set<EntityId>): void {
@@ -184,6 +214,12 @@ export function shownBy(pack: ContextPack, prompt: Pick<Prompt, "memberIds">): S
     idsOf(member.parts, ids);
   }
   idsOf(pack.dependencies, ids);
+  if (pack.reaching !== undefined) {
+    idsOf(pack.reaching.dependents, ids);
+    idsOf(pack.reaching.chain, ids);
+    for (const listed of pack.reaching.also) ids.add(listed.id);
+  }
+  if (pack.quoted !== undefined) idsOf([...pack.quoted.members, ...pack.quoted.callees], ids);
   return { level: pack.level, slices, ids };
 }
 
