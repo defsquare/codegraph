@@ -254,6 +254,7 @@ defmodule CodegraphElixir.Trace do
                 to: to,
                 provenance: if(candidates == nil, do: "generated", else: "dynamic-candidate"),
                 anchor: raw.anchor,
+                member: Extraction.member(raw, to),
                 candidates: candidates
               }
 
@@ -282,8 +283,10 @@ defmodule CodegraphElixir.Trace do
     {edges ++ Enum.reverse(added), stubs, %{stats | trace: counts}}
   end
 
-  # An edge the baseline wrote at the same site is the same fact, not a generated one.
-  defp signature(%Edge{} = edge), do: {edge.kind, Key.index(edge.from), Key.index(edge.to), edge.anchor}
+  # An edge the baseline wrote at the same site is the same fact, not a generated one —
+  # the member included: `:ets.insert` beside a declared `:ets.lookup` on one line is new.
+  defp signature(%Edge{} = edge),
+    do: {edge.kind, Key.index(edge.from), Key.index(edge.to), edge.anchor, edge.member}
 
   defp bump(counts, key), do: Map.update!(counts, key, &(&1 + 1))
 
