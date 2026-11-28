@@ -82,6 +82,8 @@ export const rubyProfile: Profile = {
     },
   },
 
+  // extraction.rs: a HashSet<Edge> over codegraph_model::Edge (derive Hash, Eq).
+  edgeMultiplicity: "set",
   edges: ["import", "inheritance", "traitUsage", "invocation", "access", "reference", "throws"],
 
   notes: [

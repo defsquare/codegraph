@@ -32,7 +32,22 @@ export interface Profile {
   readonly notes?: readonly string[] | undefined;
   /** The language's words, for the vocabulary (PLAN.md §20.1); absent, the universal rules apply alone. */
   readonly lexicon?: Lexicon | undefined;
+  /**
+   * Whether the extractor that writes this language merges equal edges — a
+   * fact about the PRODUCER (docs/model-metamodel.md, MM-6, "Who merges edges
+   * today"), pinned to each committed snapshot by a test. `set`: two edges equal
+   * on every key are one, so an edge naming a member (MM-6) splits what used to
+   * be one edge. `repeat`: one edge per occurrence, so two calls on one line are
+   * two equal edges, and naming members only tells them apart. A consumer that
+   * must see what it saw before MM-6 (explain's facts) folds members on a `set`
+   * producer only. Absent where no extractor ships: nothing is known, and a
+   * consumer folds nothing.
+   */
+  readonly edgeMultiplicity?: EdgeMultiplicity | undefined;
 }
+
+/** See {@link Profile.edgeMultiplicity}. */
+export type EdgeMultiplicity = "set" | "repeat";
 
 /**
  * What the vocabulary splitter must know about a language and cannot derive
@@ -94,6 +109,7 @@ export const ProfileSchema = z.object({
   space: z.record(z.string(), z.array(Space)).optional(),
   notes: z.array(z.string()).optional(),
   lexicon: LexiconSchema.optional(),
+  edgeMultiplicity: z.enum(["set", "repeat"]).optional(),
 });
 
 /** The closed set of validation codes. Consumers match on these, not on messages. */

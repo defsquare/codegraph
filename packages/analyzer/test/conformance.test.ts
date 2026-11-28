@@ -79,13 +79,14 @@ describe("checkConformance on the committed Spoon snapshot", () => {
       models: 1,
       entities: 179,
       stubs: 27,
-      edges: 188,
+      edges: 189,
       langs: ["java"],
       sources: ["fixtures/java"],
       unknownProfiles: [],
-      // MM-6: the Java extractor names no member yet.
-      edgesToStubs: 60,
-      membersNamed: 0,
+      // MM-6 (M24a): the Java extractor names the member on 20 of its 61 edges to
+      // stubs; the other 41 are type uses and constructor calls, which name none.
+      edgesToStubs: 61,
+      membersNamed: 20,
     });
   });
 
@@ -420,8 +421,8 @@ describe("the report is the product", () => {
     const full = checkConformance(union);
     const capped = checkConformance(union, { maxPerRule: 3 });
 
-    expect(full.counts.byCode["candidates-empty"]).toBe(188);
-    expect(capped.counts.byCode["candidates-empty"]).toBe(188);
+    expect(full.counts.byCode["candidates-empty"]).toBe(union.edges.length);
+    expect(capped.counts.byCode["candidates-empty"]).toBe(union.edges.length);
     expect(capped.findings).toHaveLength(3);
     expect(capped.counts.suppressed).toBe(full.findings.length - 3);
   });

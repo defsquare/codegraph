@@ -107,6 +107,8 @@ export const elixirProfile: Profile = {
     },
   },
 
+  // extraction.ex `close`: no merge, one edge per occurrence.
+  edgeMultiplicity: "repeat",
   edges: ["import", "interfaceImplementation", "invocation", "access", "reference", "throws"],
 
   notes: [

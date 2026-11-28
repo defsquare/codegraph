@@ -23,10 +23,10 @@ export function javaGraph(): CodeGraph {
   return buildGraph(loadModels(model, { sources: ["fixtures/java"] }).union);
 }
 
-export function graphOf(entities: readonly Entity[], edges: readonly Edge[] = []): CodeGraph {
+export function graphOf(entities: readonly Entity[], edges: readonly Edge[] = [], lang = "java"): CodeGraph {
   const model: Model = {
     schemaVersion: "1.0.0",
-    lang: "java",
+    lang,
     extractor: { name: "test", version: "0.0.0" },
     root: "test",
     entities: [...entities],

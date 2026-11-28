@@ -46,7 +46,7 @@ RESOLUTION SUMMARY
   unresolved      : 35
   resolution rate : 94.5%
   entities        : 179 (stubs: 27)
-  edges           : 188 (self-edges dropped: 0)
+  edges           : 189 (self-edges dropped: 0)
 ```
 
 {{< callout type="info" >}}

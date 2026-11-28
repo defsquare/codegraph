@@ -82,7 +82,7 @@ describe("codegraph validate on clean output", () => {
     expect(result.code).toBe(EXIT.OK);
     expect(result.stdout).toContain("OK — every model conforms");
     expect(result.stdout).toContain("179 entities");
-    expect(result.stdout).toContain("188 edges");
+    expect(result.stdout).toContain("189 edges");
     expect(result.stdout).not.toContain("FAILED");
   });
 
@@ -92,15 +92,18 @@ describe("codegraph validate on clean output", () => {
     // [named, eligible]: Elixir names every member its sites write (M24a); its 5
     // unnamed edges are 3 modules written as values (`{Registry, keys: :unique}`) and
     // 2 `%Ecto.Changeset{…}` struct references, whose fields are the named accesses.
-    const eligible = {
+    // Java (M24a): 20 of 61 — the other 41 are type uses and constructor calls,
+    // which name no member; 61 was 60 before Reporting.first's `get` and `isEmpty`
+    // on one line became two edges.
+    const counts: Record<string, [number, number]> = {
       csharp: [0, 116],
       elixir: [37, 42],
-      java: [0, 60],
+      java: [20, 61],
       python: [0, 25],
       ruby: [0, 24],
       typescript: [0, 18],
     };
-    for (const [lang, [named, edges]] of Object.entries(eligible)) {
+    for (const [lang, [named, edges]] of Object.entries(counts)) {
       const path = fileURLToPath(new URL(`../../../fixtures/${lang}/expected/model.jsonl`, import.meta.url));
       const result = invoke(["validate", path]);
       expect(result.stdout, lang).toContain(`members named: ${named} of ${edges} edges to stubs`);
@@ -119,7 +122,7 @@ describe("codegraph validate on clean output", () => {
     expect(result.code).toBe(EXIT.FINDINGS);
     expect(result.stdout).toContain("member-target-not-stub");
     // Not counted: only an edge to a stub can name a member.
-    expect(result.stdout).toContain("members named: 0 of 60 edges to stubs");
+    expect(result.stdout).toContain("members named: 20 of 61 edges to stubs");
   });
 
   it("exits 0 with a clean verdict on the committed Roslyn snapshot too", () => {
@@ -194,7 +197,7 @@ describe("codegraph validate on clean output", () => {
     expect(report.ok).toBe(true);
     expect(report.findings).toEqual([]);
     expect(report.counts.errors).toBe(0);
-    expect(report.subject).toMatchObject({ entities: 179, stubs: 27, edges: 188 });
+    expect(report.subject).toMatchObject({ entities: 179, stubs: 27, edges: 189 });
   });
 
   it("is deterministic — the same invocation twice is byte-identical (decision 6)", () => {

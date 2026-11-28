@@ -183,6 +183,8 @@ export const csharpProfile: Profile = {
     },
   },
 
+  // EdgeExtractor.cs: the hand-listed `seen` tuple.
+  edgeMultiplicity: "set",
   edges: [
     "import",
     "inheritance",

@@ -118,7 +118,7 @@ describe("foldGraph", () => {
     // Nothing is lost: the aggregated weights account for every folded edge.
     const total = folded.edges.reduce((sum, e) => sum + e.count, 0);
     expect(total).toBe(folded.diagnostics.foldedEdges);
-    expect(total + folded.diagnostics.droppedEdges).toBe(188);
+    expect(total + folded.diagnostics.droppedEdges).toBe(graph.edges.length);
 
     // Aggregation is real on this fixture: some pair carries more than one edge.
     expect(folded.edges.some((e) => e.count > 1)).toBe(true);

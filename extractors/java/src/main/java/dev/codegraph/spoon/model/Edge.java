@@ -20,13 +20,20 @@ import java.util.List;
  * the only kind whose schema variant requires them.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({"edge", "from", "to", "provenance", "anchor", "candidates", "arguments", "isRead", "isWrite", "sourceFile"})
+@JsonPropertyOrder({"edge", "from", "to", "provenance", "member", "anchor", "candidates", "arguments", "isRead", "isWrite", "sourceFile"})
 public record Edge(
     EdgeKind edge,
     String from,
     String to,
     Provenance provenance,
     SourceAnchor anchor,
+    /**
+     * MM-6: the member of a STUB the site wrote, by its simple name ({@code save},
+     * {@code out}); null when the site names none or the target is a corpus
+     * entity. Part of the edge's identity, so two members at one site are two
+     * edges. Set only through {@link #naming}.
+     */
+    String member,
     List<String> candidates,
     /** annotationUse only: the written arguments, in written order (§1.6). */
     List<NamedArgument> arguments,
@@ -46,6 +53,12 @@ public record Edge(
     if (anchor == null) {
       throw new IllegalArgumentException("an anchor is required on every edge (evidence)");
     }
+    if (member != null) {
+      requireText(member, "edge member");
+      if (!MEMBER_KINDS.contains(edge)) {
+        throw new IllegalArgumentException("only invocation, access and reference name a member (MM-6), not " + edge);
+      }
+    }
     candidates = candidates == null ? null : List.copyOf(candidates);
     arguments = arguments == null ? null : List.copyOf(arguments);
     if ((edge == EdgeKind.ANNOTATION_USE) != (arguments != null)) {
@@ -56,18 +69,18 @@ public record Edge(
 
   /** Module → Module. The first-class, cross-language comparable layer. */
   public static Edge importEdge(String from, String to, Provenance provenance, SourceAnchor anchor) {
-    return new Edge(EdgeKind.IMPORT, from, to, provenance, anchor, null, null, null, null, null);
+    return new Edge(EdgeKind.IMPORT, from, to, provenance, anchor, null, null, null, null, null, null);
   }
 
   /** Type → Type: {@code extends} (classes and interfaces alike). */
   public static Edge inheritance(String from, String to, Provenance provenance, SourceAnchor anchor) {
-    return new Edge(EdgeKind.INHERITANCE, from, to, provenance, anchor, null, null, null, null, null);
+    return new Edge(EdgeKind.INHERITANCE, from, to, provenance, anchor, null, null, null, null, null, null);
   }
 
   /** Type → interface: a class/enum/record {@code implements} clause. */
   public static Edge interfaceImplementation(
       String from, String to, Provenance provenance, SourceAnchor anchor) {
-    return new Edge(EdgeKind.INTERFACE_IMPLEMENTATION, from, to, provenance, anchor, null, null, null, null, null);
+    return new Edge(EdgeKind.INTERFACE_IMPLEMENTATION, from, to, provenance, anchor, null, null, null, null, null, null);
   }
 
   /**
@@ -78,7 +91,7 @@ public record Edge(
   public static Edge invocation(
       String from, String to, Provenance provenance, SourceAnchor anchor, List<String> candidates) {
     List<String> cands = (candidates == null || candidates.isEmpty()) ? null : candidates;
-    return new Edge(EdgeKind.INVOCATION, from, to, provenance, anchor, cands, null, null, null, null);
+    return new Edge(EdgeKind.INVOCATION, from, to, provenance, anchor, null, cands, null, null, null, null);
   }
 
   /** Invocable → Structural. At least one of read/write must be true. */
@@ -92,7 +105,7 @@ public record Edge(
     if (!isRead && !isWrite) {
       throw new IllegalArgumentException("an access that is neither a read nor a write is not an access");
     }
-    return new Edge(EdgeKind.ACCESS, from, to, provenance, anchor, null, null, isRead, isWrite, null);
+    return new Edge(EdgeKind.ACCESS, from, to, provenance, anchor, null, null, null, isRead, isWrite, null);
   }
 
   /**
@@ -104,13 +117,13 @@ public record Edge(
   public static Edge annotationUse(
       String from, String to, Provenance provenance, SourceAnchor anchor, List<NamedArgument> arguments) {
     return new Edge(
-        EdgeKind.ANNOTATION_USE, from, to, provenance, anchor, null,
+        EdgeKind.ANNOTATION_USE, from, to, provenance, anchor, null, null,
         arguments == null ? List.of() : arguments, null, null, null);
   }
 
   /** Entity → Type: a type usage that is none of the above (casts, generics, annotations). */
   public static Edge reference(String from, String to, Provenance provenance, SourceAnchor anchor) {
-    return new Edge(EdgeKind.REFERENCE, from, to, provenance, anchor, null, null, null, null, null);
+    return new Edge(EdgeKind.REFERENCE, from, to, provenance, anchor, null, null, null, null, null, null);
   }
 
   /**
@@ -119,7 +132,24 @@ public record Edge(
    * declares propagation and stays a plain {@link #reference}.
    */
   public static Edge throwsEdge(String from, String to, Provenance provenance, SourceAnchor anchor) {
-    return new Edge(EdgeKind.THROWS, from, to, provenance, anchor, null, null, null, null, null);
+    return new Edge(EdgeKind.THROWS, from, to, provenance, anchor, null, null, null, null, null, null);
+  }
+
+  /** The kinds MM-6 lets name a member; core's {@code Edge} schema refuses it on the others. */
+  public static final java.util.Set<EdgeKind> MEMBER_KINDS =
+      java.util.EnumSet.of(EdgeKind.INVOCATION, EdgeKind.ACCESS, EdgeKind.REFERENCE);
+
+  /**
+   * This edge, naming the member of its target the site wrote (MM-6). The
+   * caller guarantees the target is a STUB: a member of a corpus type is an
+   * entity, and the edge already points at it. A null member returns the edge
+   * unchanged.
+   */
+  public Edge naming(String member) {
+    if (member == null) {
+      return this;
+    }
+    return new Edge(edge, from, to, provenance, anchor, member, candidates, arguments, isRead, isWrite, sourceFile);
   }
 
   /**
@@ -136,6 +166,13 @@ public record Edge(
    * over the same corpus must produce byte-identical output, so no HashMap or
    * HashSet iteration order may survive into the written model.
    */
+  /**
+   * MM-6's tiebreak, the last one: the absent member first, so an edge naming
+   * none never moves, then UTF-16 code units — what {@link String#compareTo}
+   * compares, and what core's {@code compareText} compares.
+   */
+  public static final Comparator<String> MEMBER_ORDER = Comparator.nullsFirst(Comparator.naturalOrder());
+
   public static final Comparator<Edge> DETERMINISTIC_ORDER =
       Comparator.comparing((Edge e) -> e.edge().json())
           .thenComparing(Edge::from)
@@ -143,7 +180,8 @@ public record Edge(
           .thenComparing(e -> e.anchor().file())
           .thenComparingInt(e -> e.anchor().startLine())
           .thenComparingInt(e -> e.anchor().endLine())
-          .thenComparing(e -> e.provenance().json());
+          .thenComparing(e -> e.provenance().json())
+          .thenComparing(Edge::member, MEMBER_ORDER);
 
   private static void requireText(String value, String what) {
     if (value == null || value.isBlank()) {

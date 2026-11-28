@@ -39,7 +39,7 @@ codegraph import <model.jsonl...> [--out FILE] [--at SHA] [--time T] [--json]
 $ codegraph import fixtures/java/expected/model.jsonl
 fixtures/java/expected/model.jsonl: 0.03 s, 0.0 MB jsonl -> 0.2 MB db
 imported fixtures/java/expected/model.jsonl -> fixtures/java/expected/model.db
-  179 entities (27 stubs), 188 edges, 16 files, lang java
+  179 entities (27 stubs), 189 edges, 16 files, lang java
 
 OK — the store is ready. Run `codegraph analyze` against the model as usual.
 ```

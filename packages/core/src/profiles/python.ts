@@ -93,6 +93,8 @@ export const pythonProfile: Profile = {
     },
   },
 
+  // extraction.rs `push_edge`: a hash bucket and == on codegraph_model::Edge.
+  edgeMultiplicity: "set",
   edges: [
     "import",
     "inheritance",

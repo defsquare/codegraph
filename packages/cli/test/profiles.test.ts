@@ -83,6 +83,12 @@ describe("one language's full spec", () => {
     for (const edge of profile.edges) expect(out).toContain(edge);
   });
 
+  it("prints the edge multiplicity only where a profile states it (MM-6)", () => {
+    expect(invoke(["profiles", "--lang", "java"]).io.stdout()).toContain("edge multiplicity: set\n");
+    expect(invoke(["profiles", "--lang", "ex"]).io.stdout()).toContain("edge multiplicity: repeat\n");
+    expect(invoke(["profiles", "--lang", "go"]).io.stdout()).not.toContain("edge multiplicity");
+  });
+
   /**
    * The notes ARE the documented static-analysis blind spots (reflection,
    * `any`-typed receivers, macro expansion). Someone deciding whether to trust
