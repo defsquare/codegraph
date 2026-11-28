@@ -8299,7 +8299,7 @@ The stack table generalised: its six maps are the **inbound** half, and an
   "outbound": {
     "modules": { "Ecto.Repo": "database", "Swoosh.*": "mail" },
     "types": {},
-    "effects": { "Ecto.Repo": { "insert*": "write", "get*": "read", "all": "read" } }
+    "effects": { "Ecto.Repo": { "insert*": "write", "get*": "read", "all*": "read" } }
   }
 }
 ```
@@ -8527,9 +8527,107 @@ asks for anchors.
     `description` and `confidence` are not claims. Explain's store is not
     read (it belongs with M24g). One unreadable store refuses the whole
     answer, so a partial union is never taken for the whole. `--json` added.
+- **M24a, Elixir** (2026-11-28, `m24/a-elixir`). The fixture names 37 of 42
+  edges to stubs, spelled `name/arity`.
+  - Named: a remote call, a pipe, a macro, a capture (as `reference`), an
+    imported local, `use` (`__using__/1`), `defdelegate`, a typespec's type
+    (`t/0`), the `--trace` edges, and a field of a stub's struct, which is
+    an `access` with its read and write flags. Not named: a module written
+    as a value and a `%Stub{}` struct reference.
+  - The fixture gained `clear_errors/1` in `line.ex` to show two members of
+    one stub, so the Elixir explain golden was regenerated: one new unit,
+    `Order`'s prompt and 18 dependents.
+  - Upgrading the extractor re-asks every unit that reads or writes a field
+    of an external struct: those accesses are new facts, hence new prompt
+    lines. This is the ordinary cost of a better extraction.
+  - Left open: a prompt renders such an access as
+    `read Ecto.Changeset.Ecto.Changeset (external)`, the module twice and
+    the field nowhere. To fix with the walk definition's opt-in on members
+    (M24d, second half).
+- **M24a, Java** (2026-11-28, `m24/a-java`). The fixture names 20 of 61,
+  PetClinic 723 of 1 164, spelled by the simple name.
+  - Named: a method call, a static call, a field read or written (`access`),
+    a method reference, and a call or field read where no invocable holds it
+    (`reference`). Not named: a constructor call or reference, `super(…)`, a
+    class literal (Spoon reads `Foo.class` as a field named `class`), every
+    type use.
+  - `member` joined both merge keys, the `Edge` record and `AccessKey`. So
+    an edge that covered two members at one site is now two: 188 → 189 on
+    the fixture, 2 800 → 2 847 on PetClinic. Every count of EDGES moves by
+    as much (folds, views, `dep` rows per external module); no count of
+    distinct targets does.
+  - **The fold, new to the plan.** Explain renders one line per invocation
+    fact and never the member, so a split edge would have added a line and
+    moved paid fingerprints. The facts a walk sees are therefore the ones
+    the producer wrote before MM-6: `collectUnits` drops `member`, and for a
+    producer that merges equal edges keeps one fact where naming members
+    made several. Whether a producer merges is a profile datum in core,
+    `edgeMultiplicity: "set" | "repeat"` (`set`: Java, C#, Ruby, Python;
+    `repeat`: Elixir, TypeScript), pinned to the six snapshots by a test. No
+    explain golden moved for any language.
+  - Known limit of the fold: an operation and a lambda inside it calling two
+    different members of one stub on one line fold to one fact where there
+    were two. Exact handling needs the source of each fact.
+  - **Contradicts §25.1's example.** PetClinic's store writes are not in the
+    model: `owners.save(owner)` is inherited from `JpaRepository`, a library
+    type, through a corpus interface, and without a classpath the call has
+    no declaring type to name, so no edge exists, before or after. The reads
+    the corpus redeclares are edges to corpus methods and name no member. An
+    outbound rule on PetClinic classifies the repository interfaces by their
+    supertype; it cannot tell a read from a write off `member`. Closing this
+    is a resolution rule of its own (a `derived` edge to the external
+    ancestor, naming the member), not done.
+- **M24a, TypeScript** (2026-11-28, `m24/a-typescript`). The fixture names 14
+  of 18, the self-hosted model 29 641 of 47 493; nothing merges and nothing
+  splits.
+  - Refines "the property name": a member inside a namespace is its dotted
+    path below the stub (`util.format`); a module's member is the name the
+    module EXPORTS it under, so an aliased import names the original and a
+    default export is `default`.
+  - Not named: `new T()`, a call or construct signature (`String(x)`,
+    `expect(x)`), a call of an `export =` module itself, a type reference, a
+    variable folded to its declared type, a property of an anonymous return
+    type. A package augmenting a module the corpus declares folds onto a
+    corpus entity and names none.
+- **M24a, still owed:** C#, Ruby and Python, the three other producers that
+  merge edges.
+- **M24b** (2026-11-28, `m24/b-reports`; BD-1 to BD-8 in
+  `docs/boundaries.md`).
+  - Verified: the three reports equal M23's query files on the five fixtures
+    and on PetClinic (55 rows, the 32 wiring entry points, 0 of 110 reach
+    slices differing).
+  - A rule has a name, `HALF.MAP:KEY` (`inbound.types:*Controller`), an
+    effect `outbound.effects:STUB>MEMBER`; the reports count rows per rule.
+  - `*` crosses separators; `?`, `[` and `]` are faults. `annotations`,
+    `supertypes`, `operations` and `conventional` take exact names.
+  - `outbound.modules` matches the stub or any container above it; `types`
+    rules run before `modules` and the first match wins; an `effects` key
+    must be a key of `modules` or `types`. Outbound rows come from
+    invocation and access edges alone.
+  - `--via` is cumulative: `candidates` adds to `facts`, `dispatch` to both.
+- **M24c** (2026-11-28, `m24/c-reach`; IN-11 in `docs/insights.md`, BD-9).
+  - The terms: `entry`, `entry:KIND`, `entry:unclassified`, `outbound`,
+    `outbound:KIND`, `rule:NAME`. A kind is written verbatim after the colon
+    (`'entry:inbound request'`, one quoted word on a command line). A rule's
+    shape is checked at parse, its presence in the file at compile.
+  - Differs from §25.5: distance is taken on entities, with the analyzer's
+    `reach`, a unit standing at its nearest member's. A call made inside a
+    lambda is therefore 2 from the enclosing operation, not 1.
+  - Differs from §25.2: only `walk` and `explain` take selectors, so only
+    they gained `--boundaries`; the city and the reports take none today.
+  - A unit past the bound has a standing of its own, `unreached`, and
+    closure may still bring it back (`containers`, `dependencies`).
+  - The boundaries file enters the definition digest, by each rule's name
+    and kind, when a selector reads it; it enters no fingerprint.
+  - Under a budget, a unit added by closure ranks at the distance of the
+    nearest selected unit that brought it in.
+  - Found on the fixtures: the shipped stack tables classify no entry on
+    Java, C#, TypeScript or Ruby (Elixir: 4), so `roots: "entries"` asks
+    nothing there and `entry:unclassified` is the useful root.
 - **Known on this machine, older than the phase:** the website build stops
   on Hugo (`unknown output format "llms" for kind "home"`), and
-  `scale.test.ts` can pass its 5 s under a loaded full run.
+  `scale.test.ts` can time out at its 5 s under a loaded full run; it passes
+  alone.
 
 ### 25.8 Hazards, each with the test that pins it
 
@@ -8622,10 +8720,10 @@ asks for anchors.
 | M23c | Discovery skills — step 4 | ✅ (2026-11-23, same branch) the three detection layers, the slice on facts and with candidates, overlap groups and the residue as query files; `stacks/spring.md` plus one checked stack per other extractor language, the rest listed as not covered. PetClinic's inventory equals the entry points of `--report wiring` plus a hand count of what the two other layers add |
 | M23d | Discovery skills — steps 5–6, Specy | ✅ (2026-11-23, same branch; Specy's side on its branch `feat/codegraph-discovery-workspace`; a paid run behind a yes not live-tested) the consent block, the scope proposed from steps 3–4, the background run; `domain-facts`, the three readings and the hand-over; the three Specy changes of §24.6 in its repository; `domain.md` corrected. On a copy of the paid PetClinic store step 5 plans the M21 gate's bytes and spends nothing, and step 6's `.domain` passes `specy validate` |
 | M23e | Discovery skills — distribution | built (2026-11-26, same branch, rebased onto v0.4.0): the eval smoke is 3 of 4 (§24.8), three runs per arm and the installed-plugin tour owed before the release the marketplace file; the website how-to and `query-model-db.md` leading with `codegraph query`; the eval suite and its scores stated in §24.8; README, CLAUDE.md, `docs/cli.md`; the release step. Installable by two commands |
-| M24a | Boundaries — the member on edges to stubs | planned (§25.7): MM-6 in core, `schemas/` and `model.db`; the edge-order decision written first; Elixir and Java emit `member`, then the four other extractors; `member` ⇒ stub target as a property; a 1.0.0 file still decodes |
-| M24b | Boundaries — rules and reports | planned: `codegraph.boundaries/1` in `@codegraph/analyzer`; `analyze --report entrypoints|outbound|reach`; the reports equal M23's query files on the fixtures and PetClinic's 32 entry points; an M23 stack table read unchanged |
-| M24c | Boundaries — reach as selection | planned: the `entry`, `outbound` and `rule` selector terms; `roots` and `reach` in a walk definition; the plan priced by depth; fingerprints unchanged by roots and depth; explain's golden suite byte-identical |
-| M24d | Boundaries — claims | planned: the `anchor` and `entity` answer fields, checked in `keep`; `codegraph insights --claims` (`codegraph.claims/1`); three shipped walk definitions; `decode → import → export` still the identity |
+| M24a | Boundaries — the member on edges to stubs | in progress on `feat/m24-boundaries` (§25.7 as built): core, Elixir, Java and TypeScript done; C#, Ruby and Python owed. MM-6 in core, `schemas/` and `model.db`; the edge-order decision written first; Elixir and Java emit `member`, then the four other extractors; `member` ⇒ stub target as a property; a 1.0.0 file still decodes |
+| M24b | Boundaries — rules and reports | built on `feat/m24-boundaries` (§25.7 as built): `codegraph.boundaries/1` in `@codegraph/analyzer`; `analyze --report entrypoints|outbound|reach`; the reports equal M23's query files on the fixtures and PetClinic's 32 entry points; an M23 stack table read unchanged |
+| M24c | Boundaries — reach as selection | built on `feat/m24-boundaries` (§25.7 as built): the `entry`, `outbound` and `rule` selector terms; `roots` and `reach` in a walk definition; the plan priced by depth; fingerprints unchanged by roots and depth; explain's golden suite byte-identical |
+| M24d | Boundaries — claims | in progress on `feat/m24-boundaries` (§25.7 as built): fields and reader done; the three shipped walk definitions and the live run owed. The `anchor` and `entity` answer fields, checked in `keep`; `codegraph insights --claims` (`codegraph.claims/1`); three shipped walk definitions; `decode → import → export` still the identity |
 | M24e | Boundaries — `boundaries propose` | planned: the rules written by a model from censuses, three checks on receipt, the audit as a sampled walk; live on PetClinic and Plausible against the shipped `spring` and `phoenix` tables |
 | M24f | Boundaries — the walk turned over | planned: `direction: "down"` at operation level, layerings `nearest` and `all-callers`, `context.quotes`; every quoted dependent precedes its unit; an up walk's fingerprints byte-identical |
 | M24g | Boundaries — rules over insights | planned: `concepts` in a boundaries file, matched on a projection the CLI hands the report; M16c's read-only handle test |

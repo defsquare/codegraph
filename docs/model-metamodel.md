@@ -186,6 +186,43 @@ classpath; TypeScript the property name; Ruby the method name as written
 (`find_by`, `save!`); Python the attribute name. A field read or written is
 `access` with the field's simple name.
 
+As built, the extractors refined it (each profile's note states the whole
+rule):
+
+- **Elixir**: `name/arity` everywhere, a stub struct's field by its name.
+- **Java**: the simple name. A constructor call or reference, `super(…)` and a
+  class literal name none: `Foo.class` comes to the extractor as a read of a
+  field named `class`, which is no member of `Foo`.
+- **TypeScript**: the property name. A member inside a namespace is its dotted
+  path below the stub (`util.format`); a module's member is the name the module
+  exports it under (`default` for a default export). A call or construct
+  signature, `new T()` and a type reference name none.
+
+### Whether a producer merges is a profile datum (added with the Java step)
+
+Naming members has a second effect on the four producers that merge: an edge
+that covered two members at one site becomes two. On the Java fixture
+`values.isEmpty() ? null : values.get(0)` was one invocation edge to
+`java.util/List` and is now two (188 → 189 edges); on PetClinic 42 edges split
+(2 800 → 2 847). On Elixir and TypeScript nothing splits: there were already
+two edges, and the member only tells them apart.
+
+A consumer that must see what it saw before MM-6 has to know which case it is
+in, and nothing in a model file says so. The fact is therefore stated once, in
+core: `Profile.edgeMultiplicity`, `"set"` (Java, C#, Ruby, Python: equal edges
+are one) or `"repeat"` (Elixir, TypeScript: one edge per occurrence), absent
+where no extractor ships. `packages/core/test/edge-multiplicity.test.ts` pins
+each value to its committed snapshot.
+
+Its first reader is the insights pack (`collectUnits`,
+`packages/insights/src/units.ts`). A walk's prompt renders one line per
+invocation fact and never the member, so a split edge would add a line and
+move a fingerprint a user paid for. The pack drops `member` from every fact
+and, for a `set` producer, keeps one fact where naming members made several.
+An extractor upgrade then re-asks nothing on that account. Every other
+consumer counts edges as they are: fold weights, view sizes and `dep` rows per
+external module grow by the number of splits.
+
 ## Task list (metamodel track)
 
 - [x] METAMODEL.md: restate identity as the natural key (MM-1, §1.1), extend the
