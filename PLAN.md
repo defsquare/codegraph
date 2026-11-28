@@ -8483,6 +8483,54 @@ who reaches it: the use it serves, not the parts it is made of.
 M24a and M24b need no model call. M24d comes before M24e because the audit
 asks for anchors.
 
+**As built.** Each step on a branch of its own (`m24/*`), merged into
+`feat/m24-boundaries`. No model was called: every live run above is owed.
+
+- **M24a, the core half** (2026-11-27, `m24/a-core`). The decision is MM-6 in
+  `docs/model-metamodel.md`, from each encoder's code:
+  - Java, C#, Ruby and Python merge equal edges, so `member` joins each key;
+    Java's `AccessKey` and C#'s `seen` tuple are hand-listed and change by
+    hand. Elixir and TypeScript merge nothing: their snapshots already hold 7
+    and 3 edge lines that repeat another byte for byte.
+  - `member` is the last tiebreak of the edge order, the absent one first; on
+    the record it is the first optional key, after `p`. An edge without one
+    keeps its bytes: no fixture moved.
+  - Nothing compares schema versions and each extractor writes its own
+    constant. Core is 1.1.0; an extractor moves in the change that makes it
+    name members; the shared Rust writer states 1.1.0 only when an edge names
+    one.
+  - Differs from §25.1: the count `members named: N of M edges to stubs` is
+    printed by `validate`, from the model, not by each extractor's summary;
+    `member` is a conformance rule of its own (`validate --json` gains a key
+    in `counts.byRule`). M before any extractor names one: C# 116, Elixir 38,
+    Java 60, Python 25, Ruby 24, TypeScript 18.
+  - Left open: `47691c4` alone fails `helper-views-docs.test.ts` (the view's
+    documented copies land one commit later); the gson tutorial's `validate`
+    output lacks the new line, no gson model being at hand to count it.
+- **M24d, the fields and the reader** (2026-11-27, `m24/d-claims`; IN-10 in
+  `docs/insights.md`). The three shipped walks wait for M24c's `rule:` term.
+  - Differs from §25.4: an anchor and an entity are checked against what the
+    PROMPT showed, not the whole pack. The two differ only for a chunk of a
+    cycle cut by `--max-scc`, which shows its own members alone.
+  - A checked block field is nullable implicitly (a failed check writes
+    null) and `"nullable": false` on one is refused; a checked list-item
+    field is nullable only when declared, the failed item being dropped.
+  - A level that declares an anchor shows its source with file line numbers
+    (`  9 | …`), and the Evidence section says `line` is that number: a
+    model made to count lines would lose true claims. A mention reads the
+    file's line, never the number. Every other level, every earlier
+    definition and explain keep their prompts byte for byte.
+  - `WalkSpec.keep` takes what the prompt showed and returns the record's
+    metadata (`checks.dropped`, `checks.nulled`, per field `checks.field.N`
+    and `.lost`).
+  - A claim is one declared field of one walk record; `answer`,
+    `description` and `confidence` are not claims. Explain's store is not
+    read (it belongs with M24g). One unreadable store refuses the whole
+    answer, so a partial union is never taken for the whole. `--json` added.
+- **Known on this machine, older than the phase:** the website build stops
+  on Hugo (`unknown output format "llms" for kind "home"`), and
+  `scale.test.ts` can pass its 5 s under a loaded full run.
+
 ### 25.8 Hazards, each with the test that pins it
 
 - **Two edges that were one.** If an encoder merges edges by (from, to, kind,
