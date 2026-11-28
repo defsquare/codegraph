@@ -109,6 +109,12 @@ export interface Edge {
   readonly to: Key;
   readonly provenance: Provenance;
   readonly anchor: Anchor;
+  /**
+   * MM-6: on an `invocation`, `access` or `reference` to a STUB, the member
+   * the site reaches, as its declaration writes it — never on an edge to a
+   * corpus entity (that edge already points at the member).
+   */
+  readonly member?: string;
   readonly candidates?: readonly Key[];
   readonly arguments?: readonly NamedArgument[];
   readonly isRead?: boolean;

@@ -94,14 +94,15 @@ describe("codegraph validate on clean output", () => {
     // 2 `%Ecto.Changeset{…}` struct references, whose fields are the named accesses.
     // Java (M24a): 20 of 61 — the other 41 are type uses and constructor calls,
     // which name no member; 61 was 60 before Reporting.first's `get` and `isEmpty`
-    // on one line became two edges.
+    // on one line became two edges. TypeScript (M24a): 14 of 18 — the other 4 are
+    // two `String(x)` call signatures, a `super` call and a type reference.
     const counts: Record<string, [number, number]> = {
       csharp: [0, 116],
       elixir: [37, 42],
       java: [20, 61],
       python: [0, 25],
       ruby: [0, 24],
-      typescript: [0, 18],
+      typescript: [14, 18],
     };
     for (const [lang, [named, edges]] of Object.entries(counts)) {
       const path = fileURLToPath(new URL(`../../../fixtures/${lang}/expected/model.jsonl`, import.meta.url));

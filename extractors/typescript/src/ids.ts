@@ -2,6 +2,7 @@ import { isBuiltin } from "node:module";
 import ts from "typescript";
 import type { Corpus } from "./corpus.js";
 import {
+  compareText,
   disambiguated,
   escapeName,
   escapePath,
@@ -15,6 +16,45 @@ import {
 import type { Kind, Space } from "./model/model.js";
 import type { Stubs } from "./stubs.js";
 import { slashes } from "./paths.js";
+
+/** An edge target, with the member reached when it is an external fold (MM-6). */
+export interface ValueTarget {
+  readonly key: Key;
+  readonly member?: string;
+}
+
+function withMember(key: Key, names: readonly (string | undefined)[]): ValueTarget {
+  const written = names.filter((name): name is string => name !== undefined);
+  return written.length === 0 ? { key } : { key, member: written.reverse().join(".") };
+}
+
+/** The name a declaration contributes to a member path: its written name, if it has one. */
+function memberStepName(node: ts.Node): string | undefined {
+  if (ts.isSourceFile(node) || ts.isParameter(node) || ts.isTypeParameterDeclaration(node) || ts.isBindingElement(node)) return undefined;
+  if (ts.isConstructorDeclaration(node) || ts.isCallSignatureDeclaration(node) || ts.isConstructSignatureDeclaration(node)) return undefined;
+  // `declare global { … }` is a scope, not a namespace: `fetch`, never `global.fetch`.
+  if (ts.isModuleDeclaration(node) && (!ts.isIdentifier(node.name) || (node.flags & ts.NodeFlags.GlobalAugmentation) !== 0)) return undefined;
+  if (ts.isVariableDeclaration(node) && !ts.isIdentifier(node.name)) return undefined;
+  if (!isNamedDeclarationNode(node)) return undefined;
+  return declarationName(node);
+}
+
+function isNamedDeclarationNode(node: ts.Node): boolean {
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isMethodSignature(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node) ||
+    ts.isPropertyDeclaration(node) ||
+    ts.isPropertySignature(node) ||
+    ts.isPropertyAssignment(node) ||
+    ts.isShorthandPropertyAssignment(node) ||
+    ts.isEnumMember(node) ||
+    ts.isVariableDeclaration(node) ||
+    ts.isModuleDeclaration(node)
+  );
+}
 
 /** Where a declaration lives, which decides its module and whether it is a stub. */
 export type Origin = "corpus" | "ambient" | "package" | "lib" | "outside";
@@ -423,32 +463,102 @@ export class Ids {
   }
 
   valueTargetOfDeclaration(declaration: ts.Node): Key | undefined {
+    return this.valueTarget(declaration)?.key;
+  }
+
+  /**
+   * `valueTargetOfDeclaration`, with the member the fold threw away (MM-6):
+   * the names written between the stub's declaration and the one reached,
+   * outermost first, joined by `.` — `save` for a method of a type,
+   * `util.format` for a function of a namespace in a module. A module's
+   * member is spelled by the name the module EXPORTS it under (`default`;
+   * the module itself under `export =` names none). No member when the
+   * declaration reached IS what the edge targets: a type, a module, a call or
+   * construct signature, a constructor, or a variable folded to its declared
+   * type (`declare var Math: Math` is no member OF the interface).
+   */
+  valueTarget(declaration: ts.Node): ValueTarget | undefined {
     if (this.isCorpus(declaration)) {
       // A parameter property (`constructor(readonly x: T)`) is the field it declares.
-      if (ts.isParameter(declaration) && isParameterProperty(declaration)) return this.parameterPropertyKey(declaration);
-      if (isLocalOrParameter(declaration, this)) return undefined;
-      return this.declarationKey(declaration);
+      const key =
+        ts.isParameter(declaration) && isParameterProperty(declaration)
+          ? this.parameterPropertyKey(declaration)
+          : isLocalOrParameter(declaration, this)
+            ? undefined
+            : this.declarationKey(declaration);
+      return key === undefined ? undefined : { key };
     }
     // External: fold to the nearest type, else to the module.
+    const steps: ts.Node[] = []; // named declarations passed, innermost first
+    // A member of a signature's anonymous type (`readConfigFile(): { config }`)
+    // is no member of the stub the walk folds to: it names none.
+    let anonymous = false;
     for (let current: ts.Node | undefined = declaration; current !== undefined; current = current.parent) {
       if (isTypeDeclaration(current) || ts.isClassExpression(current)) {
         const key = this.typeKeyOfDeclaration(current);
-        if (key !== undefined) return key;
+        if (key !== undefined) return anonymous ? { key } : withMember(key, steps.map(memberStepName));
       }
       // A variable typed by an interface (`declare var Math: Math`): the interface is the type.
       if (ts.isVariableDeclaration(current) && current.type !== undefined) {
         const typeSymbol = this.checker.getTypeAtLocation(current.type).getSymbol();
         const typeKey = typeSymbol === undefined ? undefined : this.typeKeyOfSymbol(typeSymbol);
-        if (typeKey !== undefined) return typeKey;
+        if (typeKey !== undefined) return anonymous ? { key: typeKey } : withMember(typeKey, steps.map(memberStepName));
       }
       if (ts.isModuleDeclaration(current) && ts.isStringLiteral(current.name)) {
         const key = this.ambientModuleKey(current.name.text);
         this.stubs.noteModule(key.module, Ids.normalizeSpecifier(current.name.text), "package");
-        return key;
+        return anonymous ? { key } : withMember(key, this.moduleMemberPath(this.checker.getSymbolAtLocation(current.name), steps));
       }
-      if (ts.isSourceFile(current)) return this.moduleOfFile(current).key;
+      if (ts.isSourceFile(current)) {
+        const key = this.moduleOfFile(current).key;
+        return anonymous ? { key } : withMember(key, this.moduleMemberPath(this.checker.getSymbolAtLocation(current), steps));
+      }
+      if (current !== declaration && ts.isFunctionLike(current)) anonymous = true;
+      if (memberStepName(current) !== undefined) steps.push(current);
     }
     return undefined;
+  }
+
+  readonly #exportNames = new Map<ts.Symbol, { names: Map<ts.Symbol, string[]>; exportEquals: ts.Symbol | undefined }>();
+
+  /**
+   * The member path of a module-level declaration, its outermost name being
+   * the one the module exports it under. A script (the lib, a global `.d.ts`)
+   * has no module symbol and exports nothing: the declared names stand.
+   */
+  moduleMemberPath(moduleSymbol: ts.Symbol | undefined, steps: readonly ts.Node[]): (string | undefined)[] {
+    const names = steps.map(memberStepName);
+    const outermost = steps.at(-1);
+    if (moduleSymbol === undefined || outermost === undefined) return names;
+    const exported = this.exportsOf(moduleSymbol);
+    const name = ts.getNameOfDeclaration(outermost as ts.Declaration);
+    const local = name === undefined ? undefined : this.checker.getSymbolAtLocation(name);
+    const symbol = local === undefined ? undefined : (this.resolveAlias(local) ?? local);
+    if (symbol === undefined) return names;
+    // `export = f`: calling `f` calls the module itself; a member of a merged namespace is the member.
+    if (exported.exportEquals === symbol) return names.slice(0, -1);
+    const under = exported.names.get(symbol) ?? [];
+    const declared = names.at(-1);
+    if (under.length > 0 && (declared === undefined || !under.includes(declared))) {
+      return [...names.slice(0, -1), [...under].sort(compareText)[0]];
+    }
+    return names;
+  }
+
+  exportsOf(moduleSymbol: ts.Symbol): { names: Map<ts.Symbol, string[]>; exportEquals: ts.Symbol | undefined } {
+    const cached = this.#exportNames.get(moduleSymbol);
+    if (cached !== undefined) return cached;
+    const names = new Map<ts.Symbol, string[]>();
+    for (const exported of this.checker.getExportsOfModule(moduleSymbol)) {
+      const target = this.resolveAlias(exported) ?? exported;
+      const list = names.get(target) ?? [];
+      list.push(exported.name);
+      names.set(target, list);
+    }
+    const equals = moduleSymbol.exports?.get(ts.InternalSymbolName.ExportEquals);
+    const result = { names, exportEquals: equals === undefined ? undefined : this.resolveAlias(equals) };
+    this.#exportNames.set(moduleSymbol, result);
+    return result;
   }
 
   /** The field a parameter property declares: a member of the constructor's class. */
