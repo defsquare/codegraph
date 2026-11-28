@@ -97,13 +97,14 @@ A row is an `invocation` or an `access` edge to a stub a rule names. A `referenc
 
 | Map | A key is | It finds |
 |---|---|---|
-| `inbound.concepts` | a concept, exactly as the store spells it | every operation written in a type of that concept (not its constructors), in the layer `concept`, last: a row another layer classified wins |
+| `inbound.concepts` | a concept, exactly as the store spells it | the uncalled operations of the types of that concept, as `supertypes` and `types` find theirs, in the layer `concept`, last: a row another layer classified wins |
 | `outbound.concepts` | a concept, exactly | each corpus type of that concept, as an adapter towards the system: one row per type, edge or no edge |
 
 - **The concept is explain's word.** A key is one of the concepts a type record takes — `boundedContext`, `module`, `interface`, `operation`, `command`, `query`, `reaction`, `entity`, `readOnlyEntity`, `aggregate`, `stateMachine`, `repository`, `event`, `valueType`, `enum`, `domainService`, `applicationService`, `infrastructureService`, `invariant`, `precondition`, `postcondition`, `agreement`, `reconciliation`, `notDomain`, `unknown` — compared exactly; any other key is refused, with that list. No pattern, and no `effects` on a concept: a concept row has no edge, hence no member.
 - **Where the labels come from.** The report opens `<model>.insights.db` beside the first model, read-only (`--insights FILE` names another): it never creates, migrates or writes a store, it is not blocked by a run in progress, and it reads the type records' concept and nothing else. A label is an inference a model made, never a fact; nothing here writes it anywhere.
 - **Without a store, not evaluated.** With no store there, or one this build refuses (an older one, say), the concepts rules find no row and are counted as **not evaluated**, apart from the rules that found nothing; the report's header and its rules say why. Every other row is the same with and without the store: a store only adds rows.
-- **Beside a `no caller` row.** An uncalled operation of a labelled type keeps its unclassified `no caller` row, and gains a `concept` row: the selector term `entry:unclassified` no longer matches it, `entry` does.
+- **Beside a `no caller` row.** An uncalled operation of a labelled type keeps its unclassified `no caller` row, and gains a `concept` row: the inventory shows both, the text report counts how many unclassified rows a concepts rule classifies, and the selector term `entry:unclassified` no longer matches it, `entry` does.
+- **Where it earns its keep.** On Spring PetClinic, `"applicationService": "inbound request"` matches the controllers' uncalled operations and adds no row: their `@GetMapping` and `@PostMapping` classify them first. A concepts rule finds what no annotation, supertype or name says: a framework that wires by convention.
 - **In a walk.** `rule:inbound.concepts:applicationService` and the other terms read the concept rows too; a walk whose selector names a concepts rule that cannot be evaluated is refused, since its complement would ask everything.
 
 ### Values

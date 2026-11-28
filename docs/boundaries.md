@@ -161,17 +161,24 @@ of an explain TYPE record (`TypeBlock.concept`, the closed vocabulary
   vocabulary cannot hold**, naming the valid ones (BD-2: never a row nobody can
   file). A label is exact: no pattern, and no `effects` on it (a concept row
   has no edge, so no member).
-- **Inbound: a layer of its own, last.** A concepts rule classifies every
-  operation written directly in a labelled type, constructors aside, called or
-  not: the structural layers filter on "nothing calls it" because a name alone
-  says little, while a label already is a judgement of what the type is for, and
-  an application service is called by its controllers. The layer `concept`
-  comes after `no caller` and yields only to a row a rule CLASSIFIED; an
-  unclassified `no caller` row of the same entity is kept beside it, so a report
-  with the store equals the one without plus the concept rows, in the same
-  relative order (a property over the five fixtures, with random projections).
-  The selector term `entry:unclassified` leaves out an entity a concept row
-  classifies.
+- **Inbound: the uncalled operations, in a layer of its own, last.** A
+  concepts rule classifies the UNCALLED operations of a labelled type, as
+  `supertypes` and `types` rules do: one meaning of "entry" for every
+  type-level inbound rule (lead's ruling, 2026-11-28). The first build took
+  every operation of the type, called or not; on PetClinic that made six
+  controller helpers, each called inside the corpus, entries: false positives.
+  Now, on PetClinic, `applicationService` matches the controllers' 25 uncalled
+  operations and adds no row, their annotations classifying them first: the rule
+  earns its keep where a framework wires by convention and no annotation or
+  supertype says so. The layer `concept` comes after `no caller` and yields only
+  to a row a rule CLASSIFIED. An uncalled operation no structural rule
+  classifies therefore has two rows in the inventory: its unclassified
+  `no caller` row, kept as it was, and the `concept` row that classifies it —
+  so a report with the store equals the one without plus the concept rows, in
+  the same relative order (a property over the five fixtures, with random
+  projections). The entity counts as classified: the selector terms `entry` and
+  `entry:KIND` match it, `entry:unclassified` does not, and the text report says
+  how many unclassified rows a concepts rule classifies.
 - **Outbound: a type, not an edge.** A corpus type whose label an
   `outbound.concepts` rule names is one row, after every edge row, by type:
   `stub`, `member`, `effect`, `edge` and `provenance` null, `missing` `no edge`,
