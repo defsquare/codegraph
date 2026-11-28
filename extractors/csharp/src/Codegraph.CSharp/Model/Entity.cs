@@ -93,6 +93,8 @@ public sealed class Entity
 /// <summary>An outgoing relation; provenance and anchor are mandatory (§5).</summary>
 public sealed record Edge(string Kind, NaturalKey From, NaturalKey To, string Provenance, SourceAnchor Anchor)
 {
+    /// <summary>MM-6: the stub member the site names, as written; only on invocation/access/reference to a stub.</summary>
+    public string? Member { get; init; }
     public string? SourceFile { get; init; }
     public bool? IsRead { get; init; }
     public bool? IsWrite { get; init; }

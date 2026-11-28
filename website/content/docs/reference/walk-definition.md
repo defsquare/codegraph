@@ -70,12 +70,16 @@ Every key but `kind` is optional. Every object is strict: an unknown key, at any
 | `roots` | a [selector](#selectors), `"entries"` or `"sources"` | none | where [reach](#reach-what-lies-near-the-roots) is measured from: the entities a selector selects by rule 1, the classified entry points (the `entry` term, with `--boundaries`), or the units nothing of their level depends on |
 | `reach.maxDepth` | integer ≥ 0, or `null` | `null` (the whole reach) | with `roots`: a unit is asked only when it is at most this many breadth-first steps from a root. `reach` without `roots` is refused |
 | `reach.via` | `facts`, `candidates`, `dispatch` | `facts` | the inferences a step may take, each adding to the one before ([reach](/docs/reference/boundaries/)) |
+| `direction` | `up`, `down` | `up` | `down` asks each unit after the operations in reach that call it, and shows it [what reaches it](#down-what-reaches-a-unit-first); it needs `roots`, `levels: ["operation"]` and `closure: "none"`. Absent from the canonical form of an up walk |
+| `layering` | `nearest`, `all-callers` | `nearest` | a down walk's order; refused on an up walk |
 | `closure` | `none`, `dependencies`, `containers`, `all` | `none` | what the selection adds of what it leans on ([rule 4](#what-a-selection-means-for-the-walk)) |
 | `trivial` | `skip`, `ask` | `skip` | whether a trivial member (a getter, a setter, `equals`/`hashCode`/`toString`/`compareTo`, a field-assigning constructor) is asked; skipped, it is shown to its dependents as NOT EXPLAINED |
 | `context.depth` | integer ≥ 1 | `1` | how many levels of dependency answers a prompt carries (`--depth`) |
 | `context.maxLines` | integer ≥ 1 | `200` | source lines shown per member before the middle is elided (`--max-lines`) |
 | `context.source` | `true` | `true` | `false` is refused, "not supported yet": the engine always shows source |
 | `context.members` | `true`, `false` | `false` | `true`: a call or a field access into a stub names the member it reaches, each one its own line ([members](#members-of-a-stub-contextmembers)); `false` is the default spelled, absent from the canonical form. Refused by `explain --walk` |
+| `context.maxDependents` | integer ≥ 1 | `20` | a down walk's: a unit called by more operations in reach is a hub and quotes none of them; refused on an up walk |
+| `context.quotes` | a walk name, or `explain` | none | another walk whose store the prompts quote, read only: its description of each unit and of the unit's callees ([quoting](#quoting-another-walk)). Not this walk's own name |
 | `prompt.task` | string, or `{ operation?, type?, module? }` of strings | a neutral task per level | a string is every level's task; a level the object leaves out keeps its default. Trimmed, not empty |
 | `prompt.instructions` | string | `""` (none) | appended to every unit's system message, under `## Instructions` |
 | `prompt.entities` | array of `{ select, instructions }` | `[]` | `select` is required, `instructions` not empty; kept in file order. Each closes the section of every member its selector selects by [rule 1](#what-a-selection-means-for-the-walk), under `Instructions for this member:` |
@@ -356,7 +360,67 @@ The walk stays the one built over the whole model: roots, reach and the boundari
 
 That plans 58 calls on the Java fixture: none in `legacy/`, none for the types something extends (`AbstractOrder`, `Priceable`) nor for their members — and none for `Money`, which shares a type cycle with `Priceable`: one excluded member leaves the whole cycle unasked (rule 3).
 
-**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version, the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, the entity instructions that reach its members, and `context.members` when it is `true` (with the members its facts then show). `name`, `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `trivial` and the boundaries file are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
+**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version, the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, the entity instructions that reach its members, and `context.members` when it is `true` (with the members its facts then show). A down unit hashes the callers it quotes in place of its dependencies, and `direction` and `layering`; a quoting unit, each quoted record's fingerprint. `name`, `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `trivial` and the boundaries file are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
+
+## Down: what reaches a unit first
+
+`"direction": "down"` turns the order over. An up walk asks a unit after what it depends on and shows it its callees' answers; a down walk asks an operation after the operations in reach that call it, and shows it their answers: the use it serves, not the parts it is made of. It walks from `roots`, within `reach`, at the operation level only (`levels: ["operation"]`; cross-level edges point downward, and turning them over is its own design), with no closure.
+
+```json
+{
+  "kind": "codegraph.walk/1",
+  "name": "purpose",
+  "direction": "down",
+  "levels": ["operation"],
+  "roots": { "entry": { "kind": "unclassified" } },
+  "reach": { "maxDepth": 3 },
+  "context": { "depth": 2 },
+  "prompt": { "task": "Say which use this operation serves, from what reaches it." }
+}
+```
+
+- **Layers.** Under `nearest` (the default), an operation's layer is its distance from a root, so the surface is asked first and a depth bound is a bound on the order too. It quotes the callers nearer a root than itself; a caller as near or farther is listed by its signature under *Also reached from*, not answered yet when this unit is asked. Under `all-callers`, every caller in reach is asked first and quoted (Kahn's order on the callers): no unit is asked before a caller, but the depth no longer bounds the order.
+- **The prompt** gains a section `## What reaches this`: the descriptions of the callers it quotes and, at `context.depth` 2, one line per unit farther up the chain to the nearest root, root first. What it calls is shown by its facts and as NOT EXPLAINED — this walk asks it later — or by another walk's description when the walk [quotes one](#quoting-another-walk). The system message says so in place of the up walk's rule about dependencies.
+- **Hubs.** A unit called by more operations in reach than `context.maxDependents` quotes none of them: its section says `Reached from K operations, under M entries: more than this walk quotes (N), so none is shown.` A logger serves everything and learns nothing from 400 callers.
+- **What an edit re-asks.** A down unit hashes the fingerprints of the callers it quotes and, by id and signature, those it lists; a hub hashes none. So editing an operation nothing quotes re-asks it alone, and editing a root re-asks what it reaches through quotes, down to the bound and no farther than a hub. The plan and the estimate print that cone before any spend, and `--json` carries it as `cone`:
+
+```text
+$ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Say which use this operation serves, from what reaches it." --name purpose --direction down --levels operation --roots entry:unclassified --boundaries plugin/references/stacks/spring.json --max-depth 3 --dry-run
+walk plan (purpose): 77 units in 4 layers
+  operation     57 units     38 calls ~22963 prompt tokens
+  type          17 units      0 calls ~0 prompt tokens
+  module         3 units      0 calls ~0 prompt tokens
+  statuses: llm 38, template 0, reuse 0, skip-scope 39, skip-budget 0
+  selection: 3 dependencies of the selection are not walked (3 trivial, skipped); without a record, shown as NOT EXPLAINED
+  reach: from entry:unclassified (32 root units) via facts, max depth 3; the reach ends at depth 2
+    depth        units   calls   input tokens  output tokens
+    0               30      30         18 110         15 000
+    ≤ 1             36      36         21 712         18 000
+    ≤ 2             38      38         22 963         19 000
+    each row is a plan of its own at that bound, with no budget; units are those asked (records reused are not).
+  cone: an edit re-asks its unit and every unit that quotes it, transitively (43 units in reach, layering nearest)
+    a root's edit: 1 to 5 units, 1.6 on average over 32 roots; largest: java:com.acme.order/Notifications.freeOf(com.acme.order.Order) (5), java:com.acme.order/Notifications.both(com.acme.order.Order) (4), java:com.acme.order/Batch.running() (3)
+    a unit nothing quotes (a leaf of this order): its edit re-asks it alone
+```
+
+(The cache line, the totals and the per-unit lines, in layer order, are trimmed.) `direction` is hashed into a down unit's fingerprint and into the definition digest, and the side-car header says `"direction": "down"`. **A down walk is another walk:** the same name walking the other way is refused on its store, bytes untouched — give it a name of its own.
+
+### Quoting another walk
+
+`context.quotes` names another walk — `explain`, or a walk whose store is `<model>.NAME.walk.db` — whose answers the prompts quote. The store is opened read only, never written; missing, empty or another walk's, it is a usage error before anything is planned. A prompt then shows a section `` ## What the walk `NAME` says ``: that walk's description of the unit and, going up, of its callees; going down, the callees themselves are shown by it under `## What the dependencies do`. The quoted record's fingerprint enters the quoting unit's, so a unit the other walk answers anew is asked again. The sandwich this allows: `explain` up, then a down walk quoting it, so an operation is asked knowing both what it does and what it is for.
+
+```json
+{
+  "kind": "codegraph.walk/1",
+  "name": "purpose-explained",
+  "direction": "down",
+  "levels": ["operation"],
+  "roots": "sources",
+  "reach": { "maxDepth": 2 },
+  "context": { "quotes": "explain" },
+  "prompt": { "task": "Say which use this operation serves: what reaches it, and what explain says it does." }
+}
+```
 
 ## The shipped walks
 
@@ -379,7 +443,7 @@ On the fixtures they ask 30 operations (Java, `spring`; 30 on Elixir with `phoen
 
 ## Customizing explain with a file
 
-`codegraph explain --walk FILE` reads the same format, restricted to what leaves explain's answer alone: `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `context` (but `context.members: true`: explain's prompts never name a member), `prompt.instructions` and `prompt.entities`. It may restate the built-in exactly — `"name": "explain"`, `"version": "2"`, `"answer": { "builtin": "specy.domain/3" }` — and is refused for `prompt.task`, `answer.fields`, `answer.label`, `trivial` (explain templates trivial members: they are never asked nor skipped), another name, another version or another built-in. Explain's blocks are what its readers, the glossary and the Specy skill depend on.
+`codegraph explain --walk FILE` reads the same format, restricted to what leaves explain's answer alone: `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `context` (but `context.members: true`: explain's prompts never name a member), `prompt.instructions` and `prompt.entities`. It may restate the built-in exactly — `"name": "explain"`, `"version": "2"`, `"answer": { "builtin": "specy.domain/3" }` — and is refused for `prompt.task`, `answer.fields`, `answer.label`, `trivial` (explain templates trivial members: they are never asked nor skipped), another name, another version or another built-in — and for `"direction": "down"`, `layering`, `context.maxDependents` and `context.quotes`: explain walks up and quotes no other walk. Explain's blocks are what its readers, the glossary and the Specy skill depend on.
 
 ```json
 {
@@ -448,7 +512,8 @@ A flag folded over a key is named with it — `name (from --name): "explain" is 
 - `context.source: false` (a walk over facts alone) is read and refused until the engine can leave source out of a prompt and of its hash; `context.sections` (which facts a prompt shows) does not exist.
 - A different task per entity subset inside one walk: per-entity text is instructions; a different task is a second walk with its own selection.
 - An answer schema beyond the grammar, and prompt templates: the user message's layout is the engine's.
-- Selectors over measures (`metric:`), stereotypes or another walk's answers, and a walk that quotes another walk's descriptions.
+- Selectors over measures (`metric:`), stereotypes or another walk's answers.
+- A down walk at the type or module level, or with a closure.
 - A boundaries file named inside a definition: it is the `--boundaries` flag's.
 - Selectors on `analyze`, `city` and `navigator`.
 

@@ -197,6 +197,16 @@ rule):
   path below the stub (`util.format`); a module's member is the name the module
   exports it under (`default` for a default export). A call or construct
   signature, `new T()` and a type reference name none.
+- **C#**: the simple name, no type arguments. A constructor, a delegate called
+  by its variable's name, an indexer and a user-defined operator name none: the
+  site writes no member name. An unbound receiver names the one name written
+  right after it (`JsonConvert.SerializeObject(x)` without its package).
+- **Ruby**: the method as written, punctuation kept (`save!`, `[]`, `name=`).
+  `Foo.new` names `new`, an ordinary method written at the site; `super` names
+  the enclosing `def`. A constant read names none.
+- **Python**: the attribute path below the stub, dotted (`environ.get`,
+  `objects.filter`); a `from` import by the module's own name. A class called,
+  an annotation and what a call returns name none.
 
 ### Whether a producer merges is a profile datum (added with the Java step)
 

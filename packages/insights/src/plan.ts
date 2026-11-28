@@ -1,4 +1,4 @@
-import { contextPackFor, type ContextEnv, type ContextPack } from "./context.js";
+import { contextPackFor, packInputs, type ContextEnv, type ContextPack } from "./context.js";
 import { chainOf, fingerprintOf } from "./fingerprint.js";
 import type { Unit, WalkPlan } from "./order.js";
 import { estimateTokens, renderPrompts, type Prompt } from "./prompt.js";
@@ -135,6 +135,8 @@ function inputsOf(pack: ContextPack, model: string, depth: number, missingDepend
     missingDependencies: [...missingDependencies].sort(),
     depth,
     ...(walk === undefined ? {} : { walk }),
+    // A down walk's listed dependents and hub, a quoting walk's quoted fingerprints; nothing on any other walk.
+    ...packInputs(pack),
   };
 }
 

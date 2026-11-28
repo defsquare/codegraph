@@ -32,6 +32,9 @@ public sealed class Declarations
 
     private readonly HashSet<NaturalKey> keys = [];
 
+    /// <summary>Whether the corpus declares this key: anything else an edge reaches is a stub (pass 4).</summary>
+    public bool Declares(NaturalKey key) => keys.Contains(key);
+
     /// <summary>Adds the entity, re-keying it by file when its key is already declared; returns the key it carries.</summary>
     public NaturalKey Declare(Entity entity, ISymbol? symbol, params SyntaxNode?[] nodes)
     {

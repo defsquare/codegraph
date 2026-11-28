@@ -122,6 +122,9 @@ function dispatch(invocation: Invocation, io: IoSink): ExitCode | Promise<ExitCo
         case "insights":
           // Static, unlike `explain`: a reader needs the insights package but no provider SDK.
           return insightsCommand(invocation.options, io);
+        case "boundaries":
+          // Lazy as explain: `propose` loads the provider package.
+          return import("./commands/boundaries.js").then((m) => m.boundariesCommand(invocation.options, io));
         case "scm":
           return scmCommand(invocation.options, io);
         case "snapshots":

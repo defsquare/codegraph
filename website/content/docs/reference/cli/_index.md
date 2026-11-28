@@ -4,7 +4,7 @@ linkTitle: CLI
 weight: 1
 ---
 
-`codegraph` is one command with eighteen sub-commands. Every sub-command prints its own options with `codegraph <command> --help`; the pages below are that output, with the conventions the commands share stated once here.
+`codegraph` is one command with twenty sub-commands. Every sub-command prints its own options with `codegraph <command> --help`; the pages below are that output, with the conventions the commands share stated once here.
 
 ```
 codegraph <command> [options]
@@ -45,6 +45,7 @@ global options:
 | [`explain`](/docs/reference/cli/explain/) | Explain every operation, type and module with an LLM, bottom-up, into a side-car. |
 | [`walk`](/docs/reference/cli/walk/) | Ask a question of every selected unit, bottom-up, with an LLM: a prompt or a walk definition, into its own store. |
 | [`insights`](/docs/reference/cli/insights/) | Query what `explain` — or a walk, `--walk N` — has written: a summary, a list, one explanation, the words and their glossary, the run ledger. |
+| [`boundaries`](/docs/reference/cli/boundaries/) | `propose`: a model writes a boundaries file from censuses of the model, checked on receipt; `audit`: the audit walk's precision per rule. |
 | [`scm`](/docs/reference/cli/scm/) | Mine a repository's history into a deterministic `history.jsonl`. |
 | [`snapshots`](/docs/reference/cli/snapshots/) | Extract a repo at sampled revisions into a temporal store (`model.db`). |
 | [`history`](/docs/reference/cli/history/) | Report churn, hotspots and authorship over a mined `history.jsonl`. |

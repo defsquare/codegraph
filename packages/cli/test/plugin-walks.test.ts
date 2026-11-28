@@ -32,6 +32,7 @@ const FIXTURES = {
 type Fixture = keyof typeof FIXTURES;
 
 const SPRING = resolve(REPO, "plugin/references/stacks/spring.json");
+const PHOENIX = resolve(REPO, "plugin/references/stacks/phoenix.json");
 const EXAMPLE = resolve(WALKS_DIR, "example.boundaries.json");
 const walkPath = (name: string): string => resolve(WALKS_DIR, `${name}.json`);
 
@@ -44,6 +45,7 @@ const DEFINITIONS = FILES.filter((entry) => entry.json["kind"] === WALK_DEFINITI
 
 /** How each shipped walk is run: the fixture, the boundaries file, and what it must ask. */
 const RUNS = {
+  "boundaries-audit": { fixture: "elixir", boundaries: PHOENIX, list: "wiring", mention: "token" },
   "entry-residue": { fixture: "java", boundaries: SPRING, list: "evidence", mention: "token" },
   "outbound-systems": { fixture: "elixir", boundaries: EXAMPLE, list: "crossings", mention: "call" },
   "process-state": { fixture: "elixir", boundaries: undefined, list: "keys", mention: "key" },
@@ -62,6 +64,7 @@ const DISK = new Map<string, string>([
   ...filesUnder(FIXTURES.elixir.src),
   ...filesUnder(WALKS_DIR),
   [SPRING, readFileSync(SPRING, "utf8")],
+  [PHOENIX, readFileSync(PHOENIX, "utf8")],
 ]);
 
 let machines: Machine[] = [];
@@ -101,9 +104,9 @@ async function asked(name: Shipped): Promise<Step[]> {
 }
 
 describe("plugin/walks/: the files", () => {
-  it("holds the three shipped walks and one boundaries file, nothing else of JSON", () => {
-    expect(DEFINITIONS.map((entry) => entry.json["name"])).toEqual(["entry-residue", "outbound-systems", "process-state"]);
-    expect(DEFINITIONS.map((entry) => entry.file)).toEqual(["entry-residue.json", "outbound-systems.json", "process-state.json"]);
+  it("holds the four shipped walks and one boundaries file, nothing else of JSON", () => {
+    expect(DEFINITIONS.map((entry) => entry.json["name"])).toEqual(["boundaries-audit", "entry-residue", "outbound-systems", "process-state"]);
+    expect(DEFINITIONS.map((entry) => entry.file)).toEqual(["boundaries-audit.json", "entry-residue.json", "outbound-systems.json", "process-state.json"]);
     expect(FILES.filter((entry) => entry.json["kind"] !== WALK_DEFINITION_KIND).map((entry) => [entry.file, entry.json["kind"]])).toEqual([
       ["example.boundaries.json", "codegraph.boundaries/1"],
     ]);
@@ -126,6 +129,12 @@ describe("plugin/walks/: the files", () => {
 });
 
 describe("each shipped walk plans on a fixture and asks at least one unit (no provider)", () => {
+  it("boundaries-audit on the Elixir fixture with phoenix.json: at most its sample per rule, the same on two runs", async () => {
+    const steps = await asked("boundaries-audit");
+    expect(steps.length).toBeGreaterThan(0);
+    expect(await asked("boundaries-audit")).toEqual(steps);
+  });
+
   it("entry-residue on the Java fixture with spring.json: the operations no rule classifies", async () => {
     const steps = await asked("entry-residue");
     expect(steps.length).toBeGreaterThan(0);

@@ -1,0 +1,55 @@
+{
+  "kind": "codegraph.walk/1",
+  "name": "boundaries-audit",
+  "version": "1",
+  "levels": ["operation", "type"],
+  "select": { "entry": {} },
+  "sample": { "perRule": 5 },
+  "trivial": "ask",
+  "prompt": {
+    "task": {
+      "operation": "Say whether something outside the code shown calls this operation: an entry point, where the outside comes in (a framework, a router, a scheduler, a message consumer, the runtime). Then of which kind, and where it is wired: the lines of its source that make it one.",
+      "type": "Say whether something outside the code shown uses this type as an entry point (a framework, a router, a scheduler, a message consumer, the runtime calls its operations). Then of which kind, and where it is wired: the lines of its source that make it one."
+    },
+    "instructions": "`entry` is `yes` when the outside calls it, `no` when it is called only from inside the code (a helper, a value, a test, dead code), `unsure` when the source does not let you decide. `stimulus` is the kind of what calls it from outside when `entry` is `yes`, and `none` otherwise. Each item of `wiring` is one shown line that makes it an entry point (an annotation, a supertype or callback name, an `@impl`, a route): `token` the name on that line, exactly as written, and `at` the line. An item whose line is not shown, or does not hold `token`, is removed; an empty list says no shown line shows it."
+  },
+  "answer": {
+    "label": "entry",
+    "fields": {
+      "operation": {
+        "entry": { "enum": ["yes", "no", "unsure"] },
+        "stimulus": {
+          "enum": [
+            "inbound command",
+            "inbound query",
+            "inbound request",
+            "external event",
+            "internal event",
+            "temporal",
+            "lifecycle",
+            "framework callback",
+            "none"
+          ]
+        },
+        "wiring": { "list": { "token": "string", "at": { "anchor": { "mentions": "token" } } } }
+      },
+      "type": {
+        "entry": { "enum": ["yes", "no", "unsure"] },
+        "stimulus": {
+          "enum": [
+            "inbound command",
+            "inbound query",
+            "inbound request",
+            "external event",
+            "internal event",
+            "temporal",
+            "lifecycle",
+            "framework callback",
+            "none"
+          ]
+        },
+        "wiring": { "list": { "token": "string", "at": { "anchor": { "mentions": "token" } } } }
+      }
+    }
+  }
+}

@@ -52,6 +52,10 @@ export interface FingerprintInputs {
   readonly words: readonly { readonly names: readonly { readonly identifier: string; readonly words: readonly string[] }[]; readonly glossary: readonly string[] }[];
   /** The spec's fingerprint input (`WalkSpec.fingerprint`); hashed by the chain too. Absent when the spec gives none. */
   readonly walk?: JsonValue;
+  /** A down walk's (PLAN.md §25.6): the dependents in reach it lists unquoted, by id and signature, and whether it is a hub. Absent going up. */
+  readonly reaching?: JsonValue;
+  /** A quoting walk's: the other walk, and each quoted record's fingerprint (null for none). Absent when it quotes none. */
+  readonly quotes?: JsonValue;
 }
 
 /** JSON with object keys sorted at every level, so equal values hash equal. */

@@ -166,6 +166,17 @@ describe("parsing", () => {
     expect(() => parseBoundariesText("{")).toThrow(/not JSON/);
   });
 
+  it("takes a proposal's header (BD-10) and ignores it: the same rules, the same result, as without it", () => {
+    const digest = "a".repeat(64);
+    const withHeader = parseBoundaries({ ...PHOENIX, proposal: { digest } });
+    expect(withHeader).toEqual(parseBoundaries(PHOENIX));
+    expect(Object.keys(withHeader)).toEqual(Object.keys(parseBoundaries(PHOENIX)));
+    expect(issuesOf({ ...PHOENIX, proposal: { digest: "nope", by: 1 } }).map((issue) => issue.path)).toEqual(["proposal.by", "proposal.digest"]);
+    expect(issuesOf({ ...PHOENIX, proposal: "x" }).map((issue) => issue.path)).toEqual(["proposal"]);
+    // A stack table has no header: the key is one no stack table has.
+    expect(issuesOf({ stack: "x", proposal: { digest } }).map((issue) => issue.path)).toEqual(["proposal"]);
+  });
+
   it("a rule's name parses back to its half, map, key and member, whatever the key holds", () => {
     const text = fc.string({ minLength: 1 }).filter((key) => !key.includes(">"));
     fc.assert(

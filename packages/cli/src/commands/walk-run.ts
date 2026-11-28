@@ -4,14 +4,18 @@ import { createInterface } from "node:readline/promises";
 import { ModelBuilder, readModelRecordsSync } from "@codegraph/core";
 import { FRAMEWORK_PROFILES, applyBoundaries, buildDomainFacts, formatTerm, loadSqlite, selectorToJson, type Boundaries, type ConceptProjection } from "@codegraph/analyzer";
 import {
+  EXPLAIN_WALK,
+  EXPLAIN_WALK_NAME,
   InsightsStoreError,
   LEVELS,
   WalkMismatchError,
+  buildDownWalk,
   buildWalk,
   collectUnits,
   createSourceReader,
   decodeJournal,
   decodeRecords,
+  downCone,
   executeRun,
   memoryBook,
   mergeRecords,
@@ -21,8 +25,10 @@ import {
   resolveSelection,
   retryScope,
   sqliteInsightsStore,
+  sqliteStoreReader,
   storeBook,
   walkChange,
+  walkStorePathFor,
   type Completer,
   type DepthPrice,
   type EntityEnv,
@@ -30,9 +36,12 @@ import {
   type InsightsEof,
   type InsightsFile,
   type InsightsStore,
+  type Layering,
   type LevelCounts,
   type OpenRun,
   type PlanEnv,
+  type QuotedWalk,
+  type Quoting,
   type RecordFormat,
   type RecordKey,
   type RecordSource,
@@ -43,7 +52,9 @@ import {
   type SelectionPrice,
   type StoreBook,
   type StoreHeader,
+  type StoreReading,
   type WalkIdentity,
+  type WalkPlan,
   type WalkRecord,
   type WalkSpec,
 } from "@codegraph/insights";
@@ -60,6 +71,7 @@ import {
 import { buildVocabulary, definitionSpeller, rankedWords, type VocabularyArtifact } from "@codegraph/vocabulary";
 import { DEFAULT_CLAUDE_CODE_MODEL, DEFAULT_EXPLAIN_MODEL, type RunFlags } from "../args.js";
 import { EXIT, UsageError, type ExitCode } from "../exit.js";
+import { storePathForModel } from "../insights-paths.js";
 import { errLine, errLines, outLine, type IoSink } from "../io.js";
 import { openAnalysis } from "../source.js";
 import { resolveView } from "../view.js";
@@ -124,6 +136,11 @@ export interface WalkStores {
    * `InsightsStoreError` for one it must not touch — another walk's, or the same walk's under other answer fields.
    */
   open(path: string, format?: RecordFormat<WalkRecord, StoreHeader>): InsightsStore<WalkRecord, StoreHeader>;
+  /**
+   * Opens an existing store at `path` READ ONLY (`query_only`, no migration) as the walk `walk`'s — explain's for
+   * "explain" — through `sqliteStoreReader`; throws `InsightsStoreError` for another walk's. What `context.quotes` reads.
+   */
+  read?(path: string, walk: string): StoreReading;
 }
 
 export interface WalkSeam {
@@ -184,6 +201,15 @@ export function realSeam(): WalkSeam {
         const db = loadSqlite().open(path);
         try {
           return format === undefined ? sqliteInsightsStore(db) : sqliteInsightsStore(db, { format });
+        } catch (error) {
+          db.close();
+          throw error;
+        }
+      },
+      read: (path, walk) => {
+        const db = loadSqlite().open(path);
+        try {
+          return sqliteStoreReader(db, walk);
         } catch (error) {
           db.close();
           throw error;
@@ -272,6 +298,10 @@ export interface WalkRun {
   readonly boundaries: Boundaries | undefined;
   /** What explain's store says each type is, for the file's concepts rules (M24g); absent: they are not evaluated. */
   readonly concepts?: ConceptProjection;
+  /** A down walk's order (PLAN.md §25.6), laid out from the selection's reach; undefined: bottom-up. */
+  readonly down?: { readonly layering: Layering; readonly maxDependents: number } | undefined;
+  /** The walk whose store the prompts quote, read only (`context.quotes`); undefined: none. */
+  readonly quotes?: string | undefined;
   /** The spec over the walk's graph. */
   spec(env: EntityEnv): WalkSpec;
   /** The selection, checked against the graph; undefined: no predicate at all, every unit in scope. */
@@ -310,6 +340,7 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
   const { resolution, options } = resolveRun({ ...flags, depth: walk.context.depth, maxLines: walk.context.maxLines }, seam);
   const source = openAnalysis(options.models, options, io);
   let store: InsightsStore<WalkRecord, StoreHeader> | undefined;
+  let quoted: { readonly quotes: QuotedWalk; close(): void } | undefined;
   try {
     const graph = source.graph();
     const view = resolveView(options);
@@ -327,7 +358,25 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     const boundaries = walk.boundaries === undefined ? undefined : applyBoundaries(graph, walk.boundaries, walk.concepts === undefined ? {} : { concepts: walk.concepts });
     const entityEnv: EntityEnv = { graph, view, units, walk: order, ...(boundaries === undefined ? {} : { boundaries }) };
     const spec = walk.spec(entityEnv);
-    const env: PlanEnv = { graph, facts, units, reader, unitOf: order.unitOf, speller, spec };
+    // The quoted walk's store, read only: missing or unreadable, refused here, before any plan or spend.
+    quoted = walk.quotes === undefined ? undefined : openQuoted(walk.quotes, options.models[0] ?? "model.jsonl", seam);
+    // The selection is the walk's, resolved under ITS view; a retry's is the store's failures (PLAN.md §22.3).
+    const ownSelection = walk.selection(entityEnv);
+    const selection = options.retryFailed ? undefined : ownSelection;
+    const selected = selection === undefined ? undefined : resolveSelection(selection, { ...entityEnv, spec });
+    // A down walk is laid out from the reach of its own selection — a retry's too: the order does not depend on what is asked.
+    const ordered = walk.down === undefined ? order : turnedOver(order, walk.down, selected ?? (ownSelection === undefined ? undefined : resolveSelection(ownSelection, { ...entityEnv, spec })));
+    const env: PlanEnv = {
+      graph,
+      facts,
+      units,
+      reader,
+      unitOf: ordered.unitOf,
+      speller,
+      spec,
+      ...(ordered.down === undefined ? {} : { down: ordered.down }),
+      ...(quoted === undefined ? {} : { quotes: quoted.quotes }),
+    };
 
     const journal = `${out}.journal`;
     const loaded = loadExisting(walk, journal, spec, seam, io);
@@ -347,9 +396,6 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
       errLines(io, retryLines(previousFailures, previous, options));
     }
 
-    // The selection is the walk's, resolved under ITS view; a retry's is the store's failures (PLAN.md §22.3).
-    const selection = options.retryFailed ? undefined : walk.selection(entityEnv);
-    const selected = selection === undefined ? undefined : resolveSelection(selection, { ...entityEnv, spec });
     const planOptions = {
       models: { leaf: options.model, rollup: options.rollupModel },
       depth: options.depth,
@@ -357,19 +403,21 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
       maxScc: options.maxScc,
       force: options.force,
       maxCalls: options.maxCalls,
-      inScope: options.retryFailed ? retryScope(previousFailures, order) : selected?.inScope,
+      inScope: options.retryFailed ? retryScope(previousFailures, ordered) : selected?.inScope,
       terms: walk.terms,
       promptOverhead: options.promptOverhead,
       // With roots, a budget is spent nearest first (IN-11); without, in walk order, as it always was.
       priority: selected?.priority,
     };
-    const plan = planRun(order, loaded.book, env, planOptions);
+    const plan = planRun(ordered, loaded.book, env, planOptions);
     const price = walk.priced && selected !== undefined ? priceSelection(selected) : undefined;
     // The price of each depth, before any spend: one plan per bound, with no budget (choosing a depth is choosing a price).
     const depths =
       (options.estimate || options.dryRun) && selection !== undefined && selected?.reach !== undefined
-        ? depthTable(selected, priceDepths(selection, { ...entityEnv, spec }, (inScope) => planRun(order, loaded.book, env, { ...planOptions, inScope, maxCalls: undefined, priority: undefined })))
+        ? depthTable(selected, priceDepths(selection, { ...entityEnv, spec }, (inScope) => planRun(ordered, loaded.book, env, { ...planOptions, inScope, maxCalls: undefined, priority: undefined })))
         : undefined;
+    // What an edit re-asks in a down walk, before a run (PLAN.md §25.8): the plan and the estimate print it.
+    const cone = options.estimate || options.dryRun ? coneOf(ordered) : undefined;
     const notice = changeLines(plan, loaded, walk);
 
     if (!source.clean) {
@@ -378,11 +426,11 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     }
 
     if (options.estimate) {
-      printEstimate(plan, options, walk, price, notice, io, depths);
+      printEstimate(plan, options, walk, price, notice, io, depths, cone);
       return source.clean ? EXIT.OK : EXIT.FINDINGS;
     }
     if (options.dryRun) {
-      printPlan(plan, options, walk, price, notice, io, depths);
+      printPlan(plan, options, walk, price, notice, io, depths, cone);
       return source.clean ? EXIT.OK : EXIT.FINDINGS;
     }
 
@@ -468,9 +516,50 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     if (result.failures.length > 0) return EXIT.FINDINGS;
     return source.clean ? EXIT.OK : EXIT.FINDINGS;
   } finally {
+    quoted?.close();
     store?.close();
     source.close();
   }
+}
+
+/** The bottom-up walk turned over from the selection's reach (`buildDownWalk`); a down walk always has roots. */
+function turnedOver(order: WalkPlan, down: NonNullable<WalkRun["down"]>, selected: ResolvedSelection | undefined): WalkPlan {
+  const reach = selected?.reach;
+  if (reach === undefined) throw new Error("codegraph: a down walk without roots reached the runner — its definition requires them");
+  return buildDownWalk(order, { reach, layering: down.layering, maxDependents: down.maxDependents });
+}
+
+/** What a reader holding no definition quotes of a walk's record: its description, the one line every block has. */
+const DESCRIPTION_ONLY: Quoting = {
+  quote: (record) => ({ description: typeof record.block["description"] === "string" ? record.block["description"] : "", concept: undefined }),
+  quoted: ["description"],
+};
+
+/**
+ * The store `context.quotes` names, beside the model, opened READ ONLY: explain's with explain's quote, another
+ * walk's with its description. Missing, empty, or another walk's — a usage error before any plan, never an empty quote.
+ */
+function openQuoted(name: string, model: string, seam: WalkSeam): { readonly quotes: QuotedWalk; close(): void } {
+  const path = name === EXPLAIN_WALK_NAME ? storePathForModel(model) : walkStorePathFor(model, name);
+  const run = name === EXPLAIN_WALK_NAME ? `codegraph explain ${model}` : `codegraph walk ${model} --name ${name} …`;
+  if (!seam.stores.exists(path)) {
+    throw new UsageError(`the walk quotes "${name}", and there is no store of it at ${path}`, `A quoted walk is read, never run: '${run}' writes it first. Nothing was planned or spent.`);
+  }
+  if (seam.stores.read === undefined) throw new UsageError(`the walk quotes "${name}", and this runtime cannot open a store read only`, "Run it where Node's SQLite builtin is available.");
+  let reading: StoreReading;
+  try {
+    reading = seam.stores.read(path, name);
+  } catch (error) {
+    if (!(error instanceof InsightsStoreError)) throw error;
+    throw new UsageError(`${path}: ${error.message}`, `The walk quotes "${name}": its store is read as that walk's, read only, or not at all. Nothing was planned or spent.`, { cause: error });
+  }
+  const { store } = reading;
+  if (store.isEmpty()) {
+    store.close();
+    throw new UsageError(`the walk quotes "${name}", and its store at ${path} holds no record`, `'${run}' fills it first; quoting it now would show every unit NOT EXPLAINED. Nothing was planned or spent.`);
+  }
+  const quoting: Quoting = reading.walk === undefined ? EXPLAIN_WALK : DESCRIPTION_ONLY;
+  return { quotes: { walk: name, records: storeBook(store as InsightsStore<WalkRecord, StoreHeader>, quoting) }, close: () => store.close() };
 }
 
 /** The `walk` key a document carries, when the walk has an identity; explain's documents carry none. */
@@ -891,7 +980,53 @@ function depthJson(table: DepthTable | undefined, options: ResolvedOptions): { r
   return { reach: { roots: table.roots, via: table.via, maxDepth: table.maxDepth, rootUnits: table.rootUnits, deepest: table.deepest, depths } };
 }
 
-function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, notice: readonly string[], io: IoSink, depths?: DepthTable): void {
+/** What an edit re-asks in a down walk (PLAN.md §25.6, §25.8): each root unit's cone, and the hubs that stop one. */
+interface ConeTable {
+  readonly layering: Layering;
+  readonly maxDependents: number | undefined;
+  /** Operation units within the bound: the only ones that quote or are quoted. */
+  readonly inReach: number;
+  /** Per root unit in reach, the units its edit re-asks (itself included): largest first, then by id. */
+  readonly roots: readonly { readonly unit: string; readonly units: number }[];
+  /** The units that quote none of their callers, sorted: a cone stops above each. */
+  readonly hubs: readonly string[];
+}
+
+function coneOf(walk: WalkPlan): ConeTable | undefined {
+  const { down } = walk;
+  if (down === undefined) return undefined;
+  const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+  const roots = down.roots
+    .filter((unit) => down.units.get(unit)?.inReach === true)
+    .map((unit) => ({ unit, units: downCone(walk, unit).length }))
+    .sort((a, b) => b.units - a.units || byId(a.unit, b.unit));
+  const hubs = [...down.units].filter(([, unit]) => unit.hub).map(([id]) => id).sort(byId);
+  const inReach = [...down.units.values()].filter((unit) => unit.inReach).length;
+  return { layering: down.layering, maxDependents: down.maxDependents, inReach, roots, hubs };
+}
+
+function coneLines(table: ConeTable | undefined): string[] {
+  if (table === undefined) return [];
+  const lines = [`  cone: an edit re-asks its unit and every unit that quotes it, transitively (${table.inReach} units in reach, layering ${table.layering})`];
+  const sizes = table.roots.map((root) => root.units);
+  if (sizes.length > 0) {
+    const mean = sizes.reduce((sum, n) => sum + n, 0) / sizes.length;
+    const largest = table.roots.slice(0, 3).map((root) => `${root.unit} (${root.units})`).join(", ");
+    lines.push(`    a root's edit: ${Math.min(...sizes)} to ${Math.max(...sizes)} units, ${mean.toFixed(1)} on average over ${sizes.length} root${sizes.length === 1 ? "" : "s"}; largest: ${largest}`);
+  }
+  lines.push("    a unit nothing quotes (a leaf of this order): its edit re-asks it alone");
+  if (table.hubs.length > 0) {
+    const shown = table.hubs.slice(0, 3).join(", ");
+    lines.push(`    ${table.hubs.length} hub${table.hubs.length === 1 ? "" : "s"} (more than ${table.maxDependents ?? 0} callers in reach) quote none, so a cone stops above ${table.hubs.length === 1 ? "it" : "them"}: ${shown}${table.hubs.length > 3 ? ", …" : ""}`);
+  }
+  return lines;
+}
+
+function coneJson(table: ConeTable | undefined): { readonly cone?: ConeTable } {
+  return table === undefined ? {} : { cone: table };
+}
+
+function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, notice: readonly string[], io: IoSink, depths?: DepthTable, cone?: ConeTable): void {
   const { estimates } = plan;
   const priced = priceLines(price);
   if (options.json) {
@@ -916,6 +1051,7 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
         })),
         ...(priced.length === 0 || !walk.priceInJson ? {} : { price }),
         ...depthJson(depths, options),
+        ...coneJson(cone),
       }),
     );
     return;
@@ -929,6 +1065,7 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
   lines.push(`  statuses: llm ${estimates.byStatus.llm}, template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skip-scope ${estimates.byStatus["skip-scope"]}, skip-budget ${estimates.byStatus["skip-budget"]}`);
   lines.push(...priced);
   lines.push(...depthLines(depths, options));
+  lines.push(...coneLines(cone));
   lines.push(`  models: ${options.model} (operations), ${options.rollupModel} (types, modules); depth ${options.depth}`);
   lines.push(`  total: ${estimates.calls} calls, ~${estimates.promptTokens} prompt tokens in, ~${estimates.completionTokens} completion tokens out`);
   lines.push("");
@@ -957,7 +1094,7 @@ export function estimatedCost(promptTokens: number, completionTokens: number, pr
  * and rate-limit retries are not included, and a run that reuses records sends
  * less than a cold one.
  */
-function printEstimate(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, notice: readonly string[], io: IoSink, depths?: DepthTable): void {
+function printEstimate(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, notice: readonly string[], io: IoSink, depths?: DepthTable, cone?: ConeTable): void {
   const { estimates } = plan;
   const cost = estimatedCost(estimates.promptTokens, estimates.completionTokens, options.priceIn, options.priceOut);
   const layers = (plan.steps[plan.steps.length - 1]?.unit.layer ?? -1) + 1;
@@ -987,14 +1124,15 @@ function printEstimate(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
         },
         ...(priceLines(price).length === 0 || !walk.priceInJson ? {} : { price }),
         ...depthJson(depths, options),
+        ...coneJson(cone),
       }),
     );
     return;
   }
-  outLine(io, [...notice, ...estimateLines(plan, options, walk, price, depths)].join("\n"));
+  outLine(io, [...notice, ...estimateLines(plan, options, walk, price, depths, cone)].join("\n"));
 }
 
-function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, depths?: DepthTable): string[] {
+function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price: SelectionPrice | undefined, depths?: DepthTable, cone?: ConeTable): string[] {
   const { estimates } = plan;
   const cost = estimatedCost(estimates.promptTokens, estimates.completionTokens, options.priceIn, options.priceOut);
   const layers = (plan.steps[plan.steps.length - 1]?.unit.layer ?? -1) + 1;
@@ -1005,6 +1143,7 @@ function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
   lines.push(`  calls: ${estimates.calls} (template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skipped ${estimates.byStatus["skip-scope"] + estimates.byStatus["skip-budget"]})`);
   lines.push(...priceLines(price));
   lines.push(...depthLines(depths, options));
+  lines.push(...coneLines(cone));
   lines.push(`  models: ${options.model} (operations), ${options.rollupModel} (types, modules); depth ${options.depth}`);
   lines.push("");
   lines.push(`  ${"level".padEnd(10)} ${"calls".padStart(7)} ${"input tokens".padStart(14)} ${"output tokens".padStart(14)}`);

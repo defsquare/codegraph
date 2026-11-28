@@ -1291,3 +1291,206 @@ What §25.4 asks and a selector cannot say:
   find rows (`inbound.operations:init`, `start_link`) name operations, while a
   selector has no term from a type down to its operations. The definition
   selects by the edge instead, and needs no boundaries file.
+
+## IN-13 · The order turned over: `direction: "down"` (M24f)
+
+A bottom-up walk shows a unit what its callees do; it never shows it which use
+reaches it. A down walk asks an operation **after the operations in reach that
+call it**, and shows it their answers (PLAN.md §25.6). It is another walk: its
+own name, its own store, `direction` in its digest and in its header.
+
+### Four keys, four flags
+
+```json
+{
+  "kind": "codegraph.walk/1",
+  "name": "purpose",
+  "direction": "down",
+  "layering": "nearest",
+  "levels": ["operation"],
+  "roots": "sources",
+  "reach": { "maxDepth": 3 },
+  "context": { "depth": 2, "maxDependents": 20, "quotes": "explain" },
+  "prompt": { "task": "Say which use this operation serves, from what reaches it." }
+}
+```
+
+| key | flag | values | default | read when |
+|---|---|---|---|---|
+| `direction` | `--direction` | `up`, `down` | `up` | always |
+| `layering` | `--layering` | `nearest`, `all-callers` | `nearest` | a down walk; refused on an up walk |
+| `context.maxDependents` | `--max-dependents` | integer ≥ 1 | `20` | a down walk; refused on an up walk |
+| `context.quotes` | `--quotes` | `explain` or a walk name | none | either direction; never the walk's own name |
+
+- **A down walk needs** `roots` (fault at `direction`), `levels: ["operation"]`
+  (fault at `levels`: cross-level edges point downward, PLAN.md §25.9) and
+  `closure: "none"` (fault at `closure`: closure would add units the order
+  does not place — callees past the bound, types and modules).
+- **The canonical form** of an up walk carries none of the four keys unless
+  `quotes` is set, so every earlier definition digests to its bytes (the
+  pinned digests of `checked-fields.test.ts`). A down walk always spells
+  `direction`, `layering` and `context.maxDependents`, so an omitted default
+  and a spelled one digest the same.
+- **Its default task** asks what an operation is used for, from what reaches
+  it (`DOWN_TASKS`); a given task replaces it as on any walk.
+- **Explain stays an up walk**: a file handed to `explain --walk` is refused
+  for any of the four keys, and `walk --walk explain` refuses the four flags.
+
+### The builder
+
+`buildDownWalk(up, { reach, layering, maxDependents })` (`order.ts`) returns
+the same `WalkPlan` shape over the same units and members as `buildWalk`, so
+`plan.ts` and `run.ts` schedule its layers unchanged. A unit's `deps` are what
+it waits for and quotes: the **operation units in reach** (within the bound)
+that call it. Every other unit — a type, a module, an operation out of reach —
+waits for nothing and comes after them. It reads the reach it is handed
+(`resolveSelection(…).reach`, M24c's `UnitReach`) and no selection: the
+boundary test stands as it was. `WalkPlan.down` keeps what the prompt needs:
+per unit its distance, its dependents in reach, those it lists unquoted, its
+chain to the nearest root, and whether it is a hub; and `up`, the walk it was
+turned from, where what a unit calls is read.
+
+- **`nearest`**: a unit's layer is its distance from a root. It quotes the
+  dependents strictly nearer a root; one as near or farther is listed by
+  signature under *Also reached from* — it is not answered yet when this unit
+  is asked, and it stays listed when a later run has its record, so the bytes
+  do not depend on the store.
+- **`all-callers`**: Kahn on the reversed condensation, restricted to the
+  reach; every dependent in reach is asked first and quoted.
+
+On operations `r → a → b ⇄ d`, `b → c`, `r → e → b`, `r → x`, `c → x` with
+root `r` (distances `r` 0, `a` `e` `x` 1, `{b, d}` 2, `c` 3):
+
+| unit | `nearest`: layer, quotes, lists | `all-callers`: layer, quotes |
+|---|---|---|
+| `r` | 0, —, — | 0, — |
+| `a`, `e` | 1, `r`, — | 1, `r` |
+| `{b, d}` | 2, `a` `e`, — | 2, `a` `e` |
+| `c` | 3, `{b, d}`, — | 3, `{b, d}` |
+| `x` | 1, `r`, `c` | 4, `c` `r` |
+
+With `maxDependents: 1`, `{b, d}` (called by `a` and `e`) and `x` (by `r` and
+`c`) are hubs. (`down-order.test.ts` holds this table.)
+
+### What a prompt shows
+
+```text
+## What reaches this
+- running [operation] (java:com.acme.order/Batch.running()): Description of java:com.acme.order/Batch.running().
+- price [operation] (java:com.acme.order/Channel.price()): Description of java:com.acme.order/Channel.price().
+- freeOf [operation] (java:com.acme.order/Notifications.freeOf(com.acme.order.Order)): Description of java:com.acme.order/Notifications.freeOf(com.acme.order.Order).
+Also reached from (not answered before this unit; by signature):
+- java:com.acme.order/AbstractOrder.<init>(java.lang.String) [operation] (java:com.acme.order/AbstractOrder.<init>(java.lang.String)): SIGNATURE
+
+## What the dependencies do
+- java:com.acme.order/Money.<init>(long) [operation] (java:com.acme.order/Money.<init>(long)): NOT EXPLAINED
+```
+
+(`Money.zero()` on the Java fixture, roots `sources`, depth 2, the fake
+completer's descriptions; `SIGNATURE` stands for the listed caller's
+signature, `<init>(java.lang.String)`, which the prompt writes in the corpus
+fence as every signature.) The section comes before the dependencies. At
+`depth` 2 and deeper it adds *Farther up, on the way from the nearest root
+(root first)*: one line per unit of the chain past the first quoted one. A
+root says `(a root of this walk: no operation in reach calls it)`. A hub says
+`Reached from K operations, under M entries: more than this walk quotes (N),
+so none is shown.` — K its dependents in reach, M the root units that reach it
+through units in reach. The callees are shown NOT EXPLAINED (this walk asks
+them later) or, when the walk quotes one, by the quoted walk's description.
+The system message replaces the up walk's rule on dependencies with
+`DOWN_RULE`; an up walk's six system messages keep their bytes.
+
+### The fingerprint, turned over
+
+A down unit's dependencies, in `unitHashes`, are the dependents it quotes, so
+it hashes their chains as an up unit hashes its callees'; a quoted dependent
+skipped or failed is a `missingDependency`. Beside them, the input `reaching`
+hashes the dependents it lists unquoted, by id and signature, and whether it
+is a hub; the spec's `walk` input gains `direction: "down"` and the layering.
+A hub hashes no dependent: K and M are shown, not hashed, so a new caller of
+a logger does not re-ask it. Consequences, each a test (`down-walk.test.ts`):
+
+- editing an operation nothing quotes moves its fingerprint alone;
+- editing a root moves exactly its **cone** — the units that quote it,
+  transitively — down to the bound, and no farther than a hub (a property
+  against a naive oracle over the edge list, both layerings, bounds, hubs);
+- a listed dependent's body edit moves nothing below it; its signature does.
+
+An up walk's inputs gain no key: `explain`'s golden suite and the pinned
+digests pass with no snapshot updated.
+
+### `context.quotes`: another walk, read only
+
+The CLI opens the named store — explain's `<model>.insights.db` or
+`<model>.NAME.walk.db` beside the model — through `sqliteStoreReader`, read
+only, before anything is planned; missing, empty or another walk's, it is a
+usage error. Explain's records are quoted by explain's quote (description and
+concept label), another walk's by their `description`. A prompt then shows
+`` ## What the walk `NAME` says ``: the quoted walk's description of the
+unit's members and, going up, of its callees; going down, the callees appear
+under `## What the dependencies do` instead. The input `quotes` hashes the
+walk's name and each quoted record's fingerprint (null for none), so the
+quoting unit is asked again when the quoted walk answers anew — and when a
+record appears where there was none. A quoting walk's system message carries
+`QUOTES_RULE`: the quoted lines are context, not this walk's task.
+
+### The cone, before a run
+
+`--dry-run` and `--estimate` print, for a down walk, what an edit would
+re-ask (`downCone`), and `--json` carries it as `cone: { layering,
+maxDependents, inReach, roots: [{ unit, units }], hubs }`:
+
+```text
+  cone: an edit re-asks its unit and every unit that quotes it, transitively (57 units in reach, layering nearest)
+    a root's edit: 1 to 3 units, 1.2 on average over 44 roots; largest: java:com.acme.order/Order.<init>(java.lang.String) (3), java:com.acme.order/StockGuard.ensure(int) (3), java:com.acme.order/Basket.add(com.acme.order.Basket.Line) (2)
+    a unit nothing quotes (a leaf of this order): its edit re-asks it alone
+    4 hubs (more than 1 callers in reach) quote none, so a cone stops above them: java:com.acme.order/AbstractOrder.reference(), java:com.acme.order/Money.<init>(long), java:com.acme.order/Money.zero(), …
+```
+
+(The Java fixture, `--roots sources --max-dependents 1`.)
+
+### Another walk, by its store
+
+The side-car header's `walk` gains `direction: "down"` (absent going up). A
+store or side-car of the same name written walking the other way is refused
+like one under other answer fields (`WalkMismatch` `"direction"`), bytes
+untouched; a reader holding no definition reads either.
+
+### Left open
+
+- `--retry-failed` on a down walk retries the failures and the units that
+  quote them; the order is laid out from the definition's own reach.
+- The live run — PetClinic, down from the 32 entries, depth ≤ 3, quoting
+  explain — is owed, and with it any measure of a down prompt's tokens.
+
+## IN-14 · A sample of a boundaries file's rows: `sample` (M24e)
+
+The audit of a proposed boundaries file (BD-10) asks a few rows of every
+rule, not every row: a rule that finds 400 operations is judged by five.
+
+- **The key.** `"sample": { "perRule": N }`, N ≥ 1. Absent, the canonical
+  form carries no `sample` key, so `definitionToJson` and the digest of every
+  earlier definition keep their bytes. Present, it needs `--boundaries FILE`
+  (the term check of BD-9 reports its absence at `sample`), and the file's
+  rules enter the definition digest (`definitionUsesBoundaries` is true), as
+  for a selector that reads it: other rules, another walk. It enters no
+  fingerprint. `explain --walk FILE` refuses it.
+- **What is drawn** (`sample.ts`, `boundarySample`). For each INBOUND rule of
+  the file, in file order: the distinct entities its rows carry (an `entries`
+  id the model lacks is none), ordered by `sha256(id)`, then id, and the first
+  N taken. So the sample is a function of the ids alone: the same on every
+  run and on any order of the model's records (a property, on shuffled
+  fixtures), the sample of N is a prefix of the sample of N + 1, and a new row
+  displaces at most one sampled row. Outbound rules are not sampled: their
+  rows are edges, which the audit's question is not about.
+- **In the selection.** The sample narrows rule 1: an entity is included only
+  when it is itself sampled (not through its type or module), so `select`
+  still applies and `exclude` still wins; a cycle with a sampled member is
+  asked whole, as rule 3 says. Levels, closure and reach compose as before.
+  The plan shows the drawn units as `llm` and the rest `skip-scope`.
+- **The shipped audit** (`plugin/walks/boundaries-audit.json`): `select
+  entry`, `sample.perRule` 5 (pinned equal to `AUDIT_PER_RULE`), operations and
+  types, `trivial: "ask"`; fields `entry` (`yes`, `no`, `unsure`), `stimulus`
+  (the eight kinds, or `none`) and `wiring`, a list of anchors that mention
+  their `token`. Its prompt names no rule: the answer is about the entity,
+  and the reader (`auditRules`) compares it with the rule afterwards.

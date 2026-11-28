@@ -5,13 +5,13 @@ namespace Codegraph.CSharp.Model;
 /// <summary>
 /// The model → `model.jsonl`, exactly as core's own encoder would write it:
 /// canonical entity order IS the surrogate assignment, file paths interned and
-/// sorted, dictionaries sorted, edges sorted by `(f, o, kind, anchor, provenance)`,
+/// sorted, dictionaries sorted, edges sorted by `(f, o, kind, anchor, provenance, member)`,
 /// one LF-terminated line per record, `eof` counts last. Every reference is
 /// resolved to a surrogate here, so a dangling one is unwritable: it throws.
 /// </summary>
 public static class JsonlWriter
 {
-    public const string SchemaVersion = "1.0.0";
+    public const string SchemaVersion = "1.1.0";
 
     public static string Write(ExtractedModel model)
     {
@@ -142,17 +142,21 @@ public static class JsonlWriter
             .ThenBy(x => x.edge.Kind, StringComparer.Ordinal)
             .ThenBy(x => File(x.edge.Anchor.File)).ThenBy(x => x.edge.Anchor.StartLine).ThenBy(x => x.edge.Anchor.EndLine)
             .ThenBy(x => x.edge.Provenance, StringComparer.Ordinal)
+            .ThenBy(x => x.edge.Member, MemberOrder) // MM-6: absent first, then UTF-16 code units
             .ToList();
         foreach (var (edge, f, o) in edges)
         {
             if (f == o) throw new InvalidOperationException($"self-referencing edge is not representable: {edge.Kind} on {edge.From}");
+            if (edge.Member is not null && (edge.Member.Length == 0 || edge.Kind is not (EdgeKinds.Invocation or EdgeKinds.Access or EdgeKinds.Reference)))
+                throw new InvalidOperationException($"member \"{edge.Member}\" is not legal on {edge.Kind} {edge.From} -> {edge.To}");
             var line = new JsonLine().BeginObject()
                 .Key("t").Str("x")
                 .Key("k").Int(edgeKindIndex[edge.Kind])
                 .Key("f").Int(f)
                 .Key("o").Int(o)
                 .Key("p").Int(provenanceIndex[edge.Provenance]);
-            // EDGE_KEY_ORDER: candidates, arguments, isRead, isWrite, sourceFile, anchor.
+            // EDGE_KEY_ORDER: member, candidates, arguments, isRead, isWrite, sourceFile, anchor.
+            if (edge.Member is not null) line.Key("member").Str(edge.Member);
             if (edge.Arguments is { Count: > 0 })
             {
                 line.Key("arguments").BeginArray();
@@ -175,6 +179,9 @@ public static class JsonlWriter
             .Key("files").Int(files.Count).Key("entities").Int(entities.Count).Key("edges").Int(edges.Count)
             .EndObject().EndObject().ToString();
     }
+
+    private static readonly Comparer<string?> MemberOrder = Comparer<string?>.Create((a, b) =>
+        a is null ? (b is null ? 0 : -1) : b is null ? 1 : string.CompareOrdinal(a, b));
 
     private static void WriteAnchor(JsonLine line, SourceAnchor anchor, Func<string, int> file) =>
         line.BeginArray().Int(file(anchor.File)).Int(anchor.StartLine).Int(anchor.EndLine).EndArray();

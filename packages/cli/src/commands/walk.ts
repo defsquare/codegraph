@@ -127,6 +127,10 @@ export function effectiveDefinition(options: WalkOptions, fs: InputFs): WalkDefi
     }
     fold(json, ["context", "depth"], options.typed.depth, "--depth", folded);
     fold(json, ["context", "maxLines"], options.typed.maxLines, "--max-lines", folded);
+    fold(json, ["direction"], options.direction, "--direction", folded);
+    fold(json, ["layering"], options.layering, "--layering", folded);
+    fold(json, ["context", "maxDependents"], options.maxDependents, "--max-dependents", folded);
+    fold(json, ["context", "quotes"], options.quotes, "--quotes", folded);
   }
   try {
     return parseWalkDefinition(json);
@@ -175,12 +179,14 @@ function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Bo
     journal: false,
     boundaries,
     ...(concepts === undefined ? {} : { concepts }),
+    down: compiled.down,
+    quotes: compiled.quotes,
     spec: (env) => compiled.spec(env),
     selection: () => compiled.selection,
     header: (run): WalkRecordsHeader => ({
       t: "header",
       kind: WALK_RECORDS_KIND,
-      walk: { name: compiled.name, version: compiled.version, digest: compiled.digest, answerDigest },
+      walk: { name: compiled.name, version: compiled.version, digest: compiled.digest, answerDigest, ...(compiled.direction === "down" ? { direction: "down" as const } : {}) },
       generatedBy: INSIGHTS_GENERATOR,
       promptVersion: PROMPT_VERSION,
       models: { leaf: run.models.leaf, rollup: run.models.rollup },

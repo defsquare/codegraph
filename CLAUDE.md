@@ -300,6 +300,11 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   reach.sql on every fixture (boundaries-oracle.test.ts); docs/boundaries.md, website reference/boundaries
 #   inbound.concepts / outbound.concepts match explain's type concepts: the store beside the model is opened READ-ONLY
 #   ([--insights FILE] names another, on analyze, walk and explain); without one those rules are not evaluated (BD-11)
+./bin/codegraph boundaries propose model.jsonl [--out FILE] --estimate   # a model writes a boundaries file from censuses (two calls)
+#   checked on receipt: a name the census did not show, a rule with no row, dropped and listed; a broad rule flagged;
+#   a file a person edited is never replaced (FILE.proposed + a diff on stdout); docs/boundaries.md BD-10
+./bin/codegraph boundaries audit model.jsonl --boundaries FILE [--threshold 0.8]   # after the shipped walk
+#   plugin/walks/boundaries-audit.json (`sample`: 5 rows per inbound rule, docs/insights.md IN-14): precision per rule
 ./bin/codegraph serve model.jsonl                  # navigator + City tab at http://localhost:4177
 #   binds EVERY interface by default; --host 127.0.0.1 keeps it local
 ./bin/codegraph serve --app --data-dir DIR --extractors registry.json   # the desktop app's daemon (M14a)
@@ -347,6 +352,10 @@ claude plugin tag plugin --push                            # at a release: codeg
 #   ask only what lies within N breadth-first steps of the roots (definition keys roots, reach; docs/insights.md IN-11): the
 #   plan prices units and tokens per depth first; --max-calls skips the farthest. The terms entry[:KIND], outbound[:KIND],
 #   rule:NAME read --boundaries FILE (walk and explain; without it they are an error; docs/boundaries.md BD-9)
+./bin/codegraph walk model.jsonl --src DIR --prompt "…" --name N --direction down --levels operation --roots SEL [--layering nearest|all-callers] [--max-dependents N] [--quotes explain|NAME] --dry-run
+#   the order turned over (docs/insights.md IN-13): an operation is asked after the operations in reach that call it and is
+#   shown their answers; the plan prints the cone an edit re-asks. --quotes reads another walk's store, read-only.
+#   A walk only: explain walks up. A definition opts in to stub members with context.members (IN-12); plugin/walks/ ships three
 ./bin/codegraph walk --print-definition [explain]          # a codegraph.walk/1 file to start from; no model read
 ./bin/codegraph walk model.jsonl --src DIR --walk FILE [--name N] [--estimate]   # task per level, instructions, answer fields
 #   output tokens per block: operation 500, type/module 620, measured on ONE PetClinic run (sonnet,
