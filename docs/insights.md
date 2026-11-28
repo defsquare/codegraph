@@ -1295,22 +1295,22 @@ With `maxDependents: 1`, `{b, d}` (called by `a` and `e`) and `x` (by `r` and
 
 ### What a prompt shows
 
-~~~text
+```text
 ## What reaches this
 - running [operation] (java:com.acme.order/Batch.running()): Description of java:com.acme.order/Batch.running().
 - price [operation] (java:com.acme.order/Channel.price()): Description of java:com.acme.order/Channel.price().
 - freeOf [operation] (java:com.acme.order/Notifications.freeOf(com.acme.order.Order)): Description of java:com.acme.order/Notifications.freeOf(com.acme.order.Order).
 Also reached from (not answered before this unit; by signature):
-- java:com.acme.order/AbstractOrder.<init>(java.lang.String) [operation] (java:com.acme.order/AbstractOrder.<init>(java.lang.String)): ````
-<init>(java.lang.String)
-````
+- java:com.acme.order/AbstractOrder.<init>(java.lang.String) [operation] (java:com.acme.order/AbstractOrder.<init>(java.lang.String)): SIGNATURE
 
 ## What the dependencies do
 - java:com.acme.order/Money.<init>(long) [operation] (java:com.acme.order/Money.<init>(long)): NOT EXPLAINED
-~~~
+```
 
 (`Money.zero()` on the Java fixture, roots `sources`, depth 2, the fake
-completer's descriptions.) The section comes before the dependencies. At
+completer's descriptions; `SIGNATURE` stands for the listed caller's
+signature, `<init>(java.lang.String)`, which the prompt writes in the corpus
+fence as every signature.) The section comes before the dependencies. At
 `depth` 2 and deeper it adds *Farther up, on the way from the nearest root
 (root first)*: one line per unit of the chain past the first quoted one. A
 root says `(a root of this walk: no operation in reach calls it)`. A hub says
