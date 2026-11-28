@@ -8708,6 +8708,37 @@ asks for anchors.
   - Explain walks up: `explain --walk FILE` refuses the four keys.
   - Verified on a copy of PetClinic's paid store: explain's dry-run plan
     hashes to the same value as before the step.
+- **M24e** (2026-11-28, `m24/e-propose`; BD-10 in `docs/boundaries.md`,
+  IN-14 in `docs/insights.md`). The live runs (PetClinic and Plausible,
+  against the shipped `spring` and `phoenix` tables) are owed; every answer
+  so far is a fake completer's.
+  - `codegraph boundaries propose` and `codegraph boundaries audit`: the
+    first command with a verb.
+  - Eight censuses, each bounded, each count being the rows a rule on that
+    name alone would find: annotations, supertypes, uncalled operation
+    names, types, type-name suffixes, stubs with their members, the
+    containers above them, wiring-looking files.
+  - Two calls per language, one per half. The answer is lists of
+    `{ key, kind, why }`, a strict schema having no map with free keys; the
+    file's maps are built from them. `entries` is never proposed.
+  - "No row" is no row after precedence: a rule an earlier layer shadows
+    whole is dropped too. `broad` is more than 0.25 of the uncalled
+    operations, measured before precedence.
+  - The header is a root key `proposal: { digest }`, the sha256 of the file
+    without it, keys in file order: reformatting is no edit, a changed key,
+    kind, `why` or order is. An edited file, one with no header and one
+    that is not JSON all get `FILE.proposed` and a diff.
+  - A model of several languages is refused. An answer off its schema is a
+    usage error: nothing is written and nothing is re-asked.
+  - The audit is `plugin/walks/boundaries-audit.json` with a new definition
+    key, `sample: { perRule: N }`: per inbound rule, the entities of its
+    rows ordered by `sha256(id)`, the first N. The prompt names no rule;
+    precision is yes / (yes + no), a rule under 0.8 is listed for removal,
+    nothing is rewritten.
+  - Guessed, to measure on the live runs: 1 500 output tokens a call, the
+    census bounds, the broad share, the list of wiring file names.
+  - For the checks, the reader and the CLI, the code came before the tests;
+    each test was then shown red by breaking what it guards.
 - **Known on this machine, older than the phase:** the website build stops
   on Hugo (`unknown output format "llms" for kind "home"`), and
   `scale.test.ts` can time out at its 5 s under a loaded full run; it passes
@@ -8808,7 +8839,7 @@ asks for anchors.
 | M24b | Boundaries — rules and reports | built on `feat/m24-boundaries` (§25.7 as built): `codegraph.boundaries/1` in `@codegraph/analyzer`; `analyze --report entrypoints|outbound|reach`; the reports equal M23's query files on the fixtures and PetClinic's 32 entry points; an M23 stack table read unchanged |
 | M24c | Boundaries — reach as selection | built on `feat/m24-boundaries` (§25.7 as built): the `entry`, `outbound` and `rule` selector terms; `roots` and `reach` in a walk definition; the plan priced by depth; fingerprints unchanged by roots and depth; explain's golden suite byte-identical |
 | M24d | Boundaries — claims | in progress on `feat/m24-boundaries` (§25.7 as built): fields, reader, `context.members` and the three shipped walk definitions done; the live run owed. The `anchor` and `entity` answer fields, checked in `keep`; `codegraph insights --claims` (`codegraph.claims/1`); three shipped walk definitions; `decode → import → export` still the identity |
-| M24e | Boundaries — `boundaries propose` | planned: the rules written by a model from censuses, three checks on receipt, the audit as a sampled walk; live on PetClinic and Plausible against the shipped `spring` and `phoenix` tables |
+| M24e | Boundaries — `boundaries propose` | built on `feat/m24-boundaries` (§25.7 as built), the live runs owed: the rules written by a model from censuses, three checks on receipt, the audit as a sampled walk; live on PetClinic and Plausible against the shipped `spring` and `phoenix` tables |
 | M24f | Boundaries — the walk turned over | built on `feat/m24-boundaries` (§25.7 as built), the live run owed: `direction: "down"` at operation level, layerings `nearest` and `all-callers`, `context.quotes`; every quoted dependent precedes its unit; an up walk's fingerprints byte-identical |
 | M24g | Boundaries — rules over insights | planned: `concepts` in a boundaries file, matched on a projection the CLI hands the report; M16c's read-only handle test |
 
