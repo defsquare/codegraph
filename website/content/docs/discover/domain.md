@@ -74,7 +74,7 @@ where the application services sit. Every annotation is a library
 reference, so annotated code reads low everywhere: compare the modules with
 each other, never with a fixed share. Name the standard library of the
 language at hand: with Java's in place of C#'s, the C# fixture's
-`Acme.Order` reads 53.1 % pure, every `System` type counted as a library;
+`Acme.Order` reads 52.5 % pure, every `System` type counted as a library;
 with its own, 95.1 %.
 
 **Position in the chains.** The query of step 5, `chain-position.sql`, over

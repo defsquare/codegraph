@@ -1139,12 +1139,15 @@ describe("purity: the share of a module's references that stay in the code", () 
     for (const row of result.rows) expect(Number(row[3])).toBeCloseTo((100 * (Number(row[1]) - Number(row[2]))) / Number(row[1]), 1);
   });
 
-  it("leaves out the language's own library, which the page's Java-only filter did not (C#: 53.1 % → 95.1 %)", () => {
+  it("leaves out the language's own library, which the page's Java-only filter did not (C#: 52.5 % → 95.1 %)", () => {
     const share = (stdlib: string): unknown =>
       queryStore(stores.get("csharp")!, query("purity").statement, { params: { stdlib } }).rows.find((row) => row[0] === "Acme.Order")?.[3];
-    expect(share(STDLIB.java)).toBe(53.1);
+    // 52.5 was 53.1 before M24a: naming members split two edges into System types
+    // at Reporting.cs:44 and :60 (+3 references, all external); with C#'s own
+    // library left out those are not counted, and 95.1 does not move.
+    expect(share(STDLIB.java)).toBe(52.5);
     expect(share(STDLIB.csharp)).toBe(95.1);
-    expect(DOMAIN_PAGE).toMatch(/`Acme\.Order` reads 53\.1 % pure/);
+    expect(DOMAIN_PAGE).toMatch(/`Acme\.Order` reads 52\.5 % pure/);
     expect(DOMAIN_PAGE).toMatch(/with its own, 95\.1 %/);
   });
 

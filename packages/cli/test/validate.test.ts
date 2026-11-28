@@ -96,8 +96,12 @@ describe("codegraph validate on clean output", () => {
     // which name no member; 61 was 60 before Reporting.first's `get` and `isEmpty`
     // on one line became two edges. TypeScript (M24a): 14 of 18 — the other 4 are
     // two `String(x)` call signatures, a `super` call and a type reference.
+    // C# (M24a): 16 of 119 — the other 103 are type uses, constructor calls,
+    // delegate calls and indexers, which name no member; 119 was 116 before
+    // `values.Count == 0 ? null : values[0]` split in two and
+    // `Select(…).DefaultIfEmpty(0L).Max()` in three (Reporting.cs:44, :60).
     const counts: Record<string, [number, number]> = {
-      csharp: [0, 116],
+      csharp: [16, 119],
       elixir: [37, 42],
       java: [20, 61],
       python: [0, 25],
