@@ -54,6 +54,11 @@ export * from "./fold.js";
 // matching the entity itself — nothing is folded.
 export * from "./selectors.js";
 
+// Boundaries (PLAN §25.2): `codegraph.boundaries/1` parsed and checked, applied
+// to a graph (the entry inventory and the outbound rows, each with the rule that
+// found it), and the forward slice on M23c's three inferences. Never stored.
+export * from "./boundaries/index.js";
+
 // Stage 5: the two comparable layers — module imports and type dependencies —
 // plus the neighbourhood of one entity (METAMODEL.md §9).
 export * from "./queries.js";

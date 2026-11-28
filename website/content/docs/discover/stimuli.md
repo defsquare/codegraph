@@ -28,10 +28,12 @@ of the repository. `--param-file` hands one query the saved result of another.
 {{< callout type="warning" >}}
 What exists today: an inventory of entry points from a table of names you
 give, the chain behind each of them, on facts and with candidates, and what
-no chain touches. What does not exist yet: a command that does it in one
-step, and a way to find a handler that is *passed* to the framework instead
-of being marked for it (an Express route, an ASP.NET minimal API, a Phoenix
-route). The page says where that bites.
+no chain touches. The inventory and one slice are also one command each,
+`codegraph analyze --report entrypoints` and `--report reach`, which take the
+same tables and print the same rows ([Boundaries](/docs/reference/boundaries/)).
+What does not exist yet: a way to find a handler that is *passed* to the
+framework instead of being marked for it (an Express route, an ASP.NET minimal
+API, a Phoenix route). The page says where that bites.
 {{< /callout >}}
 
 ## Inventory the entry points

@@ -292,6 +292,12 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   after a dependency change: node extractors/metrics/scripts/licenses.mjs > extractors/metrics/THIRD-PARTY-LICENSES.txt
 
 ./bin/codegraph analyze model.jsonl --report deps  # after `pnpm -r build`
+./bin/codegraph analyze model.jsonl --report entrypoints --boundaries plugin/references/stacks/spring.json [--json]
+./bin/codegraph analyze model.jsonl --report outbound --boundaries FILE   # one row per call into a stub a rule names
+./bin/codegraph analyze model.jsonl --report reach --boundaries FILE --from entries|ID [--via facts|candidates|dispatch] [--max-depth N]
+#   a codegraph.boundaries/1 file (an M23 stack table reads as its inbound half): rules as data, applied in
+#   @codegraph/analyzer (src/boundaries/), never stored; the inventory equals entry-points.sql and the slice
+#   reach.sql on every fixture (boundaries-oracle.test.ts); docs/boundaries.md, website reference/boundaries
 ./bin/codegraph serve model.jsonl                  # navigator + City tab at http://localhost:4177
 #   binds EVERY interface by default; --host 127.0.0.1 keeps it local
 ./bin/codegraph serve --app --data-dir DIR --extractors registry.json   # the desktop app's daemon (M14a)

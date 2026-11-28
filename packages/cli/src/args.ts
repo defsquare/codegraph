@@ -5,10 +5,12 @@ import {
   FOLD_LEVELS,
   FRAMEWORK_PROFILES,
   HOTSPOT_FAMILIES,
+  REACH_INFERENCES,
   SelectorError,
   parseTerm,
   type FoldLevel,
   type HotspotFamily,
+  type ReachInference,
   type Selector,
 } from "@codegraph/analyzer";
 import { CLOSURES, EXPLAIN_WALK_NAME, WALK_NAME_PATTERN, type Closure } from "@codegraph/insights";
@@ -54,8 +56,14 @@ export const COMMAND_NAMES = [
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
 /** `analyze --report` values. */
-export const REPORTS = ["deps", "cycles", "coupling", "wiring"] as const;
+export const REPORTS = ["deps", "cycles", "coupling", "wiring", "entrypoints", "outbound", "reach"] as const;
 export type ReportName = (typeof REPORTS)[number];
+
+/** The reports a boundaries file feeds (PLAN §25.2): they read the base graph and `--boundaries FILE`, never a fold. */
+export const BOUNDARY_REPORTS: readonly ReportName[] = ["entrypoints", "outbound", "reach"];
+
+/** `analyze --report reach --via` values: the analyzer's three inferences, never a local copy. */
+export const VIA_CHOICES: readonly ReachInference[] = REACH_INFERENCES;
 
 /** `export --format` values. */
 export const FORMATS = ["dot", "json", "csv", "plantuml"] as const;
@@ -219,7 +227,7 @@ export const VALIDATE_SPEC: CommandSpec = {
 
 export const ANALYZE_SPEC: CommandSpec = {
   name: "analyze",
-  summary: "Report dependencies, cycles, coupling or framework wiring over the loaded models.",
+  summary: "Report dependencies, cycles, coupling, framework wiring, or the entry points, outbound calls and reach a boundaries file finds.",
   positional: MODELS_POSITIONAL_DEFAULTED,
   options: [
     {
@@ -228,6 +236,32 @@ export const ANALYZE_SPEC: CommandSpec = {
       describe: "Which analysis to run.",
       choices: REPORTS,
       defaultValue: DEFAULT_REPORT,
+    },
+    {
+      name: "boundaries",
+      type: "string",
+      describe: "The codegraph.boundaries/1 file (or an M23 stack table) entrypoints, outbound and reach apply.",
+      placeholder: "FILE",
+    },
+    {
+      name: "from",
+      type: "string",
+      describe: "reach: walk from every classified entry point (`entries`) or from one entity id.",
+      placeholder: "entries|ID",
+    },
+    {
+      name: "via",
+      type: "string",
+      describe: "reach: the inferences the walk takes, each adding to the one before.",
+      choices: VIA_CHOICES,
+      defaultValue: "facts",
+    },
+    {
+      name: "max-depth",
+      type: "string",
+      describe: "reach: stop N hops from the start.",
+      placeholder: "N",
+      integer: true,
     },
     LEVEL_OPTION,
     ...VIEW_OPTIONS,
@@ -1532,6 +1566,13 @@ export interface ValidateOptions extends ModelInputOptions {
 
 export interface AnalyzeOptions extends ModelInputOptions, ViewOptions, CacheOptions {
   readonly report: ReportName;
+  /** `--boundaries FILE`: set exactly for the boundary reports. */
+  readonly boundaries: string | undefined;
+  /** `--from`: `"entries"` or an entity id; set exactly for `reach`. */
+  readonly from: string | undefined;
+  readonly via: ReachInference;
+  /** `--max-depth N`; undefined walks to the end. */
+  readonly maxDepth: number | undefined;
   readonly level: FoldLevel;
   readonly json: boolean;
   /** `--top N`; undefined means "no limit", the command picks its own default. */
@@ -2280,19 +2321,7 @@ export function parseInvocation(argv: readonly string[]): Invocation {
     case "validate":
       return { kind: "run", command: "validate", options: { models, json: flagOf(values, "json") } };
     case "analyze":
-      return {
-        kind: "run",
-        command: "analyze",
-        options: {
-          models,
-          report: (stringOf(values, "report") ?? DEFAULT_REPORT) as ReportName,
-          level: levelOf(values),
-          ...viewOf(values),
-          noCache: flagOf(values, "no-cache"),
-          json: flagOf(values, "json"),
-          top: integerOf(values, "top"),
-        },
-      };
+      return { kind: "run", command: "analyze", options: { models, ...analyzeOf(values) } };
     case "import": {
       const out = stringOf(values, "out");
       // `--out` names ONE file, so it cannot mean anything for several models.
@@ -2852,6 +2881,50 @@ function queryOf(values: ParsedValues, spec: CommandSpec, positionals: readonly 
     paramFiles,
     limit: all ? undefined : (limit ?? DEFAULT_QUERY_LIMIT),
     format: json ? "json" : csv ? "csv" : "table",
+  };
+}
+
+/**
+ * A flag the chosen report would not read is refused, never silently dropped:
+ * the boundary reports read the base graph (no fold, no view, no ranking) and
+ * the others read no boundaries file.
+ */
+function analyzeOf(values: ParsedValues): Omit<AnalyzeOptions, "models"> {
+  const report = (stringOf(values, "report") ?? DEFAULT_REPORT) as ReportName;
+  const boundaries = stringOf(values, "boundaries");
+  const from = stringOf(values, "from");
+  const bounded = BOUNDARY_REPORTS.includes(report);
+  const given = (name: string): boolean => values[name] !== undefined && values[name] !== false;
+  const unread: readonly (readonly [boolean, string, string])[] = [
+    [!bounded && boundaries !== undefined, "--boundaries", "entrypoints, outbound and reach read it"],
+    [bounded && given("level"), "--level", "it reads the base graph, not a fold"],
+    [bounded && given("internal-only"), "--internal-only", "it reads every entity: a stub is where the code goes out"],
+    [bounded && given("declared-only"), "--declared-only", "reach says which inferences it takes with --via"],
+    [bounded && given("top"), "--top", "it prints every row; --json and a pipe make them shorter"],
+  ];
+  for (const [conflict, flag, why] of unread) {
+    if (conflict) throw new UsageError(`${flag} does not apply with --report ${report}`, `${flag}: ${why}.`);
+  }
+  for (const flag of ["from", "via", "max-depth"]) {
+    if (report !== "reach" && given(flag)) throw new UsageError(`--${flag} does not apply with --report ${report}`, `--${flag} belongs to --report reach.`);
+  }
+  if (bounded && boundaries === undefined) {
+    throw new UsageError(`--report ${report} needs --boundaries FILE`, "A codegraph.boundaries/1 file, or a stack table such as plugin/references/stacks/spring.json.");
+  }
+  if (report === "reach" && from === undefined) {
+    throw new UsageError("--report reach needs --from entries|ID", "`--from entries` walks from every classified entry point; `--from ID` from one entity.");
+  }
+  return {
+    report,
+    level: levelOf(values),
+    ...viewOf(values),
+    noCache: flagOf(values, "no-cache"),
+    json: flagOf(values, "json"),
+    top: integerOf(values, "top"),
+    boundaries,
+    from,
+    via: (stringOf(values, "via") ?? "facts") as ReachInference,
+    maxDepth: integerOf(values, "max-depth"),
   };
 }
 

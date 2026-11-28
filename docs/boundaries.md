@@ -1,0 +1,98 @@
+# Boundaries — design record
+
+`codegraph.boundaries/1` (PLAN.md §25.2, M24b) says where the outside comes
+into the code and where the code goes out: rules that are data, applied by
+`@codegraph/analyzer` (`src/boundaries/`), printed by three `analyze`
+reports. The file format and the reports are documented for users in
+`website/content/docs/reference/boundaries.md`; this record keeps the
+decisions and why each was taken.
+
+## BD-1 · The stack table, generalised, and still read as written
+
+The six maps of an M23 stack table (`plugin/references/stacks/*.json`) are
+the INBOUND half; an OUTBOUND half (`modules`, `types`, `effects`) is added.
+A file with no `kind` and only a stack table's root keys is read as `inbound`
+alone, `stack` as its name: the five shipped tables parse unchanged, and the
+plugin, its queries and its skills are not touched. A key no stack table has
+in a file without `kind` is a fault that names the missing `kind`, so an
+outbound half written without it is never silently dropped.
+
+## BD-2 · Closed vocabularies, every fault at once
+
+The eight kinds of stimulus (held equal to the Stimuli page's table), the
+eight system kinds and the four effects are exported constants. A value is a
+word or `{ kind, why }`. Parsing is by hand, as the selectors are (the
+analyzer takes no Zod for this), and collects EVERY fault with its path
+(`outbound.effects["Ecto.Repo"]["insert*"]`) and the valid words, as a walk
+definition does. The CLI reads the file and checks it before it opens a model:
+a faulty file costs no import.
+
+## BD-3 · One implementation of the inventory, held to the SQL
+
+`applyBoundaries(graph, boundaries)` is a second implementation of
+`entry-points.sql` over a `CodeGraph`, so that the reports run on a model read
+from `model.jsonl` as well as from the store. It reproduces the statement row
+for row — one row per annotation USE, per (supertype entity, type below)
+pair, per layer — and its order. `boundaries-oracle.test.ts` holds the two
+equal, in order, on the five fixtures with a stack table, the page's own
+table, and two cases the shipped tables do not reach (an `entries` id a
+stronger layer finds; dotted Elixir names under a `types` pattern). Eight
+deliberate breaks of a rule were run against the tests; each turns at least
+one red, three of them only since the two extra cases and the analyzer's
+uncalled-constructor case were added. On PetClinic the 55 rows of the statement and of the report are
+equal, in order.
+
+## BD-4 · Matching through the selectors, where results stay the same
+
+- `types`, and the outbound `modules` and `types`, compile to the selectors'
+  `name` term. A boundaries `*` crosses the name's separators (SQLite's GLOB,
+  which the statement uses): `*Controller` matches `MyAppWeb.PageController`.
+  The selectors' `*` stays in one segment, so each `*` is handed to them as
+  `**`. `?`, `[` and `]` are refused rather than given a second meaning.
+- `annotations`, `supertypes`, `operations` and `conventional` are names
+  compared exactly, as the statement compares them: an index by name, no
+  pattern.
+- A member pattern goes through `memberMatcher`, the member test of the
+  selectors' edge term, exported for this.
+
+## BD-5 · Rules have names, and every rule is counted
+
+A rule's name is `HALF.MAP:KEY` (`inbound.types:*Controller`), and an effect's
+`outbound.effects:STUB>MEMBER`; `parseRuleName` inverts it. Every row carries
+the rule that found it (an unclassified row carries none, since no rule
+classified it), and the result lists every rule of the file in file order with
+`matched` (rows before layer precedence) and `rows` (rows that carry it).
+That makes the next two steps thin: a selector term `rule:NAME` is
+`result.rowsOf(name)`, and a proposed rule that finds nothing is a rule whose
+`rows` is 0.
+
+## BD-6 · Outbound: which stub, which edge, which effect
+
+- `types` names the stub's type: the stub, or the nearest type above it.
+  `modules` names the stub or ANY container above it. In Elixir a module is a
+  `TType` and the file its `TModule`, so the selectors' `module` term (the
+  nearest `TModule`) would match `<otp>`, never `Ecto.Repo`; a person's
+  "module" is the chain.
+- `types` rules first, then `modules`, each in file order: the first match
+  files the edge, one row per edge.
+- The rows are `invocation` and `access` edges, the two kinds the slice
+  walks: what runs. A `reference` names a member without calling it.
+- The effect is the first member pattern of the matching rule's key, in file
+  order. None is said: `no member` or `no effect rule`.
+
+## BD-7 · Reach: three inferences, cumulative, breadth-first
+
+`reach(graph, seeds, { via, maxDepth })` walks `facts`, `candidates` or
+`dispatch`, each including the one before, as the Stimuli page states them.
+`facts` is `reach.sql` with `candidates=0`, `dispatch` with `candidates=1`;
+`candidates` alone is the statement without its dispatch arm, which the
+oracle test cuts out of the shipped text. From several seeds a unit's depth is
+its distance from the nearest one (a property, on random graphs). The step
+lists are built once per graph and inference. `--from entries` seeds the
+classified entry points that are operations, as `chains.sql` does.
+
+## BD-8 · Never stored
+
+No rule result enters `model.jsonl`, `model.db` or a side-car: the reports
+recompute them. The CLI reads the base graph (`AnalysisSource.graph()`), so
+the cached store and the `.jsonl` print the same bytes.

@@ -36,6 +36,10 @@ function analyze(overrides: Partial<AnalyzeOptions> = {}): Invocation {
     json: false,
     top: undefined,
     noCache: true,
+    boundaries: undefined,
+    from: undefined,
+    via: "facts",
+    maxDepth: undefined,
     ...overrides,
   };
   const code = analyzeCommand(options, io);

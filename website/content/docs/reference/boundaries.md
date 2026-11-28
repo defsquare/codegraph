@@ -1,0 +1,274 @@
+---
+title: Boundaries files and reports
+linkTitle: Boundaries
+weight: 9
+---
+
+A boundaries file is a JSON file of kind `codegraph.boundaries/1`: rules that say where the outside comes into the code (the **inbound** half) and where the code goes out to another system (the **outbound** half). It is data: names and patterns, each with a word of a closed vocabulary. Three reports of [`codegraph analyze`](/docs/reference/cli/analyze/) apply it to a model: `entrypoints`, `outbound` and `reach`. Their rows are never stored: they are a function of the model and the rules, computed on each run.
+
+This page is derived from `packages/analyzer/src/boundaries/` (the file, the rules, the slice) and `packages/cli/src/commands/boundaries-reports.ts` (the reports). Every `codegraph.boundaries/1` example on it is parsed by `packages/cli/test/docs-boundaries.test.ts`, and its three vocabulary tables are held equal to the analyzer's constants by the same test.
+
+## A complete example
+
+A Phoenix application: where requests, jobs and processes come in, and what the code does to its database and its mail service.
+
+```json
+{
+  "kind": "codegraph.boundaries/1",
+  "name": "phoenix",
+  "lang": "ex",
+  "inbound": {
+    "supertypes": { "Oban.Worker": "internal event" },
+    "types": { "*Controller": "inbound request" },
+    "operations": { "perform": { "kind": "internal event", "why": "Oban calls perform/1 for each job" } },
+    "conventional": ["init", "handle_call"]
+  },
+  "outbound": {
+    "modules": { "Ecto.Repo": "database", "Swoosh.*": "mail" },
+    "effects": {
+      "Ecto.Repo": {
+        "insert*": "write", "update*": "write", "delete*": "write",
+        "get*": "read", "all*": "read", "one*": "read"
+      },
+      "Swoosh.*": { "deliver*": "send" }
+    }
+  }
+}
+```
+
+```bash
+codegraph analyze app.jsonl --report entrypoints --boundaries phoenix.json
+codegraph analyze app.jsonl --report outbound --boundaries phoenix.json
+codegraph analyze app.jsonl --report reach --boundaries phoenix.json --from entries --via candidates --max-depth 4
+```
+
+## Every key
+
+Every key but `kind` is optional, and every object is strict: an unknown key is refused with its path and the valid keys.
+
+| Key | Value |
+|---|---|
+| `kind` | `"codegraph.boundaries/1"`, the only kind this build reads |
+| `name` | a name for the file, printed in each report's header |
+| `lang` | the language it was written for (`java`, `ex`, …); a report on a model of another language prints a warning and still applies it |
+| `inbound` | the six maps of an M23 stack table, below |
+| `outbound` | `modules`, `types` and `effects`, below |
+
+### Inbound: where the outside comes in
+
+The maps of a [stack table](/docs/discover/stimuli/#the-stack-table), read as [`entry-points.sql`](/docs/discover/stimuli/#the-statements) reads them, in three layers: a written mark (an annotation, a supertype), a name, the absence of a caller.
+
+| Map | A key is | It finds | Layer |
+|---|---|---|---|
+| `annotations` | an annotation's name, exactly | whatever carries it, one row per use | `annotation` |
+| `supertypes` | the name of a type the framework calls, exactly | the uncalled operations of every type below it | `supertype` |
+| `entries` | an entity id | that entity, or the id alone when the model does not declare it | `by hand` |
+| `types` | a pattern on a type's name (`*Controller`) | the uncalled operations of the types it matches | `type name` |
+| `operations` | an operation's name, exactly | gives its kind to the uncalled operations of that name | `no caller` |
+| `conventional` | (a list) the names the language itself calls | nothing: those are left out of the `no caller` layer, unless `operations` names them | — |
+
+An **uncalled operation** is one nothing in the model calls: not the target of an invocation, not a candidate of any edge, not an operation of a type below a called one with the same name and number of parameters, not a constructor, not a stub, and not written inside another operation. Every uncalled operation that no rule classifies is still a row, with no stimulus: **unclassified**.
+
+A row found by two layers is printed under the stronger one, in the order of the table: `annotation`, `supertype`, `by hand`, `type name`, `no caller`.
+
+### Outbound: where the code goes out
+
+| Map | A key is | It names |
+|---|---|---|
+| `modules` | a name or a pattern | the stubs whose own name, or the name of any container above them, matches: the module as a person says it (`Ecto.Repo` in Elixir, `org.springframework.jdbc.*` in Java) |
+| `types` | a name or a pattern | the stubs whose type (the stub, or the nearest type above it) is named so (`RestTemplate`) |
+| `effects` | a key of `modules` or `types` | an object of member patterns, each with an effect: what a call of that member does to the system |
+
+A row is an `invocation` or an `access` edge to a stub a rule names. A `reference` (a member named without being called) is not a crossing. The `types` rules are tried first, then the `modules` rules, each in file order: the first that matches files the edge. The effect is the first pattern of its stub's `effects`, in file order, that matches the member the edge names ([MM-6](/docs/reference/model-jsonl/): `insert/2` in Elixir, `save` in Java). When there is none, the row says why: `no member` (the edge names none: the extractor does not write members, or the call is not to a member) or `no effect rule`.
+
+### Values
+
+A value is a word of the map's vocabulary, or an object `{ "kind": word, "why": "one line" }`. The `why` is for a person: it is printed in `--json`, never evaluated.
+
+The kinds of stimulus, for the inbound maps:
+
+| Stimulus |
+|---|
+| `inbound command` |
+| `inbound query` |
+| `inbound request` |
+| `external event` |
+| `internal event` |
+| `temporal` |
+| `lifecycle` |
+| `framework callback` |
+
+What each one means, with the annotations and supertypes to look for: [Stimuli](/docs/discover/stimuli/#the-stack-table).
+
+The kinds of system, for `modules` and `types`:
+
+| System |
+|---|
+| `database` |
+| `cache` |
+| `broker` |
+| `http api` |
+| `filesystem` |
+| `mail` |
+| `object storage` |
+| `other service` |
+
+The effects, for `effects`:
+
+| Effect |
+|---|
+| `read` |
+| `write` |
+| `send` |
+| `receive` |
+
+### Patterns
+
+In `types`, `modules`, the keys of `types` and `modules` named under `effects`, and the member patterns, `*` matches any run of characters, the name's separators included: `*Controller` matches `MyAppWeb.PageController`, `Swoosh.*` matches `Swoosh.Adapters.Local`, `insert*` matches `insert/2` and `insert_all/3`. Nothing else is special: `?`, `[` and `]` are refused. `annotations`, `supertypes`, `operations` and `conventional` hold names, compared exactly.
+
+### An M23 stack table is a boundaries file
+
+A file with no `kind` and the root keys of a stack table (`stack`, `lang`, `annotations`, `supertypes`, `types`, `operations`, `conventional`, `entries`) is read as `inbound` alone, `stack` as its name. The five shipped tables, [`plugin/references/stacks/`](https://github.com/defsquare/codegraph/tree/main/plugin/references/stacks), are read unchanged, and a header says so:
+
+```text
+boundaries: plugin/references/stacks/spring.json — spring (java), an M23 stack table read as inbound alone
+```
+
+A key no stack table has (`outbound`, say) in a file without `kind` is refused, with the reason.
+
+## Rule names
+
+Every rule has a stable name, which each row carries and each report counts by. A future selector term `rule:NAME` selects what one rule found.
+
+| Rule | Name |
+|---|---|
+| an inbound key | `inbound.MAP:KEY`: `inbound.annotations:GetMapping`, `inbound.types:*Controller`, `inbound.entries:java:com.acme/Batch.run()` |
+| a system | `outbound.modules:Ecto.Repo`, `outbound.types:RestTemplate` |
+| an effect | `outbound.effects:STUB>MEMBER`: `outbound.effects:Ecto.Repo>insert*` |
+
+The name splits at its first `:`, and an effect's key at its first `>`. `conventional` is not a rule: it finds nothing. An unclassified row carries no rule.
+
+## Faults
+
+The file is read and checked before any model is opened. Every fault is reported, each with its path and the words that would have been valid, and the command exits 2:
+
+```text
+codegraph: --boundaries bad.json: 2 faults
+  inbound.types["*X"]: unknown kind of stimulus "inbound read"; valid: inbound command, inbound query, inbound request, external event, internal event, temporal, lifecycle, framework callback
+  outbound.modules["Repo"]: unknown system kind "db"; valid: database, cache, broker, http api, filesystem, mail, object storage, other service
+```
+
+## The reports
+
+The three reports read the **base graph**: every entity and every edge, stubs and every provenance included, nothing folded. `--level`, `--internal-only`, `--declared-only` and `--top` are refused with them. They print the same rows whether the model is read from `model.jsonl` or from its `model.db`. Each ends, in the text form, with the rules of its half and those that found nothing; `--json` prints every rule with `matched` (its rows before layer precedence) and `rows` (the rows that carry it).
+
+### `--report entrypoints`
+
+One row per entry point and layer, in the order of `entry-points.sql`: layer, classified before unclassified, calls descending, entry.
+
+| Column | |
+|---|---|
+| `entry` | the entity, or the id an `entries` rule names |
+| `kind` | its kind; none for an `entries` id the model does not declare |
+| `layer` | `annotation`, `supertype`, `by hand`, `type name`, `no caller` |
+| `evidence` | the annotation, the supertype or the pattern |
+| `stimulus` | the rule's kind of stimulus; none: unclassified |
+| `rule` | the rule that found the row |
+| `calls` | the invocations the entity writes |
+| `arguments` | (`--json`) the annotation's arguments |
+
+On the five fixtures with a stack table, these rows are the rows of `entry-points.sql` with the same table, in its order: `packages/cli/test/boundaries-oracle.test.ts` holds them equal.
+
+### `--report outbound`
+
+One row per call into a stub a rule names, by stub, member, caller and line.
+
+| Column | |
+|---|---|
+| `system` | the rule's kind of system |
+| `stub` | the stub the edge reaches |
+| `member` | the member the edge names, as written |
+| `effect` | the effect, or why there is none: `no member`, `no effect rule` |
+| `from` | the corpus entity that writes the edge: the adapter |
+| `anchor` | where |
+| `rule`, `effectRule` | the rules that filed it |
+
+### `--report reach`
+
+The forward slice: what can run when an entry point fires, with each entity's breadth-first distance from the nearest start.
+
+```bash
+codegraph analyze app.jsonl --report reach --boundaries stack.json --from 'java:com.acme.order/Order.discount(int)'
+codegraph analyze app.jsonl --report reach --boundaries stack.json --from entries --via dispatch --max-depth 3
+```
+
+- `--from entries` starts from every classified entry point that is an operation, at depth 0; `--from ID` from one entity.
+- `--via` takes the three stated inferences of [Stimuli](/docs/discover/stimuli/#walk-what-each-stimulus-reaches), each adding to the one before. `facts`: invocation and access edges of provenance `declared`, and an operation written inside a reached one (a lambda, a local function). `candidates`: + the edges of every other provenance, + the candidates an edge lists without choosing one. `dispatch`: + a call to an operation may run the operation of the same name and number of parameters in any type below its type (an upper bound).
+- `--max-depth N` stops N hops from the start.
+- A row marked external is a stub: where the slice leaves the code.
+
+With `--max-depth 20`, the slice from one id is `reach.sql`'s with `candidates=0` on `facts` and `candidates=1` on `dispatch`, depth for depth, on every fixture.
+
+## Worked example: Phoenix, outbound
+
+The `outbound` half of the example at the top, on the [Elixir fixture](https://github.com/defsquare/codegraph/tree/main/fixtures/elixir/src), with `:ets` filed as a cache:
+
+```json
+{
+  "kind": "codegraph.boundaries/1",
+  "name": "phoenix",
+  "lang": "ex",
+  "outbound": {
+    "modules": { "Ecto.Repo": "database", "ets": "cache" },
+    "effects": {
+      "Ecto.Repo": { "insert*": "write", "update*": "write", "delete*": "write", "get*": "read", "all*": "read", "one*": "read" },
+      "ets": { "insert*": "write", "delete*": "write", "lookup*": "read" }
+    }
+  }
+}
+```
+
+```console
+$ codegraph analyze fixtures/elixir/expected/model.jsonl --report outbound --boundaries phoenix.json
+outbound: 5 edges cross to a stub a rule names — database 1, cache 4
+  SYSTEM    STUB                   MEMBER  EFFECT         FROM                                            ANCHOR
+  database  ex:<deps>/Ecto%2ERepo  -       - (no member)  ex:lib%2Facme_order%2Frepo.ex/AcmeOrder%2ERepo  lib/acme_order/repo.ex:2
+  cache     ex:<otp>/ets           -       - (no member)  …/AcmeOrder%2EStock.available?#1                 lib/acme_order/stock.ex:14
+  …
+```
+
+(Header and the rule columns trimmed.) The `Ecto.Repo` row is the `use Ecto.Repo` of `AcmeOrder.Repo`: the module that crosses, and the place every `Repo.insert/2` of the application goes through. Every row says `no member` until the Elixir extractor writes the member of each call ([MM-6](/docs/reference/model-jsonl/)); from then on `:ets.lookup/2` reads `read` and `:ets.delete/2` reads `write`, and the calls the effects do not name, `:ets.new/2` and `:ets.update_counter/4`, say `no effect rule`.
+
+## Worked example: Spring
+
+The shipped `spring.json` on [spring-petclinic](https://github.com/spring-projects/spring-petclinic) `500158f`: `--report entrypoints` prints 55 rows, 32 by annotation (the 32 entry points of `--report wiring`, id for id), 6 by supertype and 17 with no caller, of which 16 are unclassified; the rows are `entry-points.sql`'s, in its order. An outbound half for a Spring application:
+
+```json
+{
+  "kind": "codegraph.boundaries/1",
+  "name": "spring-outbound",
+  "lang": "java",
+  "outbound": {
+    "modules": {
+      "org.springframework.data.repository.*": "database",
+      "org.springframework.kafka.*": "broker",
+      "org.springframework.mail.*": "mail",
+      "javax.cache.*": "cache"
+    },
+    "types": { "JdbcTemplate": "database", "RestTemplate": "http api" },
+    "effects": {
+      "JdbcTemplate": { "query*": "read", "update": "write", "batchUpdate": "write" },
+      "RestTemplate": { "get*": "read", "post*": "write", "put": "write", "delete": "write" }
+    }
+  }
+}
+```
+
+On PetClinic it files one row, the cache: `CacheConfiguration.cacheConfiguration()` building a `javax.cache` `MutableConfiguration`. Two things the run shows:
+
+- **A Spring Data repository is not a stub.** `OwnerRepository` is an interface of the code that extends `JpaRepository`: `owners.findById(ownerId)` reaches the `findById` that interface declares, an entity of the code, so no outbound row is written for it. And `owners.save(owner)` (`OwnerController.java:84`), a method inherited from the stub, is no invocation edge at all in this model: the line holds only the read of the field `owners`. The database behind a repository is not visible from the calls.
+- **A `modules` pattern names a whole package.** `org.springframework.data.*` would file the 13 calls into `Page` and `PageRequest`, which are values a query returns, as database calls. Name the package that talks to the system, or the type.
+
+## See also
+
+[`analyze`](/docs/reference/cli/analyze/) · [Stimuli and flows](/docs/discover/stimuli/) · [Walk definitions and selectors](/docs/reference/walk-definition/) · [model.jsonl](/docs/reference/model-jsonl/)
