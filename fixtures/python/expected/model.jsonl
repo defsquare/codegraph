@@ -1,4 +1,4 @@
-{"t":"header","schemaVersion":"1.0.0","lang":"python","extractor":{"name":"codegraph-python","version":"0.4.0","ruff":"0.17.6","typeshed":"2e4d4dcf657f82305709bbe3e86bca4d27d4dd46"},"root":"fixtures/python/src","dict":{"kinds":["attribute","class","function","method","module","parameter","variable"],"traits":["TChildOf","TComment","TInvocable","TMetrics","TModule","TNamed","TSourceAnchor","TStructural","TType","TTypedEntity","TWithAccesses","TWithChildren","TWithInheritances","TWithInvocations","TWithParameters","TWithValue"],"edges":["access","annotationUse","import","inheritance","invocation","reference","throws"],"provenance":["declared","derived","generated"]}}
+{"t":"header","schemaVersion":"1.1.0","lang":"python","extractor":{"name":"codegraph-python","version":"0.4.0","ruff":"0.17.6","typeshed":"2e4d4dcf657f82305709bbe3e86bca4d27d4dd46"},"root":"fixtures/python/src","dict":{"kinds":["attribute","class","function","method","module","parameter","variable"],"traits":["TChildOf","TComment","TInvocable","TMetrics","TModule","TNamed","TSourceAnchor","TStructural","TType","TTypedEntity","TWithAccesses","TWithChildren","TWithInheritances","TWithInvocations","TWithParameters","TWithValue"],"edges":["access","annotationUse","import","inheritance","invocation","reference","throws"],"provenance":["declared","derived","generated"]}}
 {"t":"f","i":0,"path":"bin/acme-report"}
 {"t":"f","i":1,"path":"conftest.py"}
 {"t":"f","i":2,"path":"src/acme.py"}
@@ -427,8 +427,8 @@
 {"t":"e","i":374,"k":4,"tr":[5,4,11,6,3],"m":374,"s":"tests%2Funit%2Ffakes.py","name":"tests/unit/fakes.py","isStub":false,"definedIn":[50],"metrics":{"sloc":2},"anchor":[50,1,2]}
 {"t":"e","i":375,"k":1,"tr":[5,8,12,11,0,6,3],"m":374,"s":"Fake","name":"Fake","isStub":false,"parent":374,"metrics":{"sloc":2},"anchor":[50,1,2]}
 {"t":"x","k":2,"f":43,"o":34,"p":0,"anchor":[0,3,3]}
-{"t":"x","k":4,"f":43,"o":34,"p":0,"anchor":[0,13,13]}
-{"t":"x","k":5,"f":43,"o":34,"p":0,"anchor":[0,13,13]}
+{"t":"x","k":4,"f":43,"o":34,"p":0,"member":"exit","anchor":[0,13,13]}
+{"t":"x","k":5,"f":43,"o":34,"p":0,"member":"argv","anchor":[0,13,13]}
 {"t":"x","k":4,"f":43,"o":44,"p":0,"anchor":[0,13,13]}
 {"t":"x","k":2,"f":43,"o":53,"p":0,"anchor":[0,5,5]}
 {"t":"x","k":4,"f":44,"o":175,"p":0,"anchor":[0,9,9]}
@@ -446,7 +446,7 @@
 {"t":"x","k":3,"f":65,"o":162,"p":1,"anchor":[8,14,14]}
 {"t":"x","k":4,"f":66,"o":163,"p":1,"anchor":[8,18,18]}
 {"t":"x","k":3,"f":68,"o":42,"p":1,"anchor":[8,21,21]}
-{"t":"x","k":4,"f":69,"o":42,"p":1,"anchor":[8,23,23]}
+{"t":"x","k":4,"f":69,"o":42,"p":1,"member":"assertTrue","anchor":[8,23,23]}
 {"t":"x","k":4,"f":69,"o":65,"p":0,"anchor":[8,23,23]}
 {"t":"x","k":4,"f":69,"o":66,"p":0,"anchor":[8,23,23]}
 {"t":"x","k":5,"f":75,"o":3,"p":0,"anchor":[9,7,7]}
@@ -455,12 +455,12 @@
 {"t":"x","k":2,"f":75,"o":18,"p":0,"anchor":[9,21,21]}
 {"t":"x","k":2,"f":75,"o":33,"p":0,"anchor":[9,8,8]}
 {"t":"x","k":2,"f":75,"o":34,"p":0,"anchor":[9,2,2]}
-{"t":"x","k":5,"f":75,"o":34,"p":0,"anchor":[9,13,13]}
+{"t":"x","k":5,"f":75,"o":34,"p":0,"member":"platform","anchor":[9,13,13]}
 {"t":"x","k":2,"f":75,"o":35,"p":0,"anchor":[9,3,3]}
-{"t":"x","k":5,"f":75,"o":35,"p":0,"anchor":[9,10,10]}
+{"t":"x","k":5,"f":75,"o":35,"p":0,"member":"TYPE_CHECKING","anchor":[9,10,10]}
 {"t":"x","k":2,"f":75,"o":160,"p":0,"anchor":[9,11,11]}
 {"t":"x","k":3,"f":76,"o":19,"p":0,"anchor":[9,26,26]}
-{"t":"x","k":4,"f":78,"o":18,"p":0,"anchor":[9,31,31]}
+{"t":"x","k":4,"f":78,"o":18,"p":0,"member":"loads","anchor":[9,31,31]}
 {"t":"x","k":5,"f":78,"o":167,"p":0,"anchor":[9,30,30]}
 {"t":"x","k":2,"f":80,"o":82,"p":0,"anchor":[10,2,2]}
 {"t":"x","k":2,"f":82,"o":80,"p":0,"anchor":[11,2,2]}
@@ -488,8 +488,8 @@
 {"t":"x","k":5,"f":142,"o":7,"p":0,"anchor":[21,11,11]}
 {"t":"x","k":4,"f":142,"o":125,"p":0,"anchor":[21,10,10]}
 {"t":"x","k":2,"f":147,"o":27,"p":0,"anchor":[22,2,2]}
-{"t":"x","k":4,"f":147,"o":27,"p":0,"anchor":[22,5,5]}
-{"t":"x","k":4,"f":147,"o":27,"p":0,"anchor":[22,9,9]}
+{"t":"x","k":4,"f":147,"o":27,"p":0,"member":"namedtuple","anchor":[22,5,5]}
+{"t":"x","k":4,"f":147,"o":27,"p":0,"member":"namedtuple","anchor":[22,9,9]}
 {"t":"x","k":2,"f":147,"o":30,"p":0,"anchor":[22,3,3]}
 {"t":"x","k":4,"f":147,"o":31,"p":0,"anchor":[22,6,6]}
 {"t":"x","k":3,"f":148,"o":10,"p":2,"anchor":[22,5,5]}
@@ -540,13 +540,13 @@
 {"t":"x","k":3,"f":234,"o":227,"p":0,"anchor":[31,13,13]}
 {"t":"x","k":2,"f":237,"o":29,"p":0,"anchor":[33,2,2]}
 {"t":"x","k":2,"f":237,"o":35,"p":0,"anchor":[33,3,3]}
-{"t":"x","k":4,"f":237,"o":35,"p":0,"anchor":[33,26,26]}
+{"t":"x","k":4,"f":237,"o":35,"p":0,"member":"TypedDict","anchor":[33,26,26]}
 {"t":"x","k":4,"f":237,"o":38,"p":0,"anchor":[33,25,25]}
 {"t":"x","k":2,"f":237,"o":166,"p":0,"anchor":[33,5,5]}
 {"t":"x","k":3,"f":238,"o":10,"p":2,"anchor":[33,25,25]}
 {"t":"x","k":3,"f":241,"o":38,"p":0,"anchor":[33,18,18]}
 {"t":"x","k":1,"f":244,"o":29,"p":0,"anchor":[33,8,8]}
-{"t":"x","k":4,"f":244,"o":29,"p":0,"anchor":[33,14,14]}
+{"t":"x","k":4,"f":244,"o":29,"p":0,"member":"field","anchor":[33,14,14]}
 {"t":"x","k":5,"f":247,"o":167,"p":0,"anchor":[33,13,13]}
 {"t":"x","k":3,"f":249,"o":8,"p":2,"anchor":[33,26,26]}
 {"t":"x","k":5,"f":252,"o":167,"p":0,"anchor":[33,30,30]}
@@ -561,7 +561,7 @@
 {"t":"x","k":5,"f":277,"o":280,"p":0,"anchor":[36,8,8]}
 {"t":"x","k":2,"f":282,"o":14,"p":0,"anchor":[37,6,6]}
 {"t":"x","k":2,"f":282,"o":32,"p":0,"anchor":[37,2,2]}
-{"t":"x","k":4,"f":282,"o":32,"p":0,"anchor":[37,80,80]}
+{"t":"x","k":4,"f":282,"o":32,"p":0,"member":"import_module","anchor":[37,80,80]}
 {"t":"x","k":2,"f":282,"o":33,"p":0,"anchor":[37,3,3]}
 {"t":"x","k":2,"f":282,"o":35,"p":0,"anchor":[37,4,4]}
 {"t":"x","k":2,"f":282,"o":83,"p":0,"anchor":[37,9,9]}
@@ -584,8 +584,8 @@
 {"t":"x","k":5,"f":303,"o":4,"p":0,"anchor":[37,62,62]}
 {"t":"x","k":6,"f":303,"o":4,"p":0,"anchor":[37,63,63]}
 {"t":"x","k":1,"f":303,"o":14,"p":0,"arguments":[{"name":"name","value":{"k":"string","v":"run"}}],"anchor":[37,45,45]}
-{"t":"x","k":4,"f":303,"o":32,"p":0,"anchor":[37,57,57]}
-{"t":"x","k":4,"f":303,"o":32,"p":0,"anchor":[37,58,58]}
+{"t":"x","k":4,"f":303,"o":32,"p":0,"member":"import_module","anchor":[37,57,57]}
+{"t":"x","k":4,"f":303,"o":32,"p":0,"member":"import_module","anchor":[37,58,58]}
 {"t":"x","k":4,"f":303,"o":85,"p":0,"anchor":[37,67,67]}
 {"t":"x","k":5,"f":303,"o":85,"p":0,"anchor":[37,64,64]}
 {"t":"x","k":6,"f":303,"o":85,"p":0,"anchor":[37,67,67]}
@@ -601,7 +601,7 @@
 {"t":"x","k":0,"f":303,"o":301,"p":0,"isRead":true,"isWrite":false,"anchor":[37,61,61]}
 {"t":"x","k":4,"f":303,"o":317,"p":0,"anchor":[37,59,59]}
 {"t":"x","k":4,"f":306,"o":85,"p":0,"anchor":[37,28,28]}
-{"t":"x","k":4,"f":308,"o":33,"p":0,"anchor":[37,22,22]}
+{"t":"x","k":4,"f":308,"o":33,"p":0,"member":"dumps","anchor":[37,22,22]}
 {"t":"x","k":5,"f":308,"o":167,"p":0,"anchor":[37,17,17]}
 {"t":"x","k":0,"f":308,"o":182,"p":1,"isRead":true,"isWrite":false,"anchor":[37,23,23]}
 {"t":"x","k":0,"f":308,"o":184,"p":1,"isRead":true,"isWrite":false,"anchor":[37,19,19]}
@@ -630,7 +630,7 @@
 {"t":"x","k":3,"f":341,"o":21,"p":0,"anchor":[40,34,34]}
 {"t":"x","k":3,"f":342,"o":13,"p":0,"anchor":[40,30,30]}
 {"t":"x","k":3,"f":344,"o":342,"p":0,"anchor":[40,46,46]}
-{"t":"x","k":4,"f":345,"o":13,"p":1,"anchor":[40,50,50]}
+{"t":"x","k":4,"f":345,"o":13,"p":1,"member":"objects.filter","anchor":[40,50,50]}
 {"t":"x","k":5,"f":345,"o":344,"p":0,"anchor":[40,50,50]}
 {"t":"x","k":3,"f":347,"o":37,"p":0,"anchor":[40,22,22]}
 {"t":"x","k":5,"f":348,"o":328,"p":0,"anchor":[40,76,76]}
@@ -649,7 +649,7 @@
 {"t":"x","k":3,"f":365,"o":50,"p":0,"anchor":[47,21,21]}
 {"t":"x","k":3,"f":366,"o":84,"p":0,"anchor":[47,17,17]}
 {"t":"x","k":3,"f":367,"o":42,"p":0,"anchor":[47,12,12]}
-{"t":"x","k":4,"f":368,"o":42,"p":1,"anchor":[47,14,14]}
+{"t":"x","k":4,"f":368,"o":42,"p":1,"member":"assertEqual","anchor":[47,14,14]}
 {"t":"x","k":4,"f":368,"o":358,"p":0,"anchor":[47,14,14]}
 {"t":"x","k":2,"f":370,"o":361,"p":0,"anchor":[48,1,1]}
 {"t":"x","k":3,"f":371,"o":362,"p":0,"anchor":[48,4,4]}

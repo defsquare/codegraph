@@ -97,12 +97,14 @@ describe("codegraph validate on clean output", () => {
     // on one line became two edges. TypeScript (M24a): 14 of 18 — the other 4 are
     // two `String(x)` call signatures, a `super` call and a type reference.
     // Ruby (M24a): 13 of 24 — the other 11 are constant reads (the stub is the
-    // constant written); nothing splits, so 24 is unchanged.
+    // constant written); nothing splits, so 24 is unchanged. Python (M24a): 16 of
+    // 25 — the other 9 are 5 caught builtins, 3 library classes called and one
+    // class read; nothing splits, so 25 is unchanged.
     const counts: Record<string, [number, number]> = {
       csharp: [0, 116],
       elixir: [37, 42],
       java: [20, 61],
-      python: [0, 25],
+      python: [16, 25],
       ruby: [13, 24],
       typescript: [14, 18],
     };
