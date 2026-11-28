@@ -1213,7 +1213,7 @@ it alone, from `{ graph, view, walk, boundaries? }`. A top-down order
 (`direction: "down"`, M24f) starts from `rootUnits` and layers by `distance`;
 the walk builders still name no selection.
 
-## IN-12 · The order turned over: `direction: "down"` (M24f)
+## IN-13 · The order turned over: `direction: "down"` (M24f)
 
 A bottom-up walk shows a unit what its callees do; it never shows it which use
 reaches it. A down walk asks an operation **after the operations in reach that
