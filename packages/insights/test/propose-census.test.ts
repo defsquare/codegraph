@@ -29,8 +29,9 @@ describe("the censuses on the Java fixture", () => {
     expect(names(census.annotations.shown)).toEqual(["Override 7", "Audited 2", "Retention 1"]);
     expect(census.supertypes.shown.every((entry) => entry.count > 0)).toBe(true);
     const ledger = census.stubs.shown.find((stub) => stub.name === "LedgerClient");
-    expect(ledger).toMatchObject({ count: 4, modules: ["com.megacorp.ledger"] });
-    expect(names(ledger!.members.shown)).toEqual(["archive 2", "AUDIT_TAG 1", "post 1"]);
+    // 5 since the ancestor rule: LedgerAdapter's `super.post` is an edge to the stub.
+    expect(ledger).toMatchObject({ count: 5, modules: ["com.megacorp.ledger"] });
+    expect(names(ledger!.members.shown)).toEqual(["archive 2", "post 2", "AUDIT_TAG 1"]);
     expect(census.modules.shown.map((entry) => entry.name)).toContain("java.util");
   });
 

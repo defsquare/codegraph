@@ -82,7 +82,7 @@ describe("codegraph validate on clean output", () => {
     expect(result.code).toBe(EXIT.OK);
     expect(result.stdout).toContain("OK — every model conforms");
     expect(result.stdout).toContain("179 entities");
-    expect(result.stdout).toContain("189 edges");
+    expect(result.stdout).toContain("190 edges");
     expect(result.stdout).not.toContain("FAILED");
   });
 
@@ -92,9 +92,10 @@ describe("codegraph validate on clean output", () => {
     // [named, eligible]: Elixir names every member its sites write (M24a); its 5
     // unnamed edges are 3 modules written as values (`{Registry, keys: :unique}`) and
     // 2 `%Ecto.Changeset{…}` struct references, whose fields are the named accesses.
-    // Java (M24a): 20 of 61 — the other 41 are type uses and constructor calls,
+    // Java (M24a): 21 of 62 — the other 41 are type uses and constructor calls,
     // which name no member; 61 was 60 before Reporting.first's `get` and `isEmpty`
-    // on one line became two edges. TypeScript (M24a): 14 of 18 — the other 4 are
+    // on one line became two edges, 62 since LedgerAdapter's `super.post` became an
+    // ancestor-attributed invocation naming `post`. TypeScript (M24a): 14 of 18 — the other 4 are
     // two `String(x)` call signatures, a `super` call and a type reference.
     // C# (M24a): 17 of 119 — the other 102 are type uses, constructor calls,
     // delegate calls and indexers, which name no member (the 17th is the unbound
@@ -108,7 +109,7 @@ describe("codegraph validate on clean output", () => {
     const counts: Record<string, [number, number]> = {
       csharp: [17, 119],
       elixir: [37, 42],
-      java: [20, 61],
+      java: [21, 62],
       python: [16, 25],
       ruby: [13, 24],
       typescript: [14, 18],
@@ -132,7 +133,7 @@ describe("codegraph validate on clean output", () => {
     expect(result.code).toBe(EXIT.FINDINGS);
     expect(result.stdout).toContain("member-target-not-stub");
     // Not counted: only an edge to a stub can name a member.
-    expect(result.stdout).toContain("members named: 20 of 61 edges to stubs");
+    expect(result.stdout).toContain("members named: 21 of 62 edges to stubs");
   });
 
   it("exits 0 with a clean verdict on the committed Roslyn snapshot too", () => {
@@ -207,7 +208,7 @@ describe("codegraph validate on clean output", () => {
     expect(report.ok).toBe(true);
     expect(report.findings).toEqual([]);
     expect(report.counts.errors).toBe(0);
-    expect(report.subject).toMatchObject({ entities: 179, stubs: 27, edges: 189 });
+    expect(report.subject).toMatchObject({ entities: 179, stubs: 27, edges: 190 });
   });
 
   it("is deterministic — the same invocation twice is byte-identical (decision 6)", () => {

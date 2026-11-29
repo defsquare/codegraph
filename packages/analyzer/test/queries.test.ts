@@ -181,14 +181,16 @@ describe("typeDependencyGraph over the committed Java snapshot", () => {
     expect(folded.view).toEqual({ name: "all", filters: [] });
   });
 
-  it("folds all 189 edges: 178 aggregate into 78 pairs, 11 have no type", () => {
+  it("folds all 190 edges: 179 aggregate into 78 pairs, 11 have no type", () => {
     const folded = typeDependencyGraph(graph);
     expect(folded.edges).toHaveLength(78);
     expect(folded.nodes).toHaveLength(39);
     const weight = folded.edges.reduce((sum, e) => sum + e.count, 0);
     // 178 since MM-6: Reporting.first calls `get` and `isEmpty` on one line, two
-    // edges that fold into one pair, Reporting → List, of weight 2.
-    expect(weight).toBe(178);
+    // edges that fold into one pair, Reporting → List, of weight 2. 179 since the
+    // ancestor rule: `super.post` adds weight to the existing LedgerAdapter →
+    // LedgerClient pair (the inheritance), no new pair.
+    expect(weight).toBe(179);
     expect(weight).toBe(folded.diagnostics.foldedEdges);
     // The 11 dropped edges are the module-level imports: a package has no
     // containing TYPE. Reported, never silently discarded.

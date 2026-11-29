@@ -103,7 +103,7 @@ SELECT m.symbol AS external_module,
 |---|---|---|
 | `java.lang` | 0 | 39 |
 | `java.util` | 0 | 16 |
-| `com.megacorp.ledger` | 0 | 10 |
+| `com.megacorp.ledger` | 0 | 11 |
 | `java.lang.annotation` | 0 | 4 |
 | `java.util.function` | 0 | 4 |
 | `com.acme.order` | 1 | 3 |

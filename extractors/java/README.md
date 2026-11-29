@@ -136,6 +136,8 @@ RESOLUTION SUMMARY
   resolution rate : 87.5%
   entities        : 642 (stubs: 118)
   edges           : 2104 (self-edges dropped: 12)
+  ancestor-attributed : 5 (derived)
+  ambiguous-ancestor  : 0 (dropped)
 ```
 
 - **type references** — every type reference in the Spoon model, type variables
@@ -152,6 +154,10 @@ RESOLUTION SUMMARY
 - **edges (self-edges dropped: n)** — the metamodel forbids `from == to`
   (METAMODEL.md §4). Recursion is legal Java, so those edges are dropped and
   counted rather than treated as an error.
+- **ancestor-attributed / ambiguous-ancestor** — call sites with no declaring
+  type charged to the one library ancestor that could answer (`derived` edges,
+  below), and those dropped because two could. Named as the Python and Ruby
+  extractors name them.
 
 Note that "resolved" is **not** "internal". `java.lang.String` resolves and is
 external; an invented FQN does not resolve and is external too. Which is which is
@@ -182,7 +188,8 @@ decided by `CorpusWhitelist` alone.
   enclosing type with a method of that name, then the one method whose arity
   fits — `declared` when every type consulted has its supertypes in the corpus,
   `derived` otherwise; same-arity overloads, `Object` method names, `this.m()`,
-  `super.m()` and method references stay dropped. Until this was fixed,
+  `super.m()` and method references are not resolved by it (the ancestor rule
+  below may still charge one to a library type). Until this was fixed,
   spring-petclinic's `cm -> cm.createCache("vets", cacheConfiguration())` left
   `cacheConfiguration()` with no caller.
 - **An edge to a stub names the member the site wrote** (MM-6, schema 1.1.0):
@@ -193,9 +200,27 @@ decided by `CorpusWhitelist` alone.
   The member is part of the edge (`EdgeExtractor`'s `LinkedHashSet<Edge>` and its
   `AccessKey`), so two members of one stub at one site are two edges, while a
   read and a write of one member at one site stay one access with both flags.
-  A call to a method a corpus interface inherits from a library type
-  (`owners.save(owner)` on a Spring Data repository) still yields no edge in
-  noClasspath, so it names nothing.
+- **A call to a method inherited from a library type is charged to that type,
+  by elimination** (`AncestorCallLookup`). Without the jar, ECJ cannot see what
+  `JpaRepository` declares, so `owners.save(owner)` on
+  `OwnerRepository extends JpaRepository<Owner, Integer>` arrives with no
+  declaring type, and was dropped. It is now an `invocation` of the
+  `JpaRepository` stub naming `save`, provenance `derived`, when: the receiver's
+  type is a corpus type that is written (a field, a parameter, a local not
+  `var`; `this`; `super`, from the superclass; the implicit `this` of an
+  unqualified call, every enclosing class looked through); no corpus type of its
+  supertype closure declares the name or carries a Lombok annotation; and
+  exactly one library type there could answer (a JDK type only for a name it
+  has, `Object` never). The target is the type the corpus wrote, erased, even
+  where an ancestor of it really declares the method. Two candidates: dropped,
+  `ambiguous-ancestor`. An unqualified call in a file with a static on-demand
+  import, or a single static import of that name, stays dropped. Not covered:
+  a read the corpus redeclares (already an edge), an interface with two library
+  parents, a receiver whose type is not written, a method reference. A unit
+  with such a call gets a new fact: its explain prompt and fingerprint change,
+  and its stored insight is re-asked. The fixture's one case is
+  `super.post(document)` in `LedgerAdapter`; on spring-petclinic the five
+  repository writes.
 
 ## Layout
 
