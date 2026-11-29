@@ -103,6 +103,78 @@ describe("the eleven shipped profiles", () => {
   it.each(profiles)("%s documents its static-analysis blind spots", (_lang, profile) => {
     expect(profile.notes?.length ?? 0).toBeGreaterThan(0);
   });
+
+  // MM-6 (PLAN §25.1): once all six extractors name members (M24a), no profile of a
+  // shipped extractor may still say it names none; each states its spelling below.
+  it.each(["csharp", "ex", "java", "python", "rb", "ts"])("%s no longer says its extractor names no member", (lang) => {
+    const notes = getProfile(lang)?.notes?.join("\n") ?? "";
+    expect(notes).toMatch(/MM-6/);
+    expect(notes).not.toMatch(/names no member yet/);
+  });
+
+  it("ex states its spelling of a stub's member (M24a)", () => {
+    const notes = getProfile("ex")?.notes?.join("\n") ?? "";
+    expect(notes).toMatch(/MM-6/);
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/`name\/arity`/);
+    expect(notes).toMatch(/`lookup\/2`/);
+  });
+
+  // M24a: the Java extractor names members; its note states the spelling and
+  // every site kind that names none.
+  it("java states its member spelling and the sites that name none", () => {
+    const notes = getProfile("java")?.notes?.join("\n") ?? "";
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/MM-6.*by its SIMPLE name/);
+    expect(notes).toMatch(/Named nowhere: a constructor call or reference/);
+    expect(notes).toMatch(/a class literal/);
+  });
+
+  // M24a: the C# extractor names members by the simple name as written.
+  it("csharp states its member spelling and the sites that name none", () => {
+    const notes = getProfile("csharp")?.notes?.join("\n") ?? "";
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/MM-6.*by its SIMPLE name as written/);
+    expect(notes).toMatch(/an extension method/);
+    expect(notes).toMatch(/Named nowhere: a constructor call/);
+    expect(notes).toMatch(/a delegate call/);
+    expect(notes).toMatch(/an indexer/);
+    expect(notes).toMatch(/the ONE name written right after it \(`JsonConvert.SerializeObject\(x\)` → `SerializeObject`/);
+    expect(notes).toMatch(/`A.B.C\(\)` with `A` unbound → `B`/);
+  });
+
+  it("rb states its member spelling: the method as written, `new` and `super` included, and where it names none", () => {
+    const notes = getProfile("rb")?.notes?.join("\n") ?? "";
+    expect(notes).toMatch(/MM-6/);
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/the METHOD AS WRITTEN/);
+    expect(notes).toMatch(/`save!`, `empty\?`, `name=`/);
+    expect(notes).toMatch(/`Foo.new` names `new`/);
+    expect(notes).toMatch(/`super`, which names the enclosing `def`'s name/);
+    expect(notes).toMatch(/No member: a constant read/);
+  });
+
+  it("python states its member spelling: the attribute path below the stub, the ancestor-attributed edges, and where it names none", () => {
+    const notes = getProfile("python")?.notes?.join("\n") ?? "";
+    expect(notes).toMatch(/MM-6/);
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/the ATTRIBUTE PATH the site writes below it, dotted/);
+    expect(notes).toMatch(/`os.environ.get\(k\)` → `environ.get`/);
+    expect(notes).toMatch(/`Tracked.objects.filter\(\)` → `objects.filter`/);
+    expect(notes).toMatch(/No member: a library class called/);
+    expect(notes).toMatch(/what a call RETURNS/);
+  });
+
+  it("ts states its member spelling: the property name, a module's exported name, and where it names none", () => {
+    const notes = getProfile("ts")?.notes?.join("\n") ?? "";
+    expect(notes).toMatch(/MM-6/);
+    expect(notes).not.toMatch(/names no member yet/);
+    expect(notes).toMatch(/the property name/);
+    expect(notes).toMatch(/the name the module EXPORTS it under/);
+    expect(notes).toMatch(/a default export `default`/);
+    expect(notes).toMatch(/`new T\(\)`/);
+    expect(notes).toMatch(/a type reference \(the stub IS the type\)/);
+  });
 });
 
 // These are claims about the languages themselves. They must fail loudly if a

@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { TypeDossier } from "@codegraph/analyzer";
+import type { Shown } from "./checks.js";
 import type { ContextPack, MemberPack } from "./context.js";
 import type { JsonValue } from "./fingerprint.js";
 import type { Prompt } from "./prompt.js";
@@ -23,6 +24,12 @@ import type { OperationUnit, TemplateKind } from "./units.js";
 /** A validated answer block. Opaque to the engine: only its spec reads a field of it. */
 export type AnswerBlock = { readonly [field: string]: unknown };
 
+/** What `keep` returns: the block to record and, when keeping it says something, the record's `metadata`. */
+export interface Kept {
+  readonly block: AnswerBlock;
+  readonly metadata?: Readonly<Record<string, string>>;
+}
+
 /** What a quote is given of a record: its level and its block — or, for a spec that declares `quoted`, that projection of it. */
 export interface QuotedRecord {
   readonly level: Level;
@@ -36,8 +43,11 @@ export interface WalkSpec {
   memberLines(member: MemberPack): readonly string[];
   /** The block a level answers, one per member; the engine wraps it for a cycle and derives the strict schema. */
   readonly answer: Readonly<Record<Level, z.ZodType>>;
-  /** What is kept of a validated block, given the member its prompt showed (undefined if it showed none). */
-  keep(block: AnswerBlock, member: MemberPack | undefined): AnswerBlock;
+  /**
+   * What is kept of a validated block, given the member its prompt showed (undefined if it showed none) and what that
+   * prompt showed (checks.ts) — and the record metadata the keeping states, if any (a checked field's losses).
+   */
+  keep(block: AnswerBlock, member: MemberPack | undefined, shown: Shown): Kept;
   /** What a dependent's prompt quotes of a record: its description and a short label. */
   quote(record: QuotedRecord): RecordSummary;
   /**
@@ -46,6 +56,11 @@ export interface WalkSpec {
    * must read nothing else. Absent, `quote` sees whole records, and one read back from a store is read whole.
    */
   readonly quoted?: readonly string[];
+  /**
+   * The levels whose prompts number each shown source line with its file line number (a walk that asks for anchors,
+   * PLAN.md §25.4). Absent, or false for a level: its source is shown as it always was, byte for byte.
+   */
+  readonly numbered?: (level: Level) => boolean;
   /** Completion tokens one prompt is estimated to cost, for `blocks` members answered and what it asks. */
   completionTokens(level: Level, blocks: number, asked: Prompt["asked"]): number;
   /** The block of a trivial member (units.ts classifies), with no call. Absent: trivial members are asked. */

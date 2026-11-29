@@ -12,13 +12,16 @@ import {
 } from "../src/views.js";
 import { javaGraph } from "./fixture.js";
 
+/** The Java fixture's edges: 189 since MM-6 split Reporting.first's `get` and `isEmpty` calls on the List stub. */
+const EDGES = 189;
+
 describe("views", () => {
   const graph = javaGraph();
 
   it("the identity view keeps everything", () => {
     const projection = projectView(graph, identityView);
     expect(projection.entities).toHaveLength(179);
-    expect(projection.edges).toHaveLength(188);
+    expect(projection.edges).toHaveLength(EDGES);
     expect(projection.view).toEqual({ name: "all", filters: [] });
   });
 
@@ -38,7 +41,7 @@ describe("views", () => {
     const projection = projectView(graph, declaredOnly);
     expect(projection.edges.every((edge) => edge.provenance === "declared")).toBe(true);
     // The Java module -> module import edges are the extractor's inference.
-    expect(projection.edges).toHaveLength(185);
+    expect(projection.edges).toHaveLength(EDGES - 3);
     expect(
       projection.edges.some(
         (edge) => edge.from === "java:com.acme.order" && edge.to === "java:com.megacorp.ledger",
@@ -83,7 +86,7 @@ describe("views", () => {
     expect(derived.edges).toHaveLength(3);
     expect(derived.view.name).toBe("provenance:derived");
     const both = projectView(graph, provenanceOnly("declared", "derived"));
-    expect(both.edges).toHaveLength(188);
+    expect(both.edges).toHaveLength(EDGES);
   });
 
   it("excludes an edge whose endpoint the graph does not declare", () => {
@@ -101,7 +104,7 @@ describe("views", () => {
     const before = JSON.stringify(graph.union.models[0]);
     projectView(graph, composeViews(internalOnly, declaredOnly));
     expect(JSON.stringify(graph.union.models[0])).toBe(before);
-    expect(graph.edges).toHaveLength(188);
+    expect(graph.edges).toHaveLength(EDGES);
   });
 });
 
@@ -129,9 +132,10 @@ describe("view arithmetic and purity", () => {
   it("internalOnly removes exactly the edges touching a stub", () => {
     const stubs = new Set(stubIds);
     const touching = graph.edges.filter((e) => stubs.has(e.from) || stubs.has(e.to));
-    expect(touching).toHaveLength(81);
+    // 82 since MM-6 split one edge to the List stub in two.
+    expect(touching).toHaveLength(82);
     const kept = projectView(graph, internalOnly).edges;
-    expect(kept).toHaveLength(188 - touching.length);
+    expect(kept).toHaveLength(EDGES - touching.length);
     expect(kept.some((e) => touching.includes(e))).toBe(false);
     // Membership is the entity's own isStub flag, never a name or package
     // prefix (CLAUDE.md invariant 6): `java:com.acme.order/Invoice` looks
@@ -150,7 +154,7 @@ describe("view arithmetic and purity", () => {
       ["import", "java:com.acme.order.adapter", "java:com.megacorp.ledger", "derived"],
     ]);
     const kept = projectView(graph, declaredOnly).edges;
-    expect(kept).toHaveLength(185);
+    expect(kept).toHaveLength(EDGES - 3);
     for (const inferred of derived) expect(kept).not.toContain(inferred);
     // Entities are untouched: declaredOnly filters edges only.
     expect(projectView(graph, declaredOnly).entities).toHaveLength(179);
@@ -208,8 +212,8 @@ describe("view arithmetic and purity", () => {
     expect([...fresh.ids()]).toEqual(idsBefore);
     expect([...fresh.edges]).toEqual(edgesBefore);
     // And the untouched second graph still measures the same as the first.
-    expect(projectView(fresh, identityView).edges).toHaveLength(188);
-    expect(projectView(graph, identityView).edges).toHaveLength(188);
+    expect(projectView(fresh, identityView).edges).toHaveLength(EDGES);
+    expect(projectView(graph, identityView).edges).toHaveLength(EDGES);
   });
 
   it("filtering is order-independent because it never consumes the base", () => {

@@ -108,9 +108,9 @@ describe("validate says the same thing in both forms", () => {
       valuesUnderKey(parsed, /.*/).filter((value): value is number => typeof value === "number"),
     );
     expect(numbers, "the JSON form must state how many entities were validated").toContain(179);
-    expect(numbers, "the JSON form must state how many edges were validated").toContain(188);
+    expect(numbers, "the JSON form must state how many edges were validated").toContain(189);
     expect(text.stdout).toContain("179");
-    expect(text.stdout).toContain("188");
+    expect(text.stdout).toContain("189");
   });
 });
 

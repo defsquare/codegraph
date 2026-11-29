@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadSqlite } from "@codegraph/analyzer";
-import { sqliteInsightsStore, type JsonSchema } from "@codegraph/insights";
+import { sqliteInsightsStore, sqliteStoreReader, type JsonSchema } from "@codegraph/insights";
 import { LlmError, fakeLlmClient, type LlmClient, type LlmRequest } from "@codegraph/llm";
 import { parseInvocation, type ExplainOptions, type WalkOptions } from "../src/args.js";
 import type { WalkSeam } from "../src/commands/walk-run.js";
@@ -100,7 +100,14 @@ export interface Machine {
 
 /** `confirm`: the answer to every question; `null`, a session with no terminal to ask on. */
 export function machine(
-  options: { env?: Record<string, string | undefined>; confirm?: boolean | null; files?: ReadonlyMap<string, string>; refuse?: (request: LlmRequest) => boolean } = {},
+  options: {
+    env?: Record<string, string | undefined>;
+    confirm?: boolean | null;
+    files?: ReadonlyMap<string, string>;
+    refuse?: (request: LlmRequest) => boolean;
+    /** What the fake answers; by default, any walk from its response schema (`schemaAnswer`). */
+    respond?: (request: LlmRequest) => unknown;
+  } = {},
 ): Machine {
   const dir = mkdtempSync(join(tmpdir(), "walk-machine-"));
   const disk = new Map<string, string>([...SOURCES, ...(options.files ?? [])]);
@@ -111,7 +118,7 @@ export function machine(
   const fake = fakeLlmClient({
     respond: (request) => {
       requests.push(request);
-      return schemaAnswer(request);
+      return (options.respond ?? schemaAnswer)(request);
     },
     usage: () => ({ promptTokens: 100, completionTokens: 20, cost: 0.0001 }),
   });
@@ -144,6 +151,15 @@ export function machine(
         const db = loadSqlite().open(storeFile(path));
         try {
           return format === undefined ? sqliteInsightsStore(db) : sqliteInsightsStore(db, { format });
+        } catch (error) {
+          db.close();
+          throw error;
+        }
+      },
+      read: (path, walk) => {
+        const db = loadSqlite().open(storeFile(path));
+        try {
+          return sqliteStoreReader(db, walk);
         } catch (error) {
           db.close();
           throw error;

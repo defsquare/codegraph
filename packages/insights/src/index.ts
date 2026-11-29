@@ -18,8 +18,11 @@
  *   fingerprint.ts  Merkle fingerprints for incremental runs
  *   template.ts     blocks for trivial members, no model call
  *   plan.ts         statuses and estimates before spending anything
- *   selection.ts    which units a walk asks: includes, excludes, levels, closure, trivial → `inScope`
+ *   selection.ts    which units a walk asks: includes, excludes, levels, closure, trivial, reach → `inScope`
+ *   sample.ts       the audit's sample: N rows per inbound rule, by a hash of the ids (IN-14)
+ *   reach.ts        breadth-first distance from the roots, per unit: the root units a top-down order starts from
  *   definition.ts   `codegraph.walk/1`: a walk as data → a spec + a selection; explain, customized
+ *   checks.ts       the checked fields (anchor, entity): what `keep` refuses of an answer the prompt does not show
  *   run.ts          executing a plan layer by layer
  *   records.ts      what is already explained, as the walk reads it: fingerprints apart from blocks
  *   format.ts       one store per walk: a walk's name, header and schemas; the name check; a changed definition
@@ -27,6 +30,9 @@
  *   store.ts        the store's port: `<model>.insights.db` / `<model>.N.walk.db`, never a cache
  *   store-sqlite.ts its SQLite adapter, over a database the caller opened
  *   glossary.ts     the readers of the words: by word, polysemy, concerns (M19c)
+ *   claims.ts       every walk's answers as claims (`codegraph.claims/1`): the one reader a consumer reads (M24d)
+ *   propose.ts      `boundaries propose`: censuses shown to a model, its rules checked on receipt (M24e)
+ *   audit.ts        `boundaries audit`: the audit walk's answers as a precision per rule (M24e)
  */
 export * from "./spec.js";
 export * from "./explain-spec.js";
@@ -41,7 +47,10 @@ export * from "./fingerprint.js";
 export * from "./template.js";
 export * from "./plan.js";
 export * from "./selection.js";
+export * from "./reach.js";
+export * from "./sample.js";
 export * from "./definition.js";
+export * from "./checks.js";
 export * from "./records.js";
 export * from "./run.js";
 export * from "./format.js";
@@ -49,3 +58,6 @@ export * from "./sidecar.js";
 export * from "./store.js";
 export * from "./store-sqlite.js";
 export * from "./glossary.js";
+export * from "./claims.js";
+export * from "./propose.js";
+export * from "./audit.js";

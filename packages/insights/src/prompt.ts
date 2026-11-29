@@ -1,5 +1,8 @@
-import type { ContextPack, DependencySummary, MemberPack } from "./context.js";
+import type { EntityId } from "@codegraph/core";
+import type { Shown } from "./checks.js";
+import type { AccessSummary, CallFact, ContextPack, DependencySummary, MemberPack, QuotedPack, ReachingPack } from "./context.js";
 import { responseSchemaName } from "./schema.js";
+import type { SourceSlice } from "./source.js";
 import type { WalkSpec } from "./spec.js";
 
 /**
@@ -40,6 +43,28 @@ function fenced(text: string, language = ""): string {
   return `${FENCE}${language}\n${text.replace(/````/gu, "'''' ")}\n${FENCE}`;
 }
 
+/** The separator between a line's number and its text in a numbered Source block. */
+export const LINE_NUMBER_SEPARATOR = " | ";
+
+/**
+ * A slice's text with each shown line prefixed by its file line number, right-aligned to the widest one, and the
+ * separator; the elision marker keeps its text behind a blank number column. The slice itself is unchanged: the
+ * checks read the file's lines (`shownLine`), never these.
+ */
+export function numberedText(slice: SourceSlice): string {
+  const lines = slice.text.split("\n");
+  const width = String(Math.max(0, ...slice.shown.map(([, to]) => to))).length;
+  const out: string[] = [];
+  let at = 0;
+  slice.shown.forEach(([from, to], i) => {
+    if (i > 0) out.push(`${" ".repeat(width)}${LINE_NUMBER_SEPARATOR}${lines[at++] ?? ""}`);
+    for (let line = from; line <= to; line++) out.push(`${String(line).padStart(width)}${LINE_NUMBER_SEPARATOR}${lines[at++] ?? ""}`);
+  });
+  // A truncated slice whose tail is empty still ends on its marker.
+  if (slice.truncated && slice.shown.length === 1 && at < lines.length) out.push(`${" ".repeat(width)}${LINE_NUMBER_SEPARATOR}${lines[at] ?? ""}`);
+  return out.join("\n");
+}
+
 function summaryLines(items: readonly DependencySummary[], indent: string): string[] {
   const lines: string[] = [];
   for (const item of items) {
@@ -48,6 +73,26 @@ function summaryLines(items: readonly DependencySummary[], indent: string): stri
     lines.push(...summaryLines(item.children, `${indent}  `));
   }
   return lines;
+}
+
+/** A stub's name once, qualified by its type only when that is another entity's name. */
+function stubName(name: string, type: string | undefined): string {
+  return type === undefined || type === name ? name : `${type}.${name}`;
+}
+
+/**
+ * A call's target. Without a member (explain, every walk not opted in, a site naming none), as it always rendered:
+ * `PrintStream of PrintStream`. With one (`context.members`): the member of the stub, `println of PrintStream`.
+ */
+function callTarget(c: CallFact): string {
+  if (c.member === undefined) return `${c.target}${c.targetType === undefined ? "" : ` of ${c.targetType}`}`;
+  return `${c.member} of ${stubName(c.target, c.targetType)}`;
+}
+
+/** An access's field: `System.System` without a member, as before; `System.out` with one. */
+function accessTarget(a: AccessSummary): string {
+  if (a.member === undefined) return `${a.ownerType === undefined ? "" : `${a.ownerType}.`}${a.field}`;
+  return `${stubName(a.field, a.ownerType)}.${a.member}`;
 }
 
 function memberSection(member: MemberPack, full: boolean, spec: WalkSpec): string[] {
@@ -68,7 +113,8 @@ function memberSection(member: MemberPack, full: boolean, spec: WalkSpec): strin
   if (member.comments.length > 0) lines.push("Documentation:", fenced(member.comments.join("\n\n")));
   if (member.source !== undefined) {
     const label = `Source (${member.source.file}:${member.source.span[0]}-${member.source.span[1]}${member.source.truncated ? ", middle elided" : ""})`;
-    lines.push(member.source.missing ? `${label}: source unavailable` : `${label}:`, ...(member.source.missing ? [] : [fenced(member.source.text, member.lang ?? "")]));
+    const text = spec.numbered?.(member.level) === true ? numberedText(member.source) : member.source.text;
+    lines.push(member.source.missing ? `${label}: source unavailable` : `${label}:`, ...(member.source.missing ? [] : [fenced(text, member.lang ?? "")]));
   }
   if (member.supertypes.length > 0) {
     lines.push("Supertypes:", ...member.supertypes.map((s) => `- ${s.relation === "inheritance" ? "extends" : "implements"} ${s.name}${s.external ? " (external)" : ""}`));
@@ -88,10 +134,10 @@ function memberSection(member: MemberPack, full: boolean, spec: WalkSpec): strin
     lines.push("Injected by the container:", ...member.injectionPoints.map((p) => `- ${p.name}${p.declaredType === undefined ? "" : `: ${p.declaredType}`}${p.candidates.length === 0 ? "" : ` ← ${p.candidates.join(" | ")}`}`));
   }
   if (member.calls.length > 0) {
-    lines.push("Calls:", ...member.calls.map((c) => `- ${c.target}${c.targetType === undefined ? "" : ` of ${c.targetType}`}${c.stereotype === undefined ? "" : ` [${c.stereotype}]`} (${c.external ? "external" : "corpus"}${c.provenance === "declared" ? "" : `, ${c.provenance}`})`));
+    lines.push("Calls:", ...member.calls.map((c) => `- ${callTarget(c)}${c.stereotype === undefined ? "" : ` [${c.stereotype}]`} (${c.external ? "external" : "corpus"}${c.provenance === "declared" ? "" : `, ${c.provenance}`})`));
   }
   if (member.accesses.length > 0) {
-    lines.push("Field accesses:", ...member.accesses.map((a) => `- ${a.mode} ${a.ownerType === undefined ? "" : `${a.ownerType}.`}${a.field}${a.external ? " (external)" : ""}`));
+    lines.push("Field accesses:", ...member.accesses.map((a) => `- ${a.mode} ${accessTarget(a)}${a.external ? " (external)" : ""}`));
   }
   if (member.throws.length > 0) lines.push("Throws:", ...member.throws.map((t) => `- ${t.name}${t.external ? " (external)" : ""}`));
   if (member.imports.length > 0) lines.push("Imports:", ...member.imports.map((i) => `- ${i.name} ×${i.count}${i.external ? " (external)" : ""}`));
@@ -129,10 +175,72 @@ function userPrompt(pack: ContextPack, full: readonly MemberPack[], signaturesOn
     for (const member of signaturesOnly) lines.push(...memberSection(member, false, pack.spec));
     lines.push("");
   }
+  if (pack.reaching !== undefined) lines.push(...reachingSection(pack.reaching), "");
   lines.push("## What the dependencies do");
   lines.push(pack.dependencies.length === 0 ? "(no dependencies inside the corpus)" : summaryLines(pack.dependencies, "").join("\n"));
   lines.push("");
+  if (pack.quoted !== undefined) lines.push(...quotedSection(pack.quoted), "");
   return lines.join("\n");
+}
+
+/** The heading a down walk's prompt shows what reaches its unit under. */
+export const REACHING_HEADING = "## What reaches this";
+
+/** A down walk's section (PLAN.md §25.6): the dependents answered, the chain to the nearest root, the rest by signature. */
+function reachingSection(reaching: ReachingPack): string[] {
+  const lines = [REACHING_HEADING];
+  if (reaching.hub !== undefined) {
+    const { dependents, entries, max } = reaching.hub;
+    lines.push(`Reached from ${dependents} operations, under ${entries} entr${entries === 1 ? "y" : "ies"}: more than this walk quotes (${max}), so none is shown.`);
+    return lines;
+  }
+  if (reaching.dependents.length === 0 && reaching.also.length === 0) lines.push(reaching.root ? "(a root of this walk: no operation in reach calls it)" : "(no operation in reach calls it)");
+  if (reaching.dependents.length > 0) lines.push(...summaryLines(reaching.dependents, ""));
+  if (reaching.chain.length > 0) lines.push("Farther up, on the way from the nearest root (root first):", ...summaryLines(reaching.chain, ""));
+  if (reaching.also.length > 0) {
+    lines.push(
+      "Also reached from (not answered before this unit; by signature):",
+      ...reaching.also.map((d) => `- ${d.name} [operation] (${d.id})${d.signature === undefined ? "" : `: ${fenced(d.signature)}`}`),
+    );
+  }
+  return lines;
+}
+
+/** What another walk answered of the unit and, going up, of its callees. */
+function quotedSection(quoted: QuotedPack): string[] {
+  return [`## What the walk \`${quoted.walk}\` says`, ...summaryLines([...quoted.members, ...quoted.callees], "")];
+}
+
+function idsOf(items: readonly DependencySummary[], into: Set<EntityId>): void {
+  for (const item of items) {
+    into.add(item.id);
+    idsOf(item.children, into);
+  }
+}
+
+/**
+ * What a prompt rendered by `renderPrompts` shows, as `keep` checks it (checks.ts): the source slices of the members it
+ * shows in full (`memberIds`), and every id it writes — each member's, full or by signature, its full members' parts
+ * and the dependencies, nested. It reads the pack as `userPrompt` lays it out, and renders nothing.
+ */
+export function shownBy(pack: ContextPack, prompt: Pick<Prompt, "memberIds">): Shown {
+  const full = new Set(prompt.memberIds);
+  const ids = new Set<EntityId>();
+  const slices: SourceSlice[] = [];
+  for (const member of pack.members) {
+    ids.add(member.id);
+    if (!full.has(member.id)) continue;
+    if (member.source !== undefined && !member.source.missing) slices.push(member.source);
+    idsOf(member.parts, ids);
+  }
+  idsOf(pack.dependencies, ids);
+  if (pack.reaching !== undefined) {
+    idsOf(pack.reaching.dependents, ids);
+    idsOf(pack.reaching.chain, ids);
+    for (const listed of pack.reaching.also) ids.add(listed.id);
+  }
+  if (pack.quoted !== undefined) idsOf([...pack.quoted.members, ...pack.quoted.callees], ids);
+  return { level: pack.level, slices, ids };
 }
 
 /**

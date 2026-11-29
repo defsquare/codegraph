@@ -32,7 +32,7 @@ repository forces on you.
      unresolved      : 35
      resolution rate : 94.5%
      entities        : 179 (stubs: 27)
-     edges           : 188 (self-edges dropped: 0)
+     edges           : 189 (self-edges dropped: 0)
    ```
 
    Progress is a bar on a terminal and silent when piped. Use `--progress plain`
@@ -47,9 +47,10 @@ repository forces on you.
    ```
 
    ```text
-   checked 1 model — 179 entities (27 stubs), 188 edges, lang java
+   checked 1 model — 179 entities (27 stubs), 189 edges, lang java
+   members named: 20 of 61 edges to stubs
 
-   OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids.
+   OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids, members.
    ```
 
 ## Read the summary

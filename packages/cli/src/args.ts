@@ -5,13 +5,15 @@ import {
   FOLD_LEVELS,
   FRAMEWORK_PROFILES,
   HOTSPOT_FAMILIES,
+  REACH_INFERENCES,
   SelectorError,
   parseTerm,
   type FoldLevel,
   type HotspotFamily,
+  type ReachInference,
   type Selector,
 } from "@codegraph/analyzer";
-import { CLOSURES, EXPLAIN_WALK_NAME, WALK_NAME_PATTERN, type Closure } from "@codegraph/insights";
+import { CLOSURES, DIRECTIONS, EXPLAIN_WALK_NAME, LAYERINGS, ROOTS_KEYWORDS, WALK_NAME_PATTERN, type Closure, type Direction, type Layering, type RootsSpec } from "@codegraph/insights";
 import { METRIC_PREFIXES, SCALES, metricNames } from "@codegraph/city";
 import { SCOPE_LEVELS, TERM_CLASSES, WEIGHT_KEYS, type ScopeLevel, type TermClass, type WeightKey } from "@codegraph/vocabulary";
 import { defaultDataDir } from "./app/store.js";
@@ -44,6 +46,7 @@ export const COMMAND_NAMES = [
   "explain",
   "walk",
   "insights",
+  "boundaries",
   "scm",
   "snapshots",
   "history",
@@ -54,8 +57,14 @@ export const COMMAND_NAMES = [
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
 /** `analyze --report` values. */
-export const REPORTS = ["deps", "cycles", "coupling", "wiring"] as const;
+export const REPORTS = ["deps", "cycles", "coupling", "wiring", "entrypoints", "outbound", "reach"] as const;
 export type ReportName = (typeof REPORTS)[number];
+
+/** The reports a boundaries file feeds (PLAN §25.2): they read the base graph and `--boundaries FILE`, never a fold. */
+export const BOUNDARY_REPORTS: readonly ReportName[] = ["entrypoints", "outbound", "reach"];
+
+/** `analyze --report reach --via` values: the analyzer's three inferences, never a local copy. */
+export const VIA_CHOICES: readonly ReachInference[] = REACH_INFERENCES;
 
 /** `export --format` values. */
 export const FORMATS = ["dot", "json", "csv", "plantuml"] as const;
@@ -219,7 +228,7 @@ export const VALIDATE_SPEC: CommandSpec = {
 
 export const ANALYZE_SPEC: CommandSpec = {
   name: "analyze",
-  summary: "Report dependencies, cycles, coupling or framework wiring over the loaded models.",
+  summary: "Report dependencies, cycles, coupling, framework wiring, or the entry points, outbound calls and reach a boundaries file finds.",
   positional: MODELS_POSITIONAL_DEFAULTED,
   options: [
     {
@@ -228,6 +237,40 @@ export const ANALYZE_SPEC: CommandSpec = {
       describe: "Which analysis to run.",
       choices: REPORTS,
       defaultValue: DEFAULT_REPORT,
+    },
+    {
+      name: "boundaries",
+      type: "string",
+      describe: "The codegraph.boundaries/1 file (or an M23 stack table) entrypoints, outbound and reach apply.",
+      placeholder: "FILE",
+    },
+    {
+      name: "insights",
+      type: "string",
+      describe:
+        "The insights store whose concept labels a boundaries file's concepts rules read, opened read-only. " +
+        "Default: <model>.insights.db beside the first model; with none, those rules are not evaluated and the report says why.",
+      placeholder: "FILE",
+    },
+    {
+      name: "from",
+      type: "string",
+      describe: "reach: walk from every classified entry point (`entries`) or from one entity id.",
+      placeholder: "entries|ID",
+    },
+    {
+      name: "via",
+      type: "string",
+      describe: "reach: the inferences the walk takes, each adding to the one before.",
+      choices: VIA_CHOICES,
+      defaultValue: "facts",
+    },
+    {
+      name: "max-depth",
+      type: "string",
+      describe: "reach: stop N hops from the start.",
+      placeholder: "N",
+      integer: true,
     },
     LEVEL_OPTION,
     ...VIEW_OPTIONS,
@@ -807,7 +850,8 @@ const SELECTION_OPTIONS: readonly OptionSpec[] = [
     multiple: true,
     describe:
       "Ask only the units whose member — itself, its nearest type or its nearest module — matches this selector term: " +
-      "id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM]. " +
+      "id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM], " +
+      "and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. " +
       "Repeatable: several are any of them. The walk is still built over the whole model.",
     placeholder: "SEL",
   },
@@ -831,6 +875,43 @@ const SELECTION_OPTIONS: readonly OptionSpec[] = [
       "Also ask what the selection leans on: dependencies (every unit it depends on, so each asked prompt sees its " +
       "callees answered), containers (the type and module above it), all (both). none unless given.",
     choices: CLOSURES,
+  },
+  {
+    name: "roots",
+    type: "string",
+    describe:
+      "Ask only the units within --max-depth breadth-first steps of these roots: a selector term (rule 1, as --include), " +
+      "entries (the entry term: the classified entry points, with --boundaries) or sources (the units nothing of their " +
+      "level depends on). Replaces the definition's roots. Types and modules come in through --closure containers.",
+    placeholder: "SEL|entries|sources",
+  },
+  {
+    name: "max-depth",
+    type: "string",
+    describe: "With --roots: at most N steps from a root (0: the roots alone). The whole reach unless given. Replaces reach.maxDepth.",
+    placeholder: "N",
+  },
+  {
+    name: "via",
+    type: "string",
+    describe: "With --roots: the inferences a step may take (facts unless given), each adding to the one before. Replaces reach.via.",
+    choices: REACH_INFERENCES,
+  },
+  {
+    name: "boundaries",
+    type: "string",
+    describe:
+      "The codegraph.boundaries/1 file (or an M23 stack table) the entry, outbound and rule terms read — in --include, " +
+      "--exclude, --roots and the definition's selectors. Its rules enter the walk's digest when a selector reads them.",
+    placeholder: "FILE",
+  },
+  {
+    name: "insights",
+    type: "string",
+    describe:
+      "The insights store whose concept labels the boundaries file's concepts rules read, opened read-only. " +
+      "Default: <model>.insights.db beside the first model; with none, a selector naming a concepts rule is refused.",
+    placeholder: "FILE",
   },
 ];
 
@@ -870,7 +951,7 @@ export const EXPLAIN_SPEC: CommandSpec = {
       name: "walk",
       type: "string",
       describe:
-        "A codegraph.walk/1 file customizing explain: select, exclude, levels, closure, context, prompt.instructions " +
+        "A codegraph.walk/1 file customizing explain: select, exclude, roots, reach, levels, closure, context, prompt.instructions " +
         "and prompt.entities (never prompt.task, answer, trivial, another name or version: explain's answer is the " +
         "Specy blocks). A flag replaces the file's key. `codegraph walk --print-definition explain` prints one.",
       placeholder: "FILE",
@@ -929,6 +1010,37 @@ export const WALK_SPEC: CommandSpec = {
       placeholder: "N",
     },
     {
+      name: "direction",
+      type: "string",
+      describe:
+        "up (the default): a unit is asked after what it depends on; down: after the operations in reach that call it, " +
+        "shown what reaches it (needs --roots and --levels operation). Replaces the definition's direction. A down walk is another walk: name it apart.",
+      choices: DIRECTIONS,
+    },
+    {
+      name: "layering",
+      type: "string",
+      describe:
+        "A down walk's order: nearest (the default: by distance from a root, quoting the callers nearer than itself) or " +
+        "all-callers (every caller in reach asked first and quoted). Replaces the definition's layering.",
+      choices: LAYERINGS,
+    },
+    {
+      name: "max-dependents",
+      type: "string",
+      describe: "A down walk's cap: a unit called by more operations in reach quotes none of them (20 by default). Replaces context.maxDependents.",
+      placeholder: "N",
+      integer: true,
+    },
+    {
+      name: "quotes",
+      type: "string",
+      describe:
+        "Quote another walk's answers, read from its store (explain's, or <model>.N.walk.db), never written: its " +
+        "description of each unit and of its callees. Replaces context.quotes; the store must exist.",
+      placeholder: "NAME",
+    },
+    {
       name: "print-definition",
       type: "boolean",
       describe: "Print the default walk definition as JSON — or, followed by `explain`, explain's — and stop: a file to start from. No model is read.",
@@ -949,7 +1061,7 @@ export type InsightLevel = (typeof INSIGHT_LEVELS)[number];
  */
 export const INSIGHTS_SPEC: CommandSpec = {
   name: "insights",
-  summary: "Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the words and their glossary, the run ledger.",
+  summary: "Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the words and their glossary, the run ledger; --claims, every walk's answers as claims.",
   positional: {
     name: "model.jsonl",
     describe: "The model whose insights store (<model>.insights.db, beside it) to read. The model itself is not opened.",
@@ -1051,6 +1163,14 @@ export const INSIGHTS_SPEC: CommandSpec = {
       name: "runs",
       type: "boolean",
       describe: "Print the run ledger, oldest first: when, which models, what each run explained and spent.",
+    },
+    {
+      name: "claims",
+      type: "boolean",
+      describe:
+        "Print every walk's answers beside the model as CLAIMS (every <model>.N.walk.db; not explain's store): per entity, each declared " +
+        "field with its walk, the walk's version and definition digest, the model that answered and the confidence, and what a checked " +
+        "field (anchor, entity) lost. With --id, one entity's; --json is a codegraph.claims/1 document. A claim is a judgement, never a fact.",
     },
     JSON_OPTION,
   ],
@@ -1475,6 +1595,47 @@ export const PROFILES_SPEC: CommandSpec = {
   ],
 };
 
+/** `boundaries` verbs (PLAN.md §25.3): a model writes the rules; a shipped walk audits them. */
+export const BOUNDARIES_VERBS = ["propose", "audit"] as const;
+export type BoundariesVerb = (typeof BOUNDARIES_VERBS)[number];
+
+const runOption = (name: string, describe?: string): OptionSpec => {
+  const option = RUN_OPTIONS.find((candidate) => candidate.name === name);
+  if (option === undefined) throw new Error(`no run option --${name}`);
+  return describe === undefined ? option : { ...option, describe };
+};
+
+export const BOUNDARIES_SPEC: CommandSpec = {
+  name: "boundaries",
+  summary: "propose: a model writes a boundaries file from censuses of the model, checked on receipt; audit: the audit walk's precision per rule.",
+  positional: {
+    name: "propose|audit",
+    describe: "propose: show a model the censuses and write the boundaries file it answers; audit: read the boundaries-audit walk's store as a precision per rule.",
+    variadic: false,
+    required: true,
+    second: { name: "model.jsonl", describe: "The model (one language). Defaults to <current-dir>-codegraph.jsonl." },
+  },
+  options: [
+    { name: "out", type: "string", describe: "propose: the boundaries file to write. Defaults to <model>.boundaries.json; a file a person wrote or edited is never replaced (FILE.proposed and a diff instead).", placeholder: "FILE" },
+    { name: "name", type: "string", describe: "propose: the file's name key.", placeholder: "NAME", defaultValue: "proposed" },
+    runOption("provider"),
+    runOption("claude-path"),
+    runOption("model", `propose: the model slug. Defaults per provider: ${DEFAULT_EXPLAIN_MODEL} on openrouter and cloudflare, ${DEFAULT_CLAUDE_CODE_MODEL} on claude-code.`),
+    runOption("max-tokens"),
+    { name: "boundaries", type: "string", describe: "audit: the boundaries file the audit walk was run with.", placeholder: "FILE" },
+    { name: "store", type: "string", describe: "audit: the walk's store, if not <model>.boundaries-audit.walk.db.", placeholder: "FILE" },
+    { name: "per-rule", type: "string", describe: "audit: rows sampled per rule; the shipped walk's sample.perRule.", placeholder: "N", integer: true, defaultValue: "5" },
+    { name: "threshold", type: "string", describe: "audit: a rule whose precision is below this is listed for removal.", placeholder: "P", defaultValue: "0.8" },
+    NO_CACHE_OPTION,
+    runOption("dry-run", "propose: print the two prompts as they would be sent, and make no call."),
+    runOption("estimate", "propose: print the calls and the token volume they would move, and make no call."),
+    runOption("price-in"),
+    runOption("price-out"),
+    runOption("yes"),
+    JSON_OPTION,
+  ],
+};
+
 export const COMMAND_SPECS: readonly CommandSpec[] = [
   VALIDATE_SPEC,
   ANALYZE_SPEC,
@@ -1489,6 +1650,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   EXPLAIN_SPEC,
   WALK_SPEC,
   INSIGHTS_SPEC,
+  BOUNDARIES_SPEC,
   SCM_SPEC,
   SNAPSHOTS_SPEC,
   HISTORY_SPEC,
@@ -1524,6 +1686,15 @@ export interface ValidateOptions extends ModelInputOptions {
 
 export interface AnalyzeOptions extends ModelInputOptions, ViewOptions, CacheOptions {
   readonly report: ReportName;
+  /** `--boundaries FILE`: set exactly for the boundary reports. */
+  readonly boundaries: string | undefined;
+  /** `--insights FILE`: the store a concepts rule reads (M24g); absent = `<model>.insights.db` beside the first model. */
+  readonly insights?: string;
+  /** `--from`: `"entries"` or an entity id; set exactly for `reach`. */
+  readonly from: string | undefined;
+  readonly via: ReachInference;
+  /** `--max-depth N`; undefined walks to the end. */
+  readonly maxDepth: number | undefined;
   readonly level: FoldLevel;
   readonly json: boolean;
   /** `--top N`; undefined means "no limit", the command picks its own default. */
@@ -1660,6 +1831,15 @@ export interface SelectionFlags {
   readonly exclude: readonly Selector[];
   readonly levels: readonly InsightLevel[] | undefined;
   readonly closure: Closure | undefined;
+  /** `--roots SEL|entries|sources` (IN-11): where reach is measured from. */
+  readonly roots: RootsSpec | undefined;
+  /** `--max-depth N` (0 allowed) and `--via`: the bound of that reach. */
+  readonly maxDepth: number | undefined;
+  readonly via: ReachInference | undefined;
+  /** `--boundaries FILE`: the file the boundary terms read; read by the command, before any model. */
+  readonly boundaries: string | undefined;
+  /** `--insights FILE`: the store a concepts rule reads (M24g); absent = `<model>.insights.db` beside the first model. */
+  readonly insights?: string;
 }
 
 export interface ExplainOptions extends RunFlags, SelectionFlags {
@@ -1685,10 +1865,37 @@ export interface WalkOptions extends RunFlags, SelectionFlags {
   readonly name: string | undefined;
   /** `--print-definition [explain]`: print that definition and stop; every other field is then a default. */
   readonly printDefinition: "default" | "explain" | undefined;
+  /** `--direction`, `--layering`, `--max-dependents`, `--quotes` (PLAN.md §25.6): each replaces its definition key. */
+  readonly direction: Direction | undefined;
+  readonly layering: Layering | undefined;
+  readonly maxDependents: number | undefined;
+  readonly quotes: string | undefined;
+}
+
+export interface BoundariesOptions extends CacheOptions {
+  readonly verb: BoundariesVerb;
+  /** One model: a boundaries file holds one language's rules. */
+  readonly models: readonly string[];
+  readonly out: string | undefined;
+  readonly name: string;
+  readonly provider: ExplainProvider;
+  readonly claudePath: string | undefined;
+  readonly model: string | undefined;
+  readonly maxTokens: number | undefined;
+  readonly boundaries: string | undefined;
+  readonly store: string | undefined;
+  readonly perRule: number;
+  readonly threshold: number;
+  readonly dryRun: boolean;
+  readonly estimate: boolean;
+  readonly priceIn: number | undefined;
+  readonly priceOut: number | undefined;
+  readonly yes: boolean;
+  readonly json: boolean;
 }
 
 /** What `insights` prints: exactly one of these, decided by the flags. */
-export type InsightsMode = "summary" | "list" | "one" | "word" | "glossary" | "polysemy" | "concerns" | "failures" | "runs";
+export type InsightsMode = "summary" | "list" | "one" | "word" | "glossary" | "polysemy" | "concerns" | "failures" | "runs" | "claims";
 
 export interface InsightsOptions {
   /** The model path the store sits beside; never opened. */
@@ -1835,6 +2042,7 @@ export type Invocation =
   | { readonly kind: "run"; readonly command: "vocabulary"; readonly options: VocabularyOptions }
   | { readonly kind: "run"; readonly command: "serve"; readonly options: ServeOptions }
   | { readonly kind: "run"; readonly command: "insights"; readonly options: InsightsOptions }
+  | { readonly kind: "run"; readonly command: "boundaries"; readonly options: BoundariesOptions }
   | { readonly kind: "run"; readonly command: "domain-facts"; readonly options: DomainFactsOptions }
   | { readonly kind: "run"; readonly command: "explain"; readonly options: ExplainOptions }
   | { readonly kind: "run"; readonly command: "walk"; readonly options: WalkOptions }
@@ -2266,25 +2474,15 @@ export function parseInvocation(argv: readonly string[]): Invocation {
   // `walk --print-definition [explain]` and `query --views` read no model: a positional, if any, is not one.
   const printing = spec.name === "walk" && flagOf(values, "print-definition");
   const isViews = spec.name === "query" && flagOf(values, "views");
+  // `boundaries VERB [model.jsonl]`: the verb first, the model defaulted after it.
+  if (spec.name === "boundaries") return { kind: "run", command: "boundaries", options: boundariesOf(values, spec, parsed.positionals) };
   const models = isApp || printing || isViews ? parsed.positionals : positionalsOf(spec, parsed.positionals);
 
   switch (spec.name) {
     case "validate":
       return { kind: "run", command: "validate", options: { models, json: flagOf(values, "json") } };
     case "analyze":
-      return {
-        kind: "run",
-        command: "analyze",
-        options: {
-          models,
-          report: (stringOf(values, "report") ?? DEFAULT_REPORT) as ReportName,
-          level: levelOf(values),
-          ...viewOf(values),
-          noCache: flagOf(values, "no-cache"),
-          json: flagOf(values, "json"),
-          top: integerOf(values, "top"),
-        },
-      };
+      return { kind: "run", command: "analyze", options: { models, ...analyzeOf(values) } };
     case "import": {
       const out = stringOf(values, "out");
       // `--out` names ONE file, so it cannot mean anything for several models.
@@ -2430,6 +2628,16 @@ export function parseInvocation(argv: readonly string[]): Invocation {
         ["list", filters[0] === undefined ? undefined : `--${filters[0]}`],
       ];
       const asked = questions.filter(([, flag]) => flag !== undefined);
+      if (flagOf(values, "claims")) {
+        // --id narrows the claims to one entity; every other question, and a store or walk named, is another question.
+        const other = [...asked.filter(([mode]) => mode !== "one").map(([, flag]) => flag), ...["store", "walk"].filter((name) => stringOf(values, name) !== undefined).map((name) => `--${name}`)];
+        if (other.length > 0) {
+          throw new UsageError(
+            `--claims and ${other.join(" and ")} ask different questions`,
+            "--claims reads every walk's store beside the model (<model>.N.walk.db), not one store; --id ID keeps one entity's claims. Ask a walk's store alone with --walk N.",
+          );
+        }
+      }
       if (asked.length > 1) {
         throw new UsageError(
           `${asked.map(([, flag]) => flag).join(" and ")} ask different questions`,
@@ -2446,7 +2654,7 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           "The name a walk was run under (--name N, or its definition's name); 'explain' reads explain's store.",
         );
       }
-      const mode: InsightsMode = asked[0]?.[0] ?? "summary";
+      const mode: InsightsMode = flagOf(values, "claims") ? "claims" : (asked[0]?.[0] ?? "summary");
       return {
         kind: "run",
         command: "insights",
@@ -2591,7 +2799,7 @@ function checkSrc(values: ParsedValues, models: readonly string[]): void {
   }
 }
 
-const SELECTION_FLAGS = ["include", "exclude", "levels", "closure"] as const;
+const SELECTION_FLAGS = ["include", "exclude", "levels", "closure", "roots", "max-depth", "via"] as const;
 
 /** `--retry-failed` takes its selection from the store's failure records: a selection flag would be a second answer. */
 function checkRetrySelection(values: ParsedValues, verb: string): void {
@@ -2605,6 +2813,51 @@ function checkRetrySelection(values: ParsedValues, verb: string): void {
 }
 
 /** The run flags `explain` and `walk` share (`RUN_OPTIONS`), with the checks that span two of them. */
+function boundariesOf(values: ParsedValues, spec: CommandSpec, positionals: readonly string[]): BoundariesOptions {
+  const [verb, model, ...rest] = positionals;
+  if (verb === undefined || !(BOUNDARIES_VERBS as readonly string[]).includes(verb)) {
+    throw new UsageError(verb === undefined ? "boundaries needs a verb" : `unknown boundaries verb '${verb}'`, `Verbs: ${BOUNDARIES_VERBS.join(", ")}.\n${usageLine(spec)}`);
+  }
+  if (rest.length > 0) throw new UsageError(`boundaries ${verb} takes one model (got '${rest[0] ?? ""}' too)`, "A boundaries file holds the rules of one language: propose one model at a time.");
+  const only = (flags: readonly string[], of: BoundariesVerb): void => {
+    for (const flag of flags) {
+      if (verb !== of && (flagOf(values, flag) || stringOf(values, flag) !== undefined)) throw new UsageError(`--${flag} is a flag of 'boundaries ${of}', not of 'boundaries ${verb}'`, usageLine(spec));
+    }
+  };
+  only(["out", "name", "provider", "claude-path", "model", "max-tokens", "dry-run", "estimate", "price-in", "price-out", "yes"], "propose");
+  only(["boundaries", "store", "per-rule", "threshold"], "audit");
+  if (verb === "audit" && stringOf(values, "boundaries") === undefined) throw new UsageError("boundaries audit requires --boundaries FILE", "The file the audit walk was run with: its rules are what is sampled and judged.");
+  const provider = (stringOf(values, "provider") ?? "auto") as ExplainProvider;
+  const claudePath = stringOf(values, "claude-path");
+  if (claudePath !== undefined && provider !== "auto" && provider !== "claude-code") {
+    throw new UsageError(`--claude-path names a binary that --provider ${provider} would never run`, "Drop --claude-path, or pass --provider claude-code (or auto, which it implies).");
+  }
+  const rawThreshold = stringOf(values, "threshold") ?? "0.8";
+  const threshold = Number(rawThreshold);
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) throw new UsageError(`--threshold must be a share between 0 and 1, got '${rawThreshold}'`, "Example: --threshold 0.8");
+  return {
+    verb: verb as BoundariesVerb,
+    models: [model ?? readableDefault(spec, defaultModelPath())],
+    out: stringOf(values, "out"),
+    name: stringOf(values, "name") ?? "proposed",
+    provider,
+    claudePath,
+    model: stringOf(values, "model"),
+    maxTokens: integerOf(values, "max-tokens"),
+    boundaries: stringOf(values, "boundaries"),
+    store: stringOf(values, "store"),
+    perRule: integerOf(values, "per-rule") ?? 5,
+    threshold,
+    noCache: flagOf(values, "no-cache"),
+    dryRun: flagOf(values, "dry-run"),
+    estimate: flagOf(values, "estimate"),
+    priceIn: priceOf(values, "price-in"),
+    priceOut: priceOf(values, "price-out"),
+    yes: flagOf(values, "yes"),
+    json: flagOf(values, "json"),
+  };
+}
+
 function runFlagsOf(values: ParsedValues, models: readonly string[]): RunFlags {
   if (flagOf(values, "export") && stringOf(values, "import") !== undefined) {
     throw new UsageError(
@@ -2656,7 +2909,9 @@ function runFlagsOf(values: ParsedValues, models: readonly string[]): RunFlags {
 
 const TERM_HINT =
   "One selector term per flag, PREFIX:VALUE: id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, " +
-  "edge:KIND or edge:KIND>TERM, edge-in:KIND or edge-in:KIND<TERM. Repeat the flag for several (any of them).";
+  "edge:KIND or edge:KIND>TERM, edge-in:KIND or edge-in:KIND<TERM; with --boundaries FILE, entry, entry:KIND, " +
+  "outbound, outbound:KIND, rule:NAME (a kind with a space is one quoted word: 'entry:inbound request'). " +
+  "Repeat the flag for several (any of them).";
 
 /** One selector term, parsed now: a typo in a kind is a usage error before any model is read. */
 function termOf(flag: string, text: string): Selector {
@@ -2683,13 +2938,45 @@ function levelsOf(raw: string | undefined): readonly InsightLevel[] | undefined 
   return INSIGHT_LEVELS.filter((level) => seen.has(level));
 }
 
+/** `--roots`: one of the two words, or one selector term (a term always holds a `:`, so neither word is one). */
+function rootsOf(raw: string | undefined): RootsSpec | undefined {
+  if (raw === undefined) return undefined;
+  if ((ROOTS_KEYWORDS as readonly string[]).includes(raw)) return raw as RootsSpec;
+  return termOf("roots", raw);
+}
+
+/** `--max-depth N`: a whole number, 0 included (the roots alone). */
+function maxDepthOf(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const depth = Number(raw);
+  if (!/^\d+$/u.test(raw) || !Number.isSafeInteger(depth)) {
+    throw new UsageError(`invalid value '${raw}' for --max-depth`, "Expected a whole number >= 0: the steps from a root (0 asks the roots alone).");
+  }
+  return depth;
+}
+
 function selectionOf(values: ParsedValues): SelectionFlags {
   return {
     include: stringsOf(values, "include").map((text) => termOf("include", text)),
     exclude: stringsOf(values, "exclude").map((text) => termOf("exclude", text)),
     levels: levelsOf(stringOf(values, "levels")),
     closure: stringOf(values, "closure") as Closure | undefined,
+    roots: rootsOf(stringOf(values, "roots")),
+    maxDepth: maxDepthOf(stringOf(values, "max-depth")),
+    via: stringOf(values, "via") as ReachInference | undefined,
+    boundaries: stringOf(values, "boundaries"),
+    ...optionalInsights(values),
   };
+}
+
+/** `--insights FILE`, only with `--boundaries`: the store is read for the file's concepts rules alone. */
+function optionalInsights(values: ParsedValues): { readonly insights?: string } {
+  const insights = stringOf(values, "insights");
+  if (insights === undefined) return {};
+  if (stringOf(values, "boundaries") === undefined) {
+    throw new UsageError("--insights does not apply without --boundaries", "--insights names the store whose concept labels a boundaries file's concepts rules read.");
+  }
+  return { insights };
 }
 
 /** `walk`'s own flags over the run and selection flags; `--walk explain` takes neither a task nor a name. */
@@ -2702,6 +2989,13 @@ function walkOptionsOf(values: ParsedValues, models: readonly string[]): WalkOpt
     throw new UsageError("--prompt and --prompt-file both give the task", "Pass one of them: the task is one text, asked at every level.");
   }
   if (walk === "explain") {
+    const down = ["direction", "layering", "max-dependents", "quotes"].find((flag) => stringOf(values, flag) !== undefined);
+    if (down !== undefined) {
+      throw new UsageError(
+        `--${down} does not apply to --walk explain`,
+        "explain walks up and quotes no other walk: its blocks are the Specy ones its readers read bottom-up. A down walk, or one quoting explain, is a walk of your own: --prompt TEXT or --walk FILE.",
+      );
+    }
     const stray = prompt !== undefined ? "--prompt" : promptFile !== undefined ? "--prompt-file" : name !== undefined ? "--name" : undefined;
     if (stray !== undefined) {
       throw new UsageError(
@@ -2719,6 +3013,10 @@ function walkOptionsOf(values: ParsedValues, models: readonly string[]): WalkOpt
     instructions: stringOf(values, "instructions"),
     name,
     printDefinition: undefined,
+    direction: stringOf(values, "direction") as Direction | undefined,
+    layering: stringOf(values, "layering") as Layering | undefined,
+    maxDependents: integerOf(values, "max-dependents"),
+    quotes: stringOf(values, "quotes"),
   };
 }
 
@@ -2834,6 +3132,51 @@ function queryOf(values: ParsedValues, spec: CommandSpec, positionals: readonly 
     paramFiles,
     limit: all ? undefined : (limit ?? DEFAULT_QUERY_LIMIT),
     format: json ? "json" : csv ? "csv" : "table",
+  };
+}
+
+/**
+ * A flag the chosen report would not read is refused, never silently dropped:
+ * the boundary reports read the base graph (no fold, no view, no ranking) and
+ * the others read no boundaries file.
+ */
+function analyzeOf(values: ParsedValues): Omit<AnalyzeOptions, "models"> {
+  const report = (stringOf(values, "report") ?? DEFAULT_REPORT) as ReportName;
+  const boundaries = stringOf(values, "boundaries");
+  const from = stringOf(values, "from");
+  const bounded = BOUNDARY_REPORTS.includes(report);
+  const given = (name: string): boolean => values[name] !== undefined && values[name] !== false;
+  const unread: readonly (readonly [boolean, string, string])[] = [
+    [!bounded && boundaries !== undefined, "--boundaries", "entrypoints, outbound and reach read it"],
+    [bounded && given("level"), "--level", "it reads the base graph, not a fold"],
+    [bounded && given("internal-only"), "--internal-only", "it reads every entity: a stub is where the code goes out"],
+    [bounded && given("declared-only"), "--declared-only", "reach says which inferences it takes with --via"],
+    [bounded && given("top"), "--top", "it prints every row; --json and a pipe make them shorter"],
+  ];
+  for (const [conflict, flag, why] of unread) {
+    if (conflict) throw new UsageError(`${flag} does not apply with --report ${report}`, `${flag}: ${why}.`);
+  }
+  for (const flag of ["from", "via", "max-depth"]) {
+    if (report !== "reach" && given(flag)) throw new UsageError(`--${flag} does not apply with --report ${report}`, `--${flag} belongs to --report reach.`);
+  }
+  if (bounded && boundaries === undefined) {
+    throw new UsageError(`--report ${report} needs --boundaries FILE`, "A codegraph.boundaries/1 file, or a stack table such as plugin/references/stacks/spring.json.");
+  }
+  if (report === "reach" && from === undefined) {
+    throw new UsageError("--report reach needs --from entries|ID", "`--from entries` walks from every classified entry point; `--from ID` from one entity.");
+  }
+  return {
+    report,
+    level: levelOf(values),
+    ...viewOf(values),
+    noCache: flagOf(values, "no-cache"),
+    json: flagOf(values, "json"),
+    top: integerOf(values, "top"),
+    boundaries,
+    from,
+    via: (stringOf(values, "via") ?? "facts") as ReachInference,
+    maxDepth: integerOf(values, "max-depth"),
+    ...optionalInsights(values),
   };
 }
 

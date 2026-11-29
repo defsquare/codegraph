@@ -286,7 +286,7 @@ before — the `candidates` rule, edge anchor well-formedness, and union-wide
 conflicting redeclaration.
 
 - Rules: `closure`, `self-reference`, `provenance`, `candidates`, `profile`,
-  `anchor`, `duplicate-id`. Each finding names exactly one, because an extractor
+  `anchor`, `duplicate-id`, `member`. Each finding names exactly one, because an extractor
   author fixes a *rule*, not a list of unrelated messages.
 - **It never throws on a finding.** The report is the product: `ok`, the
   findings, exact `counts`, and the subject. Only `error` severity flips `ok`,

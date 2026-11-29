@@ -1,7 +1,9 @@
 import type { EntityId } from "@codegraph/core";
-import { compileSelector, folderFor, type CodeGraph, type Selector, type SelectorMatcher, type View } from "@codegraph/analyzer";
+import { compileSelector, folderFor, type BoundaryResult, type CodeGraph, type Selector, type SelectorMatcher, type View } from "@codegraph/analyzer";
 import type { Unit, WalkPlan } from "./order.js";
-import { trivialKindOf } from "./plan.js";
+import { trivialKindOf, type RunPlan } from "./plan.js";
+import { UNBOUNDED_REACH, unitReach, type ReachBound, type RootsSpec, type UnitReach } from "./reach.js";
+import { boundarySample, type SampleSpec } from "./sample.js";
 import { LEVELS, type Level } from "./schema.js";
 import type { WalkSpec } from "./spec.js";
 import type { UnitSet } from "./units.js";
@@ -37,6 +39,14 @@ import type { UnitSet } from "./units.js";
  * `trivial`: a trivial member (units.ts) is not asked under `"skip"`. A spec
  * that TEMPLATES trivial members takes them out of the filter's reach: they
  * are never `skip-scope`, so they are counted apart and never "added".
+ *
+ * REACH (PLAN.md §25.5, IN-11) narrows rule 1's selection before closure: a
+ * unit selected by rules 1–3 that is farther than `reach.maxDepth` from the
+ * `roots` (reach.ts) — or not reached at all — is `unreached`. Unreached is
+ * not barred: closure may add it back (`containers` brings the type and module
+ * above a reached operation; `dependencies` every callee, the bound with it).
+ * The order is: include/exclude per entity (1), levels (2), cycles (3),
+ * `trivial`, reach, then closure (4); exclude wins over all of them.
  */
 
 export const CLOSURES = ["none", "dependencies", "containers", "all"] as const;
@@ -53,6 +63,12 @@ export interface Selection {
   readonly levels: readonly Level[];
   readonly closure: Closure;
   readonly trivial: TrivialPolicy;
+  /** Where breadth-first distance is measured from; undefined: no reach, every selected unit stays selected. */
+  readonly roots?: RootsSpec;
+  /** The bound on that distance; undefined with `roots`: the whole reach, along facts. Never without `roots`. */
+  readonly reach?: ReachBound;
+  /** IN-14: only the entities of N sampled rows per inbound rule may be selected (sample.ts); undefined: no sample. Needs the boundaries. */
+  readonly sample?: SampleSpec;
 }
 
 /** Everything, every level, no closure, trivial members asked: `planRun` with this plans as with no predicate. */
@@ -73,10 +89,12 @@ export interface SelectionEnv {
   readonly walk: WalkPlan;
   /** Only whether it templates trivial members is read. */
   readonly spec: WalkSpec;
+  /** `applyBoundaries` of the walk's graph: what the `entry`, `outbound` and `rule` terms read (absent: they are an error). */
+  readonly boundaries?: BoundaryResult;
 }
 
 /** Why a unit is or is not selected before closure; the first that holds, in this order. */
-export const UNIT_STANDINGS = ["outside-levels", "excluded", "trivial", "unselected", "selected"] as const;
+export const UNIT_STANDINGS = ["outside-levels", "excluded", "trivial", "unselected", "unreached", "selected"] as const;
 export type UnitStanding = (typeof UNIT_STANDINGS)[number];
 
 /** May closure add it? Not when it is outside `levels`, excluded, or a skipped trivial member. */
@@ -99,19 +117,43 @@ export interface ResolvedSelection {
   walked(closure: Closure): ReadonlySet<string>;
   /** `PlanOptions.inScope`: walked under the selection's own closure. */
   readonly inScope: (unit: Unit) => boolean;
+  /** The roots, every unit's distance and the bound; undefined without `roots`. What a top-down order starts from. */
+  readonly reach: UnitReach | undefined;
+  /**
+   * `PlanOptions.priority` with roots: an asked unit's distance — a unit closure added takes the smallest of the asked
+   * units that brought it in — so a budget is spent nearest first. Undefined without roots: the budget keeps walk order.
+   */
+  readonly priority: ((unit: Unit) => number) | undefined;
 }
 
 /** One compiled matcher for a list (ANY of it), or none for an empty list. */
-function matcherOf(selectors: readonly Selector[], graph: CodeGraph, view: View): SelectorMatcher | undefined {
+function matcherOf(selectors: readonly Selector[], graph: CodeGraph, view: View, boundaries: BoundaryResult | undefined): SelectorMatcher | undefined {
   if (selectors.length === 0) return undefined;
-  return compileSelector(selectors.length === 1 ? (selectors[0] as Selector) : { type: "any", of: selectors }, graph, view);
+  return compileSelector(selectors.length === 1 ? (selectors[0] as Selector) : { type: "any", of: selectors }, graph, view, boundaries === undefined ? {} : { boundaries });
+}
+
+function sampleOf(selection: Selection, env: SelectionEnv): ReadonlySet<EntityId> | undefined {
+  if (selection.sample === undefined) return undefined;
+  if (env.boundaries === undefined) throw new RangeError("a sample draws rows of a boundaries file's rules, and no boundaries file is applied");
+  return boundarySample(env.boundaries, selection.sample).ids;
+}
+
+/** `reach` without `roots` means nothing to resolve; said, never ignored. */
+function checkReach(selection: Selection): void {
+  if (selection.reach !== undefined && selection.roots === undefined) throw new RangeError("a selection's reach needs roots: the distance is measured from them");
 }
 
 export function resolveSelection(selection: Selection, env: SelectionEnv): ResolvedSelection {
+  checkReach(selection);
+  const reached = selection.roots === undefined ? undefined : unitReach(env, selection.roots, selection.reach ?? UNBOUNDED_REACH);
+  return resolveWith(selection, env, reached);
+}
+
+function resolveWith(selection: Selection, env: SelectionEnv, reached: UnitReach | undefined): ResolvedSelection {
   const { graph, view, units, walk, spec } = env;
   const folder = folderFor(graph);
-  const include = matcherOf(selection.include, graph, view);
-  const exclude = matcherOf(selection.exclude, graph, view);
+  const include = matcherOf(selection.include, graph, view, env.boundaries);
+  const exclude = matcherOf(selection.exclude, graph, view, env.boundaries);
   const levels = new Set<Level>(selection.levels);
 
   // The entity, its nearest type, its nearest module: the three rule 1 asks of a matcher.
@@ -131,7 +173,9 @@ export function resolveSelection(selection: Selection, env: SelectionEnv): Resol
     };
   };
   const excludes = memo((id) => exclude !== undefined && nearest(exclude, id));
-  const includes = memo((id) => include === undefined || nearest(include, id));
+  const sampled = sampleOf(selection, env);
+  // A sample narrows rule 1 to the sampled entities themselves, never to what they contain.
+  const includes = memo((id) => (include === undefined || nearest(include, id)) && (sampled === undefined || sampled.has(id)));
   const selects = (id: EntityId): boolean => includes(id) && !excludes(id);
 
   const standings = new Map<string, UnitStanding>();
@@ -141,7 +185,8 @@ export function resolveSelection(selection: Selection, env: SelectionEnv): Resol
     if (!levels.has(unit.level)) found = "outside-levels";
     else if (unit.members.some(excludes)) found = "excluded";
     else if (selection.trivial === "skip" && trivialKindOf(unit, units) !== undefined) found = "trivial";
-    else found = unit.members.some(includes) ? "selected" : "unselected";
+    else if (!unit.members.some(includes)) found = "unselected";
+    else found = reached === undefined || reached.within(unit.id) ? "selected" : "unreached";
     standings.set(unit.id, found);
     return found;
   };
@@ -155,6 +200,7 @@ export function resolveSelection(selection: Selection, env: SelectionEnv): Resol
     return set;
   };
   const own = walked(selection.closure);
+  let ranks: ReadonlyMap<string, number> | undefined;
   return {
     selection,
     walk,
@@ -165,7 +211,53 @@ export function resolveSelection(selection: Selection, env: SelectionEnv): Resol
     containersOf,
     walked,
     inScope: (unit) => own.has(unit.id),
+    reach: reached,
+    priority:
+      reached === undefined
+        ? undefined
+        : (unit) => (ranks ??= rankOver(walk, own, standing, containersOf, selection.closure, reached)).get(unit.id) ?? reached.deepest + 1,
   };
+}
+
+/**
+ * Each walked unit's distance for the budget: a selected unit its own; a unit
+ * closure added, the smallest distance of a selected unit it was added from —
+ * the closure's own breadth walk, run one distance at a time from the nearest,
+ * so each unit takes the first (smallest) distance that reaches it.
+ */
+function rankOver(
+  walk: WalkPlan,
+  own: ReadonlySet<string>,
+  standing: (unit: Unit) => UnitStanding,
+  containersOf: (unit: Unit) => readonly string[],
+  closure: Closure,
+  reached: UnitReach,
+): ReadonlyMap<string, number> {
+  const dependencies = closure === "dependencies" || closure === "all";
+  const containers = closure === "containers" || closure === "all";
+  const byDistance = new Map<number, Unit[]>();
+  for (const unit of walk.units) {
+    if (!own.has(unit.id) || standing(unit) !== "selected") continue;
+    const distance = reached.distance(unit.id) ?? 0;
+    const bucket = byDistance.get(distance);
+    if (bucket === undefined) byDistance.set(distance, [unit]);
+    else bucket.push(unit);
+  }
+  const ranks = new Map<string, number>();
+  for (const distance of [...byDistance.keys()].sort((a, b) => a - b)) {
+    const queue = (byDistance.get(distance) ?? []).filter((unit) => !ranks.has(unit.id));
+    for (const unit of queue) ranks.set(unit.id, distance);
+    for (let at = 0; at < queue.length; at += 1) {
+      const next = queue[at] as Unit;
+      for (const id of [...(dependencies ? next.deps : []), ...(containers ? containersOf(next) : [])]) {
+        const unit = walk.unitOf.get(id);
+        if (unit === undefined || ranks.has(id) || !own.has(id)) continue;
+        ranks.set(id, distance);
+        queue.push(unit);
+      }
+    }
+  }
+  return ranks;
 }
 
 /**
@@ -272,6 +364,8 @@ export interface SelectionPrice {
    */
   readonly notWalked: {
     readonly unselected: LevelCounts;
+    /** Past the reach bound, or not reached from the roots. Present exactly with roots: a price without them keeps its shape. */
+    readonly unreached?: LevelCounts;
     readonly excluded: LevelCounts;
     readonly outsideLevels: LevelCounts;
     readonly trivial: LevelCounts;
@@ -316,6 +410,7 @@ export function priceSelection(resolved: ResolvedSelection): SelectionPrice {
     leftOut: count((unit) => !own.has(unit.id)),
     notWalked: {
       unselected: missing("unselected"),
+      ...(resolved.reach === undefined ? {} : { unreached: missing("unreached") }),
       excluded: missing("excluded"),
       outsideLevels: missing("outside-levels"),
       trivial: missing("trivial"),
@@ -328,4 +423,54 @@ function templatedCounts(walk: WalkPlan, resolved: ResolvedSelection): LevelCoun
   const counts = zero();
   for (const unit of walk.units) if (resolved.templated(unit)) counts[unit.level] += 1;
   return counts;
+}
+
+// ---------------------------------------------------------------------------
+// The price of each depth (PLAN.md §25.5)
+// ---------------------------------------------------------------------------
+
+/** What a run under one bound would do, from a plan made under it: choosing a depth is choosing this. */
+export interface DepthPrice {
+  /** The bound priced: units at most this far from a root (closure applied as the selection says). */
+  readonly maxDepth: number;
+  /** The row past the selection's own bound: the whole reach, what lifting the bound would cost. */
+  readonly whole: boolean;
+  /** Units the plan asks (`llm`), and those it reuses. */
+  readonly asked: number;
+  readonly reused: number;
+  readonly calls: number;
+  readonly promptTokens: number;
+  readonly completionTokens: number;
+}
+
+/**
+ * One row per depth 0, ≤ 1, … up to the selection's bound (or to the deepest
+ * reached unit when unbounded, or when the reach ends sooner), plus, under a
+ * bound the reach goes past, a row for the whole reach. Each row is a plan of
+ * its own (`plan`, handed the bound's `inScope`, with no budget), so a warm
+ * store's reuse is priced as it would run. Undefined without roots.
+ */
+export function priceDepths(selection: Selection, env: SelectionEnv, plan: (inScope: (unit: Unit) => boolean) => RunPlan): readonly DepthPrice[] | undefined {
+  checkReach(selection);
+  if (selection.roots === undefined) return undefined;
+  const bound = selection.reach ?? UNBOUNDED_REACH;
+  const reached = unitReach(env, selection.roots, bound);
+  const deepest = Math.max(0, reached.deepest);
+  const last = bound.maxDepth === undefined ? deepest : Math.min(bound.maxDepth, deepest);
+  const depths: { maxDepth: number; whole: boolean }[] = [];
+  for (let depth = 0; depth <= last; depth += 1) depths.push({ maxDepth: depth, whole: false });
+  if (bound.maxDepth !== undefined && reached.deepest > bound.maxDepth) depths.push({ maxDepth: reached.deepest, whole: true });
+  return depths.map(({ maxDepth, whole }) => {
+    const resolved = resolveWith({ ...selection, reach: { ...bound, maxDepth } }, env, reached.bounded(maxDepth));
+    const { steps, estimates } = plan(resolved.inScope);
+    return {
+      maxDepth,
+      whole,
+      asked: steps.filter((step) => step.status === "llm").length,
+      reused: steps.filter((step) => step.status === "reuse").length,
+      calls: estimates.calls,
+      promptTokens: estimates.promptTokens,
+      completionTokens: estimates.completionTokens,
+    };
+  });
 }

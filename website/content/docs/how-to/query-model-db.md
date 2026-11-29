@@ -101,7 +101,8 @@ SELECT x.id            AS ref,
        ek.name         AS kind,
        p.name          AS provenance,
        f.path          AS file,
-       x.anchor_start  AS line
+       x.anchor_start  AS line,
+       x.member        AS member
   FROM edge x
   JOIN edge_kind  ek ON ek.id = x.kind_id
   JOIN provenance p  ON p.id  = x.provenance_id
@@ -113,7 +114,7 @@ SELECT x.id            AS ref,
 | Table | Holds |
 |---|---|
 | `entity` | one row per entity: `kind_id`, `trait_set_id`, `module_id`, `symbol`, `disambiguator`, `parent_id`, `declared_type_id`, `is_stub`, the anchor |
-| `edge` | one row per edge, in the direction the model states: `from_id`, `to_id`, `kind_id`, `provenance_id`, the anchor |
+| `edge` | one row per edge, in the direction the model states: `from_id`, `to_id`, `kind_id`, `provenance_id`, the anchor, and `member`: the member of a stub target the edge reaches, as written (`insert/2`, `save`), `NULL` when it names none |
 | `kind`, `trait`, `edge_kind`, `provenance`, `file` | the interned vocabularies; ids are the header dictionary's own indices |
 | `trait_set`, `trait_set_member` | trait sets, interned — an entity points at a set, not at a list of traits |
 | `entity_metric` | one row per (entity, measure), the values the extractor measured |
@@ -133,7 +134,7 @@ SELECT (SELECT value FROM meta WHERE key = 'lang')     AS lang,
 
 | lang | entities | stubs | edges | files |
 |---|---|---|---|---|
-| java | 179 | 27 | 188 | 16 |
+| java | 179 | 27 | 189 | 16 |
 
 Fan-in — what everything depends on. `edge_to` is an *index* over the stored
 outgoing facts, so this is a `GROUP BY` and it can never disagree with the
@@ -169,7 +170,7 @@ SELECT d.provenance, d.kind, count(*) AS n
 |---|---|---|
 | derived | import | 3 |
 
-Three derived imports out of 188 edges: on this corpus almost everything is a
+Three derived imports out of 189 edges: on this corpus almost everything is a
 fact the extractor read.
 
 The most complex invocables:

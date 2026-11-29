@@ -21,6 +21,25 @@ export interface SourceSlice {
   readonly truncated: boolean;
   /** True when the file could not be read; `text` is then empty. */
   readonly missing: boolean;
+  /**
+   * The file lines `text` holds, as inclusive ranges in text order: one range, or the head and the tail of a truncated
+   * slice (the elision marker between them is no line of the file); none when missing or past the file's end. What an
+   * anchor in an answer is checked against (checks.ts); never hashed, never rendered.
+   */
+  readonly shown: readonly (readonly [number, number])[];
+}
+
+/** The text of file line `line` as `slice` shows it; undefined when the slice does not show that line. */
+export function shownLine(slice: SourceSlice, line: number): string | undefined {
+  if (!Number.isInteger(line)) return undefined;
+  const lines = slice.text.split("\n");
+  let at = 0;
+  for (const [from, to] of slice.shown) {
+    if (line >= from && line <= to) return lines[at + line - from];
+    // The next range starts after this one's lines and the elision marker.
+    at += to - from + 2;
+  }
+  return undefined;
 }
 
 export interface SourceReader {
@@ -49,19 +68,21 @@ export function createSourceReader(readFile: (relativePath: string) => string | 
     slice(anchor, maxLines) {
       const lines = linesOf(anchor.file);
       const span: readonly [number, number] = [anchor.span[0], anchor.span[1]];
-      if (lines === undefined) return { file: anchor.file, span, text: "", truncated: false, missing: true };
+      if (lines === undefined) return { file: anchor.file, span, text: "", truncated: false, missing: true, shown: [] };
       const start = Math.max(1, span[0]);
       const end = Math.min(lines.length, span[1]);
       const wanted = lines.slice(start - 1, end);
       const budget = Math.max(3, maxLines);
       if (wanted.length <= budget) {
-        return { file: anchor.file, span, text: wanted.join("\n"), truncated: false, missing: false };
+        return { file: anchor.file, span, text: wanted.join("\n"), truncated: false, missing: false, shown: wanted.length === 0 ? [] : [[start, end]] };
       }
       const tail = Math.min(TAIL_LINES, Math.floor(budget / 4));
       const head = budget - tail - 1;
       const elided = wanted.length - head - tail;
       const text = [...wanted.slice(0, head), `// … ${elided} lines elided …`, ...wanted.slice(wanted.length - tail)].join("\n");
-      return { file: anchor.file, span, text, truncated: true, missing: false };
+      const shown: (readonly [number, number])[] = [[start, start + head - 1]];
+      if (tail > 0) shown.push([end - tail + 1, end]);
+      return { file: anchor.file, span, text, truncated: true, missing: false, shown };
     },
     misses: () => [...missed].sort(),
   };

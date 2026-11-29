@@ -141,6 +141,16 @@ defmodule CodegraphElixir.TraceTest do
                  render.(&1) |> elem(2) == "ex:lib%2Fbase.ex/TraceCorpus%2EBase.__using__#1")
            ) == 1
 
+    # MM-6: the compiler's view of `String.upcase(text)` is the declared edge, member included —
+    # one edge naming `upcase/1`, not a generated repeat.
+    upcase =
+      Enum.filter(
+        result.model.edges,
+        &(render.(&1) |> elem(2) == "ex:<otp>/String" and elem(&1.anchor, 0) == "lib/helpers.ex")
+      )
+
+    assert Enum.map(upcase, &{&1.provenance, &1.member}) == [{"declared", "upcase/1"}]
+
     # Every declared edge of the baseline is still there, unchanged.
     for edge <- baseline.model.edges, do: assert(edge in result.model.edges)
   end

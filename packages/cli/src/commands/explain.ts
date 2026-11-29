@@ -17,13 +17,18 @@ import {
   type EntityInstruction,
   type ExplainFile,
   type InsightsHeader,
+  type ReachBound,
+  type RootsSpec,
   type Selection,
   type WalkIdentity,
+  UNBOUNDED_REACH,
 } from "@codegraph/insights";
+import { boundariesFor } from "./boundaries-reports.js";
+import { conceptsFor } from "./concepts.js";
 import type { Selector } from "@codegraph/analyzer";
 import type { ExplainOptions, RunFlags, SelectionFlags } from "../args.js";
 import { UsageError, type ExitCode } from "../exit.js";
-import type { IoSink } from "../io.js";
+import { errLine, type IoSink } from "../io.js";
 import { sidecarPathFor } from "../insights-paths.js";
 import { asUsageError, instructionsOf, readJson } from "./walk-input.js";
 import { realSeam, runWalk, type HeaderInputs, type RunWords, type WalkRun, type WalkSeam } from "./walk-run.js";
@@ -82,7 +87,7 @@ export interface ExplainAs {
  * Explain, as the runner runs it. A flag replaces the `--walk` file's key (PLAN.md §22.5); `--scope a,b` is
  * `--include id:a --include id:b`, compiled like any include under the walk's resolved view.
  */
-export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs): WalkRun {
+export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs, note: (line: string) => void = () => {}): WalkRun {
   const file = inputs.walkFile === undefined ? undefined : explainFileOf(inputs.walkFile, seam);
   const flagInstructions = instructionsOf(inputs.instructions, seam.fs);
   const customization: { readonly instructions: string; readonly entities: readonly EntityInstruction[] } = {
@@ -103,8 +108,26 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
   const exclude = inputs.exclude.length > 0 ? inputs.exclude : (file?.selection.exclude ?? []);
   const levels = inputs.levels ?? file?.selection.levels ?? LEVELS;
   const closure = inputs.closure ?? file?.selection.closure ?? "none";
+  // A flag replaces its key of the file: --roots the roots, --max-depth and --via the bound's two halves.
+  const roots: RootsSpec | undefined = inputs.roots ?? file?.selection.roots;
+  if (roots === undefined && (inputs.maxDepth !== undefined || inputs.via !== undefined)) {
+    throw new UsageError(
+      `${inputs.maxDepth !== undefined ? "--max-depth" : "--via"} bounds the distance from roots, and there are none`,
+      "Add --roots SEL|entries|sources (or roots in the --walk file): the distance is measured from them.",
+    );
+  }
+  const reach: ReachBound | undefined =
+    roots === undefined ? undefined : { maxDepth: inputs.maxDepth ?? file?.selection.reach?.maxDepth, via: inputs.via ?? file?.selection.reach?.via ?? UNBOUNDED_REACH.via };
+  const selectors: (readonly [string, Selector])[] = [
+    ...include.map((selector) => ["--include", selector] as const),
+    ...exclude.map((selector) => ["--exclude", selector] as const),
+    ...(roots === undefined || roots === "sources" ? [] : [["--roots", roots === "entries" ? ({ type: "entry" } as const) : roots] as const]),
+    ...customization.entities.map((entry, i) => [`prompt.entities[${i}].select`, entry.select] as const),
+  ];
+  const boundaries = boundariesFor(selectors, inputs.boundaries, inputs.walkFile ?? "explain", seam.fs, note);
+  const concepts = conceptsFor(selectors, boundaries, inputs.models[0] ?? "", inputs.insights, note);
   // Only the selection inputs `--scope` did not have are priced: `--scope` alone prints what it always printed.
-  const priced = inputs.include.length > 0 || inputs.exclude.length > 0 || inputs.levels !== undefined || inputs.closure !== undefined || file !== undefined;
+  const priced = inputs.include.length > 0 || inputs.exclude.length > 0 || inputs.levels !== undefined || inputs.closure !== undefined || roots !== undefined || file !== undefined;
 
   return {
     words: { ...EXPLAIN_WORDS, ...as?.words },
@@ -119,10 +142,12 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
     priceInJson: as !== undefined,
     completion: outputAssumption(),
     journal: true,
+    boundaries,
+    ...(concepts === undefined ? {} : { concepts }),
     spec: (env) => customizeExplain(EXPLAIN_WALK, customization, env),
     selection: (env): Selection | undefined => {
       // With nothing that filters, no predicate at all: the plan every explain before M21 made.
-      if (include.length === 0 && exclude.length === 0 && levels.length === LEVELS.length) return undefined;
+      if (include.length === 0 && exclude.length === 0 && levels.length === LEVELS.length && roots === undefined) return undefined;
       const unknown = inputs.scope.filter((id) => !env.graph.has(id));
       if (unknown.length > 0) {
         throw new UsageError(
@@ -131,7 +156,7 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
         );
       }
       // Trivial members stay explain's: templated, never asked nor skipped.
-      return { include, exclude, levels, closure, trivial: "ask" };
+      return { include, exclude, levels, closure, trivial: "ask", ...(roots === undefined ? {} : { roots, ...(reach === undefined ? {} : { reach }) }) };
     },
     header: (run) => headerFor(run, identity),
   };
@@ -170,5 +195,5 @@ function outputAssumption(): string {
 }
 
 export async function explainCommand(flags: ExplainOptions, io: IoSink, seam: WalkSeam = realSeam()): Promise<ExitCode> {
-  return runWalk(flags, explainRun(flags, seam), io, seam);
+  return runWalk(flags, explainRun(flags, seam, undefined, (line) => errLine(io, line)), io, seam);
 }

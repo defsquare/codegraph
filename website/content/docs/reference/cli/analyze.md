@@ -3,12 +3,12 @@ title: "analyze"
 weight: 2
 ---
 
-Report dependencies, cycles, coupling or framework wiring over the loaded models.
+Report dependencies, cycles, coupling, framework wiring, or the entry points, outbound calls and reach a [boundaries file](/docs/reference/boundaries/) finds.
 
 ## Synopsis
 
 ```
-codegraph analyze [model.jsonl...] [--report <deps|cycles|coupling|wiring>] [--level <type|module>] [--internal-only] [--declared-only] [--no-cache] [--top N] [--json]
+codegraph analyze [model.jsonl...] [--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach>] [--boundaries FILE] [--insights FILE] [--from entries|ID] [--via <facts|candidates|dispatch>] [--max-depth N] [--level <type|module>] [--internal-only] [--declared-only] [--no-cache] [--top N] [--json]
 ```
 
 ## Arguments
@@ -21,7 +21,12 @@ codegraph analyze [model.jsonl...] [--report <deps|cycles|coupling|wiring>] [--l
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--report <deps\|cycles\|coupling\|wiring>` | Which analysis to run. | `deps` |
+| `--report <deps\|cycles\|coupling\|wiring\|entrypoints\|outbound\|reach>` | Which analysis to run. | `deps` |
+| `--boundaries FILE` | The `codegraph.boundaries/1` file (or an M23 stack table) `entrypoints`, `outbound` and `reach` apply; required by those three, refused by the others. | — |
+| `--insights FILE` | The insights store whose type concepts the file's [`concepts` rules](/docs/reference/boundaries/#concepts-rules-over-insights) read, opened read-only; missing or refused there, a usage error. Read only when the file holds a `concepts` rule. | `<model>.insights.db` beside the first model; none there: those rules are not evaluated, and the report says why |
+| `--from entries\|ID` | `reach`: walk from every classified entry point, or from one entity id. Required by `reach`. | — |
+| `--via <facts\|candidates\|dispatch>` | `reach`: the inferences the walk takes, each adding to the one before. | `facts` |
+| `--max-depth N` | `reach`: stop N hops from the start. | no bound |
 | `--level <type\|module>` | Fold the graph to this level before reporting. | `module` |
 | `--internal-only` | Drop stub (external) entities and every edge touching one. | — |
 | `--declared-only` | Keep only `declared` facts; drop derived and dynamic-candidate edges. | — |
@@ -29,6 +34,8 @@ codegraph analyze [model.jsonl...] [--report <deps|cycles|coupling|wiring>] [--l
 | `--top N` | Show only the N highest-ranked rows. | — |
 | `--json` | Print the same information as a machine-readable JSON object on stdout. | — |
 | `-h, --help` | Show this help. | — |
+
+The three boundary reports read the base graph, never a fold: `--level`, `--internal-only`, `--declared-only` and `--top` are refused with them, as `--from`, `--via` and `--max-depth` are with any report but `reach`. What each prints, and the file they read: [Boundaries](/docs/reference/boundaries/).
 
 ## Exit codes
 

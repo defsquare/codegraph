@@ -824,14 +824,15 @@ defmodule CodegraphElixir.Walker do
   defp spec_head({:"::", _, [{name, _, args}, _ret]}) when is_atom(name), do: {:ok, name, length(args || [])}
   defp spec_head(_), do: :dynamic
 
-  # Every remote type `M.t()` a typespec names, with its line.
+  # Every remote type `M.t()` a typespec names, with its line: the target
+  # `{:type, M, :t, 0}` closes on the module M, and names `t/0` when M is a stub.
   defp typespec_refs(spec, ctx, line) do
     {_, refs} =
       Macro.prewalk(spec, [], fn
-        {{:., _, [module_ast, _type]}, _, _} = node, refs ->
+        {{:., _, [module_ast, type]}, _, args} = node, refs ->
           case Scope.resolve(ctx.scope, module_ast) do
             nil -> {node, refs}
-            module -> {node, [{module, line} | refs]}
+            module -> {node, [{type_target(module, type, args), line} | refs]}
           end
 
         node, refs ->
@@ -841,8 +842,13 @@ defmodule CodegraphElixir.Walker do
     Enum.reverse(refs)
   end
 
-  defp reference(acc, from, module, line, ctx) do
-    raw_edge(acc, "reference", from, {:module, module}, "declared", {ctx.file, line, line})
+  defp type_target(module, type, args) when is_atom(type),
+    do: {:type, module, type, if(is_list(args), do: length(args), else: 0)}
+
+  defp type_target(module, _type, _args), do: {:module, module}
+
+  defp reference(acc, from, target, line, ctx) do
+    raw_edge(acc, "reference", from, target, "declared", {ctx.file, line, line})
   end
 
   # ---------------------------------------------------------------- fields --

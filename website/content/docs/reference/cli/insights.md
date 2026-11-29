@@ -3,14 +3,14 @@ title: "insights"
 weight: 9
 ---
 
-Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the words and their glossary, the run ledger.
+Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the words and their glossary, the run ledger; --claims, every walk's answers as claims.
 
 `insights` opens one store and nothing else: not the model (its path only says *which* store), not the side-car, no provider. It writes nothing — the store is opened as a reader, a missing one is a usage error rather than a file that appears, and one a newer codegraph wrote, or a SQLite file that is not a store, is named and left alone. One question per invocation.
 
 ## Synopsis
 
 ```
-codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <operation|type|module>] [--concept NAME] [--min-confidence X] [--max-confidence X] [--limit N] [--word WORD] [--glossary MODULE_ID] [--polysemy] [--concerns] [--failures] [--runs] [--json]
+codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <operation|type|module>] [--concept NAME] [--min-confidence X] [--max-confidence X] [--limit N] [--word WORD] [--glossary MODULE_ID] [--polysemy] [--concerns] [--failures] [--runs] [--claims] [--json]
 ```
 
 ## Arguments
@@ -37,6 +37,7 @@ codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <o
 | `--concerns` | Per module: how many distinct words its records define, and how many the model judged domain, technical, ambiguous. | — |
 | `--failures` | List the units still owed an explanation, with the reason each one failed. | — |
 | `--runs` | Print the run ledger, oldest first: when, which models, what each run explained and spent. | — |
+| `--claims` | Print every walk's answers beside the model as CLAIMS (every `<model>.N.walk.db`; not explain's store): per entity, each declared field with its walk, the walk's version and definition digest, the model that answered and the confidence, and what a checked field (anchor, entity) lost. With `--id`, one entity's; `--json` is a `codegraph.claims/1` document. A claim is a judgement, never a fact. | — |
 | `--json` | Print the same information as a machine-readable JSON object on stdout. | — |
 | `-h, --help` | Show this help. | — |
 
@@ -72,9 +73,29 @@ codegraph: no store of the walk "audit" at fixtures/java/expected/model.audit.wa
 'codegraph walk <model.jsonl> --name audit' (or a --walk FILE naming it) creates it. Pass --store FILE if it is elsewhere.
 ```
 
+## Claims
+
+`--claims` reads every walk's store beside the model — each `<model>.N.walk.db` whose `N` is a walk name, as the walk `N`'s — and nothing else: not explain's `<model>.insights.db` (its Specy blocks are explanations, not claims), not the model, not a side-car. Each store is opened as a reader; one that is another walk's, older than this build or not a store refuses the whole answer, named, with exit `2` — a consumer never takes a partial list for the whole. `--id ID` keeps one entity's claims; it does not combine with `--walk`, `--store` or another question.
+
+A **claim** is one declared answer field of one record — never the block's own `answer`, `description` or `confidence`. A field the walk checked ([anchor or entity](/docs/reference/walk-definition/#checked-fields-anchor-and-entity)) says so, with what the check removed:
+
+```console
+$ codegraph insights model.jsonl --claims --id 'java:com.acme.order/Order'
+claims: 4 claims from 2 walks beside model.jsonl (process-state v3, definition 3f2a…; risk v1, definition 9c41…) — what a model answered, never a fact
+java:com.acme.order/Order (type class)
+  process-state v3 · opus · confidence 0.80
+    keys: [{"at":{"file":"src/Order.java","line":12},"key":"lines"}]  [checked: anchor; 1 dropped]
+    owner: —  [checked: entity; nulled]
+    shape: record
+  risk v1 · sonnet · confidence 0.90
+    level: —
+```
+
+`--json` prints one `codegraph.claims/1` document: `kind`, `model`, `id` (or `null`), `walks` (by name: `name`, `version`, `digest`, `answerDigest`, `store`, `models`, `provider`, `records`) and `claims`, flat, by entity then walk then field order, each with every key present: `entity`, `level`, `kind`, `name`, `file`, `walk`, `version`, `digest`, `model`, `confidence`, `field`, `value`, `checked` (`null`, or `{ "kinds": ["anchor"], "lost": 1 }`). A passed check proves that the line was shown and holds the name, never that it means what the claim says; no command writes a claim into `model.jsonl`.
+
 ## JSON output
 
-`--json` makes each answer one kind-tagged document: `codegraph.insightsSummary/1` (on a walk's store with `walk` right after `kind`), `…List/1`, `…Word/1`, `…Glossary/1`, `…Polysemy/1`, `…Concerns/1`, `…Failures/1`, `…Runs/1`, and `codegraph.insightsNone/1` for a question a walk's store cannot answer. `--id --json` is the record exactly as the side-car carries it.
+`--json` makes each answer one kind-tagged document: `codegraph.insightsSummary/1` (on a walk's store with `walk` right after `kind`), `…List/1`, `…Word/1`, `…Glossary/1`, `…Polysemy/1`, `…Concerns/1`, `…Failures/1`, `…Runs/1`, `codegraph.claims/1` (`--claims`), and `codegraph.insightsNone/1` for a question a walk's store cannot answer. `--id --json` is the record exactly as the side-car carries it.
 
 ## Exit codes
 

@@ -186,7 +186,7 @@
       "type": "object"
     }
   },
-  "$id": "https://codegraph.dev/schemas/e.record-1.0.0.schema.json",
+  "$id": "https://codegraph.dev/schemas/e.record-1.1.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": {},
   "description": "One entity. `i` is its surrogate and equals its position in the section; `m`/`s`/`d` are the natural key, with `lang` taken from the header — no rendered id appears in the file. A module names ITSELF in `m` and writes its own path in `s`.",
@@ -332,6 +332,6 @@
     "m",
     "s"
   ],
-  "title": "Codegraph model.jsonl \"e\" record (interchange contract 1.0.0)",
+  "title": "Codegraph model.jsonl \"e\" record (interchange contract 1.1.0)",
   "type": "object"
 }

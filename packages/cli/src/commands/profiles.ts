@@ -153,6 +153,8 @@ function specLines(profile: Profile): readonly string[] {
   );
   lines.push("");
   lines.push(`edge kinds: ${list([...profile.edges])}`);
+  // Absent where no extractor ships: the line is omitted, never defaulted.
+  if (profile.edgeMultiplicity !== undefined) lines.push(`edge multiplicity: ${profile.edgeMultiplicity}`);
   lines.push("");
   lines.push("kinds:");
 
@@ -237,6 +239,7 @@ function canonicalProfile(profile: Profile): Record<string, unknown> {
   }
   if (profile.notes !== undefined) out["notes"] = profile.notes;
   if (profile.lexicon !== undefined) out["lexicon"] = canonicalLexicon(profile.lexicon);
+  if (profile.edgeMultiplicity !== undefined) out["edgeMultiplicity"] = profile.edgeMultiplicity;
 
   return out;
 }

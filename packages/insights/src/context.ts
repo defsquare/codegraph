@@ -10,8 +10,8 @@ import {
   type OperationFact,
   type TypeDossier,
 } from "@codegraph/analyzer";
-import { digestOf } from "./fingerprint.js";
-import type { Unit } from "./order.js";
+import { digestOf, type JsonValue } from "./fingerprint.js";
+import type { DownOrder, Unit } from "./order.js";
 import type { RecordSource, RecordSummary } from "./records.js";
 import type { Level, WordEntry } from "./schema.js";
 import type { SourceReader, SourceSlice } from "./source.js";
@@ -98,6 +98,8 @@ export interface CallFact {
   readonly stereotype: string | undefined;
   readonly external: boolean;
   readonly provenance: string;
+  /** The stub's member the site names: present only under `context.members` (units.ts), so a pack without it hashes as before. */
+  readonly member?: string;
 }
 
 export interface AccessSummary {
@@ -105,6 +107,8 @@ export interface AccessSummary {
   readonly ownerType: string | undefined;
   readonly mode: "read" | "write" | "read/write";
   readonly external: boolean;
+  /** As `CallFact.member`. */
+  readonly member?: string;
 }
 
 export interface FieldSummary {
@@ -148,6 +152,42 @@ export interface MemberPack {
   readonly glossary: readonly GlossaryWord[];
 }
 
+/** A dependent listed by its signature: in reach, not quoted (not asked yet when this unit is). */
+export interface ListedDependent {
+  readonly id: EntityId;
+  readonly name: string;
+  readonly signature: string | undefined;
+}
+
+/** What a down walk's prompt shows of what reaches a unit (PLAN.md §25.6). */
+export interface ReachingPack {
+  /** The dependents it quotes, already asked: their records in this walk. */
+  readonly dependents: readonly DependencySummary[];
+  /** At depth 2 and deeper: the units farther up the chain to the nearest root, root first (the first quoted one excluded). */
+  readonly chain: readonly DependencySummary[];
+  /** The dependents in reach it does not quote, by signature. */
+  readonly also: readonly ListedDependent[];
+  /** A hub's counts instead of any dependent: K operations in reach call it, under M root units. */
+  readonly hub: { readonly dependents: number; readonly entries: number; readonly max: number } | undefined;
+  /** At distance 0. */
+  readonly root: boolean;
+}
+
+/** Another walk's records, read only, that a prompt quotes (`context.quotes`). */
+export interface QuotedWalk {
+  readonly walk: string;
+  readonly records: RecordSource;
+}
+
+/** What a prompt quotes of another walk: its answers for the unit's members and, where nothing else shows them, its callees. */
+export interface QuotedPack {
+  readonly walk: string;
+  readonly members: readonly DependencySummary[];
+  readonly callees: readonly DependencySummary[];
+  /** Per quoted id, sorted: the quoted record's fingerprint, null where it has none — hashed by the quoting unit. */
+  readonly fingerprints: readonly (readonly [EntityId, string | null])[];
+}
+
 export interface ContextPack {
   readonly unit: Unit;
   /** The walk this pack is built for: its prompt and its hashes are the spec's to complete. */
@@ -164,6 +204,10 @@ export interface ContextPack {
   readonly factsDigest: string;
   /** Per member: the words asked and a module's glossary words — never what was said of them. */
   readonly words: readonly { readonly names: readonly NameWords[]; readonly glossary: readonly string[] }[];
+  /** A down walk's: what reaches the unit. Absent on an up walk. */
+  readonly reaching?: ReachingPack;
+  /** A quoting walk's: what the other walk answered. Absent when the walk quotes none. */
+  readonly quoted?: QuotedPack;
 }
 
 export interface ContextEnv {
@@ -180,6 +224,10 @@ export interface ContextEnv {
   readonly terms: number;
   /** The walk: what is asked of every unit and what is kept of the answer. */
   readonly spec: WalkSpec;
+  /** A down walk's order (`buildDownWalk`), its unit's `deps` being what reaches it. Absent: the walk is bottom-up. */
+  readonly down?: DownOrder;
+  /** The walk a prompt quotes, read only. */
+  readonly quotes?: QuotedWalk;
 }
 
 /** Each id's model `lang`, first declaration first — as `buildGraph` reads a union. One pass per graph. */
@@ -246,12 +294,12 @@ function summariesOf(env: ContextEnv, unit: Unit, depth: number, seen: ReadonlyS
 }
 
 /** `missing` costs a fingerprint lookup; `summary`/`concept` ask the source once, on first use. */
-function lazySummary(env: ContextEnv, id: EntityId, level: Level, children: readonly DependencySummary[]): DependencySummary {
+function lazySummary(env: ContextEnv, id: EntityId, level: Level, children: readonly DependencySummary[], records: RecordSource = env.records): DependencySummary {
   let read = false;
   let quoted: RecordSummary | undefined;
   const quote = (): RecordSummary | undefined => {
     if (!read) {
-      quoted = env.records.summary(id);
+      quoted = records.summary(id);
       read = true;
     }
     return quoted;
@@ -267,7 +315,7 @@ function lazySummary(env: ContextEnv, id: EntityId, level: Level, children: read
       return quote()?.concept;
     },
     get missing() {
-      return env.records.fingerprint(id) === undefined;
+      return records.fingerprint(id) === undefined;
     },
     children,
   };
@@ -371,12 +419,14 @@ function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossi
       stereotype: c.targetStereotype,
       external: c.external,
       provenance: c.provenance,
+      ...(c.member === undefined ? {} : { member: c.member }),
     })),
     accesses: fact.accesses.map((a) => ({
       field: a.field ?? a.to,
       ownerType: a.ownerTypeName,
       mode: a.isRead && a.isWrite ? "read/write" : a.isWrite ? "write" : "read",
       external: a.external,
+      ...(a.member === undefined ? {} : { member: a.member }),
     })),
     throws: fact.throws.map((t) => ({ name: t.name ?? t.to, external: t.external })),
     fields: [],
@@ -517,14 +567,22 @@ function factsProjection(members: readonly MemberPack[]): unknown {
 export function contextPackFor(unit: Unit, env: ContextEnv): ContextPack {
   const members = unit.members.map((id) => memberPack(env, id));
   const partIds = new Set(members.flatMap((m) => m.parts.map((p) => p.id)));
-  const dependencies = unit.deps.flatMap((depId) => {
-    const dep = env.unitOf.get(depId);
+  const { down } = env;
+  // Turned over, a unit's deps are what reaches it; what it calls is read on the walk it was turned from.
+  const callees = down === undefined ? unit.deps : (down.up.unitOf.get(unit.members[0] ?? "")?.deps ?? []);
+  const dependencies = callees.flatMap((depId) => {
+    const dep = (down?.up.unitOf ?? env.unitOf).get(depId);
     if (dep === undefined) return [];
     // A part (a type's own operation, a module's own type) is listed under the
     // member; everything else is a dependency proper.
     if (dep.members.every((m) => partIds.has(m))) return [];
+    // Down, a callee is not answered by this walk: shown by what the quoted walk said of it, or NOT EXPLAINED.
+    if (down !== undefined) return dep.members.map((id) => lazySummary(env, id, dep.level, [], env.quotes?.records ?? NOTHING));
     return summariesOf(env, dep, env.depth, new Set([unit.id]));
   });
+  const reaching = down === undefined ? undefined : reachingOf(env, down, unit);
+  // Down, the callees are quoted under the dependencies (above); up, the section lists them beside the unit.
+  const quoted = env.quotes === undefined ? undefined : quotedOf(env, env.quotes, unit, down === undefined ? dependencies : [], down === undefined ? [] : dependencies);
   return {
     unit,
     spec: env.spec,
@@ -537,5 +595,49 @@ export function contextPackFor(unit: Unit, env: ContextEnv): ContextPack {
     signatures: members.map((m) => m.signature ?? ""),
     factsDigest: digestOf(factsProjection(members)),
     words: members.map((m) => ({ names: m.names, glossary: m.glossary.map((g) => g.word) })),
+    ...(reaching === undefined ? {} : { reaching }),
+    ...(quoted === undefined ? {} : { quoted }),
+  };
+}
+
+/** A source that holds nothing: what a down walk's callees are read from when it quotes no walk. */
+const NOTHING: RecordSource = { fingerprint: () => undefined, summary: () => undefined, words: () => undefined, size: () => 0 };
+
+function reachingOf(env: ContextEnv, down: DownOrder, unit: Unit): ReachingPack {
+  const info = down.units.get(unit.id);
+  const summary = (unitId: string): DependencySummary[] => {
+    const dep = env.unitOf.get(unitId);
+    return dep === undefined ? [] : dep.members.map((id) => lazySummary(env, id, dep.level, []));
+  };
+  const signatureOf = (id: EntityId): string | undefined => env.units.operations.get(id)?.fact.signature;
+  return {
+    dependents: unit.deps.flatMap(summary),
+    // The chain's first unit is one of the dependents already shown; the rest, root first.
+    chain: env.depth >= 2 ? [...(info?.chain ?? []).slice(1)].reverse().flatMap(summary) : [],
+    also: (info?.also ?? []).flatMap((unitId) => (env.unitOf.get(unitId)?.members ?? []).map((id) => ({ id, name: displayName(env.graph, id), signature: signatureOf(id) }))),
+    hub: info?.hub === true ? { dependents: info.dependents.length, entries: info.entries, max: down.maxDependents ?? 0 } : undefined,
+    root: info?.distance === 0,
+  };
+}
+
+/** `listed`: callees the section shows; `elsewhere`: callees another section shows from the quoted walk. Both hashed. */
+function quotedOf(env: ContextEnv, quotes: QuotedWalk, unit: Unit, listed: readonly DependencySummary[], elsewhere: readonly DependencySummary[]): QuotedPack {
+  const members = unit.members.map((id) => lazySummary(env, id, unit.level, [], quotes.records));
+  const others = listed.map((callee) => lazySummary(env, callee.id, callee.level, [], quotes.records));
+  const ids = new Set([...unit.members, ...others.map((s) => s.id), ...elsewhere.map((s) => s.id)]);
+  const fingerprints = [...ids].sort().map((id) => [id, quotes.records.fingerprint(id) ?? null] as const);
+  return { walk: quotes.walk, members, callees: others, fingerprints };
+}
+
+/**
+ * What a pack adds to its unit's hashes beyond the engine's inputs: a down walk's listed dependents (by id and
+ * signature) and whether it is a hub — the dependents it quotes are hashed as its dependencies — and a quoting walk's
+ * quoted fingerprints. Nothing for an up walk that quotes none, so its hashes keep their bytes.
+ */
+export function packInputs(pack: ContextPack): { readonly reaching?: JsonValue; readonly quotes?: JsonValue } {
+  const { reaching, quoted } = pack;
+  return {
+    ...(reaching === undefined ? {} : { reaching: { also: reaching.also.map((d) => [d.id, d.signature ?? null]), hub: reaching.hub !== undefined } }),
+    ...(quoted === undefined ? {} : { quotes: { walk: quoted.walk, records: quoted.fingerprints.map(([id, fingerprint]) => [id, fingerprint]) } }),
   };
 }

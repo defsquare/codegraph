@@ -1,12 +1,15 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
+import { basename, dirname } from "node:path";
 import { loadSqlite } from "@codegraph/analyzer";
 import {
   EXPLAIN_WALK_NAME,
   InsightsStoreError,
+  WALK_NAME_PATTERN,
   WalkMismatchError,
   insightsStorePathFor,
   sqliteInsightsStore,
   sqliteStoreReader,
+  walkStorePathFor,
   type InsightsStore,
   type StoreReading,
 } from "@codegraph/insights";
@@ -79,4 +82,25 @@ export function openStoreReader(path: string, walk: string | undefined, flag: st
         : `Pass ${flag} FILE to read another store.`;
     throw new UsageError(`${path}: ${error.message}`, hint, { cause: error });
   }
+}
+
+/**
+ * Every walk's store beside a model (`<model>.N.walk.db`), by name: a file there whose middle is a walk name, at the
+ * path `walkStorePathFor` gives that name. Explain's `<model>.insights.db` is not one, nor a `-wal`/`-shm`.
+ */
+export function walkStoresBeside(modelPath: string): { readonly walk: string; readonly path: string }[] {
+  const dir = dirname(modelPath);
+  const stem = basename(modelPath.endsWith(".jsonl") ? modelPath.slice(0, -".jsonl".length) : modelPath);
+  let entries: string[];
+  try {
+    entries = readdirSync(dir);
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((entry) => entry.startsWith(`${stem}.`) && entry.endsWith(".walk.db"))
+    .map((entry) => entry.slice(stem.length + 1, -".walk.db".length))
+    .filter((walk) => WALK_NAME_PATTERN.test(walk) && walk !== EXPLAIN_WALK_NAME && walk !== "insights")
+    .map((walk) => ({ walk, path: walkStorePathFor(modelPath, walk) }))
+    .sort((a, b) => (a.walk < b.walk ? -1 : a.walk > b.walk ? 1 : 0));
 }

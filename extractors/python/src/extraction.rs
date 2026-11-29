@@ -312,6 +312,22 @@ impl Extractor<'_> {
         access: Option<(bool, bool)>,
         arguments: Option<Vec<NamedArgument>>,
     ) -> bool {
+        self.edge_naming(kind, from, to, provenance, anchor, access, arguments, None)
+    }
+
+    /// `edge_with`, naming the member of a STUB `to` the site reaches (MM-6).
+    #[allow(clippy::too_many_arguments)]
+    fn edge_naming(
+        &mut self,
+        kind: &'static str,
+        from: &Key,
+        to: Key,
+        provenance: &'static str,
+        anchor: Anchor,
+        access: Option<(bool, bool)>,
+        arguments: Option<Vec<NamedArgument>>,
+        member: Option<String>,
+    ) -> bool {
         if *from == to {
             self.stats.self_edges += 1;
             return false;
@@ -325,6 +341,7 @@ impl Extractor<'_> {
             access,
             candidates: None,
             arguments: arguments.filter(|arguments| !arguments.is_empty()),
+            member,
         })
     }
 

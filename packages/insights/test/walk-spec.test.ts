@@ -30,7 +30,7 @@ const TOY: WalkSpec = {
     `TOY WALK. State the gist of this ${level} in one line and rate its risk, low or high.${shape === "scc" ? " Answer `members`, one entry per listed id." : ""}\n`,
   memberLines: () => [],
   answer: { operation: ToyBlock, type: ToyBlock, module: ToyBlock },
-  keep: (block) => block,
+  keep: (block) => ({ block }),
   quote: (record) => {
     const block = record.block as unknown as ToyBlock;
     return { description: block.gist, concept: `risk ${block.risk}` };

@@ -95,7 +95,7 @@ codegraph validate gson.jsonl
 checked 1 model — 3594 entities (175 stubs), 8997 edges, lang java
   gson.jsonl
 
-OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids.
+OK — every model conforms: closure, no self-reference, provenance, candidates, profile, anchors, ids, members.
 ```
 
 That is the conformance gate every extractor has to pass: no edge points at an

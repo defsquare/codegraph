@@ -102,7 +102,7 @@ SELECT m.symbol AS external_module,
 | external_module | own | refs |
 |---|---|---|
 | `java.lang` | 0 | 39 |
-| `java.util` | 0 | 15 |
+| `java.util` | 0 | 16 |
 | `com.megacorp.ledger` | 0 | 10 |
 | `java.lang.annotation` | 0 | 4 |
 | `java.util.function` | 0 | 4 |
@@ -148,7 +148,7 @@ SELECT src.symbol AS module, ext.symbol AS reaches, count(*) AS refs
 | module | reaches | refs |
 |---|---|---|
 | `com.acme.order` | `java.lang` | 34 |
-| `com.acme.order` | `java.util` | 15 |
+| `com.acme.order` | `java.util` | 16 |
 | `com.acme.order` | `com.megacorp.ledger` | 8 |
 | `com.acme.order` | `java.lang.annotation` | 4 |
 

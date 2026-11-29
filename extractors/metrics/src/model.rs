@@ -409,7 +409,41 @@ fn skip_value(b: &[u8], i: usize) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::{depths, member_range, members, tag};
+    use super::{depths, member_range, members, rewrite, tag};
+
+    /// MM-6: the pass rewrites entity measures only, so an edge that names the
+    /// member of its stub target (`"member":…`, schema 1.1.0) comes out intact.
+    #[test]
+    fn copies_an_edge_naming_a_member_byte_for_byte() {
+        let input = concat!(
+            r#"{"t":"header","schemaVersion":"1.1.0","lang":"ex","extractor":{"name":"x","version":"0"},"root":"","dict":{"kinds":["module"],"traits":["TNamed","TModule","TWithChildren","TMetrics"],"edges":["invocation"],"provenance":["declared"]}}"#,
+            "\n",
+            r#"{"t":"f","i":0,"path":"a.ex"}"#,
+            "\n",
+            r#"{"t":"e","i":0,"k":0,"tr":[0,1,2,3],"m":0,"s":"A","name":"A","isStub":false,"definedIn":[0],"metrics":{"sloc":1}}"#,
+            "\n",
+            r#"{"t":"e","i":1,"k":0,"tr":[0,1,2],"m":1,"s":"Ecto.Repo","name":"Ecto.Repo","isStub":true,"definedIn":[]}"#,
+            "\n",
+            r#"{"t":"x","k":0,"f":0,"o":1,"p":0,"member":"insert/2","anchor":[0,3,3]}"#,
+            "\n",
+            r#"{"t":"x","k":0,"f":0,"o":1,"p":0,"member":"délai\"","anchor":[0,3,3]}"#,
+            "\n",
+            r#"{"t":"eof","counts":{"files":1,"entities":2,"edges":2}}"#,
+            "\n",
+        );
+        let mut output = Vec::new();
+        let changed = rewrite(input.as_bytes(), &mut output, |_, _| Some(r#"{"sloc":2}"#.to_owned())).unwrap();
+        assert_eq!(changed, 1);
+        let output = String::from_utf8(output).unwrap();
+        let edges = |text: &str| {
+            text.lines()
+                .filter(|line| tag(line) == Some("x"))
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(edges(&output), edges(input));
+        assert!(output.contains(r#""metrics":{"sloc":2}"#), "{output}");
+    }
 
     #[test]
     fn finds_a_top_level_member_and_never_one_inside_a_string_or_object() {

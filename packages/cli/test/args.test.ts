@@ -92,7 +92,7 @@ describe("the option specs are data", () => {
 
   it("summarises a command's options for an error message", () => {
     const summary = optionSummary(ANALYZE_SPEC);
-    expect(summary).toContain("--report <deps|cycles|coupling|wiring>");
+    expect(summary).toContain("--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach>");
     expect(summary).toContain("--top N");
   });
 });
@@ -188,6 +188,10 @@ describe("analyze", () => {
         noCache: false,
         top: 5,
         json: true,
+        boundaries: undefined,
+        from: undefined,
+        via: "facts",
+        maxDepth: undefined,
       },
     });
   });
@@ -205,6 +209,10 @@ describe("analyze", () => {
         noCache: false,
         top: undefined,
         json: false,
+        boundaries: undefined,
+        from: undefined,
+        via: "facts",
+        maxDepth: undefined,
       },
     });
   });
@@ -218,7 +226,7 @@ describe("analyze", () => {
   });
 
   it("offers the default as an optional flag, and says so in the help", () => {
-    expect(usageLine(ANALYZE_SPEC)).toContain("[--report <deps|cycles|coupling|wiring>]");
+    expect(usageLine(ANALYZE_SPEC)).toContain("[--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach>]");
     expect(renderHelp(ANALYZE_SPEC)).toContain(`default: ${DEFAULT_REPORT}`);
   });
 
@@ -430,7 +438,7 @@ describe("parseArgs errors are re-said in codegraph's terms", () => {
     const error = usageErrorFor(["analyze", "a.json", "--repot", "deps"]);
     expect(error.message).toBe("unknown option '--repot' for 'codegraph analyze'");
     expect(error.message).not.toContain("place it at the end");
-    expect(error.hint ?? "").toContain("--report <deps|cycles|coupling|wiring>");
+    expect(error.hint ?? "").toContain("--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach>");
   });
 
   it("says which option is missing its value", () => {
@@ -517,7 +525,7 @@ describe("walk, and the run flags it shares with explain", () => {
   };
 
   it("takes every run flag explain takes, through one table, in the same order", () => {
-    const own = { explain: ["terms", "scope", "include", "exclude", "levels", "closure", "instructions", "walk"], walk: ["walk", "prompt", "prompt-file", "instructions", "name", "print-definition", "include", "exclude", "levels", "closure"] };
+    const own = { explain: ["terms", "scope", "include", "exclude", "levels", "closure", "instructions", "walk"], walk: ["walk", "prompt", "prompt-file", "instructions", "name", "direction", "layering", "max-dependents", "quotes", "print-definition", "include", "exclude", "levels", "closure"] };
     const shared = (spec: typeof WALK_SPEC, mine: readonly string[]) => spec.options.map((o) => o.name).filter((name) => !mine.includes(name));
     expect(shared(WALK_SPEC, own.walk)).toEqual(shared(EXPLAIN_SPEC, own.explain));
     expect(shared(WALK_SPEC, own.walk)).toEqual(expect.arrayContaining(["src", "provider", "model", "rollup-model", "depth", "max-calls", "max-tokens", "concurrency", "max-lines", "max-scc", "internal-only", "declared-only", "dry-run", "estimate", "price-in", "price-out", "force", "retry-failed", "export", "import", "yes", "json"]));

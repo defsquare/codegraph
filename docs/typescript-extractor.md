@@ -177,6 +177,30 @@ The full rules live in the profile's `notes`
   accesses with read/write flags (a write lands on a setter), references from
   the narrowest owner, decorators as `annotationUse` with named arguments,
   throw sites. Structural conformance is never inferred here.
+- **An edge to a stub names the member it reached** (MM-6, schema 1.1.0):
+  `member` is the property name as the declaration writes it, so
+  `orders.map(…).reduce(…)` is two edges to `<lib>/Array`, `map` and
+  `reduce`, and a write of `cache.size` is told from a read of it. Per site:
+
+  | Site | Edge, target | `member` |
+  |---|---|---|
+  | method call on an external type, `xs.push(x)` | `invocation` → `<lib>/Array` | `push` |
+  | property read / write, `cache.size = 2` | `access` → `store/Cache`, `isWrite` | `size` |
+  | static member, `Math.round(x)`, `Array.isArray(x)` | `invocation` → `<lib>/Math`, `<lib>/ArrayConstructor` | `round`, `isArray` |
+  | module function, named or aliased import, namespace import | `invocation` → the module stub | the EXPORTED name: `readFileSync` for `import { readFileSync as r }` and `fs.readFileSync` |
+  | default export, `import open from "store"; open()` | `invocation` → `store` | `default` |
+  | namespace member, `util.format(x)`, `fs.constants.R_OK` | → the module stub | `util.format`, `constants.R_OK` |
+  | function used as a value, `const f = readFileSync` | `reference` → the module stub | `readFileSync` |
+  | tagged template ``tag`x` ``, JSX `<Widget/>` of a package | `invocation` → the module stub | `tag`, `Widget` |
+  | `new Cache()`, `super(…)`, `String(x)`, `expect(x)`: a constructor, call or construct signature | `invocation` → the type | none: the site reaches the type itself |
+  | calling an `export =` module, `legacy()` | `invocation` → `legacy` | none (`legacy.json()` names `json`) |
+  | type reference, `req: Request` | `reference` → `store/Request` | none: the stub IS the type |
+  | a variable folded to its declared type, `const m = Math` | `access` → `<lib>/Math` | none: the variable is no member of the interface |
+  | a property of a signature's anonymous type, `load().config` | `access` → the module stub | none |
+  | decorator `@sealed` | `annotationUse` | none (MM-6 licenses no member there) |
+
+  An edge to a corpus entity never names one. `codegraph validate` prints
+  `members named: 14 of 18 edges to stubs` on the fixture.
 - **Values** ride only for constant-shaped initializers; TypeScript folds
   nothing, so `4 * 25` is `unevaluated`. An initializer that is code carries
   no value and owns its edges.

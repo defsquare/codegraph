@@ -259,6 +259,8 @@ impl Extractor<'_> {
                 access: None,
                 candidates: Some(candidates),
                 arguments: None,
+                // Every candidate is a corpus function: no member (MM-6).
+                member: None,
             };
             if self.push_edge(edge) {
                 self.invokes.insert(from);

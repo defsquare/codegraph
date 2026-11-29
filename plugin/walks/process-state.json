@@ -1,0 +1,27 @@
+{
+  "kind": "codegraph.walk/1",
+  "name": "process-state",
+  "version": "1",
+  "levels": ["type"],
+  "select": {
+    "any": [
+      { "edge": { "kind": "invocation", "to": { "name": "GenServer" }, "member": "__using__/1" } },
+      { "edge": { "kind": "interfaceImplementation", "to": { "name": "GenServer" } } },
+      { "edge": { "kind": "interfaceImplementation", "to": { "name": "gen_server" } } }
+    ]
+  },
+  "prompt": {
+    "task": "This type is a process: a server that holds a state between the messages it handles. Say what its state is: the keys it holds, each where the source names it, and whether the state is a record (a fixed set of keys the code knows) or a dictionary (keys that are data, one entry per item).",
+    "instructions": "The state is the term the process starts with (what its initialisation returns) and that every callback receives and returns. Each item of `keys` is one key the source reads or writes in that state: a struct field, a map key, a record element. `key` is written exactly as the source writes it, without its leading colon; `at` is a line of the shown source that holds it. A key whose line is not shown, or does not hold it, is removed. A table, a file or another process the type keeps outside its state is not a key: say so in `answer`. `shape` is `record`, `dictionary`, `other` (a tuple, a scalar, a list) or `none` (it keeps no state). `initializedBy` is the id of the operation that builds the initial state, as the prompt writes it in parentheses, or null."
+  },
+  "answer": {
+    "label": "shape",
+    "fields": {
+      "type": {
+        "shape": { "enum": ["record", "dictionary", "other", "none"] },
+        "keys": { "list": { "key": "string", "at": { "anchor": { "mentions": "key" } } } },
+        "initializedBy": "entity"
+      }
+    }
+  }
+}

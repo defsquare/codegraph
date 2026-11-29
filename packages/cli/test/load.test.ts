@@ -22,7 +22,8 @@ describe("loading model files", () => {
     const loaded = loadModelFiles([FIXTURE]);
     expect(loaded.paths).toEqual([FIXTURE]);
     expect(loaded.union.entities.length).toBe(179);
-    expect(loaded.union.edges.length).toBe(188);
+    // 189 since MM-6 split Reporting.first's `get` and `isEmpty` calls on the List stub.
+    expect(loaded.union.edges.length).toBe(189);
     expect(loaded.union.langs).toEqual(["java"]);
     expect(loaded.clean).toBe(true);
     expect(loadExitCode(loaded)).toBe(EXIT.OK);

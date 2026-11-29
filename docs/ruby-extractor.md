@@ -63,6 +63,12 @@ is true before it does:
   constant, `Foo.new`, `super` — `declared`. A local or an instance variable
   only ever assigned `Foo.new` — `derived`. A parameter, a block argument, the
   result of a call: dropped and counted, never guessed.
+- **A call into a stub names the method** (MM-6, schema 1.1.0): `member` is
+  the method as written — `create`, `save!`, `name=`, `[]`, `new` for
+  `Foo.new`, and for `super` the enclosing `def`'s name. A constant read names
+  none (the stub is the constant), nor does an edge to a corpus entity. The
+  member is part of the edge, so two methods of one stub at one site are two
+  edges.
 - **What an `included` hook gives is read where it is literal**:
   `base.extend(ClassMethods)`, and ActiveSupport::Concern's `ClassMethods`,
   `class_methods do` and `included do`. A method found that way is `derived`.

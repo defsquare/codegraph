@@ -292,6 +292,19 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   after a dependency change: node extractors/metrics/scripts/licenses.mjs > extractors/metrics/THIRD-PARTY-LICENSES.txt
 
 ./bin/codegraph analyze model.jsonl --report deps  # after `pnpm -r build`
+./bin/codegraph analyze model.jsonl --report entrypoints --boundaries plugin/references/stacks/spring.json [--json]
+./bin/codegraph analyze model.jsonl --report outbound --boundaries FILE   # one row per call into a stub a rule names
+./bin/codegraph analyze model.jsonl --report reach --boundaries FILE --from entries|ID [--via facts|candidates|dispatch] [--max-depth N]
+#   a codegraph.boundaries/1 file (an M23 stack table reads as its inbound half): rules as data, applied in
+#   @codegraph/analyzer (src/boundaries/), never stored; the inventory equals entry-points.sql and the slice
+#   reach.sql on every fixture (boundaries-oracle.test.ts); docs/boundaries.md, website reference/boundaries
+#   inbound.concepts / outbound.concepts match explain's type concepts: the store beside the model is opened READ-ONLY
+#   ([--insights FILE] names another, on analyze, walk and explain); without one those rules are not evaluated (BD-11)
+./bin/codegraph boundaries propose model.jsonl [--out FILE] --estimate   # a model writes a boundaries file from censuses (two calls)
+#   checked on receipt: a name the census did not show, a rule with no row, dropped and listed; a broad rule flagged;
+#   a file a person edited is never replaced (FILE.proposed + a diff on stdout); docs/boundaries.md BD-10
+./bin/codegraph boundaries audit model.jsonl --boundaries FILE [--threshold 0.8]   # after the shipped walk
+#   plugin/walks/boundaries-audit.json (`sample`: 5 rows per inbound rule, docs/insights.md IN-14): precision per rule
 ./bin/codegraph serve model.jsonl                  # navigator + City tab at http://localhost:4177
 #   binds EVERY interface by default; --host 127.0.0.1 keeps it local
 ./bin/codegraph serve --app --data-dir DIR --extractors registry.json   # the desktop app's daemon (M14a)
@@ -335,6 +348,14 @@ claude plugin tag plugin --push                            # at a release: codeg
 ./bin/codegraph walk model.jsonl --src DIR --prompt "…" --include 'edge:annotationUse>name:Audited' --dry-run
 #   your question, bottom-up, of the selected units (--include/--exclude SEL, --levels, --closure);
 #   every explain run flag; → model.adhoc.walk.db + .jsonl (--name N: model.N.walk.*), never explain's store
+./bin/codegraph walk model.jsonl --src DIR --prompt "…" --roots entries|sources|SEL [--max-depth N] [--via facts|candidates|dispatch] --boundaries FILE --estimate
+#   ask only what lies within N breadth-first steps of the roots (definition keys roots, reach; docs/insights.md IN-11): the
+#   plan prices units and tokens per depth first; --max-calls skips the farthest. The terms entry[:KIND], outbound[:KIND],
+#   rule:NAME read --boundaries FILE (walk and explain; without it they are an error; docs/boundaries.md BD-9)
+./bin/codegraph walk model.jsonl --src DIR --prompt "…" --name N --direction down --levels operation --roots SEL [--layering nearest|all-callers] [--max-dependents N] [--quotes explain|NAME] --dry-run
+#   the order turned over (docs/insights.md IN-13): an operation is asked after the operations in reach that call it and is
+#   shown their answers; the plan prints the cone an edit re-asks. --quotes reads another walk's store, read-only.
+#   A walk only: explain walks up. A definition opts in to stub members with context.members (IN-12); plugin/walks/ ships three
 ./bin/codegraph walk --print-definition [explain]          # a codegraph.walk/1 file to start from; no model read
 ./bin/codegraph walk model.jsonl --src DIR --walk FILE [--name N] [--estimate]   # task per level, instructions, answer fields
 #   output tokens per block: operation 500, type/module 620, measured on ONE PetClinic run (sonnet,
@@ -342,6 +363,10 @@ claude plugin tag plugin --push                            # at a release: codeg
 ./bin/codegraph explain model.jsonl --src DIR --exclude 'file:**/generated/**' --instructions @context.md
 #   explain customized (also --include, --levels, --closure, --walk FILE); --scope a,b = --include id:a --include id:b
 ./bin/codegraph insights model.jsonl --walk N [--id ID]    # a walk's store (or --store FILE: whichever walk its header names)
+./bin/codegraph insights model.jsonl --claims [--id ID] [--json]   # every <model>.N.walk.db beside the model as claims
+#   (codegraph.claims/1: per entity, each declared field + walk, version, digest, model, confidence, checks lost);
+#   not explain's store; read-only; one unreadable store refuses the answer. A walk field "anchor" / "entity" is
+#   checked on receipt against what the prompt showed: a list item dropped, a field nulled (docs/insights.md IN-10)
 ```
 
 ## Metamodel invariants (violating these is a bug, not a style choice)

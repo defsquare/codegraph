@@ -105,6 +105,25 @@ Edges to stubs are kept; the internal-only view is the analyzer-side filter. `is
 
 A dangling **member** id is refused and reported, not stubbed: a `method` stub would need a degraded-member concept core does not have.
 
+## The member on an edge to a stub
+
+A stub has no members, so the edge names the one the site wrote: the optional `member` key (MM-6, contract 1.1.0), the **simple name**, with no parameter types — an external method's erased types need a classpath, and the extractor runs noClasspath. Only an edge to a stub carries one.
+
+| Site | Edge | `member` |
+|---|---|---|
+| a method call on a stub type, a static call through a static import | `invocation` | the method: `lines.add(x)` → `add`, `asList(rows)` → `asList` |
+| a method reference `Integer::parseInt` | `invocation` | `parseInt` |
+| a field read or written, `System.out` | `access` | the field: `out` |
+| a call or field read outside every invocable: a field initializer, an annotation argument | `reference` | `Logger.getLogger(…)` → `getLogger`, `@Retention(RetentionPolicy.RUNTIME)` → `RUNTIME` |
+| a constructor call or reference: `new ArrayList<>()`, `super(…)`, `ArrayList::new` | `invocation` (`reference` outside an invocable) | none — the edge to the type says all the site wrote |
+| a class literal `Foo.class` | `access` / `reference` | none — `class` is no member of `Foo` |
+| a written type use, a supertype clause, an import, an annotation use, a `throw` | `reference`, `inheritance`, … | none |
+| anything whose target is a corpus entity | any | none — the member is an entity there, and the edge points at it |
+
+The member is part of the edge. `values.isEmpty() ? null : values.get(0)` is two invocations of the `List` stub (`get`, `isEmpty`) where it used to be one, and in the canonical order the member is the last tiebreak, the absent one first. A read and a write of ONE member at one site (`Counter.total = Counter.total + 1`, `Counter.hits++`) stay one `access` with both flags. `codegraph validate` prints the coverage: `members named: 20 of 61 edges to stubs` on the reference corpus, 723 of 1 164 on spring-petclinic.
+
+A call to a method a corpus interface inherits from a library one — `owners.save(owner)` on a Spring Data `JpaRepository` — yields no edge in noClasspath (measured on spring-petclinic: none of its five repository writes has one, before or after MM-6), and so names nothing.
+
 **Primitives, `void` and `<nulltype>` are not entities.** `declaredType` is omitted for them rather than letting `java:<unnamed>/int` be fabricated into a stub class named `int`. `TTypedEntity`'s value is optional even when the trait is declared, so omitting is legal and lossless.
 
 See [Stubs](/docs/reference/metamodel/stubs/) and [Extracting without compiling](/docs/explanation/extracting-without-compiling/).
@@ -172,6 +191,7 @@ The documented blind spots, verbatim from the profile.
 - An anonymous class has exactly one id, the `#file:line:column` form pass 1 declared. Spoon names it `Outer$N`, which renders as a plausible nested-type id in the corpus's own package; a reference resolved through that name gives one declared class two ids and launders the second into a stub. Type references must be resolved to their declaration before being named.
 - Spoon materializes the implicit constructor of an anonymous class with synthetic parameters named `$anonymousN`. They are emitted (implicit members are, deliberately, so that `new Foo()` does not dangle), so the model contains a handful of parameter entities nobody wrote, carrying no anchor of their own — 5 of 15338 entities on commons-lang.
 - The metrics pass (`codegraph-metrics`, PLAN.md §18) joins big-code-analysis spaces to entities on their anchors. Spoon starts a declaration AFTER its annotations and tree-sitter AT them; the pass bridges the two when nothing but annotation lines lies between (a LEADING join — most of a Spring corpus). It measures nothing on a lambda (big-code-analysis opens no space for one and charges its cognitive, exits and ABC to the enclosing method), on an implicit constructor (anchored on its class) or on an annotation element (no body): those carry none of the pass's keys.
+- MM-6 (an edge's `member`, contract 1.1.0): an edge to a stub names the member the site wrote, by its SIMPLE name — no parameter types, since an external method's erased types need a classpath and the extractor runs noClasspath. A method call on a stub type is an `invocation` naming the method (`lines.add(x)` → `add`, a static call through a static import included: `asList`); a method reference `Integer::parseInt` names `parseInt`; a field read or written is an `access` naming the field (`System.out` → `out`), and a read and a write of one field at one site stay one access with both flags; written outside every invocable (a field initializer, an annotation argument) the call or the field read degrades to a `reference` that keeps the name (`Logger.getLogger(…)` → `getLogger`, `@Retention(RetentionPolicy.RUNTIME)` → `RUNTIME`). Named nowhere: a constructor call or reference (`new ArrayList<>()`, `super(…)`, `ArrayList::new` — the edge to the type says all the site wrote), a class literal (`Foo.class` is no member of Foo), a written type use, a supertype clause, and every edge to a corpus entity — its member is an entity, and the edge points at it. The member is part of the edge: `values.isEmpty() ? null : values.get(0)` is two invocations of `List`, where it was one. Measured on spring-petclinic: 723 of 1 164 edges to stubs named, 2 800 edges become 2 847 (42 sites split). A call to a member a corpus interface INHERITS from a library one (`owners.save(owner)` on a Spring Data `JpaRepository`) yields no edge in noClasspath, before as after, so it names nothing: the five repository writes of spring-petclinic have no edge.
 
 ## The reference corpus
 

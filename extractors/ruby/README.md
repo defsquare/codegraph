@@ -94,6 +94,14 @@ dependency every Rust extractor shares. This crate gives it the `rb` language,
 the header's `extractor` object and the entities and edges; `test.sh --ruby`
 runs that crate's tests too.
 
+An invocation of a stub names the method the site calls (MM-6): `member` is
+the method as written, `save!`, `name=` and `[]` included; `Foo.new` names
+`new`, and `super` the enclosing `def`'s name. A constant read, the other edge
+kinds and every edge to a corpus entity name none. `member` is a field of
+`codegraph_model::Edge`, so the extractor's `HashSet<Edge>` keeps two members of
+one stub at one site apart, and the shared writer states `schemaVersion` 1.1.0
+as soon as one edge names a member.
+
 ## The core table
 
 `data/core-rbs-<version>.tsv` lists the constants the Ruby VM defines before

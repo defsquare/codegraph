@@ -172,7 +172,10 @@ The page's rules, and only those. Define each term once (`words.md`).
   `own` = 1 is not the outside world: it is names in one of the code's own
   modules that no extracted file declares — generated code, another source
   root, or a name the extractor could not resolve. A handful is normal; many
-  means a source root is missing.
+  means a source root is missing. Which system each call into a vendor
+  module reaches, read or written, is the paid walk
+  `walks/outbound-systems.json`, run at step 5 with a boundaries file that
+  names those modules (`walks/README.md`).
 - **The reach.** A module called `domain` that reaches a persistence or a web
   library is a violation the code admits to. Small counts are one annotation
   that leaked; large ones are a layer that never existed.

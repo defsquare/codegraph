@@ -89,6 +89,8 @@ export interface WalkOfRecords {
   readonly version: string;
   readonly digest: string;
   readonly answer: Readonly<Record<Level, z.ZodType<AnswerBlock>>>;
+  /** Absent or up: the header says nothing of it. */
+  readonly direction?: "up" | "down";
 }
 
 /**
@@ -108,7 +110,7 @@ export function walkRecords(walk: WalkOfRecords): RecordFormat<WalkRecord, WalkR
   return Object.freeze({
     name: walk.name,
     kind: WALK_RECORDS_KIND,
-    walk: { name: walk.name, version: walk.version, digest: walk.digest, answerDigest: answerDigestOf(walk.answer) },
+    walk: { name: walk.name, version: walk.version, digest: walk.digest, answerDigest: answerDigestOf(walk.answer), ...(walk.direction === "down" ? { direction: "down" as const } : {}) },
     header: WalkRecordsHeader,
     record: walkRecordSchema(walk.answer),
     stored: STORED_RECORD,
@@ -145,6 +147,8 @@ export interface StoredWalk {
   readonly name: string | undefined;
   /** A defined walk's answer digest, when its header carries one. */
   readonly answerDigest?: string | undefined;
+  /** "down" for a down walk's header; undefined walking up. */
+  readonly direction?: "down" | undefined;
 }
 
 /** Undefined for JSON that is no header of a walk's file at all (not an object, or a kind no walk writes). */
@@ -153,8 +157,13 @@ export function storedWalkOf(header: unknown): StoredWalk | undefined {
   const { kind, walk } = header as { kind?: unknown; walk?: unknown };
   if (kind === INSIGHTS_KIND) return { kind, name: EXPLAIN_WALK_NAME };
   if (kind !== WALK_RECORDS_KIND) return undefined;
-  const { name, answerDigest } = walk !== null && typeof walk === "object" ? (walk as { name?: unknown; answerDigest?: unknown }) : {};
-  return { kind, name: typeof name === "string" ? name : undefined, answerDigest: typeof answerDigest === "string" ? answerDigest : undefined };
+  const { name, answerDigest, direction } = walk !== null && typeof walk === "object" ? (walk as { name?: unknown; answerDigest?: unknown; direction?: unknown }) : {};
+  return {
+    kind,
+    name: typeof name === "string" ? name : undefined,
+    answerDigest: typeof answerDigest === "string" ? answerDigest : undefined,
+    ...(direction === "down" ? { direction: "down" as const } : {}),
+  };
 }
 
 /** `the walk "N" (kind)`: how every refusal names both sides. */
@@ -167,20 +176,26 @@ export function sameWalk(found: StoredWalk, format: Pick<RecordFormat, "name" | 
   return found.name !== undefined && found.kind === format.kind && found.name === format.name;
 }
 
-/** Why a file found is not `format`'s: another walk, or the same walk under other answer fields. */
-export type WalkMismatch = "walk" | "answer";
+/** Why a file found is not `format`'s: another walk, the same walk under other answer fields, or walking the other way. */
+export type WalkMismatch = "walk" | "answer" | "direction";
 
 /** Undefined when the file found is `format`'s; the answer is compared only when the format names one. */
 export function walkMismatch(found: StoredWalk, format: Pick<RecordFormat, "name" | "kind" | "walk">): WalkMismatch | undefined {
   if (!sameWalk(found, format)) return "walk";
   const expected = format.walk?.answerDigest;
-  return expected === undefined || found.answerDigest === expected ? undefined : "answer";
+  if (expected === undefined) return undefined;
+  if (found.answerDigest !== expected) return "answer";
+  // A defined walk's direction, as its answer: a reader holding no definition reads either way.
+  return (found.direction ?? "up") === (format.walk?.direction ?? "up") ? undefined : "direction";
 }
+
+const DIRECTION_CHANGED = "a walk turned over asks every unit again, in another order, so it is another walk — under another name it keeps its own store";
 
 const ANSWER_CHANGED = "every unit would be asked again anyway, so a changed answer is another walk — under another name it keeps its own store";
 
 /** How every refusal says what it found: `of the walk "A" (kind), not of the walk "B" (kind)`, or of the same under other answer fields. */
 export function mismatchPhrase(found: StoredWalk, format: Pick<RecordFormat, "name" | "kind">, mismatch: WalkMismatch): string {
+  if (mismatch === "direction") return `of ${describeWalk(found)} walking ${found.direction ?? "up"}: ${DIRECTION_CHANGED}`;
   return mismatch === "walk" ? `of ${describeWalk(found)}, not of ${describeWalk(format)}` : `of ${describeWalk(found)} under other answer fields: ${ANSWER_CHANGED}`;
 }
 

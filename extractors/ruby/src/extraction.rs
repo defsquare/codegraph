@@ -308,6 +308,26 @@ impl Extractor<'_> {
         anchor: Anchor,
         access: Option<(bool, bool)>,
     ) {
+        self.edge_naming(kind, from, to, provenance, anchor, access, None);
+    }
+
+    /// An invocation of a STUB, naming the method the site calls (MM-6): as
+    /// written, punctuation and all (`save!`, `empty?`, `name=`, `[]`, `new`).
+    fn call_of_stub(&mut self, from: &Key, to: Key, provenance: &'static str, anchor: Anchor, method: &str) {
+        self.edge_naming("invocation", from, to, provenance, anchor, None, Some(method));
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn edge_naming(
+        &mut self,
+        kind: &'static str,
+        from: &Key,
+        to: Key,
+        provenance: &'static str,
+        anchor: Anchor,
+        access: Option<(bool, bool)>,
+        member: Option<&str>,
+    ) {
         if *from == to {
             self.stats.self_edges += 1;
             return;
@@ -330,6 +350,7 @@ impl Extractor<'_> {
             access,
             candidates: None,
             arguments: None,
+            member: member.map(str::to_owned),
         };
         if self.seen_edges.insert(edge.clone()) {
             self.edges.push(edge);
@@ -495,6 +516,8 @@ impl Extractor<'_> {
                 access: None,
                 candidates: Some(candidates),
                 arguments: None,
+                // Every candidate is a corpus method: no member (MM-6).
+                member: None,
             };
             if self.seen_edges.insert(edge.clone()) {
                 self.edges.push(edge);
@@ -1186,7 +1209,7 @@ impl Extractor<'_> {
             }
             self.stats.resolved_gems += 1;
             let to = self.stubs.gems(fqn, name == "new" && on_class);
-            return self.edge("invocation", from, to, provenance, anchor, None);
+            return self.call_of_stub(from, to, provenance, anchor, name);
         }
 
         // `Foo.new(…)` — and a bare `new(…)` where `self` is the class — runs `initialize`.
@@ -1243,14 +1266,15 @@ impl Extractor<'_> {
                     TypeKind::Class
                 };
                 let to = self.stubs.core(target, kind);
-                self.edge("invocation", from, to, provenance, anchor, None);
+                // As written: `Foo.new` names `new`, though the chain was searched for `initialize`.
+                self.call_of_stub(from, to, provenance, anchor, name);
             }
             Answer::Missing { foreign, dynamic } => {
                 if let Some(core) = stub_receiver {
                     // `Time.zone`: a method some library adds to a core class. The receiver is still that class.
                     self.stats.resolved_core += 1;
                     let to = self.stubs.core(core, TypeKind::Class);
-                    return self.edge("invocation", from, to, provenance, anchor, None);
+                    return self.call_of_stub(from, to, provenance, anchor, name);
                 }
                 if implicit && let Some(to) = self.toplevel_method(wanted, file) {
                     self.stats.resolved_corpus += 1;
@@ -1271,7 +1295,7 @@ impl Extractor<'_> {
                         self.stats.resolved_gems += 1;
                         self.stats.attributed += 1;
                         let to = self.stubs.gems(only, false);
-                        self.edge("invocation", from, to, "derived", anchor, None);
+                        self.call_of_stub(from, to, "derived", anchor, name);
                     }
                     [] => self.drop(if implicit {
                         "unbound-self-call"
@@ -1331,7 +1355,8 @@ impl Extractor<'_> {
             Answer::Core(owner) => {
                 self.stats.resolved_core += 1;
                 let to = self.stubs.core(owner, TypeKind::Class);
-                self.edge("invocation", from, to, "declared", anchor, None);
+                // `super` calls the enclosing `def`'s name one step up: that name is the member.
+                self.call_of_stub(from, to, "declared", anchor, &method.name);
             }
             Answer::Missing {
                 dynamic: Some(owner), ..
@@ -1341,7 +1366,7 @@ impl Extractor<'_> {
                     self.stats.resolved_gems += 1;
                     self.stats.attributed += 1;
                     let to = self.stubs.gems(only, false);
-                    self.edge("invocation", from, to, "derived", anchor, None);
+                    self.call_of_stub(from, to, "derived", anchor, &method.name);
                 }
                 [] => self.drop("unbound-super"),
                 _ => self.drop_ambiguous(&foreign),

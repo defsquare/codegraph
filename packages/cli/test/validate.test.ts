@@ -82,8 +82,57 @@ describe("codegraph validate on clean output", () => {
     expect(result.code).toBe(EXIT.OK);
     expect(result.stdout).toContain("OK — every model conforms");
     expect(result.stdout).toContain("179 entities");
-    expect(result.stdout).toContain("188 edges");
+    expect(result.stdout).toContain("189 edges");
     expect(result.stdout).not.toContain("FAILED");
+  });
+
+  // MM-6 (PLAN §25.1): the count each extractor step moves. M is hand-counted
+  // from the snapshots: invocation, access and reference edges to a stub.
+  it("states how many edges to stubs name their member, on every fixture", () => {
+    // [named, eligible]: Elixir names every member its sites write (M24a); its 5
+    // unnamed edges are 3 modules written as values (`{Registry, keys: :unique}`) and
+    // 2 `%Ecto.Changeset{…}` struct references, whose fields are the named accesses.
+    // Java (M24a): 20 of 61 — the other 41 are type uses and constructor calls,
+    // which name no member; 61 was 60 before Reporting.first's `get` and `isEmpty`
+    // on one line became two edges. TypeScript (M24a): 14 of 18 — the other 4 are
+    // two `String(x)` call signatures, a `super` call and a type reference.
+    // C# (M24a): 17 of 119 — the other 102 are type uses, constructor calls,
+    // delegate calls and indexers, which name no member (the 17th is the unbound
+    // receiver's `JsonConvert.SerializeObject`, LedgerAdapter.cs:24); 119 was 116 before
+    // `values.Count == 0 ? null : values[0]` split in two and
+    // `Select(…).DefaultIfEmpty(0L).Max()` in three (Reporting.cs:44, :60).
+    // Ruby (M24a): 13 of 24 — the other 11 are constant reads (the stub is the
+    // constant written); nothing splits, so 24 is unchanged. Python (M24a): 16 of
+    // 25 — the other 9 are 5 caught builtins, 3 library classes called and one
+    // class read; nothing splits, so 25 is unchanged.
+    const counts: Record<string, [number, number]> = {
+      csharp: [17, 119],
+      elixir: [37, 42],
+      java: [20, 61],
+      python: [16, 25],
+      ruby: [13, 24],
+      typescript: [14, 18],
+    };
+    for (const [lang, [named, edges]] of Object.entries(counts)) {
+      const path = fileURLToPath(new URL(`../../../fixtures/${lang}/expected/model.jsonl`, import.meta.url));
+      const result = invoke(["validate", path]);
+      expect(result.stdout, lang).toContain(`members named: ${named} of ${edges} edges to stubs`);
+      expect(result.stdout, lang).toContain("profile, anchors, ids, members.");
+    }
+  });
+
+  it("names an edge that names a member of a corpus entity", () => {
+    const path = corrupted("member-internal.jsonl", (model) => {
+      const stubs = new Set(model.entities.filter((e) => (e as { isStub?: boolean }).isStub === true).map((e) => e.id));
+      const edge = model.edges.find((e) => e.edge === "invocation" && !stubs.has(e.to));
+      if (edge === undefined) throw new Error("the fixture has no internal invocation");
+      Object.assign(edge, { member: "save" });
+    });
+    const result = invoke(["validate", path]);
+    expect(result.code).toBe(EXIT.FINDINGS);
+    expect(result.stdout).toContain("member-target-not-stub");
+    // Not counted: only an edge to a stub can name a member.
+    expect(result.stdout).toContain("members named: 20 of 61 edges to stubs");
   });
 
   it("exits 0 with a clean verdict on the committed Roslyn snapshot too", () => {
@@ -158,7 +207,7 @@ describe("codegraph validate on clean output", () => {
     expect(report.ok).toBe(true);
     expect(report.findings).toEqual([]);
     expect(report.counts.errors).toBe(0);
-    expect(report.subject).toMatchObject({ entities: 179, stubs: 27, edges: 188 });
+    expect(report.subject).toMatchObject({ entities: 179, stubs: 27, edges: 189 });
   });
 
   it("is deterministic — the same invocation twice is byte-identical (decision 6)", () => {

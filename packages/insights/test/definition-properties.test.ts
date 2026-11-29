@@ -61,11 +61,12 @@ const noFence = (text: string): boolean => !text.includes(FENCE);
 const textArb = fc.string({ minLength: 1, maxLength: 12 }).filter((s) => s.trim() !== "" && noFence(s));
 const nameArb = fc.stringMatching(/^[a-z][a-z0-9-]{0,8}$/u).filter((n) => !(RESERVED_WALK_NAMES as readonly string[]).includes(n));
 
+/** A type a label may name: a scalar or an enum — never a list, a string[] or a checked type (anchor, entity). */
 const isScalarJson = (type: unknown): boolean =>
   type === "string" ||
   type === "number" ||
   type === "boolean" ||
-  (typeof type === "object" && type !== null && ("enum" in type || ("type" in type && (type as { type: unknown }).type !== "string[]")));
+  (typeof type === "object" && type !== null && ("enum" in type || ("type" in type && !["string[]", "anchor", "entity"].includes((type as { type: unknown }).type as string))));
 
 /** Fields per level, and a label naming a field every declaring level declares as a scalar. */
 const answerArb = fc.record({ operation: fieldsJsonArb, type: fieldsJsonArb, module: fieldsJsonArb }, { requiredKeys: [] }).chain((fields) => {
@@ -190,16 +191,20 @@ function respell(json: WalkDefinitionJson, next: () => number): unknown {
     if (typeof prompt.task === "string") prompt.task = { operation: ` ${prompt.task}`, type: `${prompt.task}\n`, module: prompt.task };
     if (typeof prompt.instructions === "string") prompt.instructions = `\n${prompt.instructions}  `;
   }
-  const spell = (type: unknown): unknown => {
-    if (typeof type === "string") return next() < 0.5 ? { type } : { type, nullable: false };
+  // A checked type outside a list is nullable whatever it says (PLAN.md §25.4): its default spelling is `nullable: true`.
+  const checked = (type: unknown): boolean =>
+    type === "anchor" || type === "entity" || (typeof type === "object" && type !== null && ("anchor" in type || ["anchor", "entity"].includes((type as { type?: unknown }).type as string)));
+  const spell = (type: unknown, inList: boolean): unknown => {
+    const byDefault = checked(type) && !inList;
+    if (typeof type === "string") return next() < 0.5 ? { type } : { type, nullable: byDefault };
     const object = type as Record<string, unknown>;
-    if ("type" in object && object["nullable"] !== true) return object["type"];
-    if ("list" in object) return { ...object, list: Object.fromEntries(Object.entries(object["list"] as object).map(([k, v]) => [k, spell(v)])) };
-    if (!("nullable" in object)) return { ...object, nullable: false };
+    if ("type" in object && (object["nullable"] !== true || byDefault)) return object["type"];
+    if ("list" in object) return { ...object, list: Object.fromEntries(Object.entries(object["list"] as object).map(([k, v]) => [k, spell(v, true)])) };
+    if (!("nullable" in object)) return { ...object, nullable: byDefault };
     return object;
   };
   for (const at of Object.values(out.answer?.fields ?? {})) {
-    for (const name of Object.keys(at)) at[name] = spell(at[name]);
+    for (const name of Object.keys(at)) at[name] = spell(at[name], false);
   }
   return out;
 }

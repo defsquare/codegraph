@@ -49,6 +49,7 @@ function parse(text) {
   const lines = text.split("\n");
   const summary = /summary: (\d+) kinds, (\d+) edge kinds, (\d+) notes/.exec(lines.find((l) => l.startsWith("summary:")));
   const edges = lines.find((l) => l.startsWith("edge kinds:")).slice("edge kinds:".length).split(",").map((s) => s.trim());
+  const multiplicity = lines.find((l) => l.startsWith("edge multiplicity:"))?.slice("edge multiplicity:".length).trim();
   const kinds = [];
   for (let i = lines.indexOf("kinds:") + 1; i < lines.length && lines[i] !== "lexicon:" && !lines[i].startsWith("notes:"); i++) {
     const kind = /^ {2}(\S+)$/.exec(lines[i]);
@@ -68,7 +69,7 @@ function parse(text) {
     if (l.startsWith("  - ")) notes.push(l.slice(4));
     else if (l.trim() !== "" && notes.length) notes[notes.length - 1] += "\n" + l;
   }
-  return { counts: summary.slice(1).map(Number), edges, kinds, lexicon, notes: notes.map((note) => FENCED.reduce((s, f) => s.replaceAll("`" + f + "`", "``" + f + "``"), note)) };
+  return { counts: summary.slice(1).map(Number), edges, multiplicity, kinds, lexicon, notes: notes.map((note) => FENCED.reduce((s, f) => s.replaceAll("`" + f + "`", "``" + f + "``"), note)) };
 }
 
 const profiles = Object.fromEntries(langs.map((lang) => [lang, parse(codegraph("profiles", "--lang", lang))]));
@@ -109,6 +110,9 @@ for (const lang of langs) {
   out.push("", `## ${NAMES[lang]} — \`${lang}\``, "");
   if (lang === "ts") out.push("Declaration spaces: `abstractClass`, `arrowFunction`, `class`, `enum`, `function`, `interface`, `method`, `module`, `namespace`, `parameter`, `property`, `typeAlias`, `variable`.", "");
   out.push("**Edge kinds:** " + p.edges.map(kindLink).join(" · "), "");
+  // Stated only where an extractor ships (`edgeMultiplicity`, MM-6).
+  if (p.multiplicity === "set") out.push("**Edge multiplicity:** `set` — the extractor merges equal edges: two calls on one line to one target are one edge, unless they name different members.", "");
+  if (p.multiplicity === "repeat") out.push("**Edge multiplicity:** `repeat` — one edge per occurrence: two calls on one line to one target are two equal edges.", "");
   out.push("| Kind | Required traits | Optional traits |", "|---|---|---|");
   const traits = (xs) => xs.map(traitLink).join(", ");
   for (const k of p.kinds) out.push(`| \`${k.name}\` | ${traits(k.required)} | ${traits(k.optional)} |`);

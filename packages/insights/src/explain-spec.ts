@@ -167,7 +167,7 @@ export const EXPLAIN_WALK: WalkSpec = {
   memberLines: wordLines,
   answer: ANSWER_BLOCKS,
   // Confidence is a hint, brought into range; the words are restated from the split.
-  keep: (block, member) => restateWords(clampConfidence(block as Block), member),
+  keep: (block, member) => ({ block: restateWords(clampConfidence(block as Block), member) }),
   quote: summaryOf,
   quoted: EXPLAIN_QUOTED,
   completionTokens: estimateCompletionTokens,

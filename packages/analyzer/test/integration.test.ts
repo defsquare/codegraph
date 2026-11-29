@@ -42,12 +42,13 @@ import { edge, javaFixture, javaGraph, pkg, toyModel, type } from "./fixture.js"
  */
 
 const ENTITIES = 179;
-const EDGES = 188;
+/** 189 since MM-6: `values.isEmpty() ? null : values.get(0)` (Reporting.first) is two invocations of the List stub, `get` and `isEmpty`, where it was one. */
+const EDGES = 189;
 const STUBS = 27;
-/** 78 of the 179 edges touch a stub; the internal-only corpus keeps 101. */
+/** The edges that touch no stub (MM-6 split only an edge to a stub, so this does not move). */
 const INTERNAL_EDGES = 107;
 /** Exactly three edges are the extractor's inference, all module→module imports. */
-const DECLARED_EDGES = 185;
+const DECLARED_EDGES = 186;
 
 const ORDER = "java:com.acme.order";
 const ADAPTER = "java:com.acme.order.adapter";
@@ -164,7 +165,7 @@ describe("stage 4/5 — folding and the queries built on it", () => {
       "java:java.util.function",
     ]);
     expect(query.diagnostics.droppedEdges).toBe(11);
-    expect(query.diagnostics.foldedEdges).toBe(177);
+    expect(query.diagnostics.foldedEdges).toBe(EDGES - 11);
     expect(query.diagnostics.foldedEdges + query.diagnostics.droppedEdges).toBe(EDGES);
   });
 

@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { contextPackFor, type ContextEnv } from "./context.js";
 import type { Unit } from "./order.js";
 import { dependenciesOf, unitHashes, type PlanEnv, type PlanStep, type RunPlan } from "./plan.js";
-import { renderPrompts, type Prompt } from "./prompt.js";
+import { renderPrompts, shownBy, type Prompt } from "./prompt.js";
 import { bookOf, type RecordBook } from "./records.js";
 import {
   strictJsonSchema,
@@ -16,7 +16,7 @@ import {
   type WalkRecord,
 } from "./schema.js";
 import { sortFailures } from "./sidecar.js";
-import { responseSchemaOf, type AnswerBlock, type WalkSpec } from "./spec.js";
+import { responseSchemaOf, type AnswerBlock, type Kept, type WalkSpec } from "./spec.js";
 
 /**
  * EXECUTING A PLAN. Layer by layer — every unit in a layer has all its
@@ -243,7 +243,8 @@ export async function executeRun<R extends WalkRecord = InsightRecord>(
   };
 
   // The one cast of a run: the spec validated `block` against its own schema; `R` is the caller's word for which walk's.
-  const record = (unit: Unit, id: string, block: AnswerBlock, fingerprint: string, origin: "llm" | "template", model: string | undefined, callUsage: RecordUsage | undefined): R => {
+  const record = (unit: Unit, id: string, kept: Kept, fingerprint: string, origin: "llm" | "template", model: string | undefined, callUsage: RecordUsage | undefined): R => {
+    const { block, metadata } = kept;
     const meta = describe(id);
     const key = options.keyOf?.(id);
     const made: WalkRecord = {
@@ -260,6 +261,7 @@ export async function executeRun<R extends WalkRecord = InsightRecord>(
       fingerprint,
       ...(model === undefined ? {} : { model }),
       ...(callUsage === undefined ? {} : { usage: callUsage }),
+      ...(metadata === undefined ? {} : { metadata: { ...metadata } }),
     };
     return made as R;
   };
@@ -280,7 +282,7 @@ export async function executeRun<R extends WalkRecord = InsightRecord>(
         const id = unit.members[0] ?? "";
         const op = env.units.operations.get(id)!;
         const block = spec.template!(op, step.template!, env.units.types.get(op.typeId)!);
-        await emit([record(unit, id, block, step.fingerprint, "template", undefined, undefined)], step);
+        await emit([record(unit, id, { block }, step.fingerprint, "template", undefined, undefined)], step);
         counts.template += 1;
         hooks.onStep?.({ step, outcome: "done", calls: 0, usage: stepUsage });
         return;
@@ -337,7 +339,8 @@ export async function executeRun<R extends WalkRecord = InsightRecord>(
           if ("error" in answer) throw new RunAborted(`invalid answer after repair: ${answer.error}`);
         }
         const share = splitUsage(completion.usage, answer.blocks.size);
-        for (const [id, block] of answer.blocks) produced.push(record(unit, id, spec.keep(block, memberOf.get(id)), fingerprint, "llm", completion.model, share));
+        const shown = shownBy(pack, prompt);
+        for (const [id, block] of answer.blocks) produced.push(record(unit, id, spec.keep(block, memberOf.get(id), shown), fingerprint, "llm", completion.model, share));
       }
     } catch (error) {
       counts.calls += calls;

@@ -43,7 +43,10 @@ SELECT e.id                                          AS ref,
   JOIN entity m ON m.id = e.module_id
   JOIN kind   k ON k.id = e.kind_id;`;
 
-/** One row per edge: its two ends by surrogate, its kind and provenance by name, its anchor. */
+/**
+ * One row per edge: its two ends by surrogate, its kind and provenance by name,
+ * its anchor, and the member of a stub it names (MM-6; NULL when none).
+ */
 export const DEP_VIEW_SQL = `CREATE TEMP VIEW dep AS
 SELECT x.id            AS ref,
        x.from_id       AS from_ref,
@@ -51,7 +54,8 @@ SELECT x.id            AS ref,
        ek.name         AS kind,
        p.name          AS provenance,
        f.path          AS file,
-       x.anchor_start  AS line
+       x.anchor_start  AS line,
+       x.member        AS member
   FROM edge x
   JOIN edge_kind  ek ON ek.id = x.kind_id
   JOIN provenance p  ON p.id  = x.provenance_id

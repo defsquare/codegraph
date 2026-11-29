@@ -571,7 +571,7 @@ that the walk builders name no selection).
 | the system message per level and shape | the common rules, the Specy vocabulary, the task per level | the generic rules, `prompt.task[level]`, `prompt.instructions` |
 | extra lines in a member's section | the words to define, a module's glossary words | the entity instructions that select this member |
 | the answer schema per level and shape | the Specy blocks | the field grammar, compiled |
-| what is kept of an answer | confidence clamped, words restated | confidence clamped |
+| what is kept of an answer | confidence clamped, words restated | confidence clamped; anchors and entities checked against the prompt (IN-10) |
 | a block with no call | the templates of IN-7 | none: a trivial member is skipped (`trivial: "skip"`, the default) or asked |
 | what a dependent quotes | `description` and the concept label | `description`, and `label: value` when `answer.label` names a field of that level |
 | completion tokens per block, for the estimate | the fitted constants of IN-6 | one measured figure per level, nothing per field (below) |
@@ -687,7 +687,8 @@ later. A **term** is text, one per `--include`/`--exclude` flag: `id:ID`,
 `edge:KIND`, `edge:KIND>TERM` (it writes such an edge, to a match of TERM),
 `edge-in:KIND`, `edge-in:KIND<TERM` (such an edge points at it — the analyzer's
 derived inverse). **JSON** (`{ "id": … }`, `{ "edge": { "kind", "to" } }`,
-`{ "edgeIn": { "kind", "from" } }`) is what a file holds, and alone composes
+`{ "edgeIn": { "kind", "from" } }`, each with an optional `"member": GLOB` over
+the stub member the edge names, MM-6) is what a file holds, and alone composes
 with `all`, `any`, `not`. The vocabulary is core's: an unknown kind, trait,
 language or edge kind is an error listing the valid names, never a silent empty
 match; `kind:` takes the union of the profiles' kinds and `lang:` the profile
@@ -866,3 +867,630 @@ walk's results; a walk quoting another walk's descriptions; `context.source:
 false` and `context.sections`; a task per entity subset; an answer schema
 beyond the grammar; selectors on `analyze`, `city` and `navigator`; the Navigate
 panel choosing among several walks' stores; the desktop app running a walk.
+
+## IN-10 · Claims: checked fields, and one reader for every walk (M24d)
+
+A walk stores one record per entity; nothing let a definition ask for
+EVIDENCE and refuse an answer that has none. M24d adds two field types the
+engine checks on receipt, and one reader that presents every walk's answers as
+claims (PLAN.md §25.4). The rule of the phase stands: a claim is bought per
+entity, lives in its walk's store, and never enters `model.jsonl`.
+
+### Two checked types in the closed grammar
+
+| JSON | answered as | kept only when |
+|---|---|---|
+| `"anchor"`, `{ "type": "anchor" }` | `{ file, line }` (`line` an integer) | the line is one a source slice of the prompt showed |
+| `{ "anchor": { "mentions": "key" } }` | the same | and the line contains the text of the sibling field `key` |
+| `"entity"`, `{ "type": "entity" }` | an entity id | the id is one the prompt wrote |
+
+Both are legal as a block field and as a list item; `mentions` names a string
+or enum field of the same object (the block's, or the item's inside a list),
+checked at parse time with the valid names listed. A checked field cannot be
+`answer.label` (a label is a scalar shown beside a description).
+
+- **What "shown" means.** The PROMPT, not the pack: `shownBy(pack, prompt)`
+  (`prompt.ts`, beside the layout it mirrors) collects the source slices of
+  the members the prompt shows in full and every id it writes — each member's,
+  full or by signature, its full members' parts and the dependencies, nested.
+  For a prompt that is not a cycle's chunk this is the whole pack; a chunk of
+  a cycle cut by `--max-scc` shows only its own members' sources, so an anchor
+  into another chunk's member fails (a test holds it). An id is collected only
+  if the prompt writes it in parentheses (a property over the Java fixture).
+- **Shown lines.** A `SourceSlice` now records `shown`, the file lines its
+  text holds — one range, or the head and the tail of an elided slice — and
+  `shownLine(slice, n)` reads one back. It is never hashed nor rendered: not a
+  prompt byte moved (the golden suite passes untouched). A missing file shows
+  none; the elision marker is no line.
+- **The checks** (`checks.ts`, `checkBlock`): an anchor passes when its file
+  is a shown slice's and its line is shown, and — with `mentions` — that line
+  holds the sibling's trimmed text, case-sensitively (an empty or null sibling
+  fails). An entity passes when the prompt wrote it. `null` claims nothing and
+  passes. **A list item fails when any of its checked fields fails, and is
+  dropped; a block field that fails is set to `null`.**
+- **Nullability, decided.** A checked BLOCK field is nullable implicitly: it
+  must be able to hold the `null` a failed check writes, and a strict schema
+  has no other way to say so. `"nullable": false` on one is refused with that
+  reason rather than silently overridden; `"nullable": true` is accepted and
+  is its canonical default, so the canonical form spells neither. A checked
+  ITEM field is nullable only when declared so: a failed item is dropped, not
+  nulled.
+- **The metadata.** The record's `metadata` (strings, the metamodel
+  convention's map) carries, on every record of a level that declares a
+  checked field, `checks.dropped` (items dropped), `checks.nulled` (fields
+  nulled), and per checked field `checks.field.NAME` (the kinds checked in it:
+  `anchor`, `entity`, `anchor,entity`) and `checks.field.NAME.lost` — so a
+  reader holding no definition knows which fields were checked and what each
+  lost. A level without a checked field writes no metadata.
+- **Numbered source.** In the prompt of a level that declares an `anchor`
+  (as a field or in a list item), every shown source line carries its file
+  line number: right-aligned to the widest number of the slice, then ` | `,
+  then the line (`  9 | public int total() {`). An elided middle keeps its
+  marker behind a blank number column, and the numbering resumes at the real
+  line. The spec declares it (`WalkSpec.numbered`); `prompt.ts` renders it
+  (`numberedText`) and the slice is unchanged, so the `mentions` check reads
+  the file's own line, never the number (a key named `12` does not pass on
+  line 12). A level without an anchor — an `entity`-only level included — and
+  every definition from before M24d, explain included, render their source as
+  before, byte for byte. The plan prices the prompts it renders, so the
+  estimate counts the numbers.
+- **The prompt says it.** A level that declares a checked field gets an `##
+  Evidence` section in its system message, after the task: one opening rule
+  (`EVIDENCE_RULE`: what fails is removed) and one line per checked field, in
+  field order — how to write an anchor (`file` as the Source heading writes
+  it, `line` the number printed before the line; an elided middle has none),
+  the mention it must hold, how to write an id. Since the system message is
+  hashed, editing a `mentions` re-asks that level although the answer schema
+  (and its digest) is unchanged.
+- **The seam.** `WalkSpec.keep(block, member, shown)` now returns `Kept`, the
+  block and the record metadata keeping states, if any; `run.ts` hands it
+  `shownBy` of the prompt that answered and writes the metadata on the record.
+  Explain's `keep` ignores `shown` and returns no metadata.
+- **Compatibility.** A definition that uses neither type digests to the same
+  bytes as before: its definition digest, answer digest and six system
+  messages are pinned to the values measured on the build before M24d
+  (`checked-fields.test.ts`). Explain is untouched: the golden suite of IN-9
+  passes with no snapshot updated. Numbering moves the prompts, and so the
+  fingerprints, of an anchored level only. A definition that uses a checked type has
+  another answer digest, so it is another walk (§22.4).
+- `decode → import → export` stays the identity: the fast-check property over
+  generated definitions now generates anchors and entities too (as block
+  fields and items), and a second property generates `mentions`; the records
+  of a fabricating run, metadata included, round-trip through the store.
+
+A check proves that the line was shown and holds the name; it does not prove
+that the line means what the answer says (PLAN.md §25.8). What passes is still
+a claim.
+
+### `codegraph insights --claims`: one reader for every walk
+
+`--claims [--id ID] [--json]` unions every `<model>.N.walk.db` beside the model
+(a file whose middle is a walk name; `walkStoresBeside`) and prints, per
+entity, each claim with its walk. **A claim is one declared answer field of one
+walk record of one entity** — never the block's own `answer`, `description` or
+`confidence`, which are the record's, not claims about the entity.
+
+- **Readers, as M16c's.** Each store is opened by `sqliteStoreReader(db, N)` —
+  the walk its file name says — so `query_only`, no migration, nothing written,
+  no `-wal`/`-shm` left (a test compares every byte and the listing). A store
+  that is another walk's, older than this build, or not a store **refuses the
+  whole answer**, named, exit 2: a consumer must never take a partial union
+  for the whole.
+- **Explain's store is not read.** `<model>.insights.db` is not a
+  `*.walk.db`: its blocks are Specy explanations whose shape the readers of
+  IN-4 already serve, and turning them into claims is the concept rules' step
+  (M24g), not this one.
+- **Never a fact.** Nothing in the path writes; a claim whose checks passed is
+  printed as a claim, and the text output's first line says so.
+
+The document, `codegraph.claims/1` (`claims.ts`, `claimsOf`), is flat and
+every key is always present — `null` when a record has nothing to say — so a
+consumer in another project reads it with no knowledge of the stores:
+
+```json
+{
+  "kind": "codegraph.claims/1",
+  "model": "model.jsonl",
+  "id": null,
+  "walks": [
+    { "name": "process-state", "version": "3", "digest": "3f2a…", "answerDigest": "77c0…", "store": "model.process-state.walk.db",
+      "models": { "leaf": "opus", "rollup": "opus" }, "provider": "claude-code", "records": 1 }
+  ],
+  "claims": [
+    { "entity": "java:com.acme.order/Order", "level": "type", "kind": "class", "name": "Order", "file": "src/Order.java",
+      "walk": "process-state", "version": "3", "digest": "3f2a…", "model": "opus", "confidence": 0.8,
+      "field": "keys", "value": [{ "at": { "file": "src/Order.java", "line": 12 }, "key": "lines" }],
+      "checked": { "kinds": ["anchor"], "lost": 1 } },
+    { "entity": "java:com.acme.order/Order", "level": "type", "kind": "class", "name": "Order", "file": "src/Order.java",
+      "walk": "process-state", "version": "3", "digest": "3f2a…", "model": "opus", "confidence": 0.8,
+      "field": "owner", "value": null, "checked": { "kinds": ["entity"], "lost": 1 } },
+    { "entity": "java:com.acme.order/Order", "level": "type", "kind": "class", "name": "Order", "file": "src/Order.java",
+      "walk": "process-state", "version": "3", "digest": "3f2a…", "model": "opus", "confidence": 0.8,
+      "field": "shape", "value": "record", "checked": null }
+  ]
+}
+```
+
+Here the walk asked for each state key with an anchor that mentions it: the
+model gave two, one on a line the prompt never showed (dropped: `lost: 1`, the
+one kept passed), and an owner id the prompt never wrote (nulled). `walks` is
+by name; `claims` by entity, then walk, then the block's field order. `model`
+is the record's (the model that answered), `version` and `digest` the walk
+header's; `checked` is `null` for a field no check covers, including every
+field of a record written before its walk checked anything. With `--id` the
+claims are that entity's and `walks` still lists every store read. No walk
+store beside the model is an empty document (and a note on stderr), not an
+error.
+
+### What a later definition key must respect
+
+`roots`, `reach` and `direction` (M24c, M24f) join `definition.ts` the way
+these types did: a key that is absent must leave `definitionToJson` — and so
+`definitionDigest` — without a new key (emit it only when set, as `select` and
+`label` are), the strict answer schemas (`answerDigestOf`) and the system
+messages unchanged, and the fingerprint's `walk` input byte for byte. The
+pinned digests of `checked-fields.test.ts` and the golden suite are the test.
+
+## IN-11 · Reach as selection: breadth-first decides what is asked (M24c)
+
+"Walk from the entry points" in its cheap half: a walk can be told to ASK only
+what lies within N breadth-first steps of its roots, while the walk itself —
+its units, its cycles, its layers, its order and every fingerprint — stays the
+one built over the whole model (PLAN.md §25.5). Every record a bounded run buys
+is reused by a deeper one, or by an unbounded one, whenever its inputs match.
+
+### Two definition keys, four flags
+
+```json
+{
+  "kind": "codegraph.walk/1",
+  "name": "entry-surface",
+  "levels": ["operation", "type"],
+  "roots": "entries",
+  "reach": { "maxDepth": 2, "via": "facts" },
+  "closure": "containers",
+  "prompt": { "task": "Say which use case this code serves, from its source and its callers." }
+}
+```
+
+- **`roots`**: a selector (JSON, as `select`), `"entries"` — the `entry` term:
+  the inventory's classified rows, which needs `--boundaries FILE` — or
+  `"sources"`: the units nothing OF THEIR LEVEL depends on (an operation no
+  operation calls, a type no type uses, a module no module imports; the
+  containment edges every operation has towards its type do not count, or
+  only modules would ever be sources). A selector root follows rule 1: an
+  entity is a root when it, its nearest type or its nearest module matches,
+  so `{ "name": "*Controller" }` roots every operation of a controller.
+- **`reach`**: `{ "maxDepth": N | null, "via": "facts" | "candidates" |
+  "dispatch" }`; `maxDepth` `null` (the default) is the whole reach, `via`
+  defaults to `facts`. `reach` without `roots` is a fault at `reach`; `roots`
+  alone is the whole reach along facts.
+- **The flags**, on `walk` and `explain` alike, in the style of `--include`:
+  `--roots SEL|entries|sources` (a term, or one of the two words — a term
+  always holds a `:`, so neither word can be one), `--max-depth N` (0 asks the
+  roots alone), `--via INFERENCE`, and `--boundaries FILE`, the file the
+  `entry`, `outbound` and `rule` terms read wherever they sit (`--include`,
+  `--exclude`, `--roots`, `select`, `exclude`, `roots`, `prompt.entities`).
+  A flag replaces its key of the `--walk` file, as every flag does;
+  `--max-depth` or `--via` with no roots anywhere is a usage error.
+  `--retry-failed` refuses the three reach flags: its selection is the
+  failures'.
+
+```bash
+codegraph walk model.jsonl --src DIR --prompt "Say which use case this serves." \
+  --roots entries --boundaries plugin/references/stacks/spring.json --max-depth 2 --closure containers --estimate
+codegraph explain model.jsonl --src DIR --roots 'name:*Controller' --max-depth 1 --dry-run
+```
+
+A definition names no file today (the task, the instructions and the
+definition itself arrive through flags), so the boundaries file is a flag
+only; a key for it would be the first path inside a definition.
+
+### Distance: the analyzer's, over entities, per unit
+
+`unitReach` (`reach.ts`) seeds the analyzer's `reach` with every member of a
+root unit and reads its breadth-first distances on the stated inference —
+the very slice `analyze --report reach` prints. A unit takes the smallest
+distance of its members, so a cycle is one unit at its nearest member's
+distance; a root unit is at 0. Steps are the slice's: an invocation or an
+access (declared only, under `facts`), and the step from an operation into a
+lambda or local function written inside it — so a call made inside a lambda
+is two steps from the operation that holds it, as the reach report counts it.
+A type or a module is not reached by calls: it is at a distance only as a
+root, and comes in through `closure: "containers"`. Distances are computed
+once, unbounded; the bound only says which are within it.
+
+### The composition, in order
+
+1. **Rule 1** per entity: it, its nearest type or its nearest module matches
+   an include (none = everything) and none of the three an exclude.
+2. **Levels**, **cycles** (existential, exclude wins) and **`trivial`**, as
+   before.
+3. **Reach**: a unit selected so far that is farther than `maxDepth` from
+   the roots, or not reached at all, is `unreached` — a new standing, after
+   `unselected`. Reach only narrows.
+4. **Closure** adds from the selected units, as before. `unreached` is not
+   barred: `containers` brings back the type and module above a reached
+   operation, and `dependencies` every callee of an asked unit, past the bound
+   (that is what it is for: each asked prompt then sees its callees answered).
+5. **Not asked = `skip-scope`**, shown NOT EXPLAINED to its dependents,
+   unchanged.
+
+A worked example: operations `r → a → b`, `b → c`, `b ⇄ d` (a cycle, one unit
+`{b, d}`), and `lone`, uncalled; `r`, `a`, `b`, `c` in type `C`, `d` and
+`lone` in `D` (so `C ⇄ D` is one type unit); all in package `p`. With
+`roots: { "id": "…C.r()" }`, the distances are `r` 0, `a` 1, `{b, d}` 2, `c`
+3; `lone`, the type unit and the package are at none.
+
+| selection | asked |
+|---|---|
+| `maxDepth: 1` | `r`, `a` |
+| `maxDepth: 2` | `r`, `a`, `{b, d}` |
+| no bound | `r`, `a`, `{b, d}`, `c` |
+| no bound, `exclude: { "id": "…D.d()" }` | `r`, `a`, `c` — one excluded member bars the cycle |
+| `maxDepth: 1`, `closure: "containers"` | `r`, `a`, the unit `{C, D}`, `p` |
+| `maxDepth: 1`, `closure: "dependencies"` | `r`, `a`, `{b, d}`, `c` — the callees, past the bound |
+
+(`reach.test.ts`, "the composition", holds this table.)
+
+### Filter-blind, by test
+
+- `buildWalk` and `collectUnits` are untouched and know nothing of reach
+  (`boundary.test.ts` stands as it was). The property in `reach.test.ts`,
+  over the Java and Elixir fixtures with their stack tables and generated
+  roots, depths and inferences: the plan's units, members, dependencies and
+  layers equal the unfiltered plan's; a unit whose dependency cone holds no
+  `skip-scope` unit keeps its unfiltered fingerprint; and the same asked set
+  given as a plain predicate plans the same steps byte for byte — reach is
+  only a way to NAME a set.
+- **Nothing of reach enters a fingerprint.** `roots`, `reach` and the
+  boundaries file are not in the spec's `walk` input; a definition that
+  differs only by them plans the same fingerprints (a test). They move a
+  fingerprint only through `missingDependencies`, as every selection does.
+- **Compatibility.** A definition without the two keys emits neither in its
+  canonical form, so it digests to the same bytes as before: the pinned
+  digests of `checked-fields.test.ts` and explain's golden suite pass with no
+  snapshot updated. `roots` alone and `roots` with the default `reach`
+  spelled digest the same (`reach` is always spelled when `roots` is set).
+- **Where the selection is hashed.** Not in any fingerprint, and not in
+  explain's identity (`explainWalkIdentity` hashes the instructions alone).
+  It IS in a walk's DEFINITION digest — `select`, `exclude`, `closure` always
+  were, and `roots` and `reach` now are — which the store's header records to
+  say "the definition changed". So the boundaries file enters there, and only
+  there: `definitionDigest(definition, boundaries)` adds
+  `boundariesDigestOf(file)` (every rule's name and word in file order, the
+  conventional names, the language; never a `why`) exactly when a selector
+  of the definition reads one (`definitionUsesBoundaries`). Another file under
+  the same text is another digest; a file no selector reads moves nothing
+  (and the CLI says it is not read).
+
+### The price of each depth
+
+`priceDepths(selection, env, plan)` makes one plan per bound — depth 0, ≤ 1,
+… up to `maxDepth` (to the deepest reached unit when unbounded, or when the
+reach ends sooner), plus, under a bound the reach goes past, a row for the
+whole reach — each with no budget, so a warm store's reuse is priced as it
+would run. `--dry-run` and `--estimate` print it after the selection's price,
+and their `--json` documents carry it as `reach: { roots, via, maxDepth,
+rootUnits, deepest, depths: [{ maxDepth, whole, asked, reused, calls,
+promptTokens, completionTokens, cost? }] }`. On the Java fixture, the rows no
+rule classifies as roots (Spring's table finds no framework entry there):
+
+```text
+$ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Say what it does." \
+    --roots entry:unclassified --boundaries plugin/references/stacks/spring.json --max-depth 1 --closure containers \
+    --estimate --price-in 0.10 --price-out 0.60
+  reach: from entry:unclassified (32 root units) via facts, max depth 1; the reach ends at depth 2
+    depth        units   calls   input tokens  output tokens       cost
+    0               49      49         29 102         28 020    $0.0197
+    ≤ 1             56      56         32 697         31 640    $0.0223
+    all (≤ 2)       58      58         33 728         32 640    $0.0230
+```
+
+A document without roots has no `reach` key, and its selection price no
+`unreached` count: its bytes are the ones it had.
+
+### The budget follows distance
+
+Under `--max-calls`, a selection with roots hands `planRun` a `priority`:
+each asked unit's distance, a unit closure added taking the smallest distance
+of the selected units it was added from (the closure's own walk, run one
+distance at a time from the nearest). `planRun` then plans once with no
+budget, grants the calls in priority order — ties in walk order — until one
+unit does not fit, and plans again with that grant: `skip-budget` falls on the
+farthest units. A unit that only the skips made unreusable (its dependency is
+now missing) is not granted either, so the calls never exceed the budget.
+Without roots there is no priority, and the budget is the walk-order prefix it
+always was (both are tested).
+
+### What the next step imports
+
+`resolveSelection(selection, env).reach` is the `UnitReach`: `rootUnits` (the
+root unit ids, sorted), `distance(unitId)` (unbounded, `undefined` when not
+reached), `within(unitId)`, `deepest`, `bound`, and `bounded(maxDepth)` for
+the same distances under another bound; `unitReach(env, roots, bound)` builds
+it alone, from `{ graph, view, walk, boundaries? }`. A top-down order
+(`direction: "down"`, M24f) starts from `rootUnits` and layers by `distance`;
+the walk builders still name no selection.
+
+## IN-12 · A walk may show a stub's member; three shipped walks (M24d)
+
+MM-6 put the member an edge to a stub reaches on the edge (`println`,
+`lookup/2`), and the walk dropped it: `collectUnits` folds it away so that
+explain's paid prompts stay what they were (MM-6's fold). A walk that asks
+"which system, read or write" needs it. A definition now opts in.
+
+### `context.members`
+
+- **The key.** `"context": { "members": true }`. Absent or `false` (the
+  default spelled) is today's behaviour, and the canonical form then carries
+  no `members` key, so `definitionToJson` and the definition digest of every
+  earlier definition keep their bytes. `true` is spelled in the canonical form
+  and parses back.
+- **The units.** `collectUnits(graph, facts, { members: true })` keeps each
+  fact as the domain facts hold it: `member` kept, and a set producer's split
+  facts NOT folded (Java's `v.isEmpty() ? null : v.get(0)` is two calls). The
+  trivial-member rule still reads the folded facts, so the opt-in moves no
+  template and no unit in or out of `trivial: "skip"`. The CLI hands the
+  definition's opt-in to `collectUnits` (`walk-run.ts`); explain never does.
+- **The pack.** `CallFact` and `AccessSummary` gain an optional `member`, set
+  only when the fact has one: a pack built without the opt-in has no such key,
+  so its facts digest is unchanged.
+- **The lines.** With a member, a call is `- MEMBER of STUB` and an access
+  `- MODE STUB.MEMBER`, the stub named once (qualified by its type only when
+  that is another name). Without one, the line is as it always was. On the
+  fixtures:
+
+  | | default (explain, every walk not opted in) | `context.members: true` |
+  |---|---|---|
+  | Java `Notifications.log` | `- PrintStream of PrintStream (external)`, `- read System.System (external)` | `- println of PrintStream (external)`, `- read System.out (external)` |
+  | Java `Reporting.first` | `- List of List (external)` | `- get of List (external)`, `- isEmpty of List (external)` |
+  | Elixir `Line.clear_errors/1` | `- read Ecto.Changeset.Ecto.Changeset (external)`, `- write Ecto.Changeset.Ecto.Changeset (external)` | `- read Ecto.Changeset.valid? (external)`, `- write Ecto.Changeset.errors (external)` |
+  | Elixir `Stock.available?/1` | `- ets of ets (external)` | `- lookup/2 of ets (external)` |
+
+  The default rendering is deliberately left as it is, the stub written
+  twice: paid stores (PetClinic's among them) hold prompts with those lines.
+- **Hashed when set.** The spec's `walk` fingerprint input gains
+  `members: true` for an opted-in definition, and nothing otherwise; the
+  definition digest moves with the canonical form. So turning it on re-asks
+  the walk's units even where no edge names a member.
+- **Explain refuses it.** `parseExplainFile` faults `context.members: true`
+  (`false` passes): a customized explain renders explain's lines.
+- **Compatibility, by test.** The pinned digests of
+  `checked-fields.test.ts` and the explain golden suite pass with no snapshot
+  touched; `member-opt-in.test.ts` holds the key, the units, the lines and the
+  fingerprint.
+
+### The shipped walks (`plugin/walks/`)
+
+PLAN.md §25.4's three definitions, each a `codegraph.walk/1` file with a
+README beside it, tested by `packages/cli/test/plugin-walks.test.ts` (parse
+and round-trip, a plan on a fixture, one fake-client run each in which a
+fabricated anchor is dropped and counted and a true one kept, the kept claims
+read back with `insights --claims`).
+
+| Walk | Selector | Levels | Boundaries file | Asked on the fixtures |
+|---|---|---|---|---|
+| `entry-residue` | `{ "entry": { "kind": "unclassified" } }` | operation | inbound rules (a stack table) | Java + `spring.json`: 30; Elixir + `phoenix.json`: 30 |
+| `outbound-systems` | `{ "outbound": {} }`, `context.members: true` | operation | an `outbound` half: `plugin/walks/example.boundaries.json` (fictional: ETS a cache, `Ecto.Repo` a database) | Elixir: the 4 `AcmeOrder.Stock` operations that touch the ETS table |
+| `process-state` | `invocation` of `__using__/1` on `GenServer`, or `interfaceImplementation` of `GenServer` / `gen_server` | type | none | Elixir: `AcmeOrder.Stock` |
+
+Every checked list mentions a sibling (`evidence[].token`,
+`crossings[].call`, `keys[].key`), so an anchor must hold the name it claims.
+
+What §25.4 asks and a selector cannot say:
+
+- **"The file-modules a rule names as wiring"** (entry-residue). A
+  boundaries file has no map for wiring files: §25.3's census shows paths
+  that look like wiring (`router.ex`, `routes.rb`), but no rule kind names
+  them, so no `rule:` term selects one. A `file` or `name` glob could, but
+  that is a list written into the definition, not a rule. Left out.
+- **"A type a rule names as a process"** (process-state). On the Elixir
+  fixture `inbound.supertypes:GenServer` finds nothing: `use GenServer` is an
+  `invocation` of `__using__/1`, not a supertype edge, and the rules that do
+  find rows (`inbound.operations:init`, `start_link`) name operations, while a
+  selector has no term from a type down to its operations. The definition
+  selects by the edge instead, and needs no boundaries file.
+
+## IN-13 · The order turned over: `direction: "down"` (M24f)
+
+A bottom-up walk shows a unit what its callees do; it never shows it which use
+reaches it. A down walk asks an operation **after the operations in reach that
+call it**, and shows it their answers (PLAN.md §25.6). It is another walk: its
+own name, its own store, `direction` in its digest and in its header.
+
+### Four keys, four flags
+
+```json
+{
+  "kind": "codegraph.walk/1",
+  "name": "purpose",
+  "direction": "down",
+  "layering": "nearest",
+  "levels": ["operation"],
+  "roots": "sources",
+  "reach": { "maxDepth": 3 },
+  "context": { "depth": 2, "maxDependents": 20, "quotes": "explain" },
+  "prompt": { "task": "Say which use this operation serves, from what reaches it." }
+}
+```
+
+| key | flag | values | default | read when |
+|---|---|---|---|---|
+| `direction` | `--direction` | `up`, `down` | `up` | always |
+| `layering` | `--layering` | `nearest`, `all-callers` | `nearest` | a down walk; refused on an up walk |
+| `context.maxDependents` | `--max-dependents` | integer ≥ 1 | `20` | a down walk; refused on an up walk |
+| `context.quotes` | `--quotes` | `explain` or a walk name | none | either direction; never the walk's own name |
+
+- **A down walk needs** `roots` (fault at `direction`), `levels: ["operation"]`
+  (fault at `levels`: cross-level edges point downward, PLAN.md §25.9) and
+  `closure: "none"` (fault at `closure`: closure would add units the order
+  does not place — callees past the bound, types and modules).
+- **The canonical form** of an up walk carries none of the four keys unless
+  `quotes` is set, so every earlier definition digests to its bytes (the
+  pinned digests of `checked-fields.test.ts`). A down walk always spells
+  `direction`, `layering` and `context.maxDependents`, so an omitted default
+  and a spelled one digest the same.
+- **Its default task** asks what an operation is used for, from what reaches
+  it (`DOWN_TASKS`); a given task replaces it as on any walk.
+- **Explain stays an up walk**: a file handed to `explain --walk` is refused
+  for any of the four keys, and `walk --walk explain` refuses the four flags.
+
+### The builder
+
+`buildDownWalk(up, { reach, layering, maxDependents })` (`order.ts`) returns
+the same `WalkPlan` shape over the same units and members as `buildWalk`, so
+`plan.ts` and `run.ts` schedule its layers unchanged. A unit's `deps` are what
+it waits for and quotes: the **operation units in reach** (within the bound)
+that call it. Every other unit — a type, a module, an operation out of reach —
+waits for nothing and comes after them. It reads the reach it is handed
+(`resolveSelection(…).reach`, M24c's `UnitReach`) and no selection: the
+boundary test stands as it was. `WalkPlan.down` keeps what the prompt needs:
+per unit its distance, its dependents in reach, those it lists unquoted, its
+chain to the nearest root, and whether it is a hub; and `up`, the walk it was
+turned from, where what a unit calls is read.
+
+- **`nearest`**: a unit's layer is its distance from a root. It quotes the
+  dependents strictly nearer a root; one as near or farther is listed by
+  signature under *Also reached from* — it is not answered yet when this unit
+  is asked, and it stays listed when a later run has its record, so the bytes
+  do not depend on the store.
+- **`all-callers`**: Kahn on the reversed condensation, restricted to the
+  reach; every dependent in reach is asked first and quoted.
+
+On operations `r → a → b ⇄ d`, `b → c`, `r → e → b`, `r → x`, `c → x` with
+root `r` (distances `r` 0, `a` `e` `x` 1, `{b, d}` 2, `c` 3):
+
+| unit | `nearest`: layer, quotes, lists | `all-callers`: layer, quotes |
+|---|---|---|
+| `r` | 0, —, — | 0, — |
+| `a`, `e` | 1, `r`, — | 1, `r` |
+| `{b, d}` | 2, `a` `e`, — | 2, `a` `e` |
+| `c` | 3, `{b, d}`, — | 3, `{b, d}` |
+| `x` | 1, `r`, `c` | 4, `c` `r` |
+
+With `maxDependents: 1`, `{b, d}` (called by `a` and `e`) and `x` (by `r` and
+`c`) are hubs. (`down-order.test.ts` holds this table.)
+
+### What a prompt shows
+
+```text
+## What reaches this
+- running [operation] (java:com.acme.order/Batch.running()): Description of java:com.acme.order/Batch.running().
+- price [operation] (java:com.acme.order/Channel.price()): Description of java:com.acme.order/Channel.price().
+- freeOf [operation] (java:com.acme.order/Notifications.freeOf(com.acme.order.Order)): Description of java:com.acme.order/Notifications.freeOf(com.acme.order.Order).
+Also reached from (not answered before this unit; by signature):
+- java:com.acme.order/AbstractOrder.<init>(java.lang.String) [operation] (java:com.acme.order/AbstractOrder.<init>(java.lang.String)): SIGNATURE
+
+## What the dependencies do
+- java:com.acme.order/Money.<init>(long) [operation] (java:com.acme.order/Money.<init>(long)): NOT EXPLAINED
+```
+
+(`Money.zero()` on the Java fixture, roots `sources`, depth 2, the fake
+completer's descriptions; `SIGNATURE` stands for the listed caller's
+signature, `<init>(java.lang.String)`, which the prompt writes in the corpus
+fence as every signature.) The section comes before the dependencies. At
+`depth` 2 and deeper it adds *Farther up, on the way from the nearest root
+(root first)*: one line per unit of the chain past the first quoted one. A
+root says `(a root of this walk: no operation in reach calls it)`. A hub says
+`Reached from K operations, under M entries: more than this walk quotes (N),
+so none is shown.` — K its dependents in reach, M the root units that reach it
+through units in reach. The callees are shown NOT EXPLAINED (this walk asks
+them later) or, when the walk quotes one, by the quoted walk's description.
+The system message replaces the up walk's rule on dependencies with
+`DOWN_RULE`; an up walk's six system messages keep their bytes.
+
+### The fingerprint, turned over
+
+A down unit's dependencies, in `unitHashes`, are the dependents it quotes, so
+it hashes their chains as an up unit hashes its callees'; a quoted dependent
+skipped or failed is a `missingDependency`. Beside them, the input `reaching`
+hashes the dependents it lists unquoted, by id and signature, and whether it
+is a hub; the spec's `walk` input gains `direction: "down"` and the layering.
+A hub hashes no dependent: K and M are shown, not hashed, so a new caller of
+a logger does not re-ask it. Consequences, each a test (`down-walk.test.ts`):
+
+- editing an operation nothing quotes moves its fingerprint alone;
+- editing a root moves exactly its **cone** — the units that quote it,
+  transitively — down to the bound, and no farther than a hub (a property
+  against a naive oracle over the edge list, both layerings, bounds, hubs);
+- a listed dependent's body edit moves nothing below it; its signature does.
+
+An up walk's inputs gain no key: `explain`'s golden suite and the pinned
+digests pass with no snapshot updated.
+
+### `context.quotes`: another walk, read only
+
+The CLI opens the named store — explain's `<model>.insights.db` or
+`<model>.NAME.walk.db` beside the model — through `sqliteStoreReader`, read
+only, before anything is planned; missing, empty or another walk's, it is a
+usage error. Explain's records are quoted by explain's quote (description and
+concept label), another walk's by their `description`. A prompt then shows
+`` ## What the walk `NAME` says ``: the quoted walk's description of the
+unit's members and, going up, of its callees; going down, the callees appear
+under `## What the dependencies do` instead. The input `quotes` hashes the
+walk's name and each quoted record's fingerprint (null for none), so the
+quoting unit is asked again when the quoted walk answers anew — and when a
+record appears where there was none. A quoting walk's system message carries
+`QUOTES_RULE`: the quoted lines are context, not this walk's task.
+
+### The cone, before a run
+
+`--dry-run` and `--estimate` print, for a down walk, what an edit would
+re-ask (`downCone`), and `--json` carries it as `cone: { layering,
+maxDependents, inReach, roots: [{ unit, units }], hubs }`:
+
+```text
+  cone: an edit re-asks its unit and every unit that quotes it, transitively (57 units in reach, layering nearest)
+    a root's edit: 1 to 3 units, 1.2 on average over 44 roots; largest: java:com.acme.order/Order.<init>(java.lang.String) (3), java:com.acme.order/StockGuard.ensure(int) (3), java:com.acme.order/Basket.add(com.acme.order.Basket.Line) (2)
+    a unit nothing quotes (a leaf of this order): its edit re-asks it alone
+    4 hubs (more than 1 callers in reach) quote none, so a cone stops above them: java:com.acme.order/AbstractOrder.reference(), java:com.acme.order/Money.<init>(long), java:com.acme.order/Money.zero(), …
+```
+
+(The Java fixture, `--roots sources --max-dependents 1`.)
+
+### Another walk, by its store
+
+The side-car header's `walk` gains `direction: "down"` (absent going up). A
+store or side-car of the same name written walking the other way is refused
+like one under other answer fields (`WalkMismatch` `"direction"`), bytes
+untouched; a reader holding no definition reads either.
+
+### Left open
+
+- `--retry-failed` on a down walk retries the failures and the units that
+  quote them; the order is laid out from the definition's own reach.
+- The live run — PetClinic, down from the 32 entries, depth ≤ 3, quoting
+  explain — is owed, and with it any measure of a down prompt's tokens.
+
+## IN-14 · A sample of a boundaries file's rows: `sample` (M24e)
+
+The audit of a proposed boundaries file (BD-10) asks a few rows of every
+rule, not every row: a rule that finds 400 operations is judged by five.
+
+- **The key.** `"sample": { "perRule": N }`, N ≥ 1. Absent, the canonical
+  form carries no `sample` key, so `definitionToJson` and the digest of every
+  earlier definition keep their bytes. Present, it needs `--boundaries FILE`
+  (the term check of BD-9 reports its absence at `sample`), and the file's
+  rules enter the definition digest (`definitionUsesBoundaries` is true), as
+  for a selector that reads it: other rules, another walk. It enters no
+  fingerprint. `explain --walk FILE` refuses it.
+- **What is drawn** (`sample.ts`, `boundarySample`). For each INBOUND rule of
+  the file, in file order: the distinct entities its rows carry (an `entries`
+  id the model lacks is none), ordered by `sha256(id)`, then id, and the first
+  N taken. So the sample is a function of the ids alone: the same on every
+  run and on any order of the model's records (a property, on shuffled
+  fixtures), the sample of N is a prefix of the sample of N + 1, and a new row
+  displaces at most one sampled row. Outbound rules are not sampled: their
+  rows are edges, which the audit's question is not about.
+- **In the selection.** The sample narrows rule 1: an entity is included only
+  when it is itself sampled (not through its type or module), so `select`
+  still applies and `exclude` still wins; a cycle with a sampled member is
+  asked whole, as rule 3 says. Levels, closure and reach compose as before.
+  The plan shows the drawn units as `llm` and the rest `skip-scope`.
+- **The shipped audit** (`plugin/walks/boundaries-audit.json`): `select
+  entry`, `sample.perRule` 5 (pinned equal to `AUDIT_PER_RULE`), operations and
+  types, `trivial: "ask"`; fields `entry` (`yes`, `no`, `unsure`), `stimulus`
+  (the eight kinds, or `none`) and `wiring`, a list of anchors that mention
+  their `token`. Its prompt names no rule: the answer is about the entity,
+  and the reader (`auditRules`) compares it with the rule afterwards.

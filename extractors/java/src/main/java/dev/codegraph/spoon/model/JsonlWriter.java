@@ -300,6 +300,10 @@ public final class JsonlWriter {
           generator.writeNumberField("f", surrogates.of(edge.from()));
           generator.writeNumberField("o", surrogates.of(edge.to()));
           generator.writeNumberField("p", dict.provenance(edge.provenance().json()));
+          // MM-6: first among the optional keys, since it qualifies `o`.
+          if (edge.member() != null) {
+            generator.writeStringField("member", edge.member());
+          }
           if (edge.candidates() != null) {
             generator.writeArrayFieldStart("candidates");
             for (String candidate : edge.candidates()) {
@@ -352,7 +356,9 @@ public final class JsonlWriter {
             .thenComparingInt(e -> files.of(e.anchor().file()))
             .thenComparingInt(e -> e.anchor().startLine())
             .thenComparingInt(e -> e.anchor().endLine())
-            .thenComparing(e -> e.provenance().json()));
+            .thenComparing(e -> e.provenance().json())
+            // MM-6: two members of one stub at one site, in one order; absent first.
+            .thenComparing(Edge::member, Edge.MEMBER_ORDER));
     return sorted;
   }
 

@@ -185,6 +185,17 @@ decided by `CorpusWhitelist` alone.
   `super.m()` and method references stay dropped. Until this was fixed,
   spring-petclinic's `cm -> cm.createCache("vets", cacheConfiguration())` left
   `cacheConfiguration()` with no caller.
+- **An edge to a stub names the member the site wrote** (MM-6, schema 1.1.0):
+  `member` is the simple name — `add` for `lines.add(x)`, `out` for
+  `System.out`, `parseInt` for `Integer::parseInt`, `getLogger` on the
+  `reference` a field initializer degrades to. A constructor call, a class
+  literal and a type use name none, and an edge to a corpus entity never does.
+  The member is part of the edge (`EdgeExtractor`'s `LinkedHashSet<Edge>` and its
+  `AccessKey`), so two members of one stub at one site are two edges, while a
+  read and a write of one member at one site stay one access with both flags.
+  A call to a method a corpus interface inherits from a library type
+  (`owners.save(owner)` on a Spring Data repository) still yields no edge in
+  noClasspath, so it names nothing.
 
 ## Layout
 

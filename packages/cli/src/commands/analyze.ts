@@ -23,12 +23,13 @@ import {
   type ViewDescriptor,
 } from "@codegraph/analyzer";
 import { deriveFrameworkWiring, springProfile, type FrameworkWiring } from "@codegraph/analyzer";
-import type { AnalyzeOptions, ReportName } from "../args.js";
+import { BOUNDARY_REPORTS, type AnalyzeOptions, type ReportName } from "../args.js";
 import { EXIT, type ExitCode } from "../exit.js";
 import { errLine, errLines, outLines, type IoSink } from "../io.js";
 import { benignDuplicateIds } from "../load.js";
 import { openAnalysis, type AnalysisSource } from "../source.js";
 import { resolveView, viewLabel } from "../view.js";
+import { boundaryReport, readBoundaries } from "./boundaries-reports.js";
 
 /**
  * `codegraph analyze <model.jsonl...> --report deps|cycles|coupling`.
@@ -51,9 +52,13 @@ import { resolveView, viewLabel } from "../view.js";
  *    import edges are derived, and they must not read as declared imports.
  */
 export function analyzeCommand(options: AnalyzeOptions, io: IoSink): ExitCode {
+  // A faulty boundaries file is refused before any model is read or imported.
+  const boundaries = BOUNDARY_REPORTS.includes(options.report) ? readBoundaries(options.boundaries ?? "") : undefined;
   const source = openAnalysis(options.models, options, io);
   try {
-    return analyzeSource(source, options, io);
+    if (boundaries === undefined) return analyzeSource(source, options, io);
+    reportLoadHealth(source, io);
+    return boundaryReport(source, options, boundaries, io);
   } finally {
     source.close();
   }
@@ -99,6 +104,10 @@ function analyzeSource(source: AnalysisSource, options: AnalyzeOptions, io: IoSi
         io,
         exitCode,
       );
+    case "entrypoints":
+    case "outbound":
+    case "reach":
+      throw new Error(`analyze: --report ${options.report} is answered by boundaryReport, never by a fold`);
   }
 }
 
