@@ -119,8 +119,7 @@ first hours of reading.
   Homebrew tap: see [Install](/docs/how-to/install/). The
   [Java](/docs/reference/java-extractor/), [C#](/docs/reference/csharp-extractor/),
   [Elixir](/docs/reference/elixir-extractor/), [Ruby](/docs/reference/ruby-extractor/)
-  and [Python](/docs/reference/python-extractor/) (from the release after
-  v0.3.0) extractors are self-contained binaries; the
+  and [Python](/docs/reference/python-extractor/) (from v0.4.0) extractors are self-contained binaries; the
   [TypeScript one](/docs/reference/typescript-extractor/) runs on Node 22. Any
   of them installs the [metrics pass](/docs/reference/metrics-pass/), which
   step 1 can use and nothing below requires.

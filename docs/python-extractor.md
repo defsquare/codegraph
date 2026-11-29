@@ -10,13 +10,13 @@ installs is no obstacle. What the profile licenses is in
 
 > **Status (M22c):** audited on requests, Django, Zulip and CPython's own
 > `Lib/` (3.14.10 and 2.7.18); checked against CPython's `ast`, grimp, pyright
-> and a running test suite (§7). Built and tested, not released: the binaries,
-> the formula and the app's catalogue row ship from the release after v0.3.0.
+> and a running test suite (§7). Released in v0.4.0, with its binaries,
+> its formula and the app's catalogue row.
 
 ## 1. Getting it
 
 ```bash
-brew install defsquare/tap/codegraph-python   # from the release after v0.3.0 — macOS and Linux, arm64 and x64
+brew install defsquare/tap/codegraph-python   # from v0.4.0 — macOS and Linux, arm64 and x64
 ```
 
 or the release asset `codegraph-python-<platform>` (`osx-arm64`, `osx-x64`,

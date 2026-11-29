@@ -15,7 +15,7 @@ brew install defsquare/tap/codegraph-csharp
 brew install defsquare/tap/codegraph-typescript
 brew install defsquare/tap/codegraph-elixir
 brew install defsquare/tap/codegraph-ruby               # since v0.2.0
-brew install defsquare/tap/codegraph-python             # from the release after v0.3.0
+brew install defsquare/tap/codegraph-python             # from v0.4.0
 ```
 
 The app finds the extractors that are installed; a folder whose language has
@@ -39,7 +39,7 @@ matter for distribution, and their outputs on the GitHub release:
 | `elixir-native` (ubuntu, macos) | `codegraph-elixir-linux-x64`, `codegraph-elixir-osx-arm64` — the Burrito binary |
 | `metrics-native` (four Unix runners) | `codegraph-metrics-<rid>` (no Windows build) — the Rust metrics pass, each binary having re-measured the six fixtures byte for byte on its own OS |
 | `ruby-native` (the same four runners) | `codegraph-ruby-<rid>` (no Windows build) — the Ruby extractor, Prism linked in, each binary having re-extracted its fixture byte for byte on its own OS. Building needs libclang on the runner; the binary needs nothing |
-| `python-native` (the same four runners) | `codegraph-python-<rid>` (no Windows build) — the Python extractor, Ruff's parser linked in and the typeshed-distilled table embedded, each binary having re-extracted its fixture byte for byte on its own OS. Building needs Rust and a C compiler (psm); the binary needs nothing, Python least of all. From the release after v0.3.0 |
+| `python-native` (the same four runners) | `codegraph-python-<rid>` (no Windows build) — the Python extractor, Ruff's parser linked in and the typeshed-distilled table embedded, each binary having re-extracted its fixture byte for byte on its own OS. Building needs Rust and a C compiler (psm); the binary needs nothing, Python least of all. From v0.4.0 |
 | `sea` (five runners) | `codegraph-<rid>` — the single-executable CLI + daemon + frontends |
 | `desktop-bundle` (two macOS runners) | `Codegraph-<version>-osx-arm64.dmg`, `Codegraph-<version>-osx-x64.dmg` |
 | `npm-publish` | `codegraph-typescript@<version>` on npm (not on the release) |
@@ -96,7 +96,7 @@ node scripts/homebrew/render.mjs --version 0.1.0 --sums release/SHA256SUMS \
   is off.
 - `Formula/codegraph-java.rb`, `Formula/codegraph-csharp.rb`,
   `Formula/codegraph-elixir.rb`, `Formula/codegraph-ruby.rb`,
-  `Formula/codegraph-python.rb` (from the release after v0.3.0): `on_macos` /
+  `Formula/codegraph-python.rb` (from v0.4.0): `on_macos` /
   `on_linux` × `on_arm` /
   `on_intel` blocks with the asset URL and sum — only the platforms that
   extractor's job builds (Elixir: Apple silicon and Linux x64 today; Ruby

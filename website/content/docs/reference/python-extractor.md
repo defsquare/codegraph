@@ -6,10 +6,10 @@ weight: 14
 
 `codegraph-python` 0.4.0 — the Python extractor on Ruff's parser. A Cargo package in `extractors/python/`, built as one binary with the parser linked in and a table of the standard library distilled from typeshed embedded, so it needs **nothing installed, Python least of all**, and it runs nothing: no module is imported, no virtual environment or `site-packages` is read. **Every `*.py`, `*.pyw` and `*.pyi` under the roots is parsed**, with any extensionless file whose first line is a `python` shebang; imports resolve against the roots the layout implies, then the embedded table; a file with syntax errors — a whole Python 2 file included — is still extracted from the tree Ruff recovered. It emits [`model.jsonl`](/docs/reference/model-jsonl/) and nothing else: all trait, profile and validation logic lives in `@codegraph/core`.
 
-**Built, not released yet**: the formula and the release assets ship from the release after v0.3.0.
+**Released in v0.4.0**, with its formula and release assets.
 
 ```bash
-brew install defsquare/tap/codegraph-python       # from the release after v0.3.0; or its codegraph-python-<platform>
+brew install defsquare/tap/codegraph-python       # from v0.4.0; or its codegraph-python-<platform>
 codegraph-python --src <dir> --out model.jsonl
 
 # from a clone — Rust 1.98+ and a C compiler to build, nothing to run

@@ -13,9 +13,8 @@ JDK for Java, no .NET for C#, no Erlang for Elixir, no Ruby for Ruby, no
 Python for Python. The
 TypeScript extractor is the one exception, an npm package that runs on Node 22.
 Every extractor brings the [metrics pass](/docs/reference/metrics-pass/) with
-it, one binary for all six languages. The Python extractor is built and tested
-but not released yet: its formula and its assets ship from the release after
-v0.3.0.
+it, one binary for all six languages. The Python extractor's formula and assets
+ship from v0.4.0.
 
 **Before you start:** Homebrew, on macOS or Linux. Without it, every binary is
 also a direct download; see [Without Homebrew](#without-homebrew).
@@ -41,7 +40,7 @@ also a direct download; see [Without Homebrew](#without-homebrew).
    brew install defsquare/tap/codegraph-typescript   # the npm package, on Homebrew's node
    brew install defsquare/tap/codegraph-elixir       # Erlang and Elixir inside; Apple silicon only
    brew install defsquare/tap/codegraph-ruby         # one binary, no Ruby needed; since v0.2.0
-   brew install defsquare/tap/codegraph-python       # one binary, no Python needed; from the release after v0.3.0
+   brew install defsquare/tap/codegraph-python       # one binary, no Python needed; from v0.4.0
    # each of these depends on defsquare/tap/codegraph-metrics, the pass that adds
    # cognitive complexity, Halstead, ABC… to any extractor's model — installed once
    ```
@@ -112,7 +111,7 @@ Every binary is an asset of the
 | `codegraph-csharp-<platform>` | the C# extractor, a .NET single-file binary |
 | `codegraph-elixir-<platform>` | the Elixir extractor (`osx-arm64`, `linux-x64`) |
 | `codegraph-ruby-<platform>` | the Ruby extractor (`osx-arm64`, `osx-x64`, `linux-arm64`, `linux-x64`), since v0.2.0 |
-| `codegraph-python-<platform>` | the Python extractor (the same four platforms), from the release after v0.3.0 |
+| `codegraph-python-<platform>` | the Python extractor (the same four platforms), from v0.4.0 |
 | `codegraph-metrics-<platform>` | the [metrics pass](/docs/reference/metrics-pass/) every extractor formula depends on (the same four platforms) |
 | `Codegraph-<version>-<platform>.dmg` | the macOS app (`osx-arm64`, `osx-x64`) |
 

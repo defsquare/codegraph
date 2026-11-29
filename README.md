@@ -55,7 +55,7 @@ brew install defsquare/tap/codegraph-csharp
 brew install defsquare/tap/codegraph-typescript
 brew install defsquare/tap/codegraph-elixir
 brew install defsquare/tap/codegraph-ruby
-brew install defsquare/tap/codegraph-python      # from the release after v0.3.0
+brew install defsquare/tap/codegraph-python      # from v0.4.0
 ```
 
 If a recent Homebrew answers *Refusing to load formula … from untrusted tap*,
@@ -63,7 +63,7 @@ run `brew trust defsquare/tap` once and retry. Nothing else is needed: the
 Java extractor is a GraalVM native image, the C# one carries the .NET runtime
 and the base class library, the Elixir one carries Erlang and Elixir, the Ruby
 one is a single binary that needs no Ruby, the Python one a single binary that
-needs no Python (built, and released from the release after v0.3.0), and the TypeScript one is the `codegraph-typescript` npm package on Homebrew's Node
+needs no Python (released from v0.4.0), and the TypeScript one is the `codegraph-typescript` npm package on Homebrew's Node
 (`npx codegraph-typescript` runs it anywhere Node 22 is).
 
 On **Linux**, Homebrew installs the extractors the same way; the `codegraph`
@@ -153,7 +153,7 @@ table of the standard library distilled from typeshed embedded. It needs no
 Python, imports nothing and reads no virtual environment — a `requirements.txt`
 that no longer installs is no obstacle — and reads Python 2 files from the
 tree the parser recovers. The binary is built for macOS and Linux, arm64 and
-x64, and ships from the release after v0.3.0.
+x64, and ships from v0.4.0.
 
 ```bash
 codegraph-python --src ~/src/some-app --out app.jsonl
@@ -369,8 +369,7 @@ resumes:
 
 Text and SQL, nothing executable; the one paid step (`explain`) is planned and
 priced first and runs only after a yes. It needs the `codegraph` of its own
-version: `query` and the joined hotspot report arrive with the release after
-v0.4.0.
+version: `query` and the joined hotspot report arrive with v0.4.0.
 
 ### Feed it to something else
 
@@ -541,10 +540,10 @@ about known code shows up as a diff.
 | Third language extractor (TypeScript, the compiler API): no build, no `node_modules`, self-hosting — codegraph's own package boundaries recovered as graph queries; byte-identity smoke tests on three OSes; audited on TypeScript 4.9's compiler, nestjs and excalidraw | done |
 | Fourth language extractor (Elixir, the compiler's parser): no compile, no `deps/`, the OTP export table baked in, `mix codegraph.trace` for what the compiler bound after macro expansion | done |
 | Fifth language extractor (Ruby, Prism in a Rust binary): no Ruby, nothing run, the import layer derived from constant references; audited on rake, rubygems, Mastodon and rails/rails, checked against Packwerk (98.9 % of its cross-file references) and a booted VM | done (v0.2.0) |
-| Sixth language extractor (Python, Ruff's parser in a Rust binary): no Python, nothing run, Python 2 read from the recovered tree, the standard library from a typeshed-distilled table; audited on requests, Django, Zulip and CPython's own `Lib/` (3.14 and 2.7), checked against CPython's `ast`, grimp, pyright and a running test suite | built, not released (from the release after v0.3.0) |
+| Sixth language extractor (Python, Ruff's parser in a Rust binary): no Python, nothing run, Python 2 read from the recovered tree, the standard library from a typeshed-distilled table; audited on requests, Django, Zulip and CPython's own `Lib/` (3.14 and 2.7), checked against CPython's `ast`, grimp, pyright and a running test suite | released in v0.4.0 |
 | Desktop app (Tauri, macOS, signed and notarized) over the single-executable `codegraph` daemon | done |
 | Releases: one binary per platform on a GitHub release, the Homebrew tap (app cask + one formula per extractor), `codegraph-typescript` on npm | done (v0.1.0) |
-| The discovery walk as Claude Code skills (`plugin/`, `codegraph query`): six steps, a tour, a workspace that resumes, the paid step behind a yes | built, not released (from the release after v0.4.0) |
+| The discovery walk as Claude Code skills (`plugin/`, `codegraph query`): six steps, a tour, a workspace that resumes, the paid step behind a yes | released in v0.4.0 |
 | Clojure extractor (clj-kondo) | next |
 | Project website and documentation site | planned, see [`WEBSITE.md`](WEBSITE.md) |
 
