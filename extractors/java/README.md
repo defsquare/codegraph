@@ -207,8 +207,11 @@ decided by `CorpusWhitelist` alone.
   declaring type, and was dropped. It is now an `invocation` of the
   `JpaRepository` stub naming `save`, provenance `derived`, when: the receiver's
   type is a corpus type that is written (a field, a parameter, a local not
-  `var`; `this`; `super`, from the superclass; the implicit `this` of an
-  unqualified call, every enclosing class looked through); no corpus type of its
+  `var`; `this`, `Outer.this` in `Outer` alone; `super`, from the superclass,
+  `Iface.super` from that interface; the implicit `this` of an unqualified call,
+  every enclosing class looked through). A type written in the corpus (an
+  anonymous or local class, an enum constant body) is walked as corpus whatever
+  its id, never a candidate. No corpus type of its
   supertype closure declares the name or carries a Lombok annotation; and
   exactly one library type there could answer (a JDK type only for a name it
   has, `Object` never). The target is the type the corpus wrote, erased, even

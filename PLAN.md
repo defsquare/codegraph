@@ -8814,6 +8814,16 @@ asks for anchors.
   - Not covered: reads the corpus redeclares (already edges), an interface
     with two library parents (ambiguous), a receiver whose type is not written
     (`var`, a call's result, an inferred lambda parameter), method references.
+  - Follow-up (lead's review). A type whose declaration is corpus source (an
+    anonymous class, a local class, an enum constant body) is walked as corpus
+    whatever its id, never a candidate. Measured first: pass 3's ids already
+    mapped an anonymous class to its declared id, so the outcome did not change
+    on any corpus; the tests now hold even when the id is the undeclared
+    `Outer.1` form (jMock's `new Expectations() {{ oneOf(x); }}` under
+    `TestCase`: ambiguous). `Iface.super.m()` was missed: Spoon writes the
+    interface as the super access's target, with no type; it now starts there.
+    PetClinic, BroadleafCommerce and fineract models are byte-identical to the
+    first version's.
 - **Known on this machine, older than the phase:** the website build stops
   on Hugo (`unknown output format "llms" for kind "home"`), and
   `scale.test.ts` can time out at its 5 s under a loaded full run; it passes

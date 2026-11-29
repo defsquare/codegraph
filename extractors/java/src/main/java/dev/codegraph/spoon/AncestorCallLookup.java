@@ -15,6 +15,7 @@ import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLocalVariable;
 import spoon.reflect.code.CtSuperAccess;
 import spoon.reflect.code.CtThisAccess;
+import spoon.reflect.code.CtTypeAccess;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.declaration.CtAnnotation;
 import spoon.reflect.declaration.CtCompilationUnit;
@@ -122,8 +123,10 @@ final class AncestorCallLookup {
     }
     if (receiver instanceof CtSuperAccess<?> access) {
       // super.m() starts at the superclass (Iface.super.m() at the interface):
-      // the class's own override is not where the call lands.
-      CtTypeReference<?> start = access.getType();
+      // the class's own override is not where the call lands. Spoon writes the
+      // interface of Iface.super as the access's target, with no type.
+      CtTypeReference<?> start =
+          access.getTarget() instanceof CtTypeAccess<?> qualifier ? qualifier.getAccessedType() : access.getType();
       if (start == null) {
         CtType<?> enclosing = enclosingType(call);
         start = enclosing == null ? null : enclosing.getSuperclass();
@@ -200,7 +203,7 @@ final class AncestorCallLookup {
   private boolean isCorpusType(CtTypeReference<?> reference) {
     return reference != null
         && !(reference instanceof CtTypeParameterReference)
-        && typeIdOf.apply(reference).filter(declares).isPresent();
+        && (isSource(declarationOf(reference)) || typeIdOf.apply(reference).filter(declares).isPresent());
   }
 
   /**
@@ -236,14 +239,18 @@ final class AncestorCallLookup {
       if (reference == null || reference instanceof CtTypeParameterReference) {
         return;
       }
+      // A type whose declaration is corpus SOURCE is the corpus's, whatever its
+      // id: an anonymous class, a local class, an enum constant body. It is
+      // walked, never taken for a library candidate.
+      CtType<?> declaration = declarationOf(reference);
+      if (isSource(declaration)) {
+        visitCorpus(declaration);
+        return;
+      }
       Optional<String> id = typeIdOf.apply(reference);
       if (id.isPresent() && declares.test(id.get())) {
-        CtType<?> declaration = declarationOf(reference);
-        if (declaration == null) {
-          unknowable = true;
-        } else {
-          visitCorpus(declaration);
-        }
+        // Declared, yet Spoon hands over no source for it: its members are unknown.
+        unknowable = true;
         return;
       }
       if (id.isPresent() && id.get().equals(OBJECT_TYPE_ID)) {
@@ -296,6 +303,18 @@ final class AncestorCallLookup {
       } catch (RuntimeException e) {
         return true;
       }
+    }
+  }
+
+  /** Built from an input file, not a shadow of a class on the classpath (the JDK). */
+  private static boolean isSource(CtType<?> type) {
+    if (type == null || type.isShadow()) {
+      return false;
+    }
+    try {
+      return type.getPosition() != null && type.getPosition().isValidPosition();
+    } catch (RuntimeException e) {
+      return false;
     }
   }
 

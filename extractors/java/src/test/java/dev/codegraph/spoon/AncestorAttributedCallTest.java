@@ -516,6 +516,194 @@ class AncestorAttributedCallTest {
     assertEquals(1, run.ancestorAttributedCalls(), "only aVisibleJdkTypeLacksTheName is attributed");
   }
 
+  // ------------------ types written in the corpus that are not named types
+
+  private static final String LIB = "java:com.nonexistent.lib/";
+  private static final String OUTER = PACKAGE + "Outer";
+
+  /**
+   * An anonymous class, a local class and an enum constant body are written in the
+   * corpus: each is walked as corpus (its own methods are evidence, its supertypes
+   * are visited), never taken for a library candidate.
+   */
+  private static final Map<String, String> NESTED_SOURCES =
+      Map.of(
+          "com/acme/shop/Outer.java",
+          """
+          package com.acme.shop;
+
+          import com.nonexistent.lib.Expectations;
+          import com.nonexistent.lib.LibBase;
+          import com.nonexistent.lib.LibCallback;
+          import com.nonexistent.lib.LibIface;
+          import com.nonexistent.web.Callback;
+
+          public class Outer extends LibBase {
+
+            void anonymousWithALibrarySupertype() {
+              new LibCallback() {
+                public void run() {
+                  helper();
+                }
+              };
+            }
+
+            void doubleBraceInitializer() {
+              new Expectations() {{
+                oneOf(1);
+              }};
+            }
+
+            void anonymousThatDeclaresTheName() {
+              new LibCallback() {
+                void helper(int code) {}
+
+                public void run() {
+                  Callback later = event -> helper("a", "b");
+                }
+              };
+            }
+
+            void anonymousWithAJdkSupertype() {
+              new Runnable() {
+                public void run() {
+                  render();
+                }
+              };
+            }
+
+            void localClass() {
+              class Local extends LibCallback {
+                void go() {
+                  helper();
+                }
+              }
+            }
+
+            class Inner extends LibCallback {
+              void qualifiedThis() {
+                Outer.this.render();
+              }
+            }
+          }
+          """,
+          "com/acme/shop/Kind.java",
+          """
+          package com.acme.shop;
+
+          import com.nonexistent.lib.LibIface;
+
+          public enum Kind implements LibIface {
+            A {
+              void go() {
+                ping();
+              }
+            };
+
+            void go() {}
+          }
+          """,
+          "com/acme/shop/TwoParents.java",
+          """
+          package com.acme.shop;
+
+          import com.nonexistent.lib.LibA;
+          import com.nonexistent.lib.LibB;
+
+          public class TwoParents implements LibA, LibB {
+
+            @Override
+            public void ping() {
+              LibA.super.ping();
+            }
+          }
+          """);
+
+  /** Case A: {@code helper} may be LibCallback's or LibBase's. */
+  @Test
+  void anUnqualifiedCallInAnAnonymousClassWithALibrarySupertypeIsAmbiguous(@TempDir Path root) throws IOException {
+    Extraction run = extract(root, NESTED_SOURCES);
+    List<Edge> attributed = toLibrary(run, "Outer.java", "helper();", 0);
+    assertTrue(attributed.isEmpty(), () -> "case A was attributed: " + attributed);
+    List<Edge> local = toLibrary(run, "Outer.java", "helper();", 1);
+    assertTrue(local.isEmpty(), () -> "the local class's call was attributed: " + local);
+    // Ambiguous, not merely dropped: case A, the local class and the double-brace initializer.
+    assertEquals(3, run.ambiguousAncestorCalls());
+  }
+
+  /** jMock's shape: {@code oneOf} may be the Expectations' or the outer class's ancestor's. */
+  @Test
+  void aDoubleBraceInitializerIsAmbiguousToo(@TempDir Path root) throws IOException {
+    Extraction run = extract(root, NESTED_SOURCES);
+    List<Edge> attributed = toLibrary(run, "Outer.java", "oneOf(1);", 0);
+    assertTrue(attributed.isEmpty(), () -> "oneOf was attributed: " + attributed);
+  }
+
+  /** Case B: the anonymous class declares {@code helper}; the call is never charged to a library, nor to a stub for the anonymous class. */
+  @Test
+  void anAnonymousClassThatDeclaresTheNameKeepsTheCallDropped(@TempDir Path root) throws IOException {
+    Extraction run = extract(root, NESTED_SOURCES);
+    List<Edge> derived =
+        run.edges().stream()
+            .filter(e -> e.anchor().file().equals("com/acme/shop/Outer.java") && e.anchor().startLine() == nestedLine("Outer.java", "helper(\"a\", \"b\")", 0))
+            .filter(e -> e.provenance() == Provenance.DERIVED || "helper".equals(e.member()))
+            .toList();
+    assertTrue(derived.isEmpty(), () -> "case B was attributed: " + derived.stream().map(AncestorAttributedCallTest::render).toList());
+  }
+
+  /** The control: a JDK supertype lacking the name leaves the outer class's one library ancestor. */
+  @Test
+  void anAnonymousClassWithAJdkSupertypeLeavesTheOuterAncestor(@TempDir Path root) throws IOException {
+    Extraction run = extract(root, NESTED_SOURCES);
+    List<Edge> attributed = toLibrary(run, "Outer.java", "render();", 0);
+    assertEquals(1, attributed.size(), () -> "edges: " + attributed);
+    assertEquals(LIB + "LibBase", attributed.get(0).to());
+    assertEquals("render", attributed.get(0).member());
+  }
+
+  /** An enum constant body is an anonymous class: walked through, its enum's library interface answers. */
+  @Test
+  void anEnumConstantBodyReachesItsEnumsLibraryInterface(@TempDir Path root) throws IOException {
+    Extraction run = extract(root, NESTED_SOURCES);
+    List<Edge> attributed = toLibrary(run, "Kind.java", "ping();", 0);
+    assertEquals(1, attributed.size(), () -> "edges: " + attributed);
+    assertEquals(LIB + "LibIface", attributed.get(0).to());
+  }
+
+  /** {@code Outer.this.m()} looks in Outer alone: the inner class's own library supertype is not asked. */
+  @Test
+  void aQualifiedThisLooksInTheNamedClassOnly(@TempDir Path root) throws IOException {
+    single(extract(root, NESTED_SOURCES), OUTER + ".Inner.qualifiedThis()", LIB + "LibBase", "render");
+  }
+
+  /** {@code LibA.super.ping()} names its interface: not ambiguous with LibB, and the override is no evidence. */
+  @Test
+  void anInterfaceQualifiedSuperReachesThatInterface(@TempDir Path root) throws IOException {
+    Extraction run = extract(root, NESTED_SOURCES);
+    single(run, PACKAGE + "TwoParents.ping()", LIB + "LibA", "ping");
+    assertTrue(from(run, PACKAGE + "TwoParents.ping()").stream().noneMatch(e -> e.to().equals(LIB + "LibB")));
+  }
+
+  /** Invocations of a {@code com.nonexistent.lib} stub on the {@code nth} line of {@code file} containing {@code text}. */
+  private static List<Edge> toLibrary(Extraction run, String file, String text, int nth) {
+    int line = nestedLine(file, text, nth);
+    return run.edges().stream()
+        .filter(e -> e.to().startsWith(LIB) && e.edge() == EdgeKind.INVOCATION)
+        .filter(e -> e.anchor().file().equals("com/acme/shop/" + file) && e.anchor().startLine() == line)
+        .toList();
+  }
+
+  private static int nestedLine(String file, String text, int nth) {
+    List<String> lines = List.of(NESTED_SOURCES.get("com/acme/shop/" + file).split("\n", -1));
+    int seen = 0;
+    for (int i = 0; i < lines.size(); i++) {
+      if (lines.get(i).contains(text) && seen++ == nth) {
+        return i + 1;
+      }
+    }
+    throw new AssertionError("no line " + nth + " containing [" + text + "] in " + file);
+  }
+
   // -------------------------------------------------------------- fixtures
 
   record Extraction(
