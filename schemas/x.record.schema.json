@@ -186,7 +186,7 @@
       "type": "object"
     }
   },
-  "$id": "https://codegraph.dev/schemas/x.record-1.1.0.schema.json",
+  "$id": "https://codegraph.dev/schemas/x.record-1.2.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": {},
   "description": "One edge, outgoing direction only. `f`/`o` are entity surrogates, `k` and `p` index the header's edge-kind and provenance dictionaries.",
@@ -255,6 +255,13 @@
       "minimum": 0,
       "type": "integer"
     },
+    "receiver": {
+      "enum": [
+        "self",
+        "other"
+      ],
+      "type": "string"
+    },
     "sourceFile": {
       "maximum": 9007199254740991,
       "minimum": 0,
@@ -273,6 +280,6 @@
     "p",
     "anchor"
   ],
-  "title": "Codegraph model.jsonl \"x\" record (interchange contract 1.1.0)",
+  "title": "Codegraph model.jsonl \"x\" record (interchange contract 1.2.0)",
   "type": "object"
 }

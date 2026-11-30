@@ -98,7 +98,7 @@ export const STORE_OPEN_OPTIONS: SqliteOpenOptions = { enableForeignKeyConstrain
  * (A store that holds revisions is the one exception: the cache refuses to
  * touch it, because K snapshots cost K extractions — see `cache.ts`.)
  */
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 
 /**
  * `meta` keys the importer writes. Values are TEXT; anything structured is
@@ -167,6 +167,8 @@ export const ENTITY_KEY_STORAGE = {
   // shredded into rows: nothing queries INSIDE a value, and the ids it holds
   // are the wire's own surrogates, so the blob round-trips exactly.
   value: { table: "entity", columns: ["value"] },
+  // MM-7: a TypeExpr is a tree too, kept whole for the same reasons.
+  typeExpr: { table: "entity", columns: ["type_expr"] },
 } as const satisfies KeyStorage;
 
 /** The same, for edge records. */
@@ -182,6 +184,8 @@ export const EDGE_KEY_STORAGE = {
   sourceFile: { table: "edge", columns: ["source_file_id"] },
   // MM-6: the member a stub target is reached by, as written. NULL = none named.
   member: { table: "edge", columns: ["member"] },
+  // MM-8: how an access reached its target, `self` or `other`. NULL = not said.
+  receiver: { table: "edge", columns: ["receiver"] },
   // The same, for an annotation use's arguments: absent column = absent key,
   // which on the wire means the empty list the edge kind implies.
   arguments: { table: "edge", columns: ["arguments"] },
@@ -249,6 +253,7 @@ CREATE TABLE entity (
   anchor_end       INTEGER,
   space            TEXT,
   value            TEXT,                            -- JSON Literal (§1.6), surrogates inside
+  type_expr        TEXT,                            -- JSON TypeExpr (MM-7), surrogates inside
   extra            TEXT
 );
 
@@ -306,6 +311,7 @@ CREATE TABLE edge (
   is_write       INTEGER,
   source_file_id INTEGER REFERENCES file,
   member         TEXT,                              -- MM-6: the stub's member, as written
+  receiver       TEXT,                              -- MM-8: 'self' | 'other', access only
   -- NULL = the key was absent; N = present with N rows in edge_candidate.
   -- Unlike the entity lists, candidates is contributed by no trait, so nothing
   -- else could tell an EMPTY array from an absent one.

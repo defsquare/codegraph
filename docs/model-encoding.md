@@ -196,7 +196,9 @@ CREATE TABLE entity_metric        (entity_id, key, value,        PRIMARY KEY (en
 -- A Literal (§1.6) is a TREE, and nothing queries inside one, so it stays a
 -- single JSON value on `entity.value` (and on `edge.arguments` for an
 -- annotationUse). The ids inside it are the wire's own surrogates, so the blob
--- round-trips byte for byte.
+-- round-trips byte for byte. A TypeExpr (§1.7, MM-7) is kept the same way, on
+-- `entity.type_expr`. The edge's MM-6 `member` and MM-8 `receiver` are plain
+-- TEXT columns, NULL when the key is absent.
 
 CREATE TABLE edge (
   id INTEGER PRIMARY KEY,                           -- position in the edge section

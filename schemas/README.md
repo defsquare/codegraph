@@ -1,4 +1,4 @@
-# Codegraph interchange contract (`model.jsonl`, 1.1.0)
+# Codegraph interchange contract (`model.jsonl`, 1.2.0)
 
 **Generated from `@codegraph/core` — edit the source and re-run `pnpm run gen:schemas`, never these files.**
 
@@ -79,6 +79,14 @@ Every reference to an entity is its surrogate — the integer `i` of its record.
 | `f`, `o` | every edge record | surrogate |
 | `candidates` | edge record | array of surrogates |
 
+Two keys hold a TREE rather than a reference, and every id inside the tree is a
+surrogate by the same rule: `value` (`TWithValue`, a `$defs/Literal`; its
+`enum`, `type` and `annotation` forms name a type) with an edge's
+`arguments`, and `typeExpr` (`TTypedEntity`, since 1.2.0, a
+`$defs/TypeExpr`; its `named` form names a type in `type`). Closure reaches
+inside both: a surrogate in a tree that resolves to no entity is an error like
+any other.
+
 Surrogates are **file-scoped and not identity**: they are assigned by canonical
 order, so they change whenever the model changes, and they must never be stored
 outside the file that assigned them or compared across files. Joining two models
@@ -99,7 +107,7 @@ renumbers an existing file. An index the header does not declare is an error.
 
 An entity record carries **exactly** the keys its declared traits contribute:
 present when the trait is declared, absent when it is not. Optional-valued keys
-(`declaredType`) may be absent even when their trait is declared.
+(`declaredType`, `typeExpr`) may be absent even when their trait is declared.
 
 | trait | keys on the wire | |
 |---|---|---|
@@ -113,13 +121,14 @@ present when the trait is declared, absent when it is not. Optional-valued keys
 | `TType` | `isStub` |
 | `TWithInheritances` | — | *(marker)*
 | `TWithImplements` | — | *(marker)*
-| `TTypedEntity` | `declaredType` |
+| `TTypedEntity` | `declaredType`, `typeExpr` |
 | `TInvocable` | `signature` |
 | `TWithParameters` | `parameters` |
 | `TWithLocalVariables` | `localVariables` |
 | `TWithInvocations` | — | *(marker)*
 | `TStructural` | — | *(marker)*
 | `TWithAccesses` | — | *(marker)*
+| `TWithReceiver` | — | *(marker)*
 | `TMetrics` | `metrics` |
 | `TWithValue` | `value` |
 
@@ -151,6 +160,11 @@ A conforming file satisfies all of:
   an `invocation`, `access` or `reference` edge whose `o` is a stub. A
   member of a corpus entity is an entity, and the edge points at it. The
   member is a string, never a reference: no entity is made for it.
+- **A receiver only where a member needs an instance** (since 1.2.0) — an
+  edge's `receiver` (`"self"` through the accessor's own receiver, written or
+  implied; `"other"` through any other expression) is legal only on an
+  `access` edge whose `o` is **not** a stub: a stub has no members, so the
+  model holds nothing a receiver could be about.
 - **Counts** — `eof.counts` states how many `f`, `e` and `x` records were
   written. A reader that reaches end-of-input without an `eof`, or whose tallies
   disagree with it, must reject the file: that is how a truncated or killed run
@@ -164,10 +178,13 @@ Entities are sorted by natural key — `lang`, then `module`, then `symbol`, the
 order **is** the surrogate assignment.
 
 Edges follow, sorted by `f`, then `o`, then edge kind, then anchor
-(file, start, end), then provenance, then `member` with the absent one first
-(UTF-16 code units). Within an edge record the keys are written `t`, `k`,
-`f`, `o`, `p`, then `member`, `candidates`, `arguments`, `isRead`,
-`isWrite`, `sourceFile`, `anchor` — each optional key only when present.
+(file, start, end), then provenance, then `member`, then `receiver` — each of
+the last two with the absent one first, then by UTF-16 code units. Within an
+edge record the keys are written `t`, `k`, `f`, `o`, `p`, then `member`,
+`candidates`, `arguments`, `isRead`, `isWrite`, `receiver`, `sourceFile`,
+`anchor` — each optional key only when present. Inside a `typeExpr` the keys
+are written `k` first, then the form's own in the order `$defs/TypeExpr`
+lists them; nothing inside a tree is sorted, since written order is a fact.
 
 File records are sorted by path; dictionary entries are sorted.
 

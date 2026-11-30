@@ -57,7 +57,7 @@ const model = {
 
 describe("Model", () => {
   it("pins the interchange contract version", () => {
-    expect(SCHEMA_VERSION).toBe("1.1.0");
+    expect(SCHEMA_VERSION).toBe("1.2.0");
   });
 
   it("parses the worked example model of METAMODEL §10 / PLAN §4.6", () => {

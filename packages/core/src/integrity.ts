@@ -1,7 +1,8 @@
 import type { TraitName } from "./names.js";
 import type { Entity } from "./entity.js";
-import { MEMBER_EDGE_KINDS, type Edge } from "./edges.js";
+import { MEMBER_EDGE_KINDS, RECEIVER_EDGE_KINDS, type Edge } from "./edges.js";
 import { argumentReferences, literalReferences, type Literal } from "./literal.js";
+import { typeExprReferences, type TypeExpr } from "./type-expr.js";
 import type { Model } from "./model.js";
 
 /**
@@ -53,6 +54,17 @@ function valueReferences(entity: Entity, index: number): UnknownReference[] {
   return literalReferences(value as Literal, `entities[${index}].value`);
 }
 
+/**
+ * `TTypedEntity.typeExpr` (MM-7) is a tree for the same reason, and is walked
+ * the same way: its `declaredType` sibling stays in the table above.
+ */
+function typeExprRefs(entity: Entity, index: number): UnknownReference[] {
+  if (!entity.traits.includes("TTypedEntity")) return [];
+  const expr = (entity as unknown as Record<string, unknown>)["typeExpr"];
+  if (expr === undefined) return [];
+  return typeExprReferences(expr as TypeExpr, `entities[${index}].typeExpr`);
+}
+
 function entityReferences(entity: Entity, index: number): UnknownReference[] {
   const out: UnknownReference[] = [];
   const bag = entity as unknown as Record<string, unknown>;
@@ -97,6 +109,7 @@ export function references(model: Model): UnknownReference[] {
   model.entities.forEach((entity, i) => {
     out.push(...entityReferences(entity, i));
     out.push(...valueReferences(entity, i));
+    out.push(...typeExprRefs(entity, i));
   });
   model.edges.forEach((edge, i) => out.push(...edgeReferences(edge, i)));
   return out;
@@ -143,6 +156,36 @@ export function memberViolations(model: Model): MemberViolation[] {
     const path = `edges[${index}]`;
     if (!(MEMBER_EDGE_KINDS as readonly string[]).includes(edge.edge)) out.push({ path, edge, reason: "kind" });
     else if (stub.get(edge.to) === false) out.push({ path, edge, reason: "target-not-stub" });
+  });
+  return out;
+}
+
+/** Why an edge may not carry its `receiver` (MM-8). */
+export type ReceiverViolationReason = "kind" | "target-stub";
+
+export interface ReceiverViolation {
+  readonly path: string;
+  readonly edge: Edge;
+  readonly reason: ReceiverViolationReason;
+}
+
+/**
+ * MM-8's rule: `receiver` present ⇒ the kind is `access` AND the target is not
+ * a stub. A stub has no members (METAMODEL.md §6), so nothing the model holds
+ * says the field reached needs an instance. A target this model does not
+ * declare is closure's finding, not this one's, so it is not reported twice.
+ */
+export function receiverViolations(model: Model): ReceiverViolation[] {
+  const stub = new Map<string, boolean>();
+  for (const entity of model.entities) {
+    stub.set(entity.id, (entity as unknown as Record<string, unknown>)["isStub"] === true);
+  }
+  const out: ReceiverViolation[] = [];
+  model.edges.forEach((edge, index) => {
+    if (edge.receiver === undefined) return;
+    const path = `edges[${index}]`;
+    if (!(RECEIVER_EDGE_KINDS as readonly string[]).includes(edge.edge)) out.push({ path, edge, reason: "kind" });
+    else if (stub.get(edge.to) === true) out.push({ path, edge, reason: "target-stub" });
   });
   return out;
 }

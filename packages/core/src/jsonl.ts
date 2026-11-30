@@ -3,6 +3,7 @@ import type { Edge } from "./edges.js";
 import type { Entity } from "./entity.js";
 import { ENTITY_REFERENCE_KEYS } from "./integrity.js";
 import type { Literal, NamedArgument } from "./literal.js";
+import { mapTypeExpr, type TypeExpr } from "./type-expr.js";
 import { type NaturalKey, compareNaturalKeys, naturalKeyIndex, parseRenderedId, renderId } from "./identity.js";
 import type { EdgeKind, TraitName } from "./names.js";
 import type { Model } from "./model.js";
@@ -18,6 +19,7 @@ import {
   type WireAnchor,
   type WireLiteral,
   type WireNamedArgument,
+  type WireTypeExpr,
 } from "./wire.js";
 
 /**
@@ -37,6 +39,8 @@ const ENTITY_KEY_ORDER = [
   "name",
   "signature",
   "declaredType",
+  // MM-7: beside the erased head it refines. An entity without one writes the bytes it wrote before.
+  "typeExpr",
   "isStub",
   "parent",
   "attachedTo",
@@ -50,8 +54,18 @@ const ENTITY_KEY_ORDER = [
   "anchor",
 ] as const;
 
-// `member` (MM-6) first: it qualifies `o`. An edge without one writes the bytes it wrote before.
-const EDGE_KEY_ORDER = ["member", "candidates", "arguments", "isRead", "isWrite", "sourceFile", "anchor"] as const;
+// `member` (MM-6) first: it qualifies `o`. `receiver` (MM-8) beside the access
+// flags it qualifies. An edge without either writes the bytes it wrote before.
+const EDGE_KEY_ORDER = [
+  "member",
+  "candidates",
+  "arguments",
+  "isRead",
+  "isWrite",
+  "receiver",
+  "sourceFile",
+  "anchor",
+] as const;
 
 /** The record's own fields — everything else on a line is an extension key. */
 const ENTITY_RECORD_KEYS: readonly string[] = ["t", "i", "k", "tr", "m", "s", "d"];
@@ -67,6 +81,7 @@ const EDGE_RECORD_KEYS: readonly string[] = [
   "arguments",
   "isRead",
   "isWrite",
+  "receiver",
   "sourceFile",
 ];
 
@@ -261,7 +276,10 @@ export function* encodeModel(model: Model): Generator<string> {
         compareText(a.edge.provenance, b.edge.provenance) ||
         // MM-6: two calls on one line to two members of one stub are two edges,
         // in one order. Absent sorts first, so an edge without one never moves.
-        compareMember(a.edge.member, b.edge.member),
+        compareOptional(a.edge.member, b.edge.member) ||
+        // MM-8: `this.x = other.x` is a self and an other access at one site —
+        // two facts, in one order, by the same rule.
+        compareOptional(a.edge.receiver, b.edge.receiver),
     );
 
   for (const { edge, f, o } of edges) {
@@ -315,6 +333,10 @@ export function* encodeModel(model: Model): Generator<string> {
     if (key === "value") {
       return encodeLiteral(value as Literal, (id) => ref(id, `${owner}.value`));
     }
+    // A type expression is a tree of references too (MM-7, §1.7): same rule.
+    if (key === "typeExpr") {
+      return mapTypeExpr(value as TypeExpr, (id) => ref(id, `${owner}.typeExpr`));
+    }
     if (key === "arguments") {
       return encodeArguments(value as readonly NamedArgument[], (id) =>
         ref(id, `${owner}.arguments`),
@@ -332,7 +354,8 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function compareMember(a: string | undefined, b: string | undefined): number {
+/** An optional text key as a sort key: absent first, then UTF-16 code units. */
+function compareOptional(a: string | undefined, b: string | undefined): number {
   if (a === undefined || b === undefined) return a === b ? 0 : a === undefined ? -1 : 1;
   return compareText(a, b);
 }
@@ -412,6 +435,16 @@ function literalRefs(value: WireLiteral, out: number[] = []): number[] {
     default:
       return out;
   }
+}
+
+/** Every surrogate a type expression points at (MM-7) — what the reader checks closure against. */
+function typeExprRefs(expr: WireTypeExpr): number[] {
+  const out: number[] = [];
+  mapTypeExpr(expr, (ref) => {
+    out.push(ref);
+    return ref;
+  });
+  return out;
 }
 
 /** The same, over an annotation use's argument list. */
@@ -657,6 +690,11 @@ export class RecordReader {
         this.#noteEntityRef(ref, `entity ${record.i} value`);
       }
     }
+    if (record.typeExpr !== undefined) {
+      for (const ref of typeExprRefs(record.typeExpr)) {
+        this.#noteEntityRef(ref, `entity ${record.i} typeExpr`);
+      }
+    }
     this.#noteEntityRef(record.m, `entity ${record.i} module`);
     return record;
   }
@@ -813,6 +851,9 @@ export class ModelBuilder {
       edge["arguments"] = decodeArguments(record.arguments ?? [], (ref) => this.#id(ref));
     }
     if (record.member !== undefined) edge["member"] = record.member;
+    // Where the `Edge` schema's shape puts it (edgeBase declares the key, the
+    // access kind narrows it): a parsed and a decoded edge then agree key for key.
+    if (record.receiver !== undefined) edge["receiver"] = record.receiver;
     if (record.isRead !== undefined) edge["isRead"] = record.isRead;
     if (record.isWrite !== undefined) edge["isWrite"] = record.isWrite;
     if (record.sourceFile !== undefined) edge["sourceFile"] = this.#path(record.sourceFile);
@@ -897,6 +938,7 @@ export class ModelBuilder {
   #decodeValue(key: string, value: unknown): unknown {
     if (key === "anchor") return this.#anchor(value as WireAnchor);
     if (key === "value") return decodeLiteral(value as WireLiteral, (ref) => this.#id(ref));
+    if (key === "typeExpr") return mapTypeExpr(value as WireTypeExpr, (ref) => this.#id(ref));
     if (key in PATH_KEYS) return (value as number[]).map((ref) => this.#path(ref));
     const many = REF_KEYS.get(key);
     if (many === undefined) return value;

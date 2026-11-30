@@ -19,6 +19,8 @@ const edgeBase = {
   sourceFile: z.string().min(1).optional(),
   // Refused rather than stripped on every kind but the three below (MM-6).
   member: z.never().optional(),
+  // Refused rather than stripped on every kind but `access` (MM-8).
+  receiver: z.never().optional(),
 };
 
 /**
@@ -30,6 +32,18 @@ const edgeBase = {
  */
 export const MEMBER_EDGE_KINDS = ["invocation", "access", "reference"] as const;
 const member = { member: z.string().min(1).optional() };
+
+/**
+ * MM-8: how an access reached its target. `self` — through the accessor's own
+ * receiver, written (`this.lines`) or implied (`lines`); `other` — through any
+ * other expression (`other.lines`). Absent when the target has no receiver, or
+ * when the extractor does not say. Legal on `access` only; that the target is
+ * not a stub is `receiverViolations`'s to say, since it needs the entity.
+ */
+export const RECEIVER_EDGE_KINDS = ["access"] as const;
+export const RECEIVERS = ["self", "other"] as const;
+export const Receiver = z.enum(RECEIVERS);
+export type Receiver = z.infer<typeof Receiver>;
 
 /** Module → Module. The first-class cross-language comparison layer. */
 export const ImportEdge = z.object({ edge: z.literal("import"), ...edgeBase });
@@ -53,6 +67,7 @@ export const AccessEdge = z.object({
   ...member,
   isRead: z.boolean(),
   isWrite: z.boolean(),
+  receiver: Receiver.optional(),
 });
 
 /** Entity → Type: type usage that is none of the other kinds (generics, casts, annotations). */

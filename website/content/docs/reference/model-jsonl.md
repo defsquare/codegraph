@@ -4,7 +4,7 @@ linkTitle: model.jsonl
 weight: 2
 ---
 
-The interchange format: one model, one JSONL file. Contract version **1.1.0** (1.1.0 added the edge `member`; a 1.0.0 file still reads, and each extractor states the version it writes). The canonical source is [`schemas/`](https://github.com/defsquare/codegraph/tree/main/schemas) in the repository — one JSON Schema per record type plus the prose container contract; those files are generated from `@codegraph/core` by `pnpm run gen:schemas`.
+The interchange format: one model, one JSONL file. Contract version **1.2.0** (1.1.0 added the edge `member`; 1.2.0 the entity's `typeExpr`, the marker `TWithReceiver` and the access `receiver`; an older file still reads, and each extractor states the version it writes). The canonical source is [`schemas/`](https://github.com/defsquare/codegraph/tree/main/schemas) in the repository — one JSON Schema per record type plus the prose container contract; those files are generated from `@codegraph/core` by `pnpm run gen:schemas`.
 
 A model is one **JSONL** file: one JSON object per line, UTF-8, LF-terminated, with the record type in the leading `t` key. Every line validates against the per-record JSON Schema of its type.
 
@@ -61,6 +61,8 @@ Every reference to an entity is its surrogate — the integer `i` of its record.
 | `localVariables` | `TWithLocalVariables` | array of surrogates |
 | `f`, `o` | every edge record | surrogate |
 | `candidates` | edge record | array of surrogates |
+
+Two keys hold a tree rather than a reference, and every id inside the tree is a surrogate by the same rule: `value` (a [Literal](#literal-and-namedargument)) with an edge's `arguments`, and `typeExpr` (a [TypeExpr](#typeexpr)). Closure reaches inside both.
 
 Surrogates are **file-scoped and not identity**: they are assigned by canonical order, so they change whenever the model changes, and they must never be stored outside the file that assigned them or compared across files. Joining two models is done on natural keys.
 
@@ -133,13 +135,14 @@ Required: `t`, `i`, `k`, `tr`, `m`, `s`.
 | `definedIn` | surrogate[] | `TModule` | file references |
 | `isStub` | boolean | `TModule`, `TType` | |
 | `declaredType` | surrogate | `TTypedEntity` | optional even when the trait is declared |
+| `typeExpr` | `TypeExpr` | `TTypedEntity` | since 1.2.0, optional; the type as written, see below |
 | `signature` | string | `TInvocable` | |
 | `parameters` | surrogate[] | `TWithParameters` | ordered |
 | `localVariables` | surrogate[] | `TWithLocalVariables` | |
 | `metrics` | `Record<string, number>` | `TMetrics` | non-empty keys, finite numbers |
 | `value` | `Literal` | `TWithValue` | see below |
 
-`TWithChildren`, `TWithInheritances`, `TWithImplements`, `TWithInvocations`, `TStructural` and `TWithAccesses` are markers: they contribute no key.
+`TWithChildren`, `TWithInheritances`, `TWithImplements`, `TWithInvocations`, `TStructural`, `TWithAccesses` and `TWithReceiver` are markers: they contribute no key.
 
 ### `x`
 
@@ -159,6 +162,7 @@ Required: `t`, `k`, `f`, `o`, `p`, `anchor`.
 | `candidates` | surrogate[] | possible targets when dispatch is uncertain |
 | `isRead` | boolean | `access` edges |
 | `isWrite` | boolean | `access` edges |
+| `receiver` | `"self"` \| `"other"` | since 1.2.0: `access` edges to an entity that is not a stub — reached through the accessor's own receiver, or through another expression |
 | `arguments` | `NamedArgument[]` | `annotationUse` edges |
 | `sourceFile` | surrogate | which declaration site produced the edge |
 
@@ -186,9 +190,26 @@ Required: `t`, `counts`. `counts` requires `files`, `entities` and `edges`, all 
 
 `$defs/NamedArgument` is `{name: string, value: Literal}`; a language-implicit name is normalized explicit.
 
+## TypeExpr
+
+`$defs/TypeExpr` (since 1.2.0) is a tagged union on `k`, the type a declaration writes; ids inside it are surrogates, exactly like an edge endpoint. Inside a tree the keys are written `k` first, then the form's own in the order below; nothing in it is sorted.
+
+| `k` | Other fields | Notes |
+|---|---|---|
+| `named` | `type: surrogate`, `args?: TypeExpr[]` | `args` non-empty when present |
+| `primitive` | `name: string` | `int`, `long`, `boolean` |
+| `array` | `of: TypeExpr` | |
+| `nullable` | `of: TypeExpr` | only where the language writes it |
+| `function` | `params: TypeExpr[]`, `returns?: TypeExpr` | `returns` absent = no value |
+| `union` | `of: TypeExpr[]` | at least two |
+| `variable` | `name: string` | a type parameter |
+| `unevaluated` | `source: string` | a written type the extractor did not structure |
+
+`List<OrderLine>` on a field whose `List` is entity 5 and `OrderLine` entity 3: `"typeExpr":{"k":"named","type":5,"args":[{"k":"named","type":3}]}`.
+
 ## Trait keys
 
-An entity record carries **exactly** the keys its declared traits contribute: present when the trait is declared, absent when it is not. Optional-valued keys (`declaredType`) may be absent even when their trait is declared. This is the one rule the per-record schemas cannot state, because deciding it means resolving `tr` through the header. A key no trait contributes is passed through untouched, so an extractor may annotate its output without breaking conformance.
+An entity record carries **exactly** the keys its declared traits contribute: present when the trait is declared, absent when it is not. Optional-valued keys (`declaredType`, `typeExpr`) may be absent even when their trait is declared. This is the one rule the per-record schemas cannot state, because deciding it means resolving `tr` through the header. A key no trait contributes is passed through untouched, so an extractor may annotate its output without breaking conformance.
 
 ## Integrity
 
@@ -198,11 +219,12 @@ A conforming file satisfies all of:
 - **No self-reference** — `f ≠ o` on every edge.
 - **Provenance and anchor on every edge** — a dependency claim with no evidence, or of unknown fact/inference status, is not representable.
 - **A member only where a stub has none** — `member` is legal only on an `invocation`, `access` or `reference` edge whose `o` is a stub. A member of a corpus entity is an entity, and the edge points at it. The member is a string, never a reference: no entity is made for it.
+- **A receiver only where a member needs an instance** — `receiver` is legal only on an `access` edge whose `o` is **not** a stub: a stub has no members.
 - **Counts** — `eof.counts` states how many `f`, `e` and `x` records were written.
 
 ## Canonical order and determinism
 
-Entities are sorted by natural key — `lang`, then `module`, then `symbol`, then `disambiguator` with the absent one first — comparing by UTF-16 code unit. That order **is** the surrogate assignment. Edges follow, sorted by `f`, then `o`, then edge kind, then anchor (file, start, end), then provenance, then `member` with the absent one first. Within an edge record the keys are written `t`, `k`, `f`, `o`, `p`, then `member`, `candidates`, `arguments`, `isRead`, `isWrite`, `sourceFile`, `anchor`, each optional key only when present. File records are sorted by path; dictionary entries are sorted.
+Entities are sorted by natural key — `lang`, then `module`, then `symbol`, then `disambiguator` with the absent one first — comparing by UTF-16 code unit. That order **is** the surrogate assignment. Edges follow, sorted by `f`, then `o`, then edge kind, then anchor (file, start, end), then provenance, then `member`, then `receiver`, each of the last two with the absent one first. Within an edge record the keys are written `t`, `k`, `f`, `o`, `p`, then `member`, `candidates`, `arguments`, `isRead`, `isWrite`, `receiver`, `sourceFile`, `anchor`, each optional key only when present. File records are sorted by path; dictionary entries are sorted.
 
 Consequence: two runs of one extractor over one unchanged corpus produce byte-identical files.
 

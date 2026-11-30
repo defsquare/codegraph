@@ -162,8 +162,8 @@ export function writeModelRows(db: SqliteDatabase, jsonlPath: string): ImportRes
     entity: db.prepare(
       `INSERT INTO entity(id, kind_id, trait_set_id, module_id, symbol, disambiguator,
                           name, signature, parent_id, attached_to_id, declared_type_id,
-                          is_stub, anchor_file_id, anchor_start, anchor_end, space, value, extra)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                          is_stub, anchor_file_id, anchor_start, anchor_end, space, value, type_expr, extra)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     comment: db.prepare("INSERT INTO entity_comment(entity_id, ord, text) VALUES (?, ?, ?)"),
     definedIn: db.prepare("INSERT INTO entity_defined_in(entity_id, ord, file_id) VALUES (?, ?, ?)"),
@@ -177,8 +177,8 @@ export function writeModelRows(db: SqliteDatabase, jsonlPath: string): ImportRes
     edge: db.prepare(
       `INSERT INTO edge(id, kind_id, from_id, to_id, provenance_id,
                         anchor_file_id, anchor_start, anchor_end, arguments,
-                        is_read, is_write, source_file_id, member, candidate_count, extra)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        is_read, is_write, source_file_id, member, receiver, candidate_count, extra)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     candidate: db.prepare(
       "INSERT INTO edge_candidate(edge_id, ord, candidate_id) VALUES (?, ?, ?)",
@@ -238,6 +238,7 @@ export function writeModelRows(db: SqliteDatabase, jsonlPath: string): ImportRes
           anchor[2],
           json(record.space),
           json(record.value),
+          json(record.typeExpr),
           extraOf(record, TYPED_ENTITY_KEYS),
         );
         record.comments?.forEach((text, ord) => insert.comment.run(record.i, ord, text));
@@ -272,6 +273,7 @@ export function writeModelRows(db: SqliteDatabase, jsonlPath: string): ImportRes
           bool(record.isWrite),
           record.sourceFile ?? null,
           record.member ?? null,
+          record.receiver ?? null,
           record.candidates === undefined ? null : record.candidates.length,
           extraOf(record, TYPED_EDGE_KEYS),
         );
@@ -499,11 +501,11 @@ const EMPTY_TRAIT_SET: TraitSetInfo = { ids: [], names: new Set() };
 const ENTITY_COLUMNS =
   "id, kind_id, trait_set_id, module_id, symbol, disambiguator, name, signature, " +
   "parent_id, attached_to_id, declared_type_id, is_stub, " +
-  "anchor_file_id, anchor_start, anchor_end, space, value, extra";
+  "anchor_file_id, anchor_start, anchor_end, space, value, type_expr, extra";
 
 const EDGE_COLUMNS =
   "id, kind_id, from_id, to_id, provenance_id, anchor_file_id, anchor_start, anchor_end, " +
-  "arguments, is_read, is_write, source_file_id, member, candidate_count, extra";
+  "arguments, is_read, is_write, source_file_id, member, receiver, candidate_count, extra";
 
 /** NULL means the key was absent; anything else is a value the wire carried. */
 function put(record: Record<string, unknown>, key: string, value: unknown): void {
@@ -521,10 +523,10 @@ function entityRecordOf(
 ): EntityRec {
   const [id, kindId, , moduleId, symbol, disambiguator, name, signature,
          parentId, attachedToId, declaredTypeId, isStub,
-         anchorFile, anchorStart, anchorEnd, space, value, extra] = row as [
+         anchorFile, anchorStart, anchorEnd, space, value, typeExpr, extra] = row as [
     number, number, number, number, string, string | null, string | null, string | null,
     number | null, number | null, number | null, number | null,
-    number | null, number | null, number | null, string | null, string | null, string | null,
+    number | null, number | null, number | null, string | null, string | null, string | null, string | null,
   ];
 
   const record: Record<string, unknown> = {
@@ -554,15 +556,16 @@ function entityRecordOf(
 
   if (space !== null) record["space"] = JSON.parse(space) as unknown;
   if (value !== null) record["value"] = JSON.parse(value) as unknown;
+  if (typeExpr !== null) record["typeExpr"] = JSON.parse(typeExpr) as unknown;
   if (extra !== null) Object.assign(record, JSON.parse(extra) as object);
   return record as unknown as EntityRec;
 }
 
 function edgeRecordOf(row: SqliteValue[], candidates: Map<number, unknown[]>): EdgeRec {
   const [id, kindId, fromId, toId, provenanceId, anchorFile, anchorStart, anchorEnd,
-         args, isRead, isWrite, sourceFileId, member, candidateCount, extra] = row as [
+         args, isRead, isWrite, sourceFileId, member, receiver, candidateCount, extra] = row as [
     number, number, number, number, number, number, number, number,
-    string | null, number | null, number | null, number | null, string | null, number | null, string | null,
+    string | null, number | null, number | null, number | null, string | null, string | null, number | null, string | null,
   ];
 
   const record: Record<string, unknown> = {
@@ -580,6 +583,7 @@ function edgeRecordOf(row: SqliteValue[], candidates: Map<number, unknown[]>): E
   if (args !== null) record["arguments"] = JSON.parse(args) as unknown;
   if (isRead !== null) record["isRead"] = isRead === 1;
   if (isWrite !== null) record["isWrite"] = isWrite === 1;
+  put(record, "receiver", receiver);
   put(record, "sourceFile", sourceFileId);
   if (extra !== null) Object.assign(record, JSON.parse(extra) as object);
   return record as unknown as EdgeRec;
