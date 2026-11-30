@@ -2736,7 +2736,7 @@ under one command-line contract (§13.5, schemas/README.md §8) exactly so
 this could be true: the app needs to know nothing about them but that
 contract and the file extensions they claim.
 
-Locked decisions, each with its reason (the delta table in §27 repeats them):
+Locked decisions, each with its reason (the delta table in §28 repeats them):
 
 - **Tauri is the shell, not a runtime.** Window, native menu, folder dialog,
   drag-and-drop, sidecar lifecycle, bundling, signing and notarization. No
@@ -3642,7 +3642,7 @@ file without one of them lying, so they do not share one:
 | will not open | degrade to the `.jsonl`, silently | a usage error naming the file; never overwritten |
 | committed / shared | never | never — the JSONL export is what is committed, diffed and handed to Specy |
 
-Locked decisions, each with its reason (the delta table in §27 repeats them):
+Locked decisions, each with its reason (the delta table in §28 repeats them):
 
 - **The db is the working copy; the JSONL becomes its deterministic export.**
   `<model>.insights.jsonl` keeps its format, its byte-determinism and its
@@ -8807,7 +8807,463 @@ asks for anchors.
 - The Navigate panel showing claims, and choosing among several walks' stores.
 - Any path from a claim into `model.jsonl`.
 
-## 26. Milestones
+## 26. Phase 23 — The Data & Operation model: a code graph lowered into Specy's `.dataop` (M25)
+
+> Decisions taken by the owner on 2026-11-30: a codegraph model is lowered into
+> a Specy Data & Operation model at the `observed` level; the type expression
+> (§26.2), the receiver marker and the receiver on an access (§26.3) are added
+> to the metamodel; flows and contracts are not extracted, a walk writes them
+> later (§26.7). The Specy side changed the same day, for this phase: seven
+> changes to its metamodel and grammar (§26.1). Started 2026-11-30 on
+> `feat/m25-dataop`.
+
+Specy's Data & Operation metamodel describes what data exists, what operations
+exist over it, and what each operation needs and guarantees. It has two
+conformance levels: `strict`, written by a designer, and `observed`, "lowered
+from a code graph". Its trait table is this metamodel's without the `T` prefix,
+and its rule that exactly two things are external-declarable is §6's rule that
+exactly two things are stubbable. This phase writes the lowering.
+
+The reference on the Specy side is its `metamodels` repository:
+`src/metamodels/DATA-OPERATION-METAMODEL.md` (the concepts) and
+`src/grammars/data-operation.ebnf` (the syntax and its 29 numbered rules). No
+parser of `.dataop` exists there yet. This phase therefore carries its own
+check of what it prints (§26.6), and a parser is Specy's to write.
+
+**The rule of the phase: the lowering states what the model holds and nothing
+else.** Where the model does not hold a fact, the output says so in the form
+Specy gives it (`opaque`, `?`, a finding), and never guesses. The output is a
+projection: it is never read back, and nothing of it enters `model.jsonl`.
+
+### 26.1 What Specy changed for this phase
+
+Seven changes, written into both Specy files on 2026-11-30. The lowering may
+use each of them.
+
+| # | Change | What the lowering does with it |
+|---|---|---|
+| 1 | A name is bare (letters, digits, `_`) or quoted `@"…"`; `\"` and `\\` in strings; the case convention is checked under `strict` only | every name is printed as the code spells it, quoted when it is not a bare name or is a keyword of the grammar |
+| 2 | `uses { … }`: the external structs and modules an operation calls into | an `invocation` whose target is a stub |
+| 3 | `= opaque` and `= opaque "…"` as a global's initial value | a value holder with no `TWithValue`, or an `unevaluated` one |
+| 4 | an operation needs an observable effect (a finding under `observed`); the declared errors of an `observed` model are the operation's own raise sites | `errors` is the `throws` edges and nothing else; nothing is invented to satisfy rule 5 |
+| 5 | `on module` on a nested operation; `global` in a struct body; identity follows containment | a member with no receiver stays where it is written |
+| 6 | `writes { param.field }`, `observed` only | a write on an instance that is not the receiver |
+| 7 | `// FINDING: <code>: <text>` with a closed list of codes; a provenance word on `// source:` | testimonies are written (`branching`, `blind-spot`); recomputable findings are left to a validator |
+
+### 26.2 MM-7 · A typed entity carries its type expression
+
+Measured on `fixtures/java` before this phase: a primitive-typed field
+(`Money.cents`, `Basket.total`) has no `declaredType` at all; `Basket.lines`
+is the raw `List`, its argument a separate `reference` edge; an array is its
+component, since an array type is not an entity. So `amount: number`,
+`lines: array<OrderLine>` and `T?` cannot be written from the model, and
+neither can an honest `opaque "java.util.Map<String, Object>"`: the written
+text is not kept.
+
+- **The attribute.** `TTypedEntity` gains an optional `typeExpr: TypeExpr`.
+  `declaredType` is unchanged, in meaning and in bytes.
+- **The value.** A closed tagged union, core-owned, built as `Literal` is
+  (METAMODEL.md §1.6):
+
+  | Form | Shape | Notes |
+  |---|---|---|
+  | `named` | `{k: "named", type: EntityId, args?: TypeExpr[]}` | a declared type or a stub, with its written type arguments in order |
+  | `primitive` | `{k: "primitive", name: string}` | the language's own word: `int`, `long`, `boolean`, `char` |
+  | `array` | `{k: "array", of: TypeExpr}` | |
+  | `nullable` | `{k: "nullable", of: TypeExpr}` | where the language writes it (`T?`, `T \| null`); never inferred from an annotation |
+  | `function` | `{k: "function", params: TypeExpr[], returns?: TypeExpr}` | `returns` absent = no value |
+  | `union` | `{k: "union", of: TypeExpr[]}` | |
+  | `variable` | `{k: "variable", name: string}` | a type parameter |
+  | `unevaluated` | `{k: "unevaluated", source: string}` | a written type the extractor did not structure (a wildcard, an intersection); the text is still a fact |
+
+- **A type expression is what is written, never what is inferred.** No
+  `typeExpr` on a `var`, on an untyped parameter, on a `void` return.
+- **Closure.** The ids inside count as an edge endpoint does and are surrogates
+  on the wire, so a dangling one is unwritable. A type the extractor cannot
+  name is `unevaluated`, never a fabricated id.
+- **A value never replaces a dependency.** The `reference` edges a written type
+  emits today are still emitted.
+- **The wire.** One key on the entity record; `SCHEMA_VERSION` 1.1.0 → 1.2.0
+  (additive, optional: a 1.1.0 file decodes unchanged). `model.db` gains
+  `entity.type_expr` (JSON, as `value`); the store is a cache and is rebuilt.
+- **Extractors.** Java in this phase. The others keep their bytes; each
+  profile note says the extractor does not emit it yet.
+
+### 26.3 MM-8 · A member that needs an instance says so
+
+Java's `attribute` kind has no word for static: `Order.MAX_LINES` and
+`Order.channel` differ only by a constant value. Specy needs the difference
+twice: a schema field or a global, an attached operation or one written
+`on module`. And an `access` edge does not say whether the field was reached
+through the receiver: `this.lines` and `other.lines` are one edge.
+
+- **The trait.** `TWithReceiver`, a marker: the entity is evaluated against an
+  instance of the type it is written in or attached to. Licensed, optional, on
+  the kinds a profile can decide it for. In a profile that licenses it on a
+  kind, absence means "no receiver"; in a profile that does not, it means
+  nothing. A Java instance field, instance method and constructor carry it; a
+  static member, an enum constant and a lambda do not.
+- **The edge.** `access` gains an optional `receiver: "self" | "other"`:
+  `self` when the target is reached through the accessor's own receiver,
+  written or implied; `other` through any other expression. Absent when the
+  target has no receiver, or when the extractor does not say. Legal only when
+  the target is not a stub. Whether it takes part in an edge's canonical order
+  is decided as M24a decided `member`: a `self` and an `other` access from one
+  operation to one field are two facts.
+- **The wire.** The marker is one more name in the trait dictionary; `receiver`
+  one key on the `x` record. Same version step as §26.2; `model.db` gains
+  `edge.receiver`.
+- **The log.** `docs/model-metamodel.md` gains MM-7 and MM-8; METAMODEL.md
+  §3.4, §3.5/§3.6 and §4 each gain their paragraph, and the trait count and
+  the two generated diagrams follow.
+
+### 26.4 The lowering: `@codegraph/dataop`
+
+A model package beside `city`, `navigator` and `vocabulary`: pure computation
+over the analyzer's graph, no DOM, no I/O. Two functions and a value between
+them: `lower(graph, options)` returns a `DataOpModel` (modules, external
+declarations, structs, globals, operations, each with its anchor and its
+findings), and `print(model)` returns the `.dataop` text. Everything a rule
+below needs is read from traits, edges and keys, never from a parsed id.
+
+**Declarations.**
+
+| Model | `.dataop` | Notes |
+|---|---|---|
+| a non-stub `TModule` | `module` | named by its key's module component, segment by segment |
+| a stub `TModule`, a stub `TType` | `external module`, `external struct` | only those the text references; a parentless stub is declared at model level |
+| a named non-stub `TType` | `struct` | named by its symbol; a nested type keeps its path as one quoted name (`@"Basket.Line"`), since a struct is written at module level only |
+| a nameless `TType` | nothing | its invocables fold into the nearest named operation, as lambdas do |
+| a `TStructural` child of a type, with a receiver | a schema field | fields of corpus supertypes (`inheritance`, `embedding`, transitively) are flattened in, each with its own anchor; a `// NOTE:` names the supertypes, since Specy has no inheritance |
+| a `TStructural` child of a type, without a receiver | a `global` in the struct | initial value from `TWithValue` when it is JSON-like, `opaque "…"` for `unevaluated`, bare `opaque` otherwise |
+| a `TStructural` child of a module | a `global` at module level | |
+| a named `TInvocable` | an `operation` | nested where it is written; attached to that struct with a receiver, `on module` without; `on Struct` when `attachedTo` differs from `parent` |
+| a constructor (a nameless invocable whose parent is a type) | `operation new(…): Struct on module` | overloads told apart by their parameter types; its writes to the instance it builds are not declared |
+| any other nameless invocable | nothing | its outgoing edges fold into the nearest named enclosing operation |
+
+Where a profile does not license `TWithReceiver`, every field of a type is a
+schema field and every method is attached: the fallback is stated once in the
+output's header comment.
+
+**Types.** From `typeExpr`, through one table per language held as data
+(which primitives and which stub types are `string`, `number`, `boolean`;
+which generic stubs are a sequence; which are an optional):
+
+| `typeExpr` | `.dataop` |
+|---|---|
+| `primitive`, or `named` on a scalar of the table | `string`, `number`, `boolean` |
+| `named` on a sequence of the table with one argument, `array` | `array<T>` |
+| `named` on an optional of the table, `nullable` | `T?` |
+| `named` with no argument | a struct reference, qualified across modules |
+| `function` | `(T, U) -> R`, `void` when nothing is returned |
+| anything else (`named` with other arguments, `union`, `variable`, `unevaluated`) | `opaque "<the expression, rendered>"` |
+| no `typeExpr`: `declaredType` present | a struct reference to it (the erased head: all the model knows) |
+| neither | `opaque "?"` |
+
+**Clauses.** One edge kind each, after the fold of nameless invocables.
+
+| Clause | From |
+|---|---|
+| `errors` | `throws` edges: the operation's own raise sites, named by the exception type |
+| `depends on` | `invocation` to a corpus invocable; `dynamic-candidate` and every `candidates` entry are written `?` |
+| `uses` | `invocation` to a stub: the external struct, or the external module when the stub is one |
+| `reads`, `writes` | `access` by `isRead` / `isWrite`: a global by its path; `_.field` for `receiver: self`; `param.field` in `writes` for `receiver: other` when exactly one parameter is typed by the field's owner, and a `blind-spot` finding when none or several are; a read through `other` is not declared |
+
+Without `receiver` on the edge, an access to a field of the operation's own
+struct (or of a flattened supertype) is read as `self`, any other as `other`.
+
+**Entries.** `entry` on every operation the boundary rules (§25.2) put in the
+entry inventory, when a rules file is given; none otherwise. The mark is firm:
+a rule is a declaration-site fact.
+
+**Evidence and findings.** `// source: file:start-end` on every declaration.
+`// FINDING: branching: cyclomatic N` on an operation whose `cyclomatic` is
+above 1. Recomputable findings are not written.
+
+**Order.** Canonical: modules, then within each, structs, globals and
+operations by natural key. Two runs over one model print the same bytes.
+
+### 26.5 `codegraph dataop`
+
+```bash
+codegraph dataop model.jsonl [--out FILE] [--name NAME] [--boundaries FILE] [--scope SELECTOR]
+```
+
+Prints the `.dataop` text (stdout, or `--out`). `--name` is the model's name
+(default: the model root's last segment, made kebab-case). `--boundaries`
+takes a `codegraph.boundaries/1` file or a shipped stack name, as
+`analyze --report entrypoints` does. `--scope` restricts the modules lowered
+with the analyzer's selectors; what falls outside becomes external. A summary
+on stderr counts what was lowered and what was not (opaque types, folded
+invocables, accesses not declared).
+
+### 26.6 Checking the output without a parser
+
+Specy has no `.dataop` parser, so three properties stand in for one, each run
+on every fixture model that lowers:
+
+- **Lexical.** A test-side lexer written from the EBNF's token rules accepts
+  every token of the printed text, braces balance, and every name that is not
+  a bare identifier or is a grammar keyword is quoted.
+- **Closure.** Every reference in the `DataOpModel` resolves to a declaration
+  of the model or to an external declaration it prints (Specy's rule 9).
+- **Agreement with the graph.** Every `depends on`, `uses`, `reads`, `writes`
+  and `errors` item is backed by at least one edge of the right kind from the
+  operation or from an invocable folded into it, and every such edge is either
+  declared or counted in the summary.
+
+### 26.7 What is not lowered
+
+States, contracts (`requires`, `ensures`), flows, `::` descriptions, lineage
+and domain links. A flow needs the order of calls, the names bound to their
+results and the arguments passed; the model holds the first to the line and
+neither of the others, and it will not: def-use is an intermediate
+representation, not a dependency graph. These are a walk's to write, bottom-up,
+with the clauses as context, and Specy's rule 18 (a flow agrees with its
+clauses) is then a mechanical check of the answer. That walk definition is the
+next phase, not this one.
+
+### 26.8 Milestone split — four steps, each with its verification
+
+1. **M25a · the contract.** MM-7 and MM-8 in core: `TypeExpr`, `typeExpr`,
+   `TWithReceiver`, `receiver`; `SCHEMA_VERSION` 1.2.0; `schemas/`
+   regenerated; the JSONL codec with surrogates inside a type expression; the
+   closure and legality checks; `model.db`; the Java profile licensing the
+   marker; METAMODEL.md, `docs/model-metamodel.md`, the generated diagrams.
+   *Verified by:* a 1.1.0 file decodes unchanged; every fixture model of every
+   extractor is byte-identical before and after; the property suite green; a
+   dangling id inside a type expression is unwritable.
+
+   **As built** (2026-11-30, on `feat/m25-dataop`). The decisions are MM-7 and
+   MM-8 in `docs/model-metamodel.md`; in short:
+   - `TypeExpr` is `packages/core/src/type-expr.ts`, `$defs/TypeExpr` in
+     `schemas/e.record.schema.json`. One canonical spelling per written type:
+     a present `args` is non-empty, a `union` has at least two members, and
+     inside a tree the keys are written `k` first, then the form's in table
+     order, whatever order the producer built them in. One walk
+     (`mapTypeExpr`) turns ids into surrogates and back, so the encoder and
+     the decoder cannot disagree on where a reference is. On the entity
+     record `typeExpr` follows `declaredType`.
+   - `receiver` is in the canonical order, as `member` is: the last
+     tiebreak, after `member`, absent first, then code units (`other` before
+     `self`), so `this.x = other.x` stays two edges in one order. On the
+     record it follows `isWrite`. Java's `AccessKey` is hand-listed and must
+     take it in M25b; no other producer emits one.
+   - Legality: core's `Edge` schema refuses `receiver` on every kind but
+     `access`; `receiverViolations` (`codegraph validate`, rule `receiver`,
+     codes `receiver-kind`, `receiver-target-stub`) refuses it on an access
+     to a stub. `TWithReceiver` sits in the Structure family (§3.6), after
+     `TWithAccesses` in the trait enum.
+   - The Java profile licenses `TWithReceiver` optional on `attribute`,
+     `method` and `constructor`; its note scopes "absence means no receiver"
+     to a model whose header states 1.2.0 or later, since the released
+     extractor writes 1.1.0 and carries the marker nowhere. The ten other
+     profiles say MM-7 and MM-8 are not emitted.
+   - `model.db` version 6: `entity.type_expr` (JSON, surrogates inside, as
+     `value`), `edge.receiver`, and a `receiver` column on the `dep` view.
+   - Verified: no file under `fixtures/` moved (24 snapshots, sha256 before
+     and after), each re-encodes byte for byte through core, and a 1.1.0 and
+     a 1.0.0 file decode keeping the version they state.
+   - Left for later: no JSON selector term reads `receiver`, and `validate`
+     counts no receiver coverage (MM-6 counts members); no extractor writes
+     1.2.0 yet.
+2. **M25b · the Java extractor.** `typeExpr` on every typed entity whose type
+   is written, `TWithReceiver`, `receiver` on accesses. *Verified by:* the
+   fixture asserts, hand-counted, a primitive, a generic with its argument, an
+   array, a wildcard as `unevaluated`, a static and an instance member, a
+   `this` and a non-`this` access; the snapshot regenerated and every snapshot
+   derived from it; PetClinic and commons-lang `validate`-clean.
+
+   **As built** (2026-11-30, on `feat/m25-dataop`, uncommitted). The rulings
+   are in the Java profile's notes; in short:
+   - `typeExpr` (`TypeExprs`, `model/TypeExpr`) on fields, parameters, locals,
+     method returns, record components and explicitly typed lambda
+     parameters. `named` takes the id `declaredType` and the edges take; a
+     varargs parameter is an `array`; a wildcard, an intersection, an outer
+     type's arguments and an unnameable type are `unevaluated` with their
+     source text, whitespace folded. None on `var`, an implicit lambda
+     parameter, `void`, a constructor; a record's implicit canonical
+     constructor keeps its components' written types. Closure: the type
+     expression never feeds stub synthesis (the stub set is unchanged); a
+     `named` node nothing declares degrades to `unevaluated` after pass 4
+     (none on the fixture or PetClinic).
+   - `TWithReceiver` (`Receivers`, shared by both passes): instance fields and
+     record components, instance methods (abstract, default and annotation
+     elements included: an element is read on an annotation instance), every
+     constructor. Not: static members, enum constants, interface and
+     annotation-type fields, lambdas and anonymous classes.
+   - `receiver`: `self` through the innermost enclosing type's own `this`
+     (written, implied, `super.x`, inherited; a lambda's `this` is its
+     method's); `other` otherwise, an inner or anonymous class reaching its
+     outer instance included; absent on a static or stub target. In `Edge`,
+     its comparator after `member`, the writer after `isWrite`, and
+     `AccessKey`.
+   - The fixture: one source line moved, `archive(java.util.List<Order>)` →
+     `List<? extends Order>`, so the wildcard case costs no entity or edge;
+     with the new keys and the marker stripped, the snapshot equals the 1.1.0
+     one record for record. `TypeExprAndReceiverTest` pins the hand counts
+     (96 of 105 typed entities carry a `typeExpr`; 33 accesses: 29 `self`,
+     1 `other`, 3 none).
+   - Regenerated: `model.jsonl`, `model.metrics.jsonl`, the explain goldens
+     (`java`, `java-scope-order`, `java-max-scc-1`: the archive unit, its type
+     and its module, by the source line). Core's decoder now places
+     `receiver` where the `Edge` schema does, so a decoded and a parsed edge
+     agree key for key.
+   - PetClinic: 460 of 590 typed entities carry a `typeExpr` (5 `unevaluated`
+     nodes, all `?`); 289 `TWithReceiver`; of 371 accesses 183 `self`, 46
+     `other`, 142 none. commons-lang: no checkout on this machine, not run.
+3. **M25c · the lowering and the command.** `@codegraph/dataop` and
+   `codegraph dataop`, developed against hand-built graphs so that it does not
+   wait on M25b. *Verified by:* the three properties of §26.6; unit tests for
+   each row of §26.4's tables; the boundary test that the package imports
+   neither a frontend nor a provider.
+
+   **As built** (2026-11-30, on `feat/m25-dataop`, uncommitted).
+   `packages/dataop`: `lower(graph, {name, entries, candidateEntries, scope})`
+   → `DataOpModel` (modules, model-level externals, a per-language header
+   note, a LEDGER of every `invocation`/`access`/`throws` edge leaving a
+   lowered declaration with the clause it declared or the reason it did not,
+   and the summary counted from all of it); `print(model)`;
+   `formatSummary`. The Java type table is data (`type-tables.ts`); the ten
+   others are empty and the header says so. Decisions the plan left open, or
+   where the EBNF and the Specy document overrule it:
+   - **No order, no name, from an id.** Declarations sort by printed name,
+     then parameter types, then anchor; clause items by their text. A module
+     is split into segments only where its profile's lexicon qualifies its kind
+     with `.` (Java, C#), else it is one quoted segment (a file path). A
+     struct's name is its ancestors' names joined by `.` below the module,
+     except where the profile qualifies the kind (Ruby `::`, Elixir `.`): the
+     name already is the path.
+   - **Constructors** are named by DATA, the table's `constructorKinds`
+     (`constructor` in Java, C#, TypeScript): "nameless, parent is a type"
+     alone made `new` of a Java field initializer's lambda.
+   - **Java anonymous classes** are `lambda` entities, so their named methods
+     are named invocables nested in an invocable: lowered as operations with a
+     path name (`@"running.price"`), `on module` (their receiver is no struct
+     of the model), counted on stderr.
+   - **Returns.** No `typeExpr` and no `declaredType` means "returns nothing"
+     only where the model writes type expressions (contract ≥ 1.2.0 and one
+     present) and the table says the language writes every return
+     (`returnAlwaysWritten`: Java); elsewhere it is `opaque "?"`. A
+     `declaredType` that is a scalar of the table prints the scalar (a scalar
+     has no argument to lose), otherwise the erased struct reference.
+   - **Errors** are `Name of Ref`: the payload links the error to the
+     exception type (closure-checked) and keeps two exceptions of one simple
+     name apart.
+   - **Externals.** A stub whose parent is a lowered module is declared in it;
+     a stub under a stub module and every corpus declaration outside `--scope`
+     at model level with its `external module`; a parentless stub at model
+     level, unqualified (Specy's rule 9 does not say an unqualified name
+     reaches a model-level external; its parser will).
+   - **Entries.** The inventory's `annotation`, `supertype`, `by hand` and
+     `type name` rows are rules read at the declaration: `entry`. A `concept`
+     row, and a `no caller` row an `operations` rule names (`main`,
+     `perform`), are inferences: `entry?`. A `no caller` row no rule names is
+     not marked at all (corrected in M25d): Specy says that "no operation of
+     the model calls it" is a position in the dependency graph and not what
+     the mark means. On the Java fixture with `spring.json` all 32 rows are
+     that residue, so none is marked, and stderr counts them.
+   - **Provenance.** Only `dynamic-candidate` (and every `candidates` entry)
+     is written `?`; `derived` and `generated` edges are firm, since Specy
+     has no third mark on a clause item. A `dynamic-candidate` access is not
+     declared (`reads`/`writes` take no `?`), and counted.
+   - **Undeclared writes.** Every write not declared is a `blind-spot`
+     finding naming why (outside the scope, an external, through another
+     instance with no or several parameters typed by the owner, `self` on a
+     field outside the receiver's schema), except a constructor's writes to
+     the instance it builds and writes to locals.
+   - **Flattening.** Corpus supertypes outside `--scope` are flattened too;
+     a field a subtype redeclares is not flattened again (counted); supertypes
+     outside the model get a second `// NOTE:`. A type that is also invocable
+     (a C# delegate) is a struct only. A nullable function type prints as
+     `opaque` (`(T) -> R?` would read as a nullable return).
+   - **Unnamed parameters** (Elixir patterns) print `@"#1"`, by position.
+     Nested named functions (a Python `def` in a `def`) keep the path below
+     their struct as one name, `on module`.
+   - **The command** reads the `.jsonl`, never `model.db` (the header's
+     contract version decides `TWithReceiver`). `--boundaries` takes a file
+     (a boundaries file or a stack table) as `analyze` does: neither resolves
+     a bare stack name. `--scope` is repeatable (any of them) and keeps a
+     module it matches or one holding a match. `--name` is checked against the
+     grammar's `modelName`; the default from the fixtures' roots is `src`.
+     Nothing to lower, or an empty scope, is a usage error.
+   - **The properties** run on all seven `fixtures/*/expected/model.jsonl`:
+     a test-side lexer AND a parser of the printed subset, written from the
+     EBNF (clause order enforced; a keyword where a name stands fails), the
+     closure check on the model value, the agreement check both ways against
+     the graph's own edge set; plus the scrambled-ids property on every
+     fixture, a table of all 50 EBNF keywords as every kind of name, and
+     mutants (names unquoted, externals dropped, a ledger entry dropped,
+     structs ordered by id, the fallback receiver, a flattened field's
+     anchor) each caught. Tests were written after the code, not before: the
+     mutants stand in for the red step.
+   - Left for M25d: the fixture snapshot, PetClinic read by hand, the docs.
+4. **M25d · together.** `fixtures/java/expected/model.dataop` as a snapshot;
+   the command on PetClinic with the `spring` rules, its output read against
+   the source by hand for one controller, one entity and one repository;
+   `docs/dataop.md`, `docs/cli.md`, README, CLAUDE.md, the website page.
+
+   **As built (2026-11-30).**
+   - **The snapshot.** `fixtures/java/expected/model.dataop` (439 lines),
+     pinned byte for byte by `packages/dataop/test/fixtures.test.ts`;
+     `CODEGRAPH_UPDATE_SNAPSHOTS=1` rewrites it.
+   - **One correction to M25c**, found reading that snapshot: every uncalled
+     operation was marked `entry?`. The inventory's unclassified `no caller`
+     rows are now left unmarked and counted on stderr (the Entries note of
+     step 3). Red first: a CLI test with a table that names no operation.
+   - **PetClinic** (`500158f`, extracted into a scratch directory, `spring`
+     table): 5 modules, 25 structs, 36 fields of which 15 flattened, 4
+     globals, 109 operations of which 22 constructors, 36 `entry` and 1
+     `entry?` (`main`); 290 edges declared, 13 not (7 a constructor's own
+     instance, 5 whose target is not a value holder, 1 external); 9 opaque
+     types, 21 `branching` findings, 0 `blind-spot`.
+   - **Read against the source by hand.** `Owner`: its four own fields and the
+     three flattened from `Person` and `BaseEntity`; `pets` is
+     `array<Pet>`; every call of `addPet`, `getPet` ×3, `addVisit` and
+     `toString` is in `depends on` or `uses`; the three cyclomatic counts (7,
+     4, 6) equal a hand count. `OwnerRepository`: `findById(id: number):
+     Owner?` and the `Page<Owner>` return as `opaque`. `OwnerController`: the
+     static `VIEWS_OWNER_CREATE_OR_UPDATE_FORM` is a global with its literal,
+     `owners` a schema field read through `_`, the nine handler methods
+     `entry`.
+   - **What the reading found that the lowering cannot fix.**
+     `this.owners.save(owner)` is in no clause, because it is in no edge:
+     `save` is declared by a Spring Data interface that is not on the
+     classpath, and the extractor drops the site. The controller therefore
+     shows a read of `owners` and no call. Folding such a call onto the
+     nearest stub supertype, with its `member`, is an extractor change
+     (§26.10).
+   - **Owed.** The website page; commons-lang (no source checkout on the
+     machine that ran this); an independent review of `packages/dataop`, whose
+     tests were written after its code.
+
+### 26.9 Hazards, each with the test that pins it
+
+| Hazard | Test |
+|---|---|
+| a type expression renders an id by parsing it | the lowering takes names from entities' `name` and keys' components only; a property lowers a model whose rendered ids are scrambled and prints the same text |
+| a fold loses an edge | the agreement property of §26.6, counted both ways |
+| a quoted name is printed bare, or a keyword is | the lexical property, plus a table of every keyword of the EBNF as a name |
+| the fallback without `TWithReceiver` is taken for a fact | the header comment of the output states it, and a test pins the sentence to the profile's licence |
+| a flattened field is anchored on the subtype | a flattened field's `// source:` is its declaring type's file |
+| another extractor's bytes move | every fixture snapshot compared before and after M25a |
+
+### 26.10 Deferred, explicitly
+
+- The walk definition that writes flows, contracts, states and descriptions.
+- Candidate lineage (`derives from { X? }`) inferred from writes.
+- `typeExpr` and the receiver in the C#, TypeScript, Elixir, Ruby and Python
+  extractors.
+- Supertype operations: a struct does not list what it inherits, only its own.
+- A `.dataop` parser and validator: Specy's.
+- The Java extractor folding a call on a corpus type to a member that only a
+  stub supertype declares (`owners.save(owner)`) onto that stub, with its
+  `member`, as `derived`: found again on PetClinic in M25d (§25 recorded it
+  under M24a). PR #55 (`feat/java-ancestor-attribution`) does it and was open
+  when M25 was written; whichever lands second regenerates the Java snapshots,
+  `fixtures/java/expected/model.dataop` included.
+
+## 27. Milestones
 
 | # | Milestone | Definition of done |
 |---|---|---|
@@ -8875,8 +9331,12 @@ asks for anchors.
 | M24e | Boundaries — `boundaries propose` | built on `feat/m24-boundaries` (§25.7 as built), the live runs owed: the rules written by a model from censuses, three checks on receipt, the audit as a sampled walk; live on PetClinic and Plausible against the shipped `spring` and `phoenix` tables |
 | M24f | Boundaries — the walk turned over | built on `feat/m24-boundaries` (§25.7 as built), the live run owed: `direction: "down"` at operation level, layerings `nearest` and `all-callers`, `context.quotes`; every quoted dependent precedes its unit; an up walk's fingerprints byte-identical |
 | M24g | Boundaries — rules over insights | built on `feat/m24-boundaries` (§25.7 as built): `concepts` in a boundaries file, matched on a projection the CLI hands the report; M16c's read-only handle test |
+| M25a | Data & Operation — the contract | built on `feat/m25-dataop` (§26.8 as built), uncommitted: MM-7 `TypeExpr`/`typeExpr` and MM-8 `TWithReceiver`/`receiver` in core, `schemas/` (`$defs/TypeExpr`) and `model.db` (version 6); `SCHEMA_VERSION` 1.2.0; `receiver` in the edge order after `member`; the `receiver` conformance rule; the Java profile licensing the marker; a 1.1.0 file decodes unchanged and no fixture snapshot moved |
+| M25b | Data & Operation — the Java extractor | built on `feat/m25-dataop` (§26.8 as built), uncommitted: `typeExpr`, `TWithReceiver` and `receiver` from Spoon, header 1.2.0; hand-counted on the fixture (one wildcard written into an existing parameter); the snapshot and its metrics and explain goldens regenerated; PetClinic `validate`-clean; commons-lang not run (no checkout) |
+| M25c | Data & Operation — the lowering | built on `feat/m25-dataop` (§26.8 as built), uncommitted: `@codegraph/dataop` (`lower`, `print`, the edge ledger and the summary) and `codegraph dataop [--out] [--name] [--boundaries] [--scope]`; the lexical (a test-side lexer and parser from the EBNF), closure and agreement properties of §26.6 and the scrambled-ids property on all seven fixture models; a unit test per row of §26.4; inferred entries written `entry?` |
+| M25d | Data & Operation — together | built on `feat/m25-dataop` (§26.8 as built), the website page owed: `fixtures/java/expected/model.dataop` pinned byte for byte; PetClinic lowered with the `spring` table and `Owner`, `OwnerRepository` and `OwnerController` read against their source; uncalled operations no rule names no longer marked; `docs/dataop.md`, `docs/cli.md`, README, CLAUDE.md |
 
-## 27. Decisions made in this plan (deltas vs. the design doc)
+## 28. Decisions made in this plan (deltas vs. the design doc)
 
 | Topic | Decision | Rationale |
 |---|---|---|
