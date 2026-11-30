@@ -91,6 +91,14 @@ packages/vocabulary/ @codegraph/vocabulary — the words of the model's NAMES
                      and SVG; the carriers lookup (which names carry a word).
                      Pure computation. Its `./cloud` entry is the layout alone
                      and imports nothing: the one value a frontend may take.
+packages/dataop/     @codegraph/dataop — the model LOWERED into a Specy Data &
+                     Operation model (`.dataop`, `observed` level): `lower(graph)`
+                     → a typed DataOpModel (structs, globals, operations and their
+                     clauses, each with its anchor), `print(model)` → the text.
+                     States what the model holds and nothing else: `opaque`, `?`
+                     or a finding where it holds no fact. Per-language type
+                     tables are data. A projection, never read back. Pure
+                     computation (PLAN §26, docs/dataop.md).
 packages/insights/   @codegraph/insights — the bottom-up EXPLANATION walk: units
                      (operations → types → modules), SCC-condensed walk order,
                      context packs, prompts, Merkle fingerprints, plan/run, the
@@ -153,7 +161,7 @@ fixtures/            Reference corpora + expected model.jsonl snapshots.
 
 ### Hard boundaries (convenience does not override architecture)
 
-- **`core`, `analyzer`, `city`, `navigator` and `vocabulary` never import Three.js or React**
+- **`core`, `analyzer`, `city`, `navigator`, `vocabulary` and `dataop` never import Three.js or React**
   — they must run in Node with no DOM. `viz` reads the city model and
   `navigator-ui` the navigator model; neither mutates its model and neither
   re-derives graph facts the analyzer already computes.
@@ -315,6 +323,10 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 ./bin/codegraph city model.jsonl --layout --out city.json        # the artifacts alone
 ./bin/codegraph navigator model.jsonl --out navigator.json
 ./bin/codegraph vocabulary model.jsonl [--level module|type] [--scope ID] [--drift FILE] [--svg FILE]   # the names' words
+./bin/codegraph dataop model.jsonl [--out FILE] [--name NAME] [--boundaries FILE] [--scope SEL]   # a Specy Data & Operation
+#   model (.dataop, observed): structs, globals, operations with depends on / uses / reads / writes / errors; the summary of
+#   what was not lowered on stderr; docs/dataop.md. Snapshot: fixtures/java/expected/model.dataop
+#   (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/dataop test fixtures)
 ./bin/codegraph serve model.jsonl --height vocabulary:order --height-scale sqrt   # where one word lives, in the city
 ./bin/codegraph explain model.jsonl --src DIR --dry-run   # the walk plan, no call
 ./bin/codegraph explain model.jsonl --src DIR --estimate --price-in 0.10 --price-out 0.60   # tokens in/out + cost, no call

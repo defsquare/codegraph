@@ -38,6 +38,7 @@ Five questions, five commands:
 | How did it get this way? | `codegraph scm` / `replay` | churn, hotspots, ownership, co-change, and a city whose timeline scrubs the years |
 | What does it mean? | `codegraph explain` | one plain-language explanation per method, class and package, written leaves-first so every summary rests on already-explained parts |
 | What language does it speak? | `codegraph vocabulary` / `serve` → Vocabulary tab | the words of every name, split per language idiom and weighted by what carries them: a word cloud per package or class, drift against your glossary, one word across the city |
+| What data and operations does it hold? | `codegraph dataop` | the model as a [Specy](https://specy.ai) Data & Operation model: structs with their fields, operations with what each calls, reads, writes and raises — and `opaque` or a finding wherever the code graph holds no fact ([docs/dataop.md](docs/dataop.md)) |
 
 Plus the plumbing you need to trust the answers: `validate` for the model,
 `analyze` for coupling and cycles, `export` for DOT, CSV, JSON and PlantUML.
