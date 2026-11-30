@@ -20,7 +20,7 @@ public class OrderService {
         return invoice;
     }
 
-    public void archive(java.util.List<Order> orders) {
+    public void archive(java.util.List<? extends Order> orders) {
         for (Order order : orders) {
             ledger.archive(order.reference());
         }

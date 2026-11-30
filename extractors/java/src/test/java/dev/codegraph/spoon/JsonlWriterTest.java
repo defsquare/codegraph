@@ -2,6 +2,7 @@ package dev.codegraph.spoon;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,7 @@ import dev.codegraph.spoon.model.NaturalKey;
 import dev.codegraph.spoon.model.Provenance;
 import dev.codegraph.spoon.model.SourceAnchor;
 import dev.codegraph.spoon.model.TraitName;
+import dev.codegraph.spoon.model.TypeExpr;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -98,11 +100,89 @@ class JsonlWriterTest {
     }
   }
 
-  /** MM-6: an extractor that names members writes the version that defines them. */
+  /** MM-7/MM-8: an extractor that writes type expressions and receivers states the version defining them. */
   @Test
-  void theHeaderStatesSchemaVersionOneOneZero() {
+  void theHeaderStatesSchemaVersionOneTwoZero() {
     JsonNode header = records(write(representativeModel()), "header").get(0);
-    assertEquals("1.1.0", header.path("schemaVersion").asText());
+    assertEquals("1.2.0", header.path("schemaVersion").asText());
+  }
+
+  /**
+   * MM-7 on the wire: {@code typeExpr} right after {@code declaredType}, `k`
+   * first and the form's keys in core's order, every target a surrogate.
+   */
+  @Test
+  void aTypeExprFollowsDeclaredTypeWithSurrogatesInside() {
+    String list = "java:java.util/List";
+    String line = "java:com.acme.order/Line";
+    String field = "java:com.acme.order/Basket.lines";
+    TypeExpr written =
+        new TypeExpr.Named(list, List.of(new TypeExpr.Array(new TypeExpr.Named(line, null, "Line"))), "List<Line[]>");
+    List<Entity> entities =
+        List.of(
+            Entity.builder("java:com.acme.order", "package").named("com.acme.order").definedIn(List.of(), false).build(),
+            Entity.builder("java:java.util", "package").named("java.util").definedIn(List.of(), true).build(),
+            Entity.builder("java:com.acme.order/Basket", "class").named("Basket").type(false).build(),
+            Entity.builder(line, "class").named("Line").type(false).build(),
+            Entity.builder(list, "class").named("List").type(true).build(),
+            Entity.builder(field, "attribute")
+                .named("lines")
+                .marker(TraitName.TStructural)
+                .typed(list, written)
+                .marker(TraitName.TWithReceiver)
+                .childOf("java:com.acme.order/Basket")
+                .build());
+    Model model = Model.sorted(new ExtractorInfo("codegraph-spoon", "0.1.0", Boolean.TRUE), "/corpus", entities, List.of());
+    String jsonl = write(model);
+    String record = jsonl.lines().filter(l -> l.contains("\"s\":\"Basket.lines\"")).findFirst().orElseThrow();
+    assertTrue(
+        record.matches(".*\"declaredType\":(\\d+),\"typeExpr\":\\{\"k\":\"named\",\"type\":\\1,\"args\":\\[\\{\"k\":\"array\",\"of\":\\{\"k\":\"named\",\"type\":\\d+\\}\\}\\]\\},\"parent\".*"),
+        record);
+    List<String> violations = ExtractorHarness.schemaViolations(jsonl);
+    assertTrue(violations.isEmpty(), () -> "schema violations: " + violations);
+
+    // A target nothing declares is unwritable; closing degrades the node instead.
+    Entity dangling =
+        Entity.builder(field, "attribute")
+            .named("lines")
+            .marker(TraitName.TStructural)
+            .typed(null, new TypeExpr.Named("java:nowhere/Ghost", null, "Ghost"))
+            .build();
+    assertEquals(
+        new TypeExpr.Unevaluated("Ghost"), dangling.withTypeExprClosedOver(id -> false).typeExpr());
+    Entity kept = entities.get(5);
+    assertSame(kept, kept.withTypeExprClosedOver(id -> true));
+  }
+
+  /**
+   * MM-8 on the wire: {@code receiver} after {@code isWrite}; a self and an
+   * other access at one site are two edges, absent first, then other, then self.
+   */
+  @Test
+  void aReceiverFollowsIsWriteAndBreaksTheLastTie() {
+    String method = "java:p/A.m()";
+    String field = "java:p/A.x";
+    SourceAnchor anchor = SourceAnchor.of("p/A.java", 3, 3);
+    List<Entity> entities =
+        List.of(
+            Entity.builder("java:p", "package").named("p").definedIn(List.of(), false).build(),
+            Entity.builder("java:p/A", "class").named("A").type(false).build(),
+            Entity.builder(method, "method").named("m").invocable("m()").childOf("java:p/A").build(),
+            Entity.builder(field, "attribute").named("x").marker(TraitName.TStructural).childOf("java:p/A").build());
+    List<Edge> edges =
+        List.of(
+            Edge.access(method, field, Provenance.DECLARED, anchor, false, true).through(Edge.SELF),
+            Edge.access(method, field, Provenance.DECLARED, anchor, true, false).through(Edge.OTHER),
+            Edge.access(method, field, Provenance.DECLARED, anchor, true, false));
+    Model model = Model.sorted(new ExtractorInfo("codegraph-spoon", "0.1.0", Boolean.TRUE), "/corpus", entities, edges);
+    List<String> lines = write(model).lines().filter(l -> l.startsWith("{\"t\":\"x\"")).toList();
+    assertEquals(3, lines.size());
+    assertFalse(lines.get(0).contains("receiver"), lines.get(0));
+    assertTrue(lines.get(1).contains("\"isWrite\":false,\"receiver\":\"other\",\"anchor\""), lines.get(1));
+    assertTrue(lines.get(2).contains("\"isWrite\":true,\"receiver\":\"self\",\"anchor\""), lines.get(2));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> Edge.reference(method, field, Provenance.DECLARED, anchor).through(Edge.SELF));
   }
 
   /**

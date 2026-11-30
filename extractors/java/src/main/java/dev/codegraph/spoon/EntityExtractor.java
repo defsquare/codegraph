@@ -356,13 +356,16 @@ public final class EntityExtractor {
               .withParameters(parameters(method, id))
               .withLocalVariables(locals(method, id))
               .markers(TraitName.TWithInvocations, TraitName.TWithAccesses)
-              .typed(declaredTypeIdOf(method.getType()))
+              .typed(declaredTypeIdOf(method.getType()), TypeExprs.of(method.getType()))
               .childOf(ownerId)
               .anchoredAt(anchor.get())
               .measured(measures.of(method, anchor.get()))
               // An annotation element's `default` — the one place Java writes a
               // value on something invocable (§1.6).
               .valued(annotationDefaultOf(method));
+      if (Receivers.of(method)) {
+        builder.marker(TraitName.TWithReceiver);
+      }
       comments(builder, method);
       add(new Draft(id, ownerId, true, builder));
     }
@@ -389,6 +392,8 @@ public final class EntityExtractor {
               .withParameters(parameters(constructor, id))
               .withLocalVariables(locals(constructor, id))
               .markers(TraitName.TWithInvocations, TraitName.TWithAccesses)
+              // MM-8: a constructor initializes an instance, its own receiver.
+              .marker(TraitName.TWithReceiver)
               .childOf(ownerId)
               .anchoredAt(anchor.get())
               .measured(measures.of(constructor, anchor.get()));
@@ -425,12 +430,15 @@ public final class EntityExtractor {
           Entity.builder(id, ATTRIBUTE)
               .named(field.getSimpleName())
               .marker(TraitName.TStructural)
-              .typed(declaredTypeIdOf(field.getType()))
+              .typed(declaredTypeIdOf(field.getType()), TypeExprs.of(field.getType()))
               .childOf(ownerId)
               .anchoredAt(anchor.get())
               // Only a compile-time constant has a declaration-site value; a
               // `new ArrayList<>()` initializer is code, and carries none.
               .valued(literals.constantOf(field).orElse(null));
+      if (Receivers.of(field)) {
+        builder.marker(TraitName.TWithReceiver);
+      }
       comments(builder, field);
       add(new Draft(id, ownerId, false, builder));
     }
@@ -448,7 +456,7 @@ public final class EntityExtractor {
             Entity.builder(id, PARAMETER)
                 .named(name)
                 .marker(TraitName.TStructural)
-                .typed(declaredTypeIdOf(parameter.getType()))
+                .typed(declaredTypeIdOf(parameter.getType()), writtenTypeOf(parameter))
                 .childOf(executableId);
         anchors.of(parameter).ifPresent(builder::anchoredAt);
         add(new Draft(id, executableId, false, builder));
@@ -481,7 +489,10 @@ public final class EntityExtractor {
             Entity.builder(id, LOCAL_VARIABLE)
                 .named(name)
                 .marker(TraitName.TStructural)
-                .typed(declaredTypeIdOf(local.getType()))
+                .typed(
+                    declaredTypeIdOf(local.getType()),
+                    // `var x = …`: the type is inferred, so nothing was written.
+                    local.isInferred() ? null : TypeExprs.of(local.getType()))
                 .childOf(executableId)
                 .anchoredAt(anchor.get());
         add(new Draft(id, executableId, false, builder));
@@ -714,6 +725,26 @@ public final class EntityExtractor {
     }
     String id = EntityIds.forTypeReference(reference);
     return UNNAMEABLE_TYPE_ID.equals(id) ? null : id;
+  }
+
+  /**
+   * A parameter's written type (MM-7), or null when none was written: an
+   * implicitly typed lambda parameter ({@code order -> …}) or a {@code var} one.
+   * A record's implicit canonical constructor keeps its parameters' types: they
+   * are the components', written in the header, as its fields' and accessors' are.
+   */
+  private static dev.codegraph.spoon.model.TypeExpr writtenTypeOf(CtParameter<?> parameter) {
+    CtTypeReference<?> type = parameter.getType();
+    if (type == null || parameter.isInferred()) {
+      return null;
+    }
+    boolean recordComponent =
+        parameter.getParent() instanceof CtConstructor<?> constructor
+            && constructor.getDeclaringType() instanceof CtRecord;
+    if (type.isImplicit() && !recordComponent) {
+      return null;
+    }
+    return parameter.isVarArgs() ? TypeExprs.ofVarargs(type) : TypeExprs.of(type);
   }
 
   private static void comments(Entity.Builder builder, CtElement element) {

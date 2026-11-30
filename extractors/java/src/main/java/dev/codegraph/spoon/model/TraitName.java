@@ -26,6 +26,7 @@ public enum TraitName {
   TWithInvocations,
   TStructural,
   TWithAccesses,
+  TWithReceiver,
   TMetrics,
   TWithValue;
 
@@ -42,7 +43,8 @@ public enum TraitName {
               TWithImplements,
               TWithInvocations,
               TStructural,
-              TWithAccesses ->
+              TWithAccesses,
+              TWithReceiver ->
           true;
       default -> false;
     };

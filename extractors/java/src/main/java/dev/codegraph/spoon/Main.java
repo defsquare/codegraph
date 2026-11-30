@@ -187,6 +187,19 @@ public final class Main {
     }
     edges = closed;
 
+    // Pass 4.6 — the same rule inside a type expression (MM-7): a `named` node
+    // whose target nothing declares is kept as its written text. It never feeds
+    // pass 4, so the stub set is what edges and declaredType make it.
+    int degradedTypeNodes = 0;
+    for (int i = 0; i < entities.size(); i++) {
+      Entity entity = entities.get(i);
+      Entity closedEntity = entity.withTypeExprClosedOver(declaredIds::contains);
+      if (closedEntity != entity) {
+        degradedTypeNodes++;
+        entities.set(i, closedEntity);
+      }
+    }
+
     // Pass 5 — deterministic assembly and output.
     ExtractorInfo extractor = new ExtractorInfo(NAME, VERSION, Boolean.TRUE);
     Model model = Model.sorted(extractor, root.toString(), options.repository(), entities, edges);
@@ -196,6 +209,10 @@ public final class Main {
 
     progress.log(
         stats.withOutput(entities.size(), stubs.size(), edges.size(), droppedSelfEdges).summary());
+    if (degradedTypeNodes > 0) {
+      progress.log(
+          "note: " + degradedTypeNodes + " type expression(s) kept a node as text: its type is declared nowhere");
+    }
     if (droppedDanglingEdges > 0) {
       progress.log(
           "warning: " + droppedDanglingEdges + " edge(s) dropped for an undeclarable endpoint");
