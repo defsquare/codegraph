@@ -16,6 +16,7 @@ import {
 import { CLOSURES, DIRECTIONS, EXPLAIN_WALK_NAME, LAYERINGS, ROOTS_KEYWORDS, WALK_NAME_PATTERN, type Closure, type Direction, type Layering, type RootsSpec } from "@codegraph/insights";
 import { METRIC_PREFIXES, SCALES, metricNames } from "@codegraph/city";
 import { SCOPE_LEVELS, TERM_CLASSES, WEIGHT_KEYS, type ScopeLevel, type TermClass, type WeightKey } from "@codegraph/vocabulary";
+import { isModelName } from "@codegraph/dataop";
 import { defaultDataDir } from "./app/store.js";
 import { UsageError } from "./exit.js";
 
@@ -43,6 +44,7 @@ export const COMMAND_NAMES = [
   "vocabulary",
   "serve",
   "domain-facts",
+  "dataop",
   "explain",
   "walk",
   "insights",
@@ -634,6 +636,53 @@ export const DOMAIN_FACTS_SPEC: CommandSpec = {
       type: "string",
       describe: "Write the artifact to this file instead of stdout.",
       placeholder: "FILE",
+    },
+  ],
+};
+
+/**
+ * `codegraph dataop`: the model lowered into a Specy Data & Operation model
+ * (`.dataop`, `observed` level — PLAN.md §26.5). The transform lives in
+ * `@codegraph/dataop`; this command resolves the boundaries file and the
+ * scope, and moves bytes. The summary of what was not lowered goes to stderr.
+ */
+export const DATAOP_SPEC: CommandSpec = {
+  name: "dataop",
+  summary: "Write the model as a Specy Data & Operation model (.dataop, observed): structs, globals, operations and their clauses.",
+  positional: MODELS_POSITIONAL_DEFAULTED,
+  options: [
+    {
+      name: "out",
+      type: "string",
+      describe: "Write the .dataop text to this file instead of stdout.",
+      placeholder: "FILE",
+    },
+    {
+      name: "name",
+      type: "string",
+      describe:
+        "The model's name: kebab-case words, each starting with a lowercase letter. " +
+        "Default: the last segment of the first model's root, made kebab-case (`model` when that gives none).",
+      placeholder: "NAME",
+    },
+    {
+      name: "boundaries",
+      type: "string",
+      describe:
+        "A codegraph.boundaries/1 file (or an M23 stack table such as plugin/references/stacks/spring.json): " +
+        "an operation a rule finds at its declaration is written `entry`, one the inventory inferred `entry?`; an uncalled operation no rule names is not marked. Without it, no operation is.",
+      placeholder: "FILE",
+    },
+    {
+      name: "scope",
+      type: "string",
+      multiple: true,
+      describe:
+        "Lower only the modules this selector term matches, or that hold an entity it matches: " +
+        "id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM], " +
+        "and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. Repeatable: several are any of them. " +
+        "What falls outside is declared external.",
+      placeholder: "SEL",
     },
   ],
 };
@@ -1647,6 +1696,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   VOCABULARY_SPEC,
   SERVE_SPEC,
   DOMAIN_FACTS_SPEC,
+  DATAOP_SPEC,
   EXPLAIN_SPEC,
   WALK_SPEC,
   INSIGHTS_SPEC,
@@ -1779,6 +1829,17 @@ export interface DomainFactsOptions extends ModelInputOptions, ViewOptions, Cach
   readonly framework: string | undefined;
   /** `--out FILE`; undefined means stdout. */
   readonly out: string | undefined;
+}
+
+export interface DataOpOptions extends ModelInputOptions {
+  /** `--out FILE`; undefined means stdout. */
+  readonly out: string | undefined;
+  /** `--name NAME`, checked against the grammar's model name; undefined = from the root. */
+  readonly name: string | undefined;
+  /** `--boundaries FILE`: the entry inventory's rules; undefined = no `entry` mark. */
+  readonly boundaries: string | undefined;
+  /** `--scope SEL`, each one term; several are any of them; empty = every corpus module. */
+  readonly scope: readonly Selector[];
 }
 
 /** The run flags `explain` and `walk` share (`RUN_OPTIONS`), resolved. */
@@ -2044,6 +2105,7 @@ export type Invocation =
   | { readonly kind: "run"; readonly command: "insights"; readonly options: InsightsOptions }
   | { readonly kind: "run"; readonly command: "boundaries"; readonly options: BoundariesOptions }
   | { readonly kind: "run"; readonly command: "domain-facts"; readonly options: DomainFactsOptions }
+  | { readonly kind: "run"; readonly command: "dataop"; readonly options: DataOpOptions }
   | { readonly kind: "run"; readonly command: "explain"; readonly options: ExplainOptions }
   | { readonly kind: "run"; readonly command: "walk"; readonly options: WalkOptions }
   | { readonly kind: "run"; readonly command: "scm"; readonly options: ScmOptions }
@@ -2583,6 +2645,26 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           out: stringOf(values, "out"),
         },
       };
+    case "dataop": {
+      const name = stringOf(values, "name");
+      if (name !== undefined && !isModelName(name)) {
+        throw new UsageError(
+          `--name "${name}" is not a model name`,
+          "A model name is kebab-case words, each starting with a lowercase letter: order-service, billing.",
+        );
+      }
+      return {
+        kind: "run",
+        command: "dataop",
+        options: {
+          models,
+          out: stringOf(values, "out"),
+          name,
+          boundaries: stringOf(values, "boundaries"),
+          scope: stringsOf(values, "scope").map((text) => termOf("scope", text)),
+        },
+      };
+    }
     case "explain": {
       checkSrc(values, models);
       if (flagOf(values, "retry-failed") && stringOf(values, "scope") !== undefined) {

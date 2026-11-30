@@ -59,6 +59,7 @@ export default tseslint.config(
       "packages/city/**/*.ts",
       "packages/navigator/**/*.ts",
       "packages/vocabulary/**/*.ts",
+      "packages/dataop/**/*.ts",
       "packages/insights/**/*.ts",
       "packages/cli/**/*.ts",
     ],
