@@ -24,6 +24,9 @@ import spoon.support.SpoonClassNotFoundException;
  * @param stubCount entities with {@code isStub: true}
  * @param edgeCount edges written
  * @param droppedSelfEdges edges dropped because {@code from == to} (METAMODEL.md §4)
+ * @param ancestorAttributedCalls call sites charged to the one library ancestor
+ *     that could answer ({@code derived}; {@link AncestorCallLookup})
+ * @param ambiguousAncestorCalls call sites dropped because two library ancestors could answer
  */
 public record ResolutionStats(
     long totalTypeReferences,
@@ -31,7 +34,9 @@ public record ResolutionStats(
     int entityCount,
     int stubCount,
     int edgeCount,
-    int droppedSelfEdges) {
+    int droppedSelfEdges,
+    int ancestorAttributedCalls,
+    int ambiguousAncestorCalls) {
 
   /** Spoon's static type for the {@code null} literal — a pseudo-type, not a type. */
   private static final String NULL_TYPE = "<nulltype>";
@@ -62,7 +67,7 @@ public record ResolutionStats(
         resolved++;
       }
     }
-    return new ResolutionStats(total, resolved, 0, 0, 0, 0);
+    return new ResolutionStats(total, resolved, 0, 0, 0, 0, 0, 0);
   }
 
   /**
@@ -94,7 +99,26 @@ public record ResolutionStats(
 
   public ResolutionStats withOutput(int entityCount, int stubCount, int edgeCount, int droppedSelfEdges) {
     return new ResolutionStats(
-        totalTypeReferences, resolvedTypeReferences, entityCount, stubCount, edgeCount, droppedSelfEdges);
+        totalTypeReferences,
+        resolvedTypeReferences,
+        entityCount,
+        stubCount,
+        edgeCount,
+        droppedSelfEdges,
+        ancestorAttributedCalls,
+        ambiguousAncestorCalls);
+  }
+
+  public ResolutionStats withAncestorCalls(int attributed, int ambiguous) {
+    return new ResolutionStats(
+        totalTypeReferences,
+        resolvedTypeReferences,
+        entityCount,
+        stubCount,
+        edgeCount,
+        droppedSelfEdges,
+        attributed,
+        ambiguous);
   }
 
   public long unresolvedTypeReferences() {
@@ -114,7 +138,9 @@ public record ResolutionStats(
           unresolved      : %d
           resolution rate : %.1f%%
           entities        : %d (stubs: %d)
-          edges           : %d (self-edges dropped: %d)"""
+          edges           : %d (self-edges dropped: %d)
+          ancestor-attributed : %d (derived)
+          ambiguous-ancestor  : %d (dropped)"""
         .formatted(
             totalTypeReferences,
             resolvedTypeReferences,
@@ -123,6 +149,8 @@ public record ResolutionStats(
             entityCount,
             stubCount,
             edgeCount,
-            droppedSelfEdges);
+            droppedSelfEdges,
+            ancestorAttributedCalls,
+            ambiguousAncestorCalls);
   }
 }

@@ -225,7 +225,7 @@ From `fixtures/java/expected/model.jsonl`, five lines out of 200:
 {"t":"f","i":0,"path":"com/acme/order/AbstractOrder.java"}
 {"t":"e","i":2,"k":3,"tr":[6,11,0,2,16,15,14,10,3],"m":0,"s":"AbstractOrder.<init>(java.lang.String)","signature":"<init>(java.lang.String)","parent":1,"parameters":[3],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"anchor":[0,10,13]}
 {"t":"x","k":1,"f":8,"o":168,"p":0,"arguments":[{"name":"value","value":{"k":"enum","type":169,"name":"RUNTIME"}}],"anchor":[1,7,7]}
-{"t":"eof","counts":{"files":16,"entities":179,"edges":189}}
+{"t":"eof","counts":{"files":16,"entities":179,"edges":190}}
 ```
 
 ## Why JSONL

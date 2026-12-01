@@ -79,14 +79,15 @@ describe("checkConformance on the committed Spoon snapshot", () => {
       models: 1,
       entities: 179,
       stubs: 27,
-      edges: 189,
+      edges: 190,
       langs: ["java"],
       sources: ["fixtures/java"],
       unknownProfiles: [],
-      // MM-6 (M24a): the Java extractor names the member on 20 of its 61 edges to
+      // MM-6 (M24a): the Java extractor names the member on 21 of its 62 edges to
       // stubs; the other 41 are type uses and constructor calls, which name none.
-      edgesToStubs: 61,
-      membersNamed: 20,
+      // The 21st is LedgerAdapter's ancestor-attributed `super.post` (`post`).
+      edgesToStubs: 62,
+      membersNamed: 21,
     });
   });
 

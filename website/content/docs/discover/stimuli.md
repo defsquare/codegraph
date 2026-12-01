@@ -154,7 +154,7 @@ codegraph query app.jsonl --file entry-points.sql --param-file stack=stack.json
 |---|---|---|---|---|---|---|
 | `java:com.acme.order/Order.discount(int)` | method | annotation | Audited | inbound command | 1 | `[{"name":"value","value":{"k":"unevaluated","source":"LedgerClient.AUDIT_TAG"}}]` |
 | `java:com.acme.order/Reporting.max(java.util.List)` | method | annotation | Audited | inbound command | 1 | `[{"name":"value","value":{"k":"string","v":"monthly"}}]` |
-| `java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object)` | method | supertype | LedgerClient | external event | 1 | NULL |
+| `java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object)` | method | supertype | LedgerClient | external event | 2 | NULL |
 | `java:com.acme.order/Notifications.notifyShipped(com.acme.order.Order)` | method | by hand | NULL | internal event | 1 | NULL |
 | `java:com.acme.order/OrderService.bill(com.acme.order.Order)` | method | type name | `*Service` | inbound command | 3 | NULL |
 | `java:com.acme.order/OrderService.archive(com.acme.order.legacy.List)` | method | type name | `*Service` | inbound command | 2 | NULL |

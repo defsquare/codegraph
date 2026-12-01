@@ -66,7 +66,7 @@ codegraph query app.jsonl --file purity.sql --param stdlib='["java.*"]'
 |---|---|---|---|
 | `com.acme.order.legacy` | 6 | 0 | 100.0 |
 | `com.acme.order` | 111 | 11 | 90.1 |
-| `com.acme.order.adapter` | 5 | 4 | 20.0 |
+| `com.acme.order.adapter` | 6 | 5 | 16.7 |
 
 A pure module is the domain candidate. A module whose references are mostly
 stubs is plumbing: `adapter` above lives up to its name. The mixed ones are
