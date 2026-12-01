@@ -138,7 +138,8 @@ public final class Main {
     List<Entity> declared = new EntityExtractor(whitelist, anchors).extract(spoonModel, progress);
 
     // Pass 3 — relations; self-edges are not representable in the metamodel.
-    List<Edge> allEdges = new EdgeExtractor(whitelist, anchors).extract(spoonModel, progress);
+    EdgeExtractor edgeExtractor = new EdgeExtractor(whitelist, anchors);
+    List<Edge> allEdges = edgeExtractor.extract(spoonModel, progress);
     List<Edge> edges = new ArrayList<>(allEdges.size());
     int droppedSelfEdges = 0;
     for (Edge edge : allEdges) {
@@ -208,7 +209,10 @@ public final class Main {
     }
 
     progress.log(
-        stats.withOutput(entities.size(), stubs.size(), edges.size(), droppedSelfEdges).summary());
+        stats
+            .withOutput(entities.size(), stubs.size(), edges.size(), droppedSelfEdges)
+            .withAncestorCalls(edgeExtractor.ancestorAttributedCalls(), edgeExtractor.ambiguousAncestorCalls())
+            .summary());
     if (degradedTypeNodes > 0) {
       progress.log(
           "note: " + degradedTypeNodes + " type expression(s) kept a node as text: its type is declared nowhere");

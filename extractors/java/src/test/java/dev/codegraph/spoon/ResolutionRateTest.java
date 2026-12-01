@@ -97,6 +97,16 @@ class ResolutionRateTest {
     assertEquals(run.edges().size(), Integer.parseInt(edges.group(1)), "edge count");
   }
 
+  /**
+   * The ancestor rule's counts reach stderr from a real run: the fixture's one site
+   * is {@code super.post(document)} in LedgerAdapter, charged to LedgerClient.
+   */
+  @Test
+  void theSummaryCountsTheFixturesOneAncestorAttributedCall() {
+    assertTrue(summary.contains("\n  ancestor-attributed : 1 (derived)"), () -> "no ancestor count:\n" + summary);
+    assertTrue(summary.contains("\n  ambiguous-ancestor  : 0 (dropped)"), () -> "no ambiguity count:\n" + summary);
+  }
+
   @Test
   void theFixtureCorpusResolvesAboveTheSmokeFloor() {
     double rate = (double) count("resolved") / count("type references");

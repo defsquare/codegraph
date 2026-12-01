@@ -42,12 +42,15 @@ import { edge, javaFixture, javaGraph, pkg, toyModel, type } from "./fixture.js"
  */
 
 const ENTITIES = 179;
-/** 189 since MM-6: `values.isEmpty() ? null : values.get(0)` (Reporting.first) is two invocations of the List stub, `get` and `isEmpty`, where it was one. */
-const EDGES = 189;
+/**
+ * 189 since MM-6: `values.isEmpty() ? null : values.get(0)` (Reporting.first) is two invocations of the List stub, `get` and `isEmpty`, where it was one.
+ * 190 since the ancestor rule: `super.post(document)` (LedgerAdapter.java:13), dropped before, is an invocation of the LedgerClient stub naming `post`.
+ */
+const EDGES = 190;
 const STUBS = 27;
-/** The edges that touch no stub (MM-6 split only an edge to a stub, so this does not move). */
+/** The edges that touch no stub (MM-6 and the ancestor rule add only edges to a stub, so this does not move). */
 const INTERNAL_EDGES = 107;
-/** Exactly three edges are the extractor's inference, all module→module imports. */
+/** Four edges are the extractor's inference: three module→module imports and the ancestor-attributed `super.post`. */
 const DECLARED_EDGES = 186;
 
 const ORDER = "java:com.acme.order";

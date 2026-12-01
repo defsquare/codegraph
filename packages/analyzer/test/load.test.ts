@@ -9,8 +9,9 @@ describe("loadModels", () => {
     expect(union.models).toHaveLength(1);
     expect(union.langs).toEqual(["java"]);
     expect(union.entities).toHaveLength(179);
-    // 189 since MM-6 split Reporting.first's two calls on the List stub (`get`, `isEmpty`).
-    expect(union.edges).toHaveLength(189);
+    // 189 since MM-6 split Reporting.first's two calls on the List stub (`get`, `isEmpty`);
+    // 190 since the ancestor rule kept LedgerAdapter's `super.post` (LedgerClient, `post`).
+    expect(union.edges).toHaveLength(190);
     expect(union.sources[0]).toEqual({ index: 0, label: "fixtures/java", lang: "java" });
 
     expect(diagnostics.schemaErrors).toEqual([]);

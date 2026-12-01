@@ -8576,7 +8576,8 @@ asks for anchors.
     outbound rule on PetClinic classifies the repository interfaces by their
     supertype; it cannot tell a read from a write off `member`. Closing this
     is a resolution rule of its own (a `derived` edge to the external
-    ancestor, naming the member), not done.
+    ancestor, naming the member): done since, as the follow-up bullet "M24a,
+    Java, ancestor-attributed calls" below records; the five writes are edges.
 - **M24a, TypeScript** (2026-11-28, `m24/a-typescript`). The fixture names 14
   of 18, the self-hosted model 29 641 of 47 493; nothing merges and nothing
   splits.
@@ -8772,6 +8773,57 @@ asks for anchors.
     convention.
   - A concepts rule does not tell a read from a write: an adapter found this
     way has no member.
+- **M24a, Java, ancestor-attributed calls** (2026-11-29,
+  `feat/java-ancestor-attribution`; the follow-up the Java bullet above left
+  open). The Python rule (`ancestor-attributed`), in the Java extractor:
+  `AncestorCallLookup`, a sibling of `UnboundCallLookup`.
+  - Traced drop path: a call inherited from a library type has a NULL
+    declaring type; `targetOf` gives it `UNKNOWN_TYPE_ID`, the member is not
+    whitelisted, and `emitTypeLevelCall` drops it on that id, counted in
+    `droppedUnidentifiedTargets`. Not `targetOf` itself.
+  - The rule fires only on such a call, so no edge that existed changes. It
+    writes an `invocation` (a `reference` outside every invocable) of the one
+    library ancestor's erased stub, the type the corpus WROTE (`JpaRepository`,
+    though `CrudRepository` declares `save`), naming the method, `derived`.
+    Conditions: the receiver is a written corpus type (field, parameter, local
+    not `var`), `this`, `super` (from the superclass: the class's own override
+    is no evidence against it), or the implicit `this` of an unqualified call
+    (every enclosing class); no corpus type of the closure declares the name;
+    exactly one library type there could answer (a JDK type only for a name
+    it has, `Object` never). Two: dropped, counted `ambiguous-ancestor`.
+  - Two conditions the brief did not name, each found by measuring, each
+    pinned by a test that keeps the call dropped. A corpus type of the closure
+    with a Lombok annotation: on apache/fineract 2 319 generated getters were
+    charged to Spring's `Persistable`. A static on-demand import, or a single
+    static import of the name, for an unqualified call: Mockito's `mock(…)`
+    arrives exactly as an inherited call does.
+  - The stderr summary gains `ancestor-attributed` and `ambiguous-ancestor`.
+  - Measured: PetClinic 891 → 896 edges, the five writes now edges to the
+    `JpaRepository` stub naming `save` / `saveAndFlush`, the ten reads
+    byte-identical, the model diff exactly the five lines; 13 with its tests,
+    0 ambiguous. An outbound rule on `org.springframework.data.jpa.repository`
+    with `save*` → `write` files five `database` `write` rows where it found
+    none. BroadleafCommerce: 383 sites, 12 ambiguous; fineract: 313, 1 103;
+    in both, only additions. Samples read on both showed no false attribution.
+  - The fixture moved by one edge: `super.post(document)` in `LedgerAdapter`
+    (189 → 190, members named 21 of 62). The counts that move are restated
+    with the reason; explain's Java goldens moved (fake client) for
+    `LedgerAdapter.post`, its type and its module, the only units with a new
+    fact. The same holds for a real model: a unit with such a call gets a new
+    prompt line, so its fingerprint changes and its stored insight is re-asked.
+  - Not covered: reads the corpus redeclares (already edges), an interface
+    with two library parents (ambiguous), a receiver whose type is not written
+    (`var`, a call's result, an inferred lambda parameter), method references.
+  - Follow-up (lead's review). A type whose declaration is corpus source (an
+    anonymous class, a local class, an enum constant body) is walked as corpus
+    whatever its id, never a candidate. Measured first: pass 3's ids already
+    mapped an anonymous class to its declared id, so the outcome did not change
+    on any corpus; the tests now hold even when the id is the undeclared
+    `Outer.1` form (jMock's `new Expectations() {{ oneOf(x); }}` under
+    `TestCase`: ambiguous). `Iface.super.m()` was missed: Spoon writes the
+    interface as the super access's target, with no type; it now starts there.
+    PetClinic, BroadleafCommerce and fineract models are byte-identical to the
+    first version's.
 - **Known on this machine, older than the phase:** the website build stops
   on Hugo (`unknown output format "llms" for kind "home"`), and
   `scale.test.ts` can time out at its 5 s under a loaded full run; it passes

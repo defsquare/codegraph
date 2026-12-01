@@ -12,8 +12,11 @@ import {
 } from "../src/views.js";
 import { javaGraph } from "./fixture.js";
 
-/** The Java fixture's edges: 189 since MM-6 split Reporting.first's `get` and `isEmpty` calls on the List stub. */
-const EDGES = 189;
+/**
+ * The Java fixture's edges: 189 since MM-6 split Reporting.first's `get` and `isEmpty` calls on the List stub;
+ * 190 since the ancestor rule made LedgerAdapter's `super.post(document)` a derived invocation of the LedgerClient stub.
+ */
+const EDGES = 190;
 
 describe("views", () => {
   const graph = javaGraph();
@@ -40,8 +43,9 @@ describe("views", () => {
   it("declaredOnly keeps facts and drops inferences", () => {
     const projection = projectView(graph, declaredOnly);
     expect(projection.edges.every((edge) => edge.provenance === "declared")).toBe(true);
-    // The Java module -> module import edges are the extractor's inference.
-    expect(projection.edges).toHaveLength(EDGES - 3);
+    // The Java module -> module import edges and the ancestor-attributed
+    // `super.post` are the extractor's inference.
+    expect(projection.edges).toHaveLength(EDGES - 4);
     expect(
       projection.edges.some(
         (edge) => edge.from === "java:com.acme.order" && edge.to === "java:com.megacorp.ledger",
@@ -83,7 +87,7 @@ describe("views", () => {
 
   it("provenanceOnly generalizes the facts-only filter", () => {
     const derived = projectView(graph, provenanceOnly("derived"));
-    expect(derived.edges).toHaveLength(3);
+    expect(derived.edges).toHaveLength(4);
     expect(derived.view.name).toBe("provenance:derived");
     const both = projectView(graph, provenanceOnly("declared", "derived"));
     expect(both.edges).toHaveLength(EDGES);
@@ -132,8 +136,9 @@ describe("view arithmetic and purity", () => {
   it("internalOnly removes exactly the edges touching a stub", () => {
     const stubs = new Set(stubIds);
     const touching = graph.edges.filter((e) => stubs.has(e.from) || stubs.has(e.to));
-    // 82 since MM-6 split one edge to the List stub in two.
-    expect(touching).toHaveLength(82);
+    // 82 since MM-6 split one edge to the List stub in two; 83 since the ancestor
+    // rule added LedgerAdapter.post → LedgerClient (`super.post`).
+    expect(touching).toHaveLength(83);
     const kept = projectView(graph, internalOnly).edges;
     expect(kept).toHaveLength(EDGES - touching.length);
     expect(kept.some((e) => touching.includes(e))).toBe(false);
@@ -147,14 +152,21 @@ describe("view arithmetic and purity", () => {
 
   it("declaredOnly drops exactly the derived edges", () => {
     const derived = graph.edges.filter((e) => e.provenance !== "declared");
-    expect(derived).toHaveLength(3);
+    expect(derived).toHaveLength(4);
     expect(derived.map((e) => [e.edge, e.from, e.to, e.provenance])).toEqual([
       ["import", "java:com.acme.order", "java:com.megacorp.ledger", "derived"],
       ["import", "java:com.acme.order", "java:com.megacorp.ledger", "derived"],
       ["import", "java:com.acme.order.adapter", "java:com.megacorp.ledger", "derived"],
+      // `super.post(document)`: the one library ancestor that could answer.
+      [
+        "invocation",
+        "java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object)",
+        "java:com.megacorp.ledger/LedgerClient",
+        "derived",
+      ],
     ]);
     const kept = projectView(graph, declaredOnly).edges;
-    expect(kept).toHaveLength(EDGES - 3);
+    expect(kept).toHaveLength(EDGES - 4);
     for (const inferred of derived) expect(kept).not.toContain(inferred);
     // Entities are untouched: declaredOnly filters edges only.
     expect(projectView(graph, declaredOnly).entities).toHaveLength(179);

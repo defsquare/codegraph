@@ -135,7 +135,7 @@ SELECT (SELECT value FROM meta WHERE key = 'lang')     AS lang,
 
 | lang | entities | stubs | edges | files |
 |---|---|---|---|---|
-| java | 179 | 27 | 189 | 16 |
+| java | 179 | 27 | 190 | 16 |
 
 Fan-in — what everything depends on. `edge_to` is an *index* over the stored
 outgoing facts, so this is a `GROUP BY` and it can never disagree with the
@@ -153,9 +153,9 @@ SELECT n.id, count(*) AS fan_in
 |---|---|
 | `java:com.acme.order/Money` | 16 |
 | `java:java.lang/String` | 16 |
+| `java:com.megacorp.ledger/LedgerClient` | 8 |
+| `java:java.util/List` | 8 |
 | `java:com.acme.order/Order` | 7 |
-| `java:com.acme.order/Priceable` | 7 |
-| `java:com.megacorp.ledger/LedgerClient` | 7 |
 
 How much of the graph is inference — worth running once on any corpus:
 
@@ -170,9 +170,11 @@ SELECT d.provenance, d.kind, count(*) AS n
 | provenance | kind | n |
 |---|---|---|
 | derived | import | 3 |
+| derived | invocation | 1 |
 
-Three derived imports out of 189 edges: on this corpus almost everything is a
-fact the extractor read.
+Three derived imports and one derived call (`super.post` in `LedgerAdapter`,
+charged to the one library ancestor that could answer) out of 190 edges: on this
+corpus almost everything is a fact the extractor read.
 
 The most complex invocables:
 

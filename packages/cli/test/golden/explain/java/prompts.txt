@@ -43,6 +43,7 @@ Source (com/acme/order/adapter/LedgerAdapter.java:11-14):
 ````
 Calls:
 - AuditTrail of AuditTrail (external)
+- LedgerClient of LedgerClient (external, derived)
 Field accesses:
 - read LedgerAdapter.trail
 Words to define in `words` (each once, with every identifier it appears in):

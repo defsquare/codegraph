@@ -79,6 +79,15 @@ class AnchorsAndStatsTest {
     assertFalse(summary.contains("%d"));
   }
 
+  /** The two counts of the ancestor rule, named as the Python and Ruby extractors name them. */
+  @Test
+  void resolutionSummaryCountsAncestorAttributedAndAmbiguousCalls(@TempDir Path root) throws IOException {
+    String summary = ResolutionStats.measure(build(root)).withOutput(12, 3, 20, 1).withAncestorCalls(5, 2).summary();
+    assertTrue(summary.contains("\n  ancestor-attributed : 5 (derived)"), summary);
+    assertTrue(summary.contains("\n  ambiguous-ancestor  : 2 (dropped)"), summary);
+    assertTrue(summary.contains("edges           : 20 (self-edges dropped: 1)"), summary);
+  }
+
   /**
    * The root a user types is not the root Spoon reports: Spoon resolves symlinks,
    * shells and build tools generally do not (on macOS {@code /tmp} and {@code /var}

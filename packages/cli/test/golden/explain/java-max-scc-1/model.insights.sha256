@@ -1,6 +1,6 @@
 {"t":"header","kind":"codegraph.insights/1","generatedBy":"@codegraph/insights","promptVersion":"2","metamodel":"specy.domain/3","models":{"leaf":"openai/gpt-5.6-luna","rollup":"openai/gpt-5.6-luna"},"provider":"openrouter","depth":1,"source":{"paths":["fixtures/java/expected/model.jsonl"],"langs":["java"],"view":{"name":"all","filters":[]}}}
 i operation java:com.acme.order.adapter/LedgerAdapter.<init>() sha256=07ed4c6b82a42a2b79aa605d9517336e652090101c5047262879fd787a39321b
-i operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) sha256=2d7a40bc37cd006b5ddc2a99cb860fcca5f7dd1a95bee8a44a43225d2fb0acc4
+i operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) sha256=343cdb9b244f2be99da4ab968851f35a93b8a5944e7d113d144436e6fc0a24f2
 i operation java:com.acme.order.legacy/List.<init>(java.lang.String,com.acme.order.legacy.List) sha256=2b27036717a091d1878d790880af484f7e28c97fa6a29d4a895b92147edc5b85
 i operation java:com.acme.order.legacy/List.head() sha256=19af8cc36c3afeaad4ff5ea6f74735882a84218e4453ef93a251eac4d70a9381
 i operation java:com.acme.order.legacy/List.length() sha256=865f35ca351758e6aa8a636aa288715356f8496c96ba521458e00455a6e02583
@@ -56,7 +56,7 @@ i operation java:com.acme.order/Reporting.today() sha256=7afd491566300eb4c7f06e4
 i operation java:com.acme.order/StockGuard.<init>() sha256=b366a49b8142e00ac1d109fd9711c356801268362894a5b0efb98440dedaa27e
 i operation java:com.acme.order/StockGuard.check(int) sha256=b805486d1ac0a7b30202ebf235732d06ea3a65153c20338101b8a38a487610c8
 i operation java:com.acme.order/StockGuard.ensure(int) sha256=a4a859bceb2dfc34dc230c59b1df670c531a85c21dae5a6ce6cbc24304203e80
-i type java:com.acme.order.adapter/LedgerAdapter sha256=ee764b41bc9af651e8bd4799d9bd7eb0767130815281ef88ddfacc73241b0cfc
+i type java:com.acme.order.adapter/LedgerAdapter sha256=25c33c6fb03cb24ba83c41dba6d2a43de417e416260e6876a811dc5077b71676
 i type java:com.acme.order.legacy/List sha256=d459df9624429226dbacffc8c0ec79cfc32abe8781bbcf85c2a11e4f169acb68
 i type java:com.acme.order/AbstractOrder sha256=a8c7d1182dd26a4abeac2dd92b2de3524b654c7d04f4bdee7adae06de555bb99
 i type java:com.acme.order/Audited sha256=5929f179e296d275a23accd8386caea27ee9ee5b44b40af4fe2820cb4089b604
@@ -76,6 +76,6 @@ i type java:com.acme.order/Priceable sha256=bcd3efb3273f9af691b075ec93e04793b030
 i type java:com.acme.order/Reporting sha256=87cd68c3330f08e9096da5d58640fec492d4a5b74b6d86b14e02e727a3f60085
 i type java:com.acme.order/StockGuard sha256=b641ff89201c63ed30531ded96ee11d17854a90c33600241df2d03f69b9f5f1e
 i module java:com.acme.order sha256=ad4b063726c054c3f42f3cb0e387b610bd770bb1c6776f475fd42667177df7fd
-i module java:com.acme.order.adapter sha256=2771897e09650d9e714f4fcb135f04be430438adc4d2a603a278c586c0f40ee3
+i module java:com.acme.order.adapter sha256=51602051a23022f9fbb76977b4b758a18ed654d1494c14830008ec4ecaa4be53
 i module java:com.acme.order.legacy sha256=3a816b142c3d7b225694a9f2ef207659a2657c49bb48714bd9a155e39a5c873e
 {"t":"eof","counts":{"records":79,"llm":70,"template":9,"reused":0,"failed":0},"usage":{"promptTokens":70000,"completionTokens":4480,"cost":0.01708984375},"generatedAt":"2026-11-21T00:00:00.000Z"}

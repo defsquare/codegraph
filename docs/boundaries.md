@@ -233,9 +233,15 @@ of an explain TYPE record (`TypeBlock.concept`, the closed vocabulary
   `outbound.concepts` rule names is one row, after every edge row, by type:
   `stub`, `member`, `effect`, `edge` and `provenance` null, `missing` `no edge`,
   `from` the type, `anchor` the type's own (a type without one gets no row). It
-  is filed whether or not an edge row exists for it: a Spring Data interface's
-  inherited `save` leaves no edge (§25.7, M24a Java), which is the case this
-  answers.
+  is filed whether or not an edge row exists for it. It was built for a Spring
+  Data interface whose inherited `save` left no edge (§25.7, M24a Java). Since
+  the Java ancestor rule (§25.7, its follow-up bullet) that `save` IS an edge: a
+  `derived` invocation of the `JpaRepository` stub naming `save`, which an
+  `outbound.modules` rule on `org.springframework.data.jpa.repository` with an
+  `effects` rule `save*` → `write` files as a write (five rows on PetClinic).
+  The concepts row still answers what no edge says: the reads the interface
+  redeclares are calls into the code, and a repository nothing calls has no
+  edge at all.
 - **The CLI's reader is M16c's.** Only when the file holds a concepts rule, the
   CLI opens `<model>.insights.db` beside the first model (`--insights FILE` on
   `analyze`, `walk` and `explain` names another): `existsSync` first, an ordinary

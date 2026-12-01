@@ -127,7 +127,10 @@ import spoon.reflect.visitor.filter.TypeFilter;
  *       points at, silently inflating coupling metrics. Dropped and counted
  *       ({@link #droppedUnidentifiedTargets()}) — except an unqualified call in
  *       a lambda ECJ could not type, which {@link UnboundCallLookup} names by
- *       the language's own lookup when exactly one corpus method fits.
+ *       the language's own lookup when exactly one corpus method fits, and a
+ *       call to a method inherited from a library type, which
+ *       {@link AncestorCallLookup} charges to the one library ancestor that could
+ *       answer ({@code derived}; with two, dropped and counted apart).
  * </ul>
  */
 public final class EdgeExtractor {
@@ -161,6 +164,9 @@ public final class EdgeExtractor {
   /** Unqualified calls in a body ECJ never resolved; membership is the whitelist's answer. */
   private final UnboundCallLookup unboundCalls;
 
+  /** Calls to a method a corpus type inherits from its one library ancestor. */
+  private final AncestorCallLookup ancestorCalls;
+
   // Per-run state, reset by every extract() call.
   private final Set<Edge> edges = new LinkedHashSet<>();
   private final Map<AccessKey, boolean[]> accesses = new LinkedHashMap<>();
@@ -169,12 +175,17 @@ public final class EdgeExtractor {
   private int droppedSelfReferences;
   private int droppedUnidentifiedTargets;
   private int droppedUnanchoredFacts;
+  private int ancestorAttributedCalls;
+  private int ambiguousAncestorCalls;
 
   public EdgeExtractor(CorpusWhitelist whitelist, Anchors anchors) {
     this.whitelist = whitelist;
     this.anchors = anchors;
     this.unboundCalls =
         new UnboundCallLookup(reference -> typeIdOfReference(reference).filter(whitelist::declares).isPresent());
+    this.ancestorCalls =
+        new AncestorCallLookup(
+            reference -> typeIdOfReference(reference).filter(id -> !UNKNOWN_TYPE_ID.equals(id)), whitelist::declares);
   }
 
   public CorpusWhitelist whitelist() {
@@ -241,6 +252,16 @@ public final class EdgeExtractor {
   /** Facts dropped for lack of evidence: nothing up the tree carried a position. */
   public int droppedUnanchoredFacts() {
     return droppedUnanchoredFacts;
+  }
+
+  /** Call sites charged to the one library ancestor that could answer ({@code derived}). */
+  public int ancestorAttributedCalls() {
+    return ancestorAttributedCalls;
+  }
+
+  /** Call sites dropped because two library ancestors could answer; not in {@link #droppedUnidentifiedTargets()}. */
+  public int ambiguousAncestorCalls() {
+    return ambiguousAncestorCalls;
   }
 
   // ------------------------------------------------------------------ import
@@ -468,8 +489,37 @@ public final class EdgeExtractor {
         emitUnboundCall(site, unbound.get(), provenance.get());
         continue;
       }
+      Optional<AncestorCallLookup.Outcome> inherited =
+          invocation instanceof CtInvocation<?> call ? ancestorCalls.resolve(call) : Optional.empty();
+      if (inherited.isPresent()) {
+        emitInheritedCall(site, invocation.getExecutable(), inherited.get());
+        continue;
+      }
       emitCall(site, invocation.getExecutable(), provenance.get());
     }
+  }
+
+  /**
+   * A call with no declaring type, decided by {@link AncestorCallLookup}: the one
+   * library ancestor's stub, naming the method, {@code derived} — or, with two
+   * that could answer, dropped and counted apart. Only ever a drop turned into an
+   * edge: a call with no declaring type had no edge before.
+   */
+  private void emitInheritedCall(
+      CtElement site, CtExecutableReference<?> executable, AncestorCallLookup.Outcome outcome) {
+    if (outcome instanceof AncestorCallLookup.Outcome.Ambiguous) {
+      ambiguousAncestorCalls++;
+      return;
+    }
+    String typeId = ((AncestorCallLookup.Outcome.Attributed) outcome).typeId();
+    Optional<SourceAnchor> anchor = anchorOf(site);
+    Optional<Owner> owner = invocableOwnerOf(site);
+    if (anchor.isEmpty() || owner.isEmpty()) {
+      return;
+    }
+    ancestorAttributedCalls++;
+    emitTypeLevelCall(
+        owner.get(), typeId, stubMember(typeId, executable.getSimpleName()), Provenance.DERIVED, anchor.get());
   }
 
   /**
@@ -1091,6 +1141,8 @@ public final class EdgeExtractor {
     droppedSelfReferences = 0;
     droppedUnidentifiedTargets = 0;
     droppedUnanchoredFacts = 0;
+    ancestorAttributedCalls = 0;
+    ambiguousAncestorCalls = 0;
   }
 
   /**

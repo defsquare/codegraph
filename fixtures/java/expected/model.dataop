@@ -408,7 +408,7 @@ model src observed {
 
       operation post(document: java.lang.Object)
         // source: com/acme/order/adapter/LedgerAdapter.java:11-14
-        uses { AuditTrail }
+        uses { AuditTrail, com.megacorp.ledger.LedgerClient }
         reads { _.trail }
     }
   }

@@ -92,7 +92,7 @@ A row is an `invocation` or an `access` edge to a stub a rule names. A `referenc
   "name": "petclinic",
   "lang": "java",
   "inbound": { "concepts": { "applicationService": "inbound request" } },
-  "outbound": { "concepts": { "repository": { "kind": "database", "why": "a Spring Data interface: its save is inherited, so no edge says so" } } }
+  "outbound": { "concepts": { "repository": { "kind": "database", "why": "a Spring Data interface: the reads it declares are calls into the code, not into a stub" } } }
 }
 ```
 
@@ -309,12 +309,14 @@ The shipped `spring.json` on [spring-petclinic](https://github.com/spring-projec
   "outbound": {
     "modules": {
       "org.springframework.data.repository.*": "database",
+      "org.springframework.data.jpa.repository": "database",
       "org.springframework.kafka.*": "broker",
       "org.springframework.mail.*": "mail",
       "javax.cache.*": "cache"
     },
     "types": { "JdbcTemplate": "database", "RestTemplate": "http api" },
     "effects": {
+      "org.springframework.data.jpa.repository": { "save*": "write", "delete*": "write", "find*": "read" },
       "JdbcTemplate": { "query*": "read", "update": "write", "batchUpdate": "write" },
       "RestTemplate": { "get*": "read", "post*": "write", "put": "write", "delete": "write" }
     }
@@ -322,9 +324,10 @@ The shipped `spring.json` on [spring-petclinic](https://github.com/spring-projec
 }
 ```
 
-On PetClinic it files one row, the cache: `CacheConfiguration.cacheConfiguration()` building a `javax.cache` `MutableConfiguration`. Two things the run shows:
+On PetClinic it files six rows: the cache, `CacheConfiguration.cacheConfiguration()` building a `javax.cache` `MutableConfiguration`, and five `database` writes, `save` and `saveAndFlush` on `JpaRepository`. Three things the run shows:
 
-- **A Spring Data repository is not a stub.** `OwnerRepository` is an interface of the code that extends `JpaRepository`: `owners.findById(ownerId)` reaches the `findById` that interface declares, an entity of the code, so no outbound row is written for it. And `owners.save(owner)` (`OwnerController.java:84`), a method inherited from the stub, is no invocation edge at all in this model: the line holds only the read of the field `owners`. The database behind a repository is not visible from the calls.
+- **A Spring Data repository is not a stub, but its library parent is.** `OwnerRepository` is an interface of the code that extends `JpaRepository`: `owners.findById(ownerId)` reaches the `findById` that interface declares, an entity of the code, so no outbound row is written for it. `owners.save(owner)` (`OwnerController.java:84`) calls a method inherited from the stub; the extractor charges it to `JpaRepository`, the one library ancestor that could answer, as a `derived` invocation naming `save` ([the Java extractor's ancestor rule](/docs/reference/java-extractor/#calls-to-a-method-inherited-from-a-library-type)), so the effect rule reads `write`. The reads the repository declares itself stay calls into the code: a `find*` effect on the stub finds nothing on PetClinic.
+- **Name the package the stub is in.** `JpaRepository` lives in `org.springframework.data.jpa.repository`, which `org.springframework.data.repository.*` does not cover: without the second line the five writes file no row.
 - **A `modules` pattern names a whole package.** `org.springframework.data.*` would file the 13 calls into `Page` and `PageRequest`, which are values a query returns, as database calls. Name the package that talks to the system, or the type.
 
 ## See also
