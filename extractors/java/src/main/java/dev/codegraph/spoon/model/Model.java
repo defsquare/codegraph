@@ -22,8 +22,8 @@ public record Model(
     List<Entity> entities,
     List<Edge> edges) {
 
-  /** Version of the interchange contract (mirrors SCHEMA_VERSION in @codegraph/core); 1.1.0 since edges name members (MM-6). */
-  public static final String SCHEMA_VERSION = "1.1.0";
+  /** Version of the interchange contract (mirrors SCHEMA_VERSION in @codegraph/core); 1.2.0 since typed entities carry their written type and accesses their receiver (MM-7, MM-8). */
+  public static final String SCHEMA_VERSION = "1.2.0";
 
   /** Profile id — frozen (PLAN.md §4.4): it is the prefix of every id emitted. */
   public static final String LANG = "java";

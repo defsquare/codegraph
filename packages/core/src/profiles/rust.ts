@@ -103,6 +103,7 @@ export const rustProfile: Profile = {
     "Enum variants are not reified as a kind of their own: the enum is the type-level unit, variant payload types appear as `reference` edges from it, and named variant fields are `field` children.",
     "`static` items map to the `const` kind. Tuple-struct fields are named by their position (\"0\", \"1\", ...). Shadowed `let` bindings produce several localVariable entities disambiguated by (file, startLine).",
     "The `self` receiver is not emitted as a parameter; the receiver relation is the impl block's attachment.",
+    "MM-7 and MM-8 (contract 1.2.0) are not emitted by any extractor of this language (none ships) yet: no entity carries `typeExpr` (the type as written, a tree beside `declaredType`), the profile licenses `TWithReceiver` on no kind, and no `access` carries a `receiver`. Their absence here says nothing — not \"no written type\", not \"no receiver\" (PLAN.md §26.10).",
   ],
 
   lexicon: {

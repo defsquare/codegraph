@@ -74,7 +74,7 @@ class EntityTraitConformanceTest {
               kind(
                   of("TNamed", "TInvocable", "TWithChildren", "TWithParameters", "TWithLocalVariables",
                       "TWithInvocations", "TWithAccesses", "TTypedEntity", "TChildOf", "TSourceAnchor"),
-                  of("TComment", "TMetrics", "TWithValue"))),
+                  of("TComment", "TMetrics", "TWithValue", "TWithReceiver"))),
           // No TNamed (a constructor has no name of its own) and no
           // TTypedEntity (it has no return type). The id's disambiguator is the signature.
           Map.entry(
@@ -82,7 +82,7 @@ class EntityTraitConformanceTest {
               kind(
                   of("TInvocable", "TWithChildren", "TWithParameters", "TWithLocalVariables",
                       "TWithInvocations", "TWithAccesses", "TChildOf", "TSourceAnchor"),
-                  of("TComment", "TMetrics"))),
+                  of("TComment", "TMetrics", "TWithReceiver"))),
           // Lambdas and anonymous classes: invocable but nameless.
           Map.entry(
               "lambda",
@@ -94,7 +94,7 @@ class EntityTraitConformanceTest {
               "attribute",
               kind(
                   of("TNamed", "TStructural", "TTypedEntity", "TChildOf", "TSourceAnchor"),
-                  of("TComment", "TWithValue"))),
+                  of("TComment", "TWithValue", "TWithReceiver"))),
           Map.entry(
               "parameter",
               kind(of("TNamed", "TStructural", "TTypedEntity", "TChildOf"), of("TSourceAnchor"))),

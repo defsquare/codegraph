@@ -59,8 +59,23 @@ function traitKeys(trait: TraitName, ids: fc.Arbitrary<string>): Record<string, 
     case "TType":
       return { isStub: fc.boolean() };
     case "TTypedEntity":
-      // Optional even when declared — the generator must exercise both.
-      return { declaredType: fc.option(ids, { nil: undefined }) };
+      // Both optional even when declared — the generator must exercise both.
+      // A type expression is a tree with ids inside (MM-7), drawn from the same
+      // pool as every other reference, like a value's.
+      return {
+        declaredType: fc.option(ids, { nil: undefined }),
+        typeExpr: fc.option(
+          fc.oneof(
+            fc.record({ k: fc.constant("primitive"), name: textArb }),
+            fc.record({ k: fc.constant("named"), type: ids }),
+            fc.record({ k: fc.constant("named"), type: ids, args: fc.array(fc.record({ k: fc.constant("named"), type: ids }), { minLength: 1, maxLength: 2 }) }),
+            fc.record({ k: fc.constant("array"), of: fc.record({ k: fc.constant("named"), type: ids }) }),
+            fc.record({ k: fc.constant("function"), params: fc.array(fc.record({ k: fc.constant("variable"), name: textArb }), { maxLength: 2 }) }),
+            fc.record({ k: fc.constant("unevaluated"), source: textArb }),
+          ),
+          { nil: undefined },
+        ),
+      };
     case "TInvocable":
       return { signature: textArb };
     case "TWithParameters":
@@ -163,8 +178,9 @@ function edgeArb(profile: Profile, ids: fc.Arbitrary<string>): fc.Arbitrary<unkn
       fc.option(textArb, { nil: undefined }),
       fc.boolean(),
       fc.boolean(),
+      fc.option(fc.constantFrom("self", "other"), { nil: undefined }),
     )
-    .map(([kind, from, to, provenance, anchor, candidates, sourceFile, isRead, isWrite]) => {
+    .map(([kind, from, to, provenance, anchor, candidates, sourceFile, isRead, isWrite, receiver]) => {
       const edge: Record<string, unknown> = { edge: kind, from, to, provenance, anchor };
       // An annotation use always carries its (possibly empty) argument list.
       if (kind === "annotationUse") edge["arguments"] = [];
@@ -173,6 +189,8 @@ function edgeArb(profile: Profile, ids: fc.Arbitrary<string>): fc.Arbitrary<unkn
       if (kind === "access") {
         edge["isRead"] = isRead;
         edge["isWrite"] = isWrite;
+        // MM-8. The stub rule is integrity's, not the parser's: any target here.
+        if (receiver !== undefined) edge["receiver"] = receiver;
       }
       return edge;
     });

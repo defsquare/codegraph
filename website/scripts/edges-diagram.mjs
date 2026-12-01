@@ -53,7 +53,7 @@ export const FAMILIES = [
     cell: [2, 0],
     kinds: [
       { name: "invocation", ends: "Invocable → Invocable", extra: ["candidates?: EntityId[]", MEMBER], keys: ["candidates", "member"] },
-      { name: "access", ends: "Invocable → Structural", extra: ["isRead, isWrite: boolean", MEMBER], keys: ["isRead", "isWrite", "member"] },
+      { name: "access", ends: "Invocable → Structural", extra: ["isRead, isWrite: boolean", "receiver?: self | other", MEMBER], keys: ["isRead", "isWrite", "receiver", "member"] },
       { name: "throws", ends: "Invocable → exception type", keys: [] },
     ],
   },

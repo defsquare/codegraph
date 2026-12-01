@@ -1,0 +1,439 @@
+// A Data & Operation model lowered by codegraph from a code graph (observed): what the graph holds and
+// nothing else. Not lowered: states, contracts, flows, descriptions, lineage, domain links.
+// receivers (java, contract 1.2.0): TWithReceiver is read as a fact on attribute, constructor, method, and its absence as no receiver; every other kind takes the fallback: every field of a type is a schema field and every method is attached; an access to a field of the operation's own struct or of a flattened supertype reads as `_`.
+// types (java): scalars, sequences and optionals from the type table; types from typeExpr.
+model src observed {
+
+  external module com.megacorp.ledger
+  external module java.io
+  external module java.lang
+  external module java.time
+  external module java.util
+  external module java.util.function
+  external struct AuditTrail
+  external struct Invoice
+  external struct com.megacorp.ledger.LedgerClient
+  external struct java.io.PrintStream
+  external struct java.lang.Comparable
+  external struct java.lang.Object
+  external struct java.lang.Runnable
+  external struct java.lang.RuntimeException
+  external struct java.lang.StringBuilder
+  external struct java.time.LocalDate
+  external struct java.util.ArrayList
+  external struct java.util.Arrays
+  external struct java.util.List
+  external struct java.util.function.Consumer
+
+  module com.acme.order {
+    struct AbstractOrder {
+      // source: com/acme/order/AbstractOrder.java:4-23
+      schema {
+        reference: string
+          // source: com/acme/order/AbstractOrder.java:8-8
+        total: Money
+          // source: com/acme/order/AbstractOrder.java:6-6
+      }
+
+      operation new(reference: string): AbstractOrder on module
+        // source: com/acme/order/AbstractOrder.java:10-13
+        depends on { Money.zero }
+
+      operation price(): Money
+        // source: com/acme/order/AbstractOrder.java:20-22
+        reads { _.total }
+
+      operation reference(): string
+        // source: com/acme/order/AbstractOrder.java:15-17
+        reads { _.reference }
+    }
+
+    struct Audited {
+      // source: com/acme/order/Audited.java:8-11
+      schema {
+      }
+
+      operation value(): string
+        // source: com/acme/order/Audited.java:10-10
+    }
+
+    struct Basket {
+      // source: com/acme/order/Basket.java:7-57
+      schema {
+        lines: array<@"Basket.Line">
+          // source: com/acme/order/Basket.java:11-11
+        total: number
+          // source: com/acme/order/Basket.java:9-9
+      }
+
+      operation add(line: @"Basket.Line")
+        // source: com/acme/order/Basket.java:13-16
+        depends on { @"Basket.Line".amount }
+        uses { java.util.List }
+        reads { _.lines, _.total }
+        writes { _.total }
+
+      operation cursor(): @"Basket.Cursor"
+        // source: com/acme/order/Basket.java:22-24
+        depends on { @"Basket.Cursor".new }
+
+      operation new(): Basket on module
+        // source: com/acme/order/Basket.java:7-57
+
+      operation total(): number
+        // source: com/acme/order/Basket.java:18-20
+        reads { _.total }
+    }
+
+    struct @"Basket.Cursor" {
+      // source: com/acme/order/Basket.java:49-56
+      schema {
+        index: number
+          // source: com/acme/order/Basket.java:51-51
+      }
+
+      operation new(): @"Basket.Cursor" on module
+        // source: com/acme/order/Basket.java:49-56
+
+      operation next(): @"Basket.Line"
+        // source: com/acme/order/Basket.java:53-55
+        uses { java.util.List }
+        reads { _.index }
+        writes { _.index }
+    }
+
+    struct @"Basket.Line" {
+      // source: com/acme/order/Basket.java:27-46
+      schema {
+        amount: number
+          // source: com/acme/order/Basket.java:29-29
+      }
+
+      operation amount(): number
+        // source: com/acme/order/Basket.java:35-37
+        reads { _.amount }
+
+      operation new(amount: number): @"Basket.Line" on module
+        // source: com/acme/order/Basket.java:31-33
+    }
+
+    struct @"Basket.Line.Discount" {
+      // source: com/acme/order/Basket.java:40-45
+      schema {
+      }
+
+      operation applyTo(amount: number): number
+        // source: com/acme/order/Basket.java:42-44
+
+      operation new(): @"Basket.Line.Discount" on module
+        // source: com/acme/order/Basket.java:40-45
+    }
+
+    struct Batch {
+      // source: com/acme/order/Batch.java:20-62
+      schema {
+        counts: array<number>
+          // source: com/acme/order/Batch.java:22-22
+        prices: array<Money>
+          // source: com/acme/order/Batch.java:24-24
+      }
+
+      operation allocator(): opaque "java.util.function.IntFunction<int[]>"
+        // source: com/acme/order/Batch.java:42-44
+
+      operation new(counts: array<number>, prices: array<Money>): Batch on module
+        // source: com/acme/order/Batch.java:26-29
+
+      operation priced(): number
+        // source: com/acme/order/Batch.java:37-39
+        reads { _.prices }
+
+      operation running(): Priceable
+        // source: com/acme/order/Batch.java:47-61
+        depends on { Money.zero }
+
+      operation @"running.price"(): Money on module
+        // source: com/acme/order/Batch.java:53-55
+        depends on { Batch.@"running.scaled" }
+
+      operation @"running.scaled"(base: Money): Money on module
+        // source: com/acme/order/Batch.java:57-59
+
+      operation size(): number
+        // source: com/acme/order/Batch.java:32-34
+        reads { _.counts }
+    }
+
+    struct Channel {
+      // source: com/acme/order/Channel.java:4-13
+      schema {
+      }
+
+      global PHONE: Channel = opaque
+        // source: com/acme/order/Channel.java:6-6
+
+      global STORE: Channel = opaque
+        // source: com/acme/order/Channel.java:7-7
+
+      global WEB: Channel = opaque
+        // source: com/acme/order/Channel.java:5-5
+
+      operation new(): Channel on module
+        // source: com/acme/order/Channel.java:4-13
+
+      operation price(): Money
+        // source: com/acme/order/Channel.java:10-12
+        depends on { Money.zero }
+    }
+
+    struct Discountable {
+      // source: com/acme/order/Discountable.java:4-7
+      // NOTE: the schema flattens the fields of Priceable: Specy has no inheritance
+      schema {
+      }
+
+      operation discount(percent: number): Money
+        // source: com/acme/order/Discountable.java:6-6
+    }
+
+    struct EmptyBasketException {
+      // source: com/acme/order/EmptyBasketException.java:4-9
+      // NOTE: supertypes outside the model, their fields unknown: java.lang.RuntimeException
+      schema {
+      }
+
+      operation new(message: string): EmptyBasketException on module
+        // source: com/acme/order/EmptyBasketException.java:6-8
+        uses { java.lang.RuntimeException }
+    }
+
+    struct Money {
+      // source: com/acme/order/Money.java:4-18
+      schema {
+        cents: number
+          // source: com/acme/order/Money.java:4-18
+      }
+
+      operation cents(): number
+        // source: com/acme/order/Money.java:4-18
+
+      operation new(cents: number): Money on module
+        // source: com/acme/order/Money.java:4-18
+
+      operation price(): Money
+        // source: com/acme/order/Money.java:15-17
+
+      operation times(factor: number): Money
+        // source: com/acme/order/Money.java:10-12
+        depends on { Money.new }
+        reads { _.cents }
+
+      operation zero(): Money on module
+        // source: com/acme/order/Money.java:6-8
+        depends on { Money.new }
+    }
+
+    struct Notifications {
+      // source: com/acme/order/Notifications.java:6-39
+      schema {
+        onShipped: opaque "java.util.function.Consumer<com.acme.order.Order>"
+          // source: com/acme/order/Notifications.java:8-8
+      }
+
+      operation both(order: Order): java.lang.Runnable
+        // source: com/acme/order/Notifications.java:10-12
+        depends on { AbstractOrder.reference, Notifications.chain, Notifications.log }
+
+      operation chain(first: java.lang.Runnable, second: java.lang.Runnable): java.lang.Runnable
+        // source: com/acme/order/Notifications.java:14-19
+        uses { java.lang.Runnable }
+
+      operation freeOf(order: Order): Priceable
+        // source: com/acme/order/Notifications.java:21-30
+
+      operation @"freeOf.price"(): Money on module
+        // source: com/acme/order/Notifications.java:25-28
+        depends on { AbstractOrder.reference, Money.zero, Notifications.log }
+
+      operation log(message: string)
+        // source: com/acme/order/Notifications.java:36-38
+        uses { java.io.PrintStream }
+
+      operation new(): Notifications on module
+        // source: com/acme/order/Notifications.java:6-39
+
+      operation notifyShipped(order: Order)
+        // source: com/acme/order/Notifications.java:32-34
+        uses { java.util.function.Consumer }
+        reads { _.onShipped }
+    }
+
+    struct Order {
+      // source: com/acme/order/Order.java:6-35
+      // NOTE: the schema flattens the fields of AbstractOrder: Specy has no inheritance
+      schema {
+        channel: Channel
+          // source: com/acme/order/Order.java:14-14
+        trail: java.lang.StringBuilder
+          // source: com/acme/order/Order.java:12-12
+        reference: string
+          // source: com/acme/order/AbstractOrder.java:8-8
+        total: Money
+          // source: com/acme/order/AbstractOrder.java:6-6
+      }
+
+      global MAX_LINES: number = 100
+        // source: com/acme/order/Order.java:9-9
+
+      operation channel(): Channel
+        // source: com/acme/order/Order.java:25-27
+        reads { _.channel }
+
+      operation discount(percent: number): Money
+        // source: com/acme/order/Order.java:31-34
+        depends on { Money.times }
+        reads { _.total }
+
+      operation new(reference: string): Order on module
+        // source: com/acme/order/Order.java:16-18
+        depends on { Order.new(string, Channel) }
+        reads { Channel.WEB }
+
+      operation new(reference: string, channel: Channel): Order on module
+        // source: com/acme/order/Order.java:20-23
+        depends on { AbstractOrder.new }
+    }
+
+    struct OrderService {
+      // source: com/acme/order/OrderService.java:9-32
+      schema {
+        ledger: com.megacorp.ledger.LedgerClient
+          // source: com/acme/order/OrderService.java:11-11
+      }
+
+      operation archive(orders: array<opaque "? extends Order">)
+        // source: com/acme/order/OrderService.java:23-27
+        // FINDING: branching: cyclomatic 2
+        depends on { AbstractOrder.reference }
+        uses { com.megacorp.ledger.LedgerClient }
+        reads { _.ledger }
+
+      operation archive(orders: com.acme.order.legacy.List)
+        // source: com/acme/order/OrderService.java:29-31
+        depends on { com.acme.order.legacy.List.head }
+        uses { com.megacorp.ledger.LedgerClient }
+        reads { _.ledger }
+
+      operation bill(order: Order): Invoice
+        // source: com/acme/order/OrderService.java:17-21
+        depends on { AbstractOrder.reference }
+        uses { Invoice, com.megacorp.ledger.LedgerClient }
+        reads { _.ledger }
+
+      operation new(ledger: com.megacorp.ledger.LedgerClient): OrderService on module
+        // source: com/acme/order/OrderService.java:13-15
+    }
+
+    struct Priceable {
+      // source: com/acme/order/Priceable.java:4-7
+      schema {
+      }
+
+      operation price(): Money
+        // source: com/acme/order/Priceable.java:6-6
+    }
+
+    struct Reporting {
+      // source: com/acme/order/Reporting.java:9-41
+      schema {
+      }
+
+      operation first(values: array<opaque "T">): opaque "T"
+        // source: com/acme/order/Reporting.java:34-36
+        // FINDING: branching: cyclomatic 2
+        uses { java.util.List }
+
+      operation join(parts: array<string>): string
+        // source: com/acme/order/Reporting.java:15-21
+        // FINDING: branching: cyclomatic 2
+        uses { java.lang.StringBuilder }
+
+      operation lines(rows: array<string>): opaque "java.util.ArrayList<java.lang.String>"
+        // source: com/acme/order/Reporting.java:11-13
+        uses { java.util.ArrayList, java.util.Arrays }
+
+      operation max(values: array<opaque "T">): opaque "T"
+        // source: com/acme/order/Reporting.java:24-32
+        // FINDING: branching: cyclomatic 4
+        uses { java.lang.Comparable }
+
+      operation new(): Reporting on module
+        // source: com/acme/order/Reporting.java:9-41
+
+      operation today(): java.time.LocalDate
+        // source: com/acme/order/Reporting.java:38-40
+        uses { java.time.LocalDate }
+    }
+
+    struct StockGuard {
+      // source: com/acme/order/StockGuard.java:9-24
+      schema {
+      }
+
+      operation check(quantity: number)
+        // source: com/acme/order/StockGuard.java:22-23
+
+      operation ensure(quantity: number)
+        // source: com/acme/order/StockGuard.java:11-20
+        // FINDING: branching: cyclomatic 3
+        errors { EmptyBasketException of EmptyBasketException }
+        depends on { EmptyBasketException.new, StockGuard.check }
+
+      operation new(): StockGuard on module
+        // source: com/acme/order/StockGuard.java:9-24
+    }
+  }
+
+  module com.acme.order.adapter {
+    struct LedgerAdapter {
+      // source: com/acme/order/adapter/LedgerAdapter.java:6-15
+      // NOTE: supertypes outside the model, their fields unknown: com.megacorp.ledger.LedgerClient
+      schema {
+        trail: AuditTrail
+          // source: com/acme/order/adapter/LedgerAdapter.java:8-8
+      }
+
+      operation new(): LedgerAdapter on module
+        // source: com/acme/order/adapter/LedgerAdapter.java:6-15
+
+      operation post(document: java.lang.Object)
+        // source: com/acme/order/adapter/LedgerAdapter.java:11-14
+        uses { AuditTrail, com.megacorp.ledger.LedgerClient }
+        reads { _.trail }
+    }
+  }
+
+  module com.acme.order.legacy {
+    struct List {
+      // source: com/acme/order/legacy/List.java:4-22
+      schema {
+        head: string
+          // source: com/acme/order/legacy/List.java:6-6
+        tail: List
+          // source: com/acme/order/legacy/List.java:8-8
+      }
+
+      operation head(): string
+        // source: com/acme/order/legacy/List.java:15-17
+        reads { _.head }
+
+      operation length(): number
+        // source: com/acme/order/legacy/List.java:19-21
+        // FINDING: branching: cyclomatic 2
+        reads { _.tail }
+
+      operation new(head: string, tail: List): List on module
+        // source: com/acme/order/legacy/List.java:10-13
+    }
+  }
+}

@@ -184,9 +184,164 @@
         "value"
       ],
       "type": "object"
+    },
+    "TypeExpr": {
+      "description": "The type a declaration writes (METAMODEL.md §1.7), as a tree, with entity ids as surrogates. Never inferred: a written type the extractor did not structure rides as `unevaluated` with its source text.",
+      "oneOf": [
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/TypeExpr"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "k": {
+              "const": "named",
+              "type": "string"
+            },
+            "type": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "k",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "k": {
+              "const": "primitive",
+              "type": "string"
+            },
+            "name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "k",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "k": {
+              "const": "array",
+              "type": "string"
+            },
+            "of": {
+              "$ref": "#/$defs/TypeExpr"
+            }
+          },
+          "required": [
+            "k",
+            "of"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "k": {
+              "const": "nullable",
+              "type": "string"
+            },
+            "of": {
+              "$ref": "#/$defs/TypeExpr"
+            }
+          },
+          "required": [
+            "k",
+            "of"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "k": {
+              "const": "function",
+              "type": "string"
+            },
+            "params": {
+              "items": {
+                "$ref": "#/$defs/TypeExpr"
+              },
+              "type": "array"
+            },
+            "returns": {
+              "$ref": "#/$defs/TypeExpr"
+            }
+          },
+          "required": [
+            "k",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "k": {
+              "const": "union",
+              "type": "string"
+            },
+            "of": {
+              "items": {
+                "$ref": "#/$defs/TypeExpr"
+              },
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "k",
+            "of"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "k": {
+              "const": "variable",
+              "type": "string"
+            },
+            "name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "k",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "k": {
+              "const": "unevaluated",
+              "type": "string"
+            },
+            "source": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "k",
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
-  "$id": "https://codegraph.dev/schemas/e.record-1.1.0.schema.json",
+  "$id": "https://codegraph.dev/schemas/e.record-1.2.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": {},
   "description": "One entity. `i` is its surrogate and equals its position in the section; `m`/`s`/`d` are the natural key, with `lang` taken from the header — no rendered id appears in the file. A module names ITSELF in `m` and writes its own path in `s`.",
@@ -320,6 +475,9 @@
       },
       "type": "array"
     },
+    "typeExpr": {
+      "$ref": "#/$defs/TypeExpr"
+    },
     "value": {
       "$ref": "#/$defs/Literal"
     }
@@ -332,6 +490,6 @@
     "m",
     "s"
   ],
-  "title": "Codegraph model.jsonl \"e\" record (interchange contract 1.1.0)",
+  "title": "Codegraph model.jsonl \"e\" record (interchange contract 1.2.0)",
   "type": "object"
 }

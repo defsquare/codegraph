@@ -4,11 +4,12 @@ import { Entity } from "./entity.js";
 
 /**
  * Version of the interchange contract carried by every model.json. 1.1.0 added
- * the optional edge `member` (MM-6); a reader accepts any version it is
- * handed, so a 1.0.0 file decodes unchanged, and an extractor states the
- * version it writes.
+ * the optional edge `member` (MM-6); 1.2.0 the optional `typeExpr` of
+ * `TTypedEntity` (MM-7), the marker `TWithReceiver` and the optional access
+ * `receiver` (MM-8). A reader accepts any version it is handed, so a 1.1.0 or
+ * 1.0.0 file decodes unchanged, and an extractor states the version it writes.
  */
-export const SCHEMA_VERSION = "1.1.0";
+export const SCHEMA_VERSION = "1.2.0";
 
 /**
  * Provenance of the model itself. Loose on purpose: extractor-specific flags

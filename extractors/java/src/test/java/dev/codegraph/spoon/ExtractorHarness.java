@@ -329,6 +329,9 @@ final class ExtractorHarness {
         copyText(record, entity, "name");
         copyText(record, entity, "signature");
         copyRef(record, entity, "declaredType", ids);
+        if (record.has("typeExpr")) {
+          entity.set("typeExpr", typeExpr(record.path("typeExpr"), ids));
+        }
         if (record.has("isStub")) {
           entity.put("isStub", record.path("isStub").asBoolean());
         }
@@ -361,6 +364,7 @@ final class ExtractorHarness {
         if (record.has("isWrite")) {
           edge.put("isWrite", record.path("isWrite").asBoolean());
         }
+        copyText(record, edge, "receiver");
         if (record.has("sourceFile")) {
           edge.put("sourceFile", files.get(record.path("sourceFile").asInt()));
         }
@@ -375,6 +379,26 @@ final class ExtractorHarness {
       model.set("entities", entities);
       model.set("edges", edges);
       return model;
+    }
+
+    /** MM-7: the same tree, every `named` target's surrogate back to its id. */
+    private static JsonNode typeExpr(JsonNode node, List<String> ids) {
+      var out = MAPPER.createObjectNode();
+      node.fields()
+          .forEachRemaining(
+              field -> {
+                switch (field.getKey()) {
+                  case "type" -> out.put("type", ids.get(field.getValue().asInt()));
+                  case "of" -> out.set("of", typeExpr(field.getValue(), ids));
+                  case "args", "params" -> {
+                    var array = MAPPER.createArrayNode();
+                    field.getValue().forEach(item -> array.add(typeExpr(item, ids)));
+                    out.set(field.getKey(), array);
+                  }
+                  default -> out.set(field.getKey(), field.getValue());
+                }
+              });
+      return out;
     }
 
     private static void assertCount(JsonNode eof, String what, int actual, Path source) {

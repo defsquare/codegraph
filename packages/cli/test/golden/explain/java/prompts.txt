@@ -1195,7 +1195,7 @@ archive(java.util.List)
 metrics: cyclomatic=2, sloc=5
 Source (com/acme/order/OrderService.java:23-27):
 ````java
-    public void archive(java.util.List<Order> orders) {
+    public void archive(java.util.List<? extends Order> orders) {
         for (Order order : orders) {
             ledger.archive(order.reference());
         }
@@ -2201,7 +2201,7 @@ public class OrderService {
         return invoice;
     }
 
-    public void archive(java.util.List<Order> orders) {
+    public void archive(java.util.List<? extends Order> orders) {
         for (Order order : orders) {
             ledger.archive(order.reference());
         }

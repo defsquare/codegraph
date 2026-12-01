@@ -29,6 +29,8 @@ export const TRAIT_NAMES = [
   // structure
   "TStructural",
   "TWithAccesses",
+  // A marker: evaluated against an instance of its type (METAMODEL.md §3.6, MM-8).
+  "TWithReceiver",
   // measures (METAMODEL.md §3.8)
   "TMetrics",
   // values (METAMODEL.md §3.6, §1.6)

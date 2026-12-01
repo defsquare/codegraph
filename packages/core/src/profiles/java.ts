@@ -96,8 +96,9 @@ export const javaProfile: Profile = {
         "TSourceAnchor",
       ],
       // TWithValue on a METHOD is the annotation-element `default` — the one
-      // place Java writes a value on something invocable.
-      optional: ["TComment", "TMetrics", "TWithValue"],
+      // place Java writes a value on something invocable. TWithReceiver (MM-8):
+      // an instance method; a static one does not carry it.
+      optional: ["TComment", "TMetrics", "TWithValue", "TWithReceiver"],
     },
 
     // No TNamed (a constructor has no own name) and no TTypedEntity (it has no
@@ -115,7 +116,8 @@ export const javaProfile: Profile = {
         "TChildOf",
         "TSourceAnchor",
       ] satisfies readonly TraitName[],
-      optional: ["TComment", "TMetrics"] satisfies readonly TraitName[],
+      // TWithReceiver (MM-8): a constructor initializes an instance.
+      optional: ["TComment", "TMetrics", "TWithReceiver"] satisfies readonly TraitName[],
     },
 
     // Lambdas and anonymous classes: invocable but nameless; the id's
@@ -137,9 +139,12 @@ export const javaProfile: Profile = {
     // TWithValue: a `static final` compile-time constant's initializer (§1.6).
     // Optional and often absent — an initializer that is not constant carries
     // no value at all, which is not the same claim as an empty one.
+    // TWithReceiver (MM-8): an instance field; a static field and an enum
+    // constant do not carry it. Optional, so a model written before contract
+    // 1.2.0 stays valid.
     attribute: {
       required: ["TNamed", "TStructural", "TTypedEntity", "TChildOf", "TSourceAnchor"],
-      optional: ["TComment", "TWithValue"],
+      optional: ["TComment", "TWithValue", "TWithReceiver"],
     },
 
     parameter: {
@@ -176,7 +181,7 @@ export const javaProfile: Profile = {
     "A `throws` edge is emitted per written `throw` statement whose static exception type resolves, anchored at the throw site — the evidence a guard clause (`if (x) throw new E(...)`) leaves in the model. A method's `throws` CLAUSE stays a plain reference edge: it declares propagation, not a failure exit of this body. A rethrow (`throw e;`) targets the caught variable's static type; a throw whose type Spoon cannot name is dropped and counted, like any unidentifiable target.",
     "Static and on-demand (`import x.y.*`) imports are folded to module-level import edges; the wildcard case names the package, not the individual types it brings in.",
     "Overloads are distinguished by the id's signature disambiguator, so an unresolved parameter type changes the id — a resolution failure shows up as a stub target, never as a merged entity.",
-    "Java generics are erased in the model: type arguments are emitted as reference edges from the declaring entity, and declaredType carries the raw type.",
+    "Java generics are erased in an id and in `declaredType`, which carries the raw type; type arguments are still emitted as reference edges from the declaring entity. What the source WROTE is `typeExpr` (MM-7, contract 1.2.0), on every field, parameter, local variable, method return, record component and explicitly typed lambda parameter: `List<Line>` a `named` List with its argument, `int` a `primitive`, `int[]` an `array` of one (a varargs parameter too, nested for `int[][]`), a type parameter `T` a `variable`. A wildcard (`? extends Order`, `?`), an intersection, an outer type's arguments (`Outer<A>.Inner`) and a type Spoon cannot name are `unevaluated`, with their source text (whitespace folded). None on what is not written: `var`, an implicitly typed lambda parameter, a `void` return, a constructor; a record's implicit members carry their component's written type. A `named` target is the same id `declaredType` and the edges use; one that no entity declares — not even a stub, since the type expression never makes one — is kept as `unevaluated` text, never as a fabricated id. Java writes no `nullable` (an annotation is not inferred into one), no `function` and no `union`.",
     "noClasspath resolution rate, measured (M2 audit): 100.0% on apache/commons-lang (263 files, 133478 type references, 0 unresolved) and 77.8% on spring-petclinic (30 files, 2189 references, 487 unresolved, all of them Spring and Jakarta types whose jars are absent). The rate is a property of the corpus's DEPENDENCY SURFACE, not of the extractor: commons-lang is self-contained and depends on nothing but the JDK, which resolves against the runner's own classpath. A jar that is not on the classpath cannot be resolved by any extractor, so a corpus with third-party dependencies has a structural ceiling well below 100% and a single cross-corpus target number is not meaningful. The stub discipline, not the resolution rate, is the property worth asserting.",
     "The resolution rate counts neither type variables nor `<nulltype>`: neither names anything that could have a declaration, so counting them measures the corpus's writing style. This is not cosmetic — `<nulltype>`, Spoon's static type for the `null` literal, was ALL 1466 of commons-lang's originally-reported unresolved references, making the headline number a function of how many `return null;` statements the corpus contains.",
     "In noClasspath Spoon promotes an unresolvable RECEIVER to a type in the enclosing package: `typeHint -> typeHint.with(...)` and `cm.setStatisticsEnabled(...)` produced stub classes named `typeHint` and `cm` inside the corpus's own package on spring-petclinic. They are correctly stubbed (membership is the declared-id whitelist), and they are why the whitelist exists — but the stub set of a real corpus therefore contains a tail of entities named after local variables, and a stub count is not a count of external types.",
@@ -187,6 +192,7 @@ export const javaProfile: Profile = {
     "Spoon materializes the implicit constructor of an anonymous class with synthetic parameters named `$anonymousN`. They are emitted (implicit members are, deliberately, so that `new Foo()` does not dangle), so the model contains a handful of parameter entities nobody wrote, carrying no anchor of their own — 5 of 15338 entities on commons-lang.",
     "The metrics pass (`codegraph-metrics`, PLAN.md §18) joins big-code-analysis spaces to entities on their anchors. Spoon starts a declaration AFTER its annotations and tree-sitter AT them; the pass bridges the two when nothing but annotation lines lies between (a LEADING join — most of a Spring corpus). It measures nothing on a lambda (big-code-analysis opens no space for one and charges its cognitive, exits and ABC to the enclosing method), on an implicit constructor (anchored on its class) or on an annotation element (no body): those carry none of the pass's keys.",
     "MM-6 (an edge's `member`, contract 1.1.0): an edge to a stub names the member the site wrote, by its SIMPLE name — no parameter types, since an external method's erased types need a classpath and the extractor runs noClasspath. A method call on a stub type is an `invocation` naming the method (`lines.add(x)` → `add`, a static call through a static import included: `asList`); a method reference `Integer::parseInt` names `parseInt`; a field read or written is an `access` naming the field (`System.out` → `out`), and a read and a write of one field at one site stay one access with both flags; written outside every invocable (a field initializer, an annotation argument) the call or the field read degrades to a `reference` that keeps the name (`Logger.getLogger(…)` → `getLogger`, `@Retention(RetentionPolicy.RUNTIME)` → `RUNTIME`). Named nowhere: a constructor call or reference (`new ArrayList<>()`, `super(…)`, `ArrayList::new` — the edge to the type says all the site wrote), a class literal (`Foo.class` is no member of Foo), a written type use, a supertype clause, and every edge to a corpus entity — its member is an entity, and the edge points at it. The member is part of the edge: `values.isEmpty() ? null : values.get(0)` is two invocations of `List`, where it was one. Measured on spring-petclinic: 723 of 1 164 edges to stubs named, 2 800 edges become 2 847 (42 sites split). A call to a member a corpus type INHERITS from a library one (`owners.save(owner)` on a Spring Data `JpaRepository`) has no declaring type in noClasspath; where the ancestor rule (the `ancestor-attributed` note) charges it to the one library ancestor, the edge names the member like any other (`save`, `saveAndFlush`): the five repository writes of spring-petclinic.",
+    "MM-7 and MM-8 (contract 1.2.0, emitted since M25b): the profile licenses `TWithReceiver`, optional, on `attribute`, `method` and `constructor`. It is carried by an instance field (a record component included), an instance method (abstract and default interface methods included, and an annotation element: it is read on an annotation instance, `audited.value()`) and every constructor; not by a static field or method, an enum constant, an interface or annotation-type field (implicitly static), a lambda or anonymous class, a parameter or a local variable. On those three kinds the absence of `TWithReceiver` means \"no receiver\", in a model whose header states contract 1.2.0 or later; a model written before carries the marker nowhere, and there its absence says nothing. An `access` to a corpus field with a receiver states `receiver`: `self` when reached through the accessor's own `this` — written, implied (`lines`), through `super.x`, or inherited — where \"own\" is the innermost type the access is written in, so a lambda's `this.x` is `self` (a lambda has no receiver of its own); `other` through any other expression (`order.lines`), including an inner, local or anonymous class reaching its OUTER instance (`lines` in `Basket.Cursor`, implied `Basket.this.lines`). Absent on an access to a static field or to a stub. A self and an other access at one site are two edges. Measured on spring-petclinic: 460 of 590 typed entities carry a `typeExpr` (400 `named`, 53 `primitive`, 5 `array`, 2 `variable` at the top; 5 `unevaluated` nodes, all `?`), 289 entities `TWithReceiver`, and of 371 accesses 183 are `self`, 46 `other` (mostly `@Nested` test classes reading their outer class's fields) and 142 state none.",
   ],
 
   lexicon: {

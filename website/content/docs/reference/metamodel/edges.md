@@ -42,6 +42,14 @@ An `invocation`, `access` or `reference` edge whose `to` is a [stub](/docs/refer
 
 The navigator's dependency rows also say "member" — there it is the corpus entity a row reaches, a different thing.
 
+## The receiver of an access
+
+An `access` edge may carry `receiver: "self" | "other"` (contract 1.2.0): `self` when the field is reached through the accessor's own receiver, written (`this.lines`) or implied (`lines`); `other` through any other expression (`other.lines`). Absent when the target has no receiver (a static field, a local) or when the extractor does not say.
+
+- It is legal on `access` only, and only when the target is **not** a stub: a stub has no members, so nothing says the field reached needs an instance. `codegraph validate` reports one that is (rule `receiver`).
+- It is part of the edge: `this.lines = other.lines` is a `self` write and an `other` read at one site — two edges, ordered after `member`, absent first.
+- In SQL it is `edge.receiver` and the `dep` view's `receiver` column. No extractor writes it yet; the Java extractor is next.
+
 ## Edge kinds
 
 Four families, by what an edge connects. *Extra attributes* are the keys a kind adds to the ones every edge carries.
@@ -67,7 +75,7 @@ Four families, by what an edge connects. *Extra attributes* are the keys a kind 
 | Kind | From → To | Extra attributes | Notes |
 |---|---|---|---|
 | `invocation` | Invocable → Invocable | `candidates`, `member` (to a stub) | uncertain dispatch → `provenance: dynamic-candidate` + candidates list |
-| `access` | Invocable → Structural | `isRead: bool`, `isWrite: bool`, `member` (to a stub) | field/variable reads and writes; a compound assignment sets both |
+| `access` | Invocable → Structural | `isRead: bool`, `isWrite: bool`, `member` (to a stub), `receiver` (not to a stub) | field/variable reads and writes; a compound assignment sets both |
 | `throws` | Invocable → Type (exception) | | a written `throw` statement whose static exception type resolved; the anchor is the throw SITE. A declared propagation clause (Java `throws E`) is a plain `reference`, not this |
 
 ### References

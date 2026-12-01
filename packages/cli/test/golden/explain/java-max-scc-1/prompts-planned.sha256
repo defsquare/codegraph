@@ -41,7 +41,7 @@
 41 operation java:com.acme.order/Money.zero() codegraph_operation system=dc45667c9ad4bd03 user=aee9e00d5e24ca215d84f50ebda5bdff1e5947ab195087278596a463e13b7723
 42 operation java:com.acme.order/Notifications.both(com.acme.order.Order) codegraph_operation system=dc45667c9ad4bd03 user=32571dd9bff8b75172864835154c55e89744eb6951f639781d681c338371e255
 43 operation java:com.acme.order/OrderService.archive(com.acme.order.legacy.List) codegraph_operation system=dc45667c9ad4bd03 user=1e60cd4b8718744ce7eb6f5e94644d829b8edd7faa52726ee5f199455e2be858
-44 operation java:com.acme.order/OrderService.archive(java.util.List) codegraph_operation system=dc45667c9ad4bd03 user=91adbae821d924845e5a965c37229d3ff65ba8b7639d7f7b7e2a5fb18e1e32e8
+44 operation java:com.acme.order/OrderService.archive(java.util.List) codegraph_operation system=dc45667c9ad4bd03 user=301d0594619a8fc35301392b0c7301554b6303fb3b158f400b4dda172c7da25c
 45 operation java:com.acme.order/OrderService.bill(com.acme.order.Order) codegraph_operation system=dc45667c9ad4bd03 user=2ae28bed2aa2f0609532128dd1f6fc9a06b931efce336fcb07420fa23044aa15
 46 operation java:com.acme.order/StockGuard.ensure(int) codegraph_operation system=dc45667c9ad4bd03 user=eb81427168996cf491d2843da738fa2eb20f881f801db6acc8eed7405bfb030c
 47 module java:com.acme.order.adapter codegraph_module system=206d67daaf006b8b user=e9988aa1b80f0bd816e94e4ab95bdd147f0ae28ffa92459b089091f60eaef46b
@@ -66,5 +66,5 @@
 66 operation java:com.acme.order/Order.<init>(java.lang.String) codegraph_operation system=dc45667c9ad4bd03 user=d6fb0f18ee27bd33e2fce2017a61c20c4a96bf967b867d57118e516b98c6ee3b
 67 type java:com.acme.order/Order codegraph_type system=e269e40492f79aa0 user=e7f2acd241150b6e05fa2b206094c298517e765e4dd7fef4580099973e3f190d
 68 type java:com.acme.order/Notifications codegraph_type system=e269e40492f79aa0 user=8d030919e5f5ced8ed6b25711453f6873e0f5dd7c6cb77c1981c4f37b48d1e10
-69 type java:com.acme.order/OrderService codegraph_type system=e269e40492f79aa0 user=00c1d217f20ec040d378437a9486600b64ece7e9014c00d4e81560c71d8b7f95
+69 type java:com.acme.order/OrderService codegraph_type system=e269e40492f79aa0 user=a08f995f398cd4c669761747ab34be97e25a4c197d44a8c8de993ef81c981e70
 70 module java:com.acme.order codegraph_module system=206d67daaf006b8b user=18bf502cb7b14f291723df6d3c55b9412154c79a841897bd4374451d374270a3

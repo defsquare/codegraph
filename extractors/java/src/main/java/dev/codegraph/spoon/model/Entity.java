@@ -41,6 +41,7 @@ import java.util.TreeMap;
   "name",
   "signature",
   "declaredType",
+  "typeExpr",
   "isStub",
   "parent",
   "attachedTo",
@@ -59,6 +60,7 @@ public record Entity(
     String name,
     String signature,
     String declaredType,
+    TypeExpr typeExpr,
     @JsonProperty("isStub") Boolean isStub,
     String parent,
     String attachedTo,
@@ -86,6 +88,7 @@ public record Entity(
     private String name;
     private String signature;
     private String declaredType;
+    private TypeExpr typeExpr;
     private Boolean isStub;
     private String parent;
     private String attachedTo;
@@ -169,6 +172,17 @@ public record Entity(
     public Builder typed(String declaredTypeId) {
       this.declaredType = blankToNull(declaredTypeId);
       traits.add(TraitName.TTypedEntity);
+      return this;
+    }
+
+    /**
+     * TTypedEntity → {@code declaredType} and {@code typeExpr} (MM-7): the erased
+     * head and the written tree. A null expression means nothing was written — a
+     * {@code var}, an implicit lambda parameter, a {@code void} return.
+     */
+    public Builder typed(String declaredTypeId, TypeExpr written) {
+      typed(declaredTypeId);
+      this.typeExpr = written;
       return this;
     }
 
@@ -259,6 +273,7 @@ public record Entity(
           name,
           signature,
           declaredType,
+          typeExpr,
           isStub,
           parent,
           attachedTo,
@@ -281,6 +296,24 @@ public record Entity(
     private static String blankToNull(String value) {
       return (value == null || value.isBlank()) ? null : value;
     }
+  }
+
+  /**
+   * This entity with its type expression closed over the ids the model declares
+   * (MM-7): a {@code named} node no entity covers becomes {@code unevaluated},
+   * since a reference the writer cannot turn into a surrogate is unwritable.
+   */
+  public Entity withTypeExprClosedOver(java.util.function.Predicate<String> declared) {
+    if (typeExpr == null) {
+      return this;
+    }
+    TypeExpr closed = typeExpr.closedOver(declared);
+    if (closed == typeExpr) {
+      return this;
+    }
+    return new Entity(
+        id, kind, traits, name, signature, declaredType, closed, isStub, parent, attachedTo,
+        parameters, localVariables, definedIn, comments, metrics, value, anchor);
   }
 
   /**

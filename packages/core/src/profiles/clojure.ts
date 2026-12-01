@@ -125,6 +125,7 @@ export const clojureProfile: Profile = {
     "Higher-order use of vars (`(map inc coll)`, `(partial f x)`) yields `reference` edges to the var, never `invocation` edges — the call happens elsewhere and its site is unknown.",
     "Runtime resolution (`resolve`, `requiring-resolve`, `eval`, `(var-get (ns-resolve ...))`) and dynamically computed `require` are static blind spots: no `import` or `invocation` edge is emitted for them.",
     "`:refer :all` and `:refer` bring vars into scope without qualification; the `import` edge is namespace -> namespace, so the module layer stays exact even when a symbol's origin needs var resolution.",
+    "MM-7 and MM-8 (contract 1.2.0) are not emitted by any extractor of this language (none ships) yet: no entity carries `typeExpr` (the type as written, a tree beside `declaredType`), the profile licenses `TWithReceiver` on no kind, and no `access` carries a `receiver`. Their absence here says nothing — not \"no written type\", not \"no receiver\" (PLAN.md §26.10).",
   ],
 
   lexicon: {

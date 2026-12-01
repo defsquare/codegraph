@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { TraitName } from "./names.js";
 import { Literal } from "./literal.js";
 import { EntityId, SourceAnchor } from "./primitives.js";
+import { TypeExpr } from "./type-expr.js";
 
 /**
  * One partial schema per trait: exactly the keys that trait contributes to the
@@ -35,7 +36,9 @@ export const TRAITS = {
   TWithInheritances: z.object({}),
   TWithImplements: z.object({}),
   // Optional even when the trait is declared: inferred types, `var`, dynamic languages.
-  TTypedEntity: z.object({ declaredType: EntityId.optional() }),
+  // `declaredType` is the erased head (a reference); `typeExpr` the type AS
+  // WRITTEN, a tree (MM-7, METAMODEL.md §1.7) — absent wherever nothing is written.
+  TTypedEntity: z.object({ declaredType: EntityId.optional(), typeExpr: TypeExpr.optional() }),
 
   // behavior
   TInvocable: z.object({ signature: z.string() }),
@@ -46,6 +49,10 @@ export const TRAITS = {
   // structure
   TStructural: z.object({}),
   TWithAccesses: z.object({}),
+  // MM-8: evaluated against an instance of the type it is written in or attached
+  // to (an instance field, an instance method, a constructor). Where a profile
+  // licenses it on a kind, absence means "no receiver"; elsewhere, nothing.
+  TWithReceiver: z.object({}),
 
   // measures (METAMODEL.md §3.8). ONLY an extractor writes this: every value
   // required reading source no consumer sees. The keys are deliberately open —
@@ -73,6 +80,7 @@ const MARKER_TRAIT_NAMES = [
   "TWithInvocations",
   "TStructural",
   "TWithAccesses",
+  "TWithReceiver",
 ] as const satisfies readonly TraitName[];
 
 export const MARKER_TRAITS: ReadonlySet<TraitName> = new Set<TraitName>(MARKER_TRAIT_NAMES);

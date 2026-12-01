@@ -122,6 +122,7 @@ export const phpProfile: Profile = {
     "Single inheritance for classes (at most one inheritance edge); interfaces may extend several, so N edges are legal there.",
     "Gradual typing: parameter, property and return type declarations are optional, so TTypedEntity.declaredType is often absent. Docblock types (@var, @param) are not authoritative and must not be promoted to declaredType.",
     "Namespaces are 1-N with files: TModule.definedIn lists every file declaring into the namespace. A file with no `namespace` statement declares into the global namespace.",
+    "MM-7 and MM-8 (contract 1.2.0) are not emitted by any extractor of this language (none ships) yet: no entity carries `typeExpr` (the type as written, a tree beside `declaredType`), the profile licenses `TWithReceiver` on no kind, and no `access` carries a `receiver`. Their absence here says nothing — not \"no written type\", not \"no receiver\" (PLAN.md §26.10).",
   ],
 
   lexicon: {

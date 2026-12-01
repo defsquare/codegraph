@@ -28,6 +28,9 @@ import spoon.reflect.code.CtLambda;
 import spoon.reflect.code.CtLocalVariable;
 import spoon.reflect.code.CtNewClass;
 import spoon.reflect.code.CtOperatorAssignment;
+import spoon.reflect.code.CtExpression;
+import spoon.reflect.code.CtSuperAccess;
+import spoon.reflect.code.CtThisAccess;
 import spoon.reflect.code.CtThrow;
 import spoon.reflect.code.CtUnaryOperator;
 import spoon.reflect.code.UnaryOperatorKind;
@@ -149,7 +152,8 @@ public final class EdgeExtractor {
       Edge.DETERMINISTIC_ORDER
           .thenComparing(e -> e.candidates() == null ? "" : String.join(",", e.candidates()))
           .thenComparing(e -> String.valueOf(e.isRead()))
-          .thenComparing(e -> String.valueOf(e.isWrite()));
+          .thenComparing(e -> String.valueOf(e.isWrite()))
+          .thenComparing(e -> String.valueOf(e.receiver()));
 
   /** Spoon expressions → values (§1.6); stateless apart from its evaluator. */
   private final Literals literals = new Literals();
@@ -742,14 +746,56 @@ public final class EdgeExtractor {
         if (UNKNOWN_TYPE_ID.equals(typeId)) {
           droppedUnidentifiedTargets++;
         } else if (owner.get().kind() == OwnerKind.INVOCABLE) {
-          addAccess(owner.get().id(), typeId, name, provenance.get(), anchor.get(), read, write);
+          addAccess(owner.get().id(), typeId, name, null, provenance.get(), anchor.get(), read, write);
         } else {
           add(Edge.reference(owner.get().id(), typeId, provenance.get(), anchor.get()).naming(name));
         }
         continue;
       }
-      addAccess(owner.get().id(), member.get(), null, provenance.get(), anchor.get(), read, write);
+      addAccess(
+          owner.get().id(), member.get(), null, receiverOf(access, field), provenance.get(), anchor.get(), read, write);
     }
+  }
+
+  /**
+   * MM-8: {@code self} when the field is reached through the accessor's own
+   * {@code this} — written, implied, or {@code super.x} — and {@code other}
+   * through any other expression; null when the field has no receiver.
+   *
+   * <p>"Own" is the innermost type the access is written in, anonymous classes
+   * included. A lambda is no type, so its {@code this.x} is its enclosing
+   * method's ({@code self}); an inner or anonymous class reaching a field of
+   * its OUTER instance ({@code lines} in {@code Basket.Cursor}, implied
+   * {@code Basket.this.lines}) goes through another object: {@code other}.
+   */
+  private static String receiverOf(CtFieldAccess<?> access, CtFieldReference<?> field) {
+    CtField<?> declaration;
+    try {
+      declaration = field.getFieldDeclaration();
+    } catch (RuntimeException e) {
+      return null;
+    }
+    if (!Receivers.of(declaration)) {
+      return null;
+    }
+    CtExpression<?> target = access.getTarget();
+    if (target instanceof CtSuperAccess<?>) {
+      return Edge.SELF;
+    }
+    if (target instanceof CtThisAccess<?> self) {
+      CtType<?> own = access.getParent(CtType.class);
+      CtTypeReference<?> through = self.getType();
+      if (own == null || through == null) {
+        return null;
+      }
+      CtType<?> reached = safeTypeDeclaration(through);
+      if (reached != null) {
+        return reached == own ? Edge.SELF : Edge.OTHER;
+      }
+      return through.getQualifiedName().equals(own.getQualifiedName()) ? Edge.SELF : Edge.OTHER;
+    }
+    // No target at all is a tree Spoon could not complete: say nothing.
+    return target == null ? null : Edge.OTHER;
   }
 
   /** {@code x += 1} and {@code x++} read the field they write; {@code x = 1} does not. */
@@ -1238,6 +1284,7 @@ public final class EdgeExtractor {
       String from,
       String to,
       String member,
+      String receiver,
       Provenance provenance,
       SourceAnchor anchor,
       boolean read,
@@ -1247,7 +1294,8 @@ public final class EdgeExtractor {
       return;
     }
     boolean[] flags =
-        accesses.computeIfAbsent(new AccessKey(from, to, member, provenance, anchor), key -> new boolean[2]);
+        accesses.computeIfAbsent(
+            new AccessKey(from, to, member, receiver, provenance, anchor), key -> new boolean[2]);
     flags[0] |= read;
     flags[1] |= write;
   }
@@ -1261,7 +1309,7 @@ public final class EdgeExtractor {
       // An access is a read unless it is exclusively a write; Edge rejects an
       // access that claims to be neither.
       boolean read = entry.getValue()[0] || !write;
-      all.add(Edge.access(key.from(), key.to(), key.provenance(), key.anchor(), read, write).naming(key.member()));
+      all.add(Edge.access(key.from(), key.to(), key.provenance(), key.anchor(), read, write).naming(key.member()).through(key.receiver()));
     }
     all.sort(TOTAL_ORDER);
     return List.copyOf(all);
@@ -1326,5 +1374,7 @@ public final class EdgeExtractor {
   private record DeclaredType(String id, CtType<?> type) {}
 
   /** {@code member} is null on an access to a corpus field and on a stub field Spoon could not name. */
-  private record AccessKey(String from, String to, String member, Provenance provenance, SourceAnchor anchor) {}
+  /** {@code receiver} too (MM-8): a self write and an other read at one site are two accesses. */
+  private record AccessKey(
+      String from, String to, String member, String receiver, Provenance provenance, SourceAnchor anchor) {}
 }

@@ -16,13 +16,16 @@ const EXPECTED_KEYS: Record<TraitName, readonly string[]> = {
   TType: ["isStub"],
   TWithInheritances: [],
   TWithImplements: [],
-  TTypedEntity: ["declaredType"],
+  // MM-7: the written type as a tree, beside the erased head.
+  TTypedEntity: ["declaredType", "typeExpr"],
   TInvocable: ["signature"],
   TWithParameters: ["parameters"],
   TWithLocalVariables: ["localVariables"],
   TWithInvocations: [],
   TStructural: [],
   TWithAccesses: [],
+  // MM-8: a marker.
+  TWithReceiver: [],
   TMetrics: ["metrics"],
   TWithValue: ["value"],
 };

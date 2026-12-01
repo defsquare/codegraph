@@ -135,8 +135,9 @@ function traitKeys(trait: TraitName, ctx: TraitContext): Record<string, unknown>
       return { definedIn: ctx.isStub ? [] : [`E${ctx.index}.src`], isStub: ctx.isStub };
     case "TType":
       return { isStub: ctx.isStub };
+    // The written type is a tree with an id inside (MM-7): closure reaches it too.
     case "TTypedEntity":
-      return { declaredType: ctx.rootId };
+      return { declaredType: ctx.rootId, typeExpr: { k: "array", of: { k: "named", type: ctx.rootId } } };
     case "TInvocable":
       return { signature: `E${ctx.index}()` };
     case "TWithParameters":
@@ -157,6 +158,7 @@ function traitKeys(trait: TraitName, ctx: TraitContext): Record<string, unknown>
     case "TWithInvocations":
     case "TStructural":
     case "TWithAccesses":
+    case "TWithReceiver":
       return {};
   }
 }

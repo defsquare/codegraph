@@ -4,6 +4,7 @@ import {
   getProfile,
   isStubEntity,
   memberViolations,
+  receiverViolations,
   selfReferences,
   unknownReferences,
   validateModel,
@@ -58,6 +59,7 @@ export const CONFORMANCE_RULES = [
   "anchor",
   "duplicate-id",
   "member",
+  "receiver",
 ] as const;
 export type ConformanceRule = (typeof CONFORMANCE_RULES)[number];
 
@@ -77,6 +79,8 @@ export const CONFORMANCE_CODES = [
   "unknown-profile",
   "member-kind",
   "member-target-not-stub",
+  "receiver-kind",
+  "receiver-target-stub",
 ] as const;
 export type ConformanceCode = (typeof CONFORMANCE_CODES)[number] | ValidationCode;
 
@@ -289,6 +293,22 @@ export function checkConformance(union: ModelUnion, options: ConformanceOptions 
         kind
           ? `${path}: a ${edge.edge} edge names member "${String(edge.member)}"; only ${MEMBER_EDGE_KINDS.join(", ")} edges may`
           : `${path}: names member "${String(edge.member)}" of "${edge.to}", which is not a stub — a corpus member is an entity, point the edge at it`,
+      );
+    }
+
+    // ---- RECEIVER (MM-8): an access, to a member that is not a stub's ---------
+    for (const violation of receiverViolations(model)) {
+      const { edge, path } = violation;
+      const kind = violation.reason === "kind";
+      at(
+        "error",
+        "receiver",
+        kind ? "receiver-kind" : "receiver-target-stub",
+        `${path}.receiver`,
+        edge.from,
+        kind
+          ? `${path}: a ${edge.edge} edge states receiver "${String(edge.receiver)}"; only access edges may`
+          : `${path}: states receiver "${String(edge.receiver)}" on an access to "${edge.to}", which is a stub — a stub has no members, so nothing says the field needs an instance`,
       );
     }
 

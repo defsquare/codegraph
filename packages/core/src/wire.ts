@@ -2,6 +2,8 @@ import { z } from "zod";
 import { EdgeKind, TraitName } from "./names.js";
 import { Provenance, Space } from "./primitives.js";
 import { ExtractorInfo, Repository } from "./model.js";
+import { Receiver } from "./edges.js";
+import { typeExprSchema, type TypeExprOf } from "./type-expr.js";
 
 /**
  * The JSONL interchange records (docs/model-encoding.md §2). One JSON object
@@ -112,6 +114,21 @@ export const WireNamedArgument: z.ZodType<WireNamedArgument> = z
   }) as unknown as z.ZodType<WireNamedArgument>;
 
 /**
+ * A TypeExpr (§1.7, MM-7) with every `named` target a surrogate — the rule
+ * `WireLiteral` follows, for the same reason: a type naming an entity the file
+ * does not declare has no surrogate to name it with, so it cannot be written.
+ */
+export type WireTypeExpr = TypeExprOf<number>;
+
+export const WireTypeExpr: z.ZodType<WireTypeExpr> = typeExprSchema<WireTypeExpr>(
+  Ref,
+  () => WireTypeExpr,
+  "The type a declaration writes (METAMODEL.md §1.7), as a tree, with entity ids as " +
+    "surrogates. Never inferred: a written type the extractor did not structure rides as " +
+    "`unevaluated` with its source text.",
+);
+
+/**
  * The wire form of each trait's contributed keys — the mirror of `TRAITS`, with
  * every EntityId replaced by a surrogate and every path by a file reference.
  * `wire.test.ts` pins the correspondence key-for-key, so the two tables cannot
@@ -133,7 +150,7 @@ export const WIRE_TRAITS = {
   TType: z.object({ isStub: z.boolean() }),
   TWithInheritances: z.object({}),
   TWithImplements: z.object({}),
-  TTypedEntity: z.object({ declaredType: Ref.optional() }),
+  TTypedEntity: z.object({ declaredType: Ref.optional(), typeExpr: WireTypeExpr.optional() }),
 
   TInvocable: z.object({ signature: z.string() }),
   TWithParameters: z.object({ parameters: z.array(Ref) }),
@@ -142,6 +159,7 @@ export const WIRE_TRAITS = {
 
   TStructural: z.object({}),
   TWithAccesses: z.object({}),
+  TWithReceiver: z.object({}),
 
   // Measures ride verbatim: no ids, no paths, nothing to intern (§3.8).
   TMetrics: z.object({ metrics: z.record(z.string().min(1), z.number()) }),
@@ -208,6 +226,7 @@ export const EntityRec = z.looseObject({
   definedIn: z.array(FileRef).optional(),
   isStub: z.boolean().optional(),
   declaredType: Ref.optional(),
+  typeExpr: WireTypeExpr.optional(),
   signature: z.string().optional(),
   parameters: z.array(Ref).optional(),
   localVariables: z.array(Ref).optional(),
@@ -237,6 +256,8 @@ export const EdgeRec = z.looseObject({
   arguments: z.array(WireNamedArgument).optional(),
   isRead: z.boolean().optional(),
   isWrite: z.boolean().optional(),
+  // MM-8: access only, to an entity that is not a stub — integrity rules again.
+  receiver: Receiver.optional(),
   sourceFile: FileRef.optional(),
 });
 export type EdgeRec = z.infer<typeof EdgeRec>;

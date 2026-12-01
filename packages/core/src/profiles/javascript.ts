@@ -110,6 +110,7 @@ export const javascriptProfile: Profile = {
     "`this` rebinding (`call`/`apply`/`bind`, arrow lexical `this`, extracted methods) breaks receiver-based resolution; edges through a rebound `this` are not reconstructed.",
     "Getters/setters are emitted as `method` entities; reads and writes of the underlying value at call sites are `access` edges, so a property read that runs code is visible as access, not invocation.",
     "Class fields and object literal members share the `property` kind; object literals used as namespaces therefore appear as a `variable` with `property` children.",
+    "MM-7 and MM-8 (contract 1.2.0) are not emitted by any extractor of this language (none ships) yet: no entity carries `typeExpr` (the type as written, a tree beside `declaredType`), the profile licenses `TWithReceiver` on no kind, and no `access` carries a `receiver`. Their absence here says nothing — not \"no written type\", not \"no receiver\" (PLAN.md §26.10).",
   ],
 
   // The module is the file: its name is a path whose extension is not a word.

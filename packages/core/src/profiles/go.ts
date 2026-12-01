@@ -108,6 +108,7 @@ export const goProfile: Profile = {
     "Calls through an interface value cannot be resolved statically: they are emitted against the interface method with provenance \"dynamic-candidate\" and the satisfying implementations as candidates.",
     "Invisible to static extraction: reflect, the plugin package, cgo, go:generate and go:linkname directives, and side effects of init() functions pulled in by blank imports (`import _ \"…\"`), which are still emitted as ordinary import edges.",
     "Build tags and GOOS/GOARCH constrained files mean a single extraction run sees one build configuration; entities excluded by the active tags are absent from the model.",
+    "MM-7 and MM-8 (contract 1.2.0) are not emitted by any extractor of this language (none ships) yet: no entity carries `typeExpr` (the type as written, a tree beside `declaredType`), the profile licenses `TWithReceiver` on no kind, and no `access` carries a `receiver`. Their absence here says nothing — not \"no written type\", not \"no receiver\" (PLAN.md §26.10).",
   ],
 
   lexicon: {

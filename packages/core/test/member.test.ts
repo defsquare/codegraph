@@ -117,8 +117,11 @@ describe("the wire", () => {
 });
 
 describe("the schema version (1.0.0 → 1.1.0, additive)", () => {
-  it("is 1.1.0", () => {
-    expect(SCHEMA_VERSION).toBe("1.1.0");
+  // The member arrived in 1.1.0; a later, additive step keeps it (1.2.0: MM-7, MM-8).
+  it("is 1.1.0 or later", () => {
+    const [major, minor] = SCHEMA_VERSION.split(".").map(Number);
+    expect(major).toBe(1);
+    expect(minor).toBeGreaterThanOrEqual(1);
   });
 
   it("still decodes a 1.0.0 file, and keeps the version it states", () => {

@@ -46,7 +46,24 @@ A Go method with receiver `(o *Order)` is a *child* of its file/package and *att
 | `TType` | `isStub: boolean` | any type-like entity: class, interface, struct, enum, protocol, PHP/Rust trait |
 | `TWithInheritances` | *(marker)* — see `inheritance` edges | multiple inheritance = N edges (Python). Absent from the Go and Rust profiles — that absence is profile information, not a gap |
 | `TWithImplements` | *(marker)* — see `interfaceImplementation` edges | |
-| `TTypedEntity` | `declaredType?: EntityId` | optional even when the trait is present: absent value in JS/Python/Clojure, C# `var`, inferred Go/TS/Rust |
+| `TTypedEntity` | `declaredType?: EntityId`, `typeExpr?: TypeExpr` | both optional even when the trait is present: absent value in JS/Python/Clojure, C# `var`, inferred Go/TS/Rust. `declaredType` is the erased head; `typeExpr` (contract 1.2.0) the type as written — see [Type expressions](#type-expressions) |
+
+### Type expressions
+
+`typeExpr` is the type a declaration **writes**, as a tree: `List<OrderLine>` is a `named` type with one argument, `int[]` an `array` of a `primitive`, `T?` a `nullable`. Eight forms, a closed vocabulary:
+
+| Form | Shape | Notes |
+|---|---|---|
+| `named` | `{k: "named", type: EntityId, args?: TypeExpr[]}` | a declared type or a stub, with its written type arguments in order; `args` absent when none is written |
+| `primitive` | `{k: "primitive", name: string}` | the language's own word: `int`, `long`, `boolean` |
+| `array` | `{k: "array", of: TypeExpr}` | |
+| `nullable` | `{k: "nullable", of: TypeExpr}` | only where the language writes it (`T?`, `T \| null`) |
+| `function` | `{k: "function", params: TypeExpr[], returns?: TypeExpr}` | `returns` absent = no value |
+| `union` | `{k: "union", of: TypeExpr[]}` | at least two, in written order |
+| `variable` | `{k: "variable", name: string}` | a type parameter |
+| `unevaluated` | `{k: "unevaluated", source: string}` | a written type the extractor did not structure (a wildcard); the text is still a fact |
+
+It is what is written, never what is inferred: no `typeExpr` on a `var` or a `void` return. The ids inside count for closure, exactly like an edge's ends, and the `reference` edges a written type emits are still emitted. No extractor writes it yet; the Java extractor is next.
 
 ## Behavior
 
@@ -64,6 +81,9 @@ A Go method with receiver `(o *Order)` is a *child* of its file/package and *att
 | `TStructural` | *(marker)* — value holder | attributes, variables, parameters, Clojure vars. Legal target of `access` edges |
 | `TWithAccesses` | *(marker)* — see `access` edges | outgoing only |
 | `TWithValue` | `value: Literal` | the entity's declaration-site constant value. Optional wherever licensed — absence means "not constant", never "empty" |
+| `TWithReceiver` | *(marker)* | evaluated against an instance of the type it is written in or attached to: an instance field, an instance method, a constructor (contract 1.2.0) |
+
+`TWithReceiver` tells `Order.channel` from `Order.MAX_LINES`, which Java's `attribute` kind does not. A profile licenses it, optional, on the kinds it can decide it for — Java: `attribute`, `method`, `constructor`. Where it is licensed, absence means "no receiver" (a static member, an enum constant); where it is not, absence means nothing. An `access` edge's [`receiver`](/docs/reference/metamodel/edges/#the-receiver-of-an-access) is its counterpart on the edge.
 
 ## Measures
 
@@ -79,8 +99,8 @@ A Clojure var holding a function is simultaneously named, a value holder, and in
 
 ## The closed vocabulary
 
-Nineteen names, in the order the header dictionary's enum declares them:
+Twenty names, in the order the header dictionary's enum declares them:
 
-`TNamed` · `TSourceAnchor` · `TComment` · `TWithChildren` · `TChildOf` · `TAttachedTo` · `TModule` · `TType` · `TWithInheritances` · `TWithImplements` · `TTypedEntity` · `TInvocable` · `TWithParameters` · `TWithLocalVariables` · `TWithInvocations` · `TStructural` · `TWithAccesses` · `TMetrics` · `TWithValue`
+`TNamed` · `TSourceAnchor` · `TComment` · `TWithChildren` · `TChildOf` · `TAttachedTo` · `TModule` · `TType` · `TWithInheritances` · `TWithImplements` · `TTypedEntity` · `TInvocable` · `TWithParameters` · `TWithLocalVariables` · `TWithInvocations` · `TStructural` · `TWithAccesses` · `TWithReceiver` · `TMetrics` · `TWithValue`
 
 The keys each contributes on the wire are listed under [`model.jsonl`](/docs/reference/model-jsonl/#e).

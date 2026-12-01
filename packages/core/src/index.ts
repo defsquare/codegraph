@@ -22,6 +22,9 @@ export * from "./entity.js";
 // Written declaration-site values (METAMODEL.md §1.6).
 export * from "./literal.js";
 
+// Written types (METAMODEL.md §1.7, MM-7).
+export * from "./type-expr.js";
+
 // The single relationship concept (METAMODEL.md §4).
 export * from "./edges.js";
 

@@ -62,8 +62,9 @@ describe("loading", () => {
 describe("model.db", () => {
   const dbPath = importModel(namedPath, join(scratch, "named.db")).path;
 
-  it("bumps the store version, so an older cache is regenerated", () => {
-    expect(DB_VERSION).toBe(5);
+  // 5 added `edge.member`; any later version keeps it (6: MM-7, MM-8).
+  it("bumps the store version past the one without it, so an older cache is regenerated", () => {
+    expect(DB_VERSION).toBeGreaterThanOrEqual(5);
   });
 
   it("holds the member in `edge.member`, not in `extra`", () => {

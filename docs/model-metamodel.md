@@ -233,6 +233,110 @@ An extractor upgrade then re-asks nothing on that account. Every other
 consumer counts edges as they are: fold weights, view sizes and `dep` rows per
 external module grow by the number of splits.
 
+## MM-7 A typed entity carries its type expression
+
+Status: **accepted 2026-11-30, core shipped in M25a (PLAN.md §26.2)**.
+
+Measured on `fixtures/java` before this change: a primitive-typed field
+(`Money.cents`) has no `declaredType` at all; `Basket.lines` is the raw `List`,
+its argument a separate `reference` edge; an array is its component. So
+`List<OrderLine>`, `int[]` and `T?` could not be written from the model, and
+the written text of a type the extractor cannot structure was not kept.
+
+- **The attribute.** `TTypedEntity` gains an optional `typeExpr: TypeExpr`
+  (METAMODEL §1.7). `declaredType` is unchanged, in meaning and in bytes: the
+  erased head, a reference.
+- **The value.** A closed tagged union, core-owned, built as `Literal` is:
+  `named` (a type or a stub, `args?` its written arguments), `primitive`,
+  `array`, `nullable`, `function` (`params`, `returns?`), `union`, `variable`,
+  `unevaluated` (the written text). Two canonical-form bounds the schema states
+  as plain JSON Schema: a present `args` is non-empty, and a `union` has at
+  least two members — one spelling per written type.
+- **What is written, never what is inferred.** No `typeExpr` on a `var`, an
+  untyped parameter or a `void` return; `nullable` only where the language
+  writes it.
+- **Closure reaches inside.** The `named` ids count as an edge endpoint does
+  (`typeExprReferences`, walked by `unknownReferences`), and on the wire they
+  are surrogates, so a dangling one is unwritable (the encoder has no surrogate
+  for it) and unreadable (the reader refuses a surrogate past the entity count).
+  A type the extractor cannot name is `unevaluated`, never a fabricated id.
+- **A value never replaces a dependency.** The `reference` edges a written type
+  emits are still emitted.
+
+### As built (M25a)
+
+- `packages/core/src/type-expr.ts`: `TypeExpr` (the type and its Zod schema,
+  published as `$defs/TypeExpr` in `schemas/e.record.schema.json`),
+  `TYPE_EXPR_FORMS`, `typeExprReferences`, and `mapTypeExpr` — the ONE walk the
+  encoder (ids → surrogates) and the decoder (surrogates → ids) both use, so
+  they cannot disagree on which positions hold a reference, and which writes
+  each node's keys in one order (`k`, then the form's keys as the table lists
+  them) whatever order the producer built it in. `WireTypeExpr` is the same
+  schema over surrogates (`wire.ts`).
+- On the entity record `typeExpr` is written right after `declaredType`; an
+  entity without one writes the bytes it wrote before.
+- `model.db`: `entity.type_expr`, the JSON tree with its surrogates, like
+  `entity.value`.
+
+## MM-8 A member that needs an instance says so
+
+Status: **accepted 2026-11-30, core shipped in M25a (PLAN.md §26.3)**.
+
+Java's `attribute` kind has no word for static: `Order.MAX_LINES` and
+`Order.channel` differ only by a constant value. And an `access` edge does not
+say whether the field was reached through the receiver: `this.lines` and
+`other.lines` were one edge.
+
+- **The trait.** `TWithReceiver`, a marker: the entity is evaluated against an
+  instance of the type it is written in or attached to. Licensed, OPTIONAL, on
+  the kinds a profile can decide it for — Java: `attribute`, `method`,
+  `constructor`. Optional so that a model written by an extractor that predates
+  it stays profile-valid. In a profile that licenses it on a kind, absence
+  means "no receiver"; in a profile that does not, absence means nothing. The
+  Java profile note scopes the first reading to a model whose header states
+  contract 1.2.0 or later.
+- **The edge.** `access` gains an optional `receiver: "self" | "other"`: `self`
+  through the accessor's own receiver, written or implied; `other` through any
+  other expression. Absent when the target has no receiver or the extractor
+  does not say. Core's `Edge` schema refuses it on the other ten kinds;
+  `receiverViolations` (and `codegraph validate`, rule `receiver`, codes
+  `receiver-kind` and `receiver-target-stub`) reports one on an edge to a stub.
+
+### The decision, from each encoder's code
+
+**Canonical order: `receiver` joins it, as `member` did, and sorts after it.**
+Every writer sorts edges by `f`, `o`, kind, anchor (file, start, end),
+provenance, `member` (MM-6). `this.lines = other.lines` is a `self` write and
+an `other` read of one field from one operation on one line: with `isRead`/
+`isWrite` not in the order, the two edges tie on all of it, and a stable sort
+would leave them in the producer's order — two runs, two byte sequences. So
+`receiver` is the last tiebreak, the absent one first, then UTF-16 code units
+(`other` before `self`); an edge without one compares as before and never
+moves. Core's `jsonl.ts` states it as one rule for both optional keys
+(`compareOptional`).
+
+**On the record** it is written after `isRead`, `isWrite`, the flags it
+qualifies: `EDGE_KEY_ORDER = member, candidates, arguments, isRead, isWrite,
+receiver, sourceFile, anchor`.
+
+**Merge keys.** The core encoder, the analyzer and `model.db` merge nothing.
+Of the producers that merge (MM-6's table), only Java will write a receiver in
+this phase, and it merges twice: its `Edge` record (equal on every component,
+so `receiver` joins once it is a component) and `AccessKey(from, to, member,
+provenance, anchor)` (`EdgeExtractor.java:1198`), which folds a read and a
+write at one site into one edge with both flags — **`receiver` must be added
+to `AccessKey`** (M25b), or a `self` write and an `other` read at one site
+fold into one edge naming one receiver. The other extractors emit no receiver
+and need nothing.
+
+**Version.** Both MM-7 and MM-8 are one additive step: `SCHEMA_VERSION`
+1.1.0 → 1.2.0. A 1.1.0 or 1.0.0 file decodes unchanged and keeps the version it
+states; every committed fixture re-encodes byte for byte
+(`packages/core/test/type-expr.test.ts`). No extractor writes 1.2.0 yet. The
+trait dictionary and the record schemas grow by one name and three optional
+keys; `model.db` goes to version 6 (`entity.type_expr`, `edge.receiver`, the
+`receiver` column of the `dep` view), so an older cache is regenerated.
+
 ## Task list (metamodel track)
 
 - [x] METAMODEL.md: restate identity as the natural key (MM-1, §1.1), extend the

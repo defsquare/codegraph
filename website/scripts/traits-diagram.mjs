@@ -56,6 +56,7 @@ export const FAMILIES = [
       { name: "TStructural", sub: "value holder, target of accesses", keys: [], example: true },
       { name: "TWithAccesses", sub: "→ access edges", keys: [] },
       { name: "TWithValue", sub: "value: Literal", keys: ["value"] },
+      { name: "TWithReceiver", sub: "needs an instance of its type", keys: [] },
     ],
   },
   {
@@ -78,7 +79,7 @@ export const FAMILIES = [
       { name: "TType", sub: "isStub: boolean", keys: ["isStub"] },
       { name: "TWithInheritances", sub: "→ inheritance edges", keys: [] },
       { name: "TWithImplements", sub: "→ interfaceImplementation edges", keys: [] },
-      { name: "TTypedEntity", sub: "declaredType?: EntityId", keys: ["declaredType"] },
+      { name: "TTypedEntity", sub: ["declaredType?: EntityId", "typeExpr?: TypeExpr"], keys: ["declaredType", "typeExpr"] },
     ],
   },
   {

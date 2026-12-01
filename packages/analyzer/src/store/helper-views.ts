@@ -45,7 +45,8 @@ SELECT e.id                                          AS ref,
 
 /**
  * One row per edge: its two ends by surrogate, its kind and provenance by name,
- * its anchor, and the member of a stub it names (MM-6; NULL when none).
+ * its anchor, the member of a stub it names (MM-6; NULL when none), and how an
+ * access reached its target (MM-8: 'self' or 'other'; NULL when not said).
  */
 export const DEP_VIEW_SQL = `CREATE TEMP VIEW dep AS
 SELECT x.id            AS ref,
@@ -55,7 +56,8 @@ SELECT x.id            AS ref,
        p.name          AS provenance,
        f.path          AS file,
        x.anchor_start  AS line,
-       x.member        AS member
+       x.member        AS member,
+       x.receiver      AS receiver
   FROM edge x
   JOIN edge_kind  ek ON ek.id = x.kind_id
   JOIN provenance p  ON p.id  = x.provenance_id

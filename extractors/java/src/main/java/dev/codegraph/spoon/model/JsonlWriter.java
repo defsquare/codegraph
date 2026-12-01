@@ -245,6 +245,10 @@ public final class JsonlWriter {
           if (entity.declaredType() != null) {
             generator.writeNumberField("declaredType", surrogates.of(entity.declaredType()));
           }
+          if (entity.typeExpr() != null) {
+            generator.writeFieldName("typeExpr");
+            writeTypeExpr(generator, entity.typeExpr(), surrogates);
+          }
           if (entity.isStub() != null) {
             generator.writeBooleanField("isStub", entity.isStub());
           }
@@ -322,6 +326,9 @@ public final class JsonlWriter {
           if (edge.isWrite() != null) {
             generator.writeBooleanField("isWrite", edge.isWrite());
           }
+          if (edge.receiver() != null) {
+            generator.writeStringField("receiver", edge.receiver());
+          }
           if (edge.sourceFile() != null) {
             generator.writeNumberField("sourceFile", files.of(edge.sourceFile()));
           }
@@ -358,7 +365,9 @@ public final class JsonlWriter {
             .thenComparingInt(e -> e.anchor().endLine())
             .thenComparing(e -> e.provenance().json())
             // MM-6: two members of one stub at one site, in one order; absent first.
-            .thenComparing(Edge::member, Edge.MEMBER_ORDER));
+            .thenComparing(Edge::member, Edge.MEMBER_ORDER)
+            // MM-8: a self and an other access at one site, in one order; absent first.
+            .thenComparing(Edge::receiver, Edge.MEMBER_ORDER));
     return sorted;
   }
 
@@ -439,6 +448,36 @@ public final class JsonlWriter {
       out.writeNumberField("type", surrogates.of(annotation.type()));
       writeArguments(out, annotation.arguments(), surrogates);
     } else if (value instanceof Literal.Unevaluated unevaluated) {
+      out.writeStringField("source", unevaluated.source());
+    }
+    out.writeEndObject();
+  }
+
+  /**
+   * A type expression (MM-7): `k` first, then the form's keys in core's table
+   * order, every id a surrogate — a dangling one throws, as any reference does.
+   */
+  private static void writeTypeExpr(JsonGenerator out, TypeExpr expr, Surrogates surrogates)
+      throws IOException {
+    out.writeStartObject();
+    out.writeStringField("k", expr.k());
+    if (expr instanceof TypeExpr.Named named) {
+      out.writeNumberField("type", surrogates.of(named.type()));
+      if (named.args() != null) {
+        out.writeArrayFieldStart("args");
+        for (TypeExpr arg : named.args()) {
+          writeTypeExpr(out, arg, surrogates);
+        }
+        out.writeEndArray();
+      }
+    } else if (expr instanceof TypeExpr.Primitive primitive) {
+      out.writeStringField("name", primitive.name());
+    } else if (expr instanceof TypeExpr.Array array) {
+      out.writeFieldName("of");
+      writeTypeExpr(out, array.of(), surrogates);
+    } else if (expr instanceof TypeExpr.Variable variable) {
+      out.writeStringField("name", variable.name());
+    } else if (expr instanceof TypeExpr.Unevaluated unevaluated) {
       out.writeStringField("source", unevaluated.source());
     }
     out.writeEndObject();

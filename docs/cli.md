@@ -82,6 +82,11 @@ codegraph vocabulary [model.jsonl] [--level corpus|module|type] [--scope ID]
 codegraph domain-facts [model.jsonl] [--framework spring] [--out FILE]
                    [--internal-only] [--declared-only]
 
+codegraph dataop   [model.jsonl] [--out FILE] [--name NAME]
+                   [--boundaries FILE] [--scope SEL]...
+                   # the model as a Specy Data & Operation model (.dataop,
+                   # observed); what was not lowered is counted on stderr
+
 codegraph explain  [model.jsonl] [--src DIR] [--out FILE] [--dry-run]
                    [--estimate [--price-in USD --price-out USD]]
                    [--provider auto|openrouter|cloudflare|claude-code]
@@ -385,6 +390,39 @@ written arguments, fields joined to their declared types, operations with
 their invocations, accesses and throw sites. `--framework spring` adds the one
 inference layer (stereotypes, entry points, injection candidates), labelled as
 such. Deterministic: two runs over one model are byte-identical.
+
+### `dataop`
+The model lowered into a Specy Data & Operation model (`.dataop`) at the
+`observed` level (PLAN.md §26): corpus modules become `module`s, named types
+`struct`s (a nested one keeps its path as one quoted name, `@"Basket.Line"`),
+fields with a receiver the `schema` (the fields of corpus supertypes flattened
+in, each with its own `// source:`, a `// NOTE:` naming the supertypes),
+fields without one and module-level values `global`s, invocables
+`operation`s (a constructor `operation new(…): Struct on module`; a lambda's
+edges folded into the operation it is written in). An operation's clauses come
+from one edge kind each: `errors` from `throws`, `depends on` from calls into
+the model (`?` for a `dynamic-candidate` and every candidate), `uses` from
+calls into a stub, `reads`/`writes` from accesses (`_.field` through the
+receiver, `param.field` for a write through the one parameter typed by the
+field's owner). Libraries and the modules `--scope` leaves out are
+`external`. Where the model holds no fact the text says `opaque`, `?` or a
+finding (`branching` above cyclomatic 1, `blind-spot` for a write the rules
+cannot attribute) and never guesses; flows, contracts, states, descriptions,
+lineage and domain links are not written. The header comment says, per
+language, whether `TWithReceiver` is read as a fact (Java at contract 1.2.0)
+or the fallback holds (every field a schema field, every method attached),
+and whether the language's type table is empty (every language but Java).
+`--boundaries FILE` (a `codegraph.boundaries/1` file or a stack table) marks
+the entry inventory's operations `entry`, or `entry?` for a row it inferred
+(an uncalled operation an `operations` rule names, a `concept`). An uncalled
+operation that no rule names is not marked: that nothing calls it is a
+position in the graph, which is not what the mark means, and stderr counts
+those rows; `--scope SEL` (repeatable, any of them) lowers only
+the modules it matches or that hold a match; `--name` names the model
+(default: the last segment of the model's root, kebab-case). stderr counts
+what was lowered and what was not: opaque types, folded invocables, and every
+`invocation`, `access` and `throws` edge not declared, by reason. Two runs
+print the same bytes. It reads the `.jsonl`, never `model.db`.
 
 ### `explain`
 Walks the graph bottom-up — leaf operations, then callers, then owning types,
