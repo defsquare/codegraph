@@ -44,6 +44,7 @@ i operation rb:lib%2Facme_order%2Freporting.rb/AcmeOrder::Reporting.annotate sha
 i operation rb:lib%2Facme_order%2Freporting.rb/AcmeOrder::Reporting.summary sha256=76a6be5766f962f787a1ae8e80895559cfeed9637c9a74c07b06cf75953d1c6a
 i operation rb:lib%2Facme_order%2Freporting.rb/AcmeOrder::Reporting.unnamed? sha256=b2ad8e632482cc6dc5bbaaab42fe3fccd1e1b81286ea8ef11fb156dc2016f130
 i operation rb:lib%2Facme_order.rb/AcmeOrder.root#self sha256=7cd078f8749a119bd9d2916005c5c0a64159e837f7490c1cdb1fd61aec9cd9bf
+i operation rb:spec%2Facme_order%2Forder_spec.rb/build_order sha256=4871ff31f8d0bfe025693c25b8c8280dffc40026ba3738cd2ed0d6f856579f64
 i type rb:lib%2Facme_order%2Fa_order_patch.rb/AcmeOrder::Order sha256=591b72cc1db4cbd7f8d3b6758b7ce4bd56f41cf23fe35773c620a8578ae01cdd
 i type rb:lib%2Facme_order%2Fauditable.rb/AcmeOrder::Auditable sha256=947bfa5d960d10df6db663bef71e23447782e3a71c27e98868f6dd40794bfad9
 i type rb:lib%2Facme_order%2Fauditable.rb/AcmeOrder::Auditable::ClassMethods sha256=925285ca2bc778da8544cf661bac130066ab9bf2399c61528d63bf8e072997c8
@@ -105,6 +106,6 @@ i module rb:lib%2Facme_order%2Freporting.rb sha256=b0dcf0f595646f68f00cc20413ad5
 i module rb:lib%2Facme_order%2Fversion.rb sha256=57cd9cf5498bb81b341e2013b0b3d3b776279a8b38adab1dfab12bca6ad1221c
 i module rb:lib%2Facme_order.rb sha256=c91e1664ec10110af929d1a478f358734d7c04c3077c572d4230cac8717d6966
 i module rb:lib%2Ftasks%2Forders.rake sha256=9aa59e02de8fbc5be339b38227015026f844a9b002ebd3c91ea3d37b2370a9b6
-i module rb:spec%2Facme_order%2Forder_spec.rb sha256=a152f0986ed4b805bed5858b379cddcbb8398d0ab527ae0f997bd67abdefa947
+i module rb:spec%2Facme_order%2Forder_spec.rb sha256=9c98fc0b0309c15cd28b8b64266b8b5c1c9d608c3e47f296422a32470a4ecb8d
 i module rb:spec%2Fspec_helper.rb sha256=e0d507066af2823c282a9aa35a41163f48c464aa8fd8e7e26697e75559c52c7c
-{"t":"eof","counts":{"records":108,"llm":108,"template":0,"reused":0,"failed":0},"usage":{"promptTokens":103000,"completionTokens":6592,"cost":0.025146484375},"generatedAt":"2026-11-21T00:00:00.000Z"}
+{"t":"eof","counts":{"records":109,"llm":109,"template":0,"reused":0,"failed":0},"usage":{"promptTokens":104000,"completionTokens":6656,"cost":0.025390625},"generatedAt":"2026-11-21T00:00:00.000Z"}

@@ -53,18 +53,28 @@ export function readBoundaries(path: string, fs: InputFs = realInputFs()): Bound
   return boundaries;
 }
 
+/** A boundaries file given to a walk: what its selectors read, or the file read for its entries alone. */
+export interface WalkBoundaries {
+  /** The file, when a selector reads it (entry, outbound, rule terms; IN-11). */
+  readonly selectors: Boundaries | undefined;
+  /**
+   * The file, when one is given and no selector reads it: its entries still stand as operation units of
+   * their own (M26 S2, docs/insights.md IN-15). The runner says it, or says it was not read when none stands.
+   */
+  readonly entriesOnly: { readonly path: string; readonly boundaries: Boundaries } | undefined;
+}
+
 /**
  * The boundaries file a walk's selectors read (`--boundaries FILE` on `walk` and `explain`, IN-11), checked
  * BEFORE any model: a boundary term with no file, and a `rule:` the file does not hold, are usage errors naming
- * where the term sits. A file no selector reads is said and not applied — it would change nothing.
+ * where the term sits. A file no selector reads is kept for its entries alone (M26 S2).
  */
 export function boundariesFor(
   selectors: readonly (readonly [string, Selector])[],
   path: string | undefined,
   origin: string,
   fs: InputFs,
-  note: (line: string) => void,
-): Boundaries | undefined {
+): WalkBoundaries {
   const boundaries = path === undefined ? undefined : readBoundaries(path, fs);
   for (const [where, selector] of selectors) {
     try {
@@ -80,11 +90,10 @@ export function boundariesFor(
       );
     }
   }
-  if (boundaries !== undefined && !selectors.some(([, selector]) => usesBoundaries(selector))) {
-    note(`note: --boundaries ${path} is not read: no selector uses entry, outbound or rule.`);
-    return undefined;
+  if (boundaries !== undefined && path !== undefined && !selectors.some(([, selector]) => usesBoundaries(selector))) {
+    return { selectors: undefined, entriesOnly: { path, boundaries } };
   }
-  return boundaries;
+  return { selectors: boundaries, entriesOnly: undefined };
 }
 
 const ARTEFACT_KIND = "codegraph.analyze/1";

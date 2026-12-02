@@ -95,6 +95,12 @@ function accessTarget(a: AccessSummary): string {
   return `${stubName(a.field, a.ownerType)}.${a.member}`;
 }
 
+/** What a member's parts are called: as before for a type and for a module of types only; M26 names a module's operations. */
+function partsHeading(member: MemberPack): string {
+  if (member.level !== "module") return "Members, as already explained:";
+  return member.parts.some((part) => part.level === "operation") ? "Types and functions in this module, as already explained:" : "Types in this module, as already explained:";
+}
+
 function memberSection(member: MemberPack, full: boolean, spec: WalkSpec): string[] {
   const lines: string[] = [];
   const where = [member.containingType === undefined ? undefined : `in type ${member.containingType}`, member.containingModule === undefined ? undefined : `in module ${member.containingModule}`]
@@ -142,7 +148,7 @@ function memberSection(member: MemberPack, full: boolean, spec: WalkSpec): strin
   if (member.throws.length > 0) lines.push("Throws:", ...member.throws.map((t) => `- ${t.name}${t.external ? " (external)" : ""}`));
   if (member.imports.length > 0) lines.push("Imports:", ...member.imports.map((i) => `- ${i.name} ×${i.count}${i.external ? " (external)" : ""}`));
   if (member.parts.length > 0) {
-    lines.push(member.level === "module" ? "Types in this module, as already explained:" : "Members, as already explained:", ...summaryLines(member.parts, ""));
+    lines.push(partsHeading(member), ...summaryLines(member.parts, ""));
   }
   lines.push(...spec.memberLines(member));
   return lines;

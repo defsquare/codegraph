@@ -248,6 +248,19 @@ function displayName(graph: CodeGraph, id: EntityId): string {
   return (entity === undefined ? undefined : entityName(entity)) ?? id;
 }
 
+/** A unit's name as a person reads it: a module's nameless operation by its label (M26), anything else as before. */
+function unitName(env: Pick<ContextEnv, "graph" | "units">, id: EntityId): string {
+  return env.units.operations.get(id)?.label ?? displayName(env.graph, id);
+}
+
+/** The summaries of the operation units a type or module holds beyond a type's members (M26), sorted. */
+function heldSummaries(env: ContextEnv, id: EntityId): DependencySummary[] {
+  return env.units.heldBy(id).flatMap((held) => {
+    const unit = env.unitOf.get(held);
+    return unit === undefined ? [] : summariesOf(env, unit, 1, new Set()).filter((s) => s.id === held);
+  });
+}
+
 export function renderLiteral(value: Literal): string {
   switch (value.k) {
     case "string":
@@ -313,7 +326,7 @@ function lazySummary(env: ContextEnv, id: EntityId, level: Level, children: read
   return {
     id,
     level,
-    name: displayName(env.graph, id),
+    name: unitName(env, id),
     get summary() {
       return quote()?.description ?? "";
     },
@@ -401,7 +414,8 @@ function glossaryOf(env: ContextEnv, types: readonly TypeDossier[], moduleId: En
   }));
 }
 
-function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossier: TypeDossier): MemberPack {
+/** `dossier`: the type above it; undefined for an operation no type holds (M26: a module's function). */
+function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossier: TypeDossier | undefined): MemberPack {
   const folder = folderFor(env.graph);
   const module = folder.containingModule(id);
   return {
@@ -409,9 +423,9 @@ function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossi
     level: "operation",
     lang: langOf(env.graph, id),
     kind: fact.kind,
-    name: fact.name ?? (fact.kind === "constructor" ? `${dossier.name ?? "constructor"}` : id),
+    name: fact.name ?? (fact.kind === "constructor" && dossier !== undefined ? `${dossier.name ?? "constructor"}` : unitName(env, id)),
     signature: fact.signature,
-    containingType: dossier.name ?? dossier.id,
+    containingType: dossier === undefined ? undefined : (dossier.name ?? dossier.id),
     containingModule: module === undefined ? undefined : displayName(env.graph, module),
     comments: commentsOf(env.graph, id),
     annotations: fact.annotations.map(renderAnnotation),
@@ -420,7 +434,7 @@ function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossi
     stereotype: undefined,
     source: fact.anchor === undefined ? undefined : env.reader.slice(fact.anchor, env.maxLines),
     calls: fact.invocations.map((c) => ({
-      target: displayName(env.graph, c.to),
+      target: unitName(env, c.to),
       targetType: c.targetTypeName ?? (c.targetType === undefined ? undefined : displayName(env.graph, c.targetType)),
       stereotype: c.targetStereotype,
       external: c.external,
@@ -447,7 +461,7 @@ function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossi
 
 function typePack(env: ContextEnv, dossier: TypeDossier): MemberPack {
   const parts = dossier.operations
-    .filter((op) => env.units.operations.has(op.id))
+    .filter((op) => env.units.operations.get(op.id)?.rule === "member")
     .flatMap((op) => {
       const unit = env.unitOf.get(op.id);
       return unit === undefined ? [] : summariesOf(env, unit, 1, new Set()).filter((s) => s.id === op.id);
@@ -491,7 +505,7 @@ function typePack(env: ContextEnv, dossier: TypeDossier): MemberPack {
       declaredType: p.declaredType === undefined ? undefined : displayName(env.graph, p.declaredType),
       candidates: p.candidates.map((c) => displayName(env.graph, c)),
     })),
-    parts: [...parts, ...nested],
+    parts: [...parts, ...heldSummaries(env, dossier.id), ...nested],
     imports: [],
     names: typeNames(env, dossier),
     glossary: [],
@@ -526,7 +540,7 @@ function modulePack(env: ContextEnv, module: ModuleFact): MemberPack {
     fields: [],
     supertypes: [],
     injectionPoints: [],
-    parts,
+    parts: [...parts, ...heldSummaries(env, module.id)],
     imports: module.imports.map((i) => ({ name: i.name ?? i.to, count: i.count, external: i.external })),
     names: namesOf(env, [module.id]),
     glossary: glossaryOf(
@@ -542,7 +556,7 @@ function modulePack(env: ContextEnv, module: ModuleFact): MemberPack {
 
 function memberPack(env: ContextEnv, id: EntityId): MemberPack {
   const op = env.units.operations.get(id);
-  if (op !== undefined) return operationPack(env, id, op.fact, env.units.types.get(op.typeId)!);
+  if (op !== undefined) return operationPack(env, id, op.fact, op.typeId === undefined ? undefined : env.units.types.get(op.typeId));
   const type = env.units.types.get(id);
   if (type !== undefined) return typePack(env, type);
   const module = env.units.modules.get(id);
@@ -620,7 +634,7 @@ function reachingOf(env: ContextEnv, down: DownOrder, unit: Unit): ReachingPack 
     dependents: unit.deps.flatMap(summary),
     // The chain's first unit is one of the dependents already shown; the rest, root first.
     chain: env.depth >= 2 ? [...(info?.chain ?? []).slice(1)].reverse().flatMap(summary) : [],
-    also: (info?.also ?? []).flatMap((unitId) => (env.unitOf.get(unitId)?.members ?? []).map((id) => ({ id, name: displayName(env.graph, id), signature: signatureOf(id) }))),
+    also: (info?.also ?? []).flatMap((unitId) => (env.unitOf.get(unitId)?.members ?? []).map((id) => ({ id, name: unitName(env, id), signature: signatureOf(id) }))),
     hub: info?.hub === true ? { dependents: info.dependents.length, entries: info.entries, max: down.maxDependents ?? 0 } : undefined,
     root: info?.distance === 0,
   };

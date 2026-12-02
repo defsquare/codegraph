@@ -66,9 +66,10 @@ export async function walkCommand(options: WalkOptions, io: IoSink, seam?: WalkS
   const fs = seam?.fs ?? realInputFs();
   const definition = effectiveDefinition(options, fs);
   const selectors = definitionSelectors(definition);
-  const boundaries = boundariesFor(selectors, options.boundaries, options.walk ?? "the default definition with these flags", fs, (line) => errLine(io, line));
+  const given = boundariesFor(selectors, options.boundaries, options.walk ?? "the default definition with these flags", fs);
+  const boundaries = given.selectors;
   const concepts = conceptsFor(selectors, boundaries, options.models[0] ?? "", options.insights, (line) => errLine(io, line));
-  const run = definedRun(compileDefinition(definition, boundaries === undefined ? {} : { boundaries }), options, boundaries, concepts);
+  const run = { ...definedRun(compileDefinition(definition, boundaries === undefined ? {} : { boundaries }), options, boundaries, concepts), entriesOnly: given.entriesOnly };
   const runner = await import("./walk-run.js");
   return runner.runWalk(options, run, io, seam ?? runner.realSeam());
 }

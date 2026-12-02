@@ -20,8 +20,10 @@ import type { UnitSet } from "./units.js";
  *               access is context, never an ordering edge — fields are not units)
  *   type      → the types it depends on (the analyzer's type dependency graph),
  *               its operation units, and the types nested inside it
- *   module    → the modules it imports (the analyzer's import graph), and its
- *               types. A parent PACKAGE is not a dependency of its children nor
+ *   module    → the modules it imports (the analyzer's import graph), its
+ *               types, and the operation units it holds (M26: its functions, and
+ *               the entries written inside them — never ordered under the
+ *               function they are written in, whose local helpers they call). A parent PACKAGE is not a dependency of its children nor
  *               they of it: containment between modules is a namespace fact,
  *               not a "depends on" relation, so it never orders or merges.
  *
@@ -80,6 +82,8 @@ export function dependencyEdges(
       const target = units.enclosingOperation(call.to);
       if (target !== undefined) add(unit.id, target);
     }
+    // Containment, as a type holds its members: its type or module is asked after it (M26).
+    if (unit.rule !== "member") add(unit.container, unit.id);
   }
 
   const typeDeps = typeDependencyGraph(graph, view);
@@ -87,7 +91,7 @@ export function dependencyEdges(
     for (const edge of typeDeps.outgoing(id)) {
       if (!edge.selfLoop && units.types.has(edge.to)) add(id, edge.to);
     }
-    for (const op of dossier.operations) if (units.operations.has(op.id)) add(id, op.id);
+    for (const op of dossier.operations) if (units.operations.get(op.id)?.rule === "member") add(id, op.id);
     for (const child of graph.childrenOf(id)) {
       const entity = graph.entity(child);
       if (entity !== undefined && hasTrait(entity, "TType") && units.types.has(child)) add(id, child);

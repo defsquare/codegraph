@@ -389,6 +389,35 @@ The table is DATA: a framework nobody implemented is describable (and
 validatable) without a line of code, which is §5's rule for languages applied one
 level up.
 
+## AN-12c Domain facts: what stands in a module, and what stands alone (M26)
+
+`buildDomainFacts` (`codegraph.domainFacts/1`) gave every corpus type a
+dossier of its direct members' facts, and modules their types and imports
+only: a function written in a module — the whole application layer of a
+functional codebase — had no fact anywhere. Two optional keys grow the
+artifact compatibly; both are ABSENT when empty, so a corpus whose invocables
+all sit in types (Java, C#, Elixir: the fixtures' artifacts are byte-identical,
+a test) writes what it wrote.
+
+- **`ModuleFact.operations`**: the invocables that stand in the module — no
+  type and no other invocable between them and it, reached through variables,
+  properties and namespaces: `function f`, `export const f = () => …` (the
+  arrow, which calls resolve to), an object literal's method, a nameless
+  callback passed at the top level. Each is an `OperationFact` built as a
+  member's: it rolls up the facts of what is written inside it. A module that
+  is also a type (an Elixir `defmodule`) holds none — its functions are the
+  type's members. This is containment, a fact; nothing is interpreted.
+- **`options.standalone`** (a set of ids) and **`ModuleFact.standalone` /
+  `TypeDossier.standalone`**: an invocable the caller names stands apart
+  wherever it is written. Its facts leave the invocable around it (the fact
+  walk stops there, as at a nested type) and it is listed, with its own
+  facts, under its nearest type or module. An id already standing, unknown,
+  external or not an invocable changes nothing. The caller is the walk
+  (docs/insights.md IN-15), which names the entries a boundaries file
+  classifies; the analyzer does not decide what an entry is.
+
+`diagnostics.operations` counts these facts too.
+
 ## AN-13 Open questions
 
 1. **A DB-backed facade (M7).** `codegraph import` builds a disposable

@@ -297,7 +297,8 @@ function closeOver(
 
 /**
  * Containment as the walk orders by it (order.ts): a type above its
- * operations and the types nested in it, a module above every type it holds.
+ * operations and the types nested in it, a module above every type it holds
+ * and every operation no type holds (M26).
  * A parent PACKAGE is above nothing — module containment is a namespace, not
  * a dependency. Transitive, so a nested type's operation reaches the outer
  * type and the module directly; a unit's own id is never its container.
@@ -309,7 +310,12 @@ function containersIndex(graph: CodeGraph, units: UnitSet, walk: WalkPlan): (uni
     if (bucket === undefined) above.set(child, [parent]);
     else bucket.push(parent);
   };
-  for (const op of units.operations.values()) link(op.id, op.typeId);
+  // An operation's container is its type, else its module (M26): the closure adds types and modules, never the operation holding it.
+  const folder = folderFor(graph);
+  for (const op of units.operations.values()) {
+    const above = op.typeId ?? folder.containingModule(op.id);
+    if (above !== undefined) link(op.id, above);
+  }
   for (const typeId of units.types.keys()) {
     for (const child of graph.childrenOf(typeId)) if (units.types.has(child)) link(child, typeId);
   }

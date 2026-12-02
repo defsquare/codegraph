@@ -1,6 +1,8 @@
 import { getProfile, type EdgeMultiplicity, type EntityId } from "@codegraph/core";
 import {
+  entityName,
   hasTrait,
+  type BoundaryResult,
   type CodeGraph,
   type DomainFacts,
   type ModuleFact,
@@ -13,21 +15,46 @@ import type { Level } from "./schema.js";
 /**
  * WHAT GETS EXPLAINED. A unit is one thing the walk asks the model about:
  *
- *   operation  a method or constructor that is a DIRECT member of a type. A
- *              lambda or local block is never a unit: its calls already roll up
- *              to the enclosing operation in the domain-facts dossier, and its
- *              source sits inside the operation's span.
+ *   operation  a method or constructor that is a DIRECT member of a type
+ *              (`member`); since M26 also every invocable that stands in a
+ *              MODULE — no type and no other invocable above it: a function,
+ *              one bound to a variable, a nameless one handed to a framework
+ *              at the top level (`module`) — and every invocable the walk's
+ *              boundaries file names as an entry, wherever it is written
+ *              (`standalone`, docs/insights.md IN-15). Anything else written
+ *              inside an operation unit (a lambda, a local function) is never
+ *              a unit: its calls roll up to the nearest unit around it in the
+ *              domain-facts dossier, and its source sits inside that span.
  *   type       every non-stub corpus type the dossier covers.
  *   module     every non-stub corpus module the dossier covers.
  *
  * All three come from the domain-facts artifact, so "kept by the view" and
  * "internal vs external" are decided once, there, and never re-derived here.
+ * A nameless invocable whose nearest container is a TYPE (a field's lambda)
+ * stays what it was — no unit — unless the boundaries file names it.
  */
+
+/** Why an operation is a unit: a type's direct member (the rule before M26), a module's own, or an entry standing alone. */
+export type OperationRule = "member" | "module" | "standalone";
 
 export interface OperationUnit {
   readonly id: EntityId;
-  /** The dossier type that declares it. */
-  readonly typeId: EntityId;
+  /** The dossier type above it: the one that declares it, or holds what it is written in; undefined when none does (M26). */
+  readonly typeId: EntityId | undefined;
+  readonly rule: OperationRule;
+  /**
+   * The unit whose prompt shows it among its parts and which is asked after
+   * it: its type, else its module. Never the operation a `standalone` one is
+   * written in: a handler calls the helpers its registering function declares
+   * (they roll up to that function), so holding it there would close a cycle.
+   */
+  readonly container: EntityId;
+  /**
+   * How a person reads a unit that is no type's member: its name, or for a
+   * nameless one `<nearest named ancestor> › <kind> (line N)`. Undefined for a
+   * `member`, which keeps the name it always had.
+   */
+  readonly label: string | undefined;
   readonly fact: OperationFact;
   /** Set when the heuristics below say no model call is needed. */
   readonly template: TemplateKind | undefined;
@@ -40,9 +67,16 @@ export interface UnitSet {
   readonly modules: ReadonlyMap<EntityId, ModuleFact>;
   levelOf(id: EntityId): Level | undefined;
   /**
+   * The operation units a type or module holds beyond a type's own members
+   * (M26), sorted: a module's functions and nameless operations, the entries
+   * written inside its members. Empty for every unit of a corpus whose
+   * invocables all sit in types.
+   */
+  heldBy(id: EntityId): readonly EntityId[];
+  /**
    * The operation unit an entity's facts belong to: itself, or the nearest
-   * ancestor operation below the enclosing type. Undefined for anything that
-   * is not inside an operation unit (a type, a field, a stub).
+   * ancestor operation below the enclosing type or module. Undefined for
+   * anything that is not inside an operation unit (a type, a field, a stub).
    */
   enclosingOperation(id: EntityId): EntityId | undefined;
 }
@@ -149,29 +183,95 @@ function multiplicityOf(graph: CodeGraph): (id: EntityId) => EdgeMultiplicity | 
 export interface CollectOptions {
   /** Keep each fact's MM-6 member, a set producer's split facts unfolded (a definition's `context.members`). */
   readonly members?: boolean;
+  /**
+   * The invocables that stand on their own (M26 S2: `standaloneEntries`), the
+   * set `buildDomainFacts` was given: a type's direct lambda among them is a
+   * unit too. Absent: none.
+   */
+  readonly standalone?: ReadonlySet<EntityId>;
+}
+
+/**
+ * M26 S2: the invocables a boundaries file names as entries — the ids an
+ * inbound rule CLASSIFIED (a `no caller` row is not one), that the model
+ * declares as invocables. What `buildDomainFacts` and `collectUnits` stand
+ * apart. A named one is already a unit wherever it is a member; the rule is
+ * for the nameless handlers (and nested functions) a framework is handed.
+ */
+export function standaloneEntries(graph: CodeGraph, boundaries: BoundaryResult): ReadonlySet<EntityId> {
+  const ids = new Set<EntityId>();
+  for (const row of boundaries.entries) {
+    if (row.rule === null) continue;
+    const entity = graph.entity(row.entry);
+    if (entity === undefined || graph.isStub(row.entry) || !hasTrait(entity, "TInvocable") || hasTrait(entity, "TType") || hasTrait(entity, "TModule")) continue;
+    ids.add(row.entry);
+  }
+  return ids;
+}
+
+/** `<nearest named ancestor> › <kind> (line N)`: what a person reads for a nameless unit. */
+function namelessLabel(graph: CodeGraph, fact: OperationFact): string {
+  let ancestor: string | undefined;
+  for (let id = graph.parentOf(fact.id); id !== undefined && ancestor === undefined; id = graph.parentOf(id)) {
+    const entity = graph.entity(id);
+    if (entity === undefined) break;
+    ancestor = entityName(entity);
+  }
+  const line = fact.anchor === undefined ? "" : ` (line ${fact.anchor.span[0]})`;
+  return `${ancestor ?? fact.id} › ${fact.kind}${line}`;
 }
 
 export function collectUnits(graph: CodeGraph, facts: DomainFacts, options: CollectOptions = {}): UnitSet {
   const multiplicity = multiplicityOf(graph);
+  const standalone = options.standalone ?? new Set<EntityId>();
   const operations = new Map<EntityId, OperationUnit>();
   const types = new Map<EntityId, TypeDossier>();
   const modules = new Map<EntityId, ModuleFact>();
+  const factOf = (raw: OperationFact): OperationFact => (options.members === true ? raw : foldedFact(raw, multiplicity(raw.id)));
+  const held: { readonly raw: OperationFact; readonly typeId: EntityId | undefined; readonly rule: OperationRule; readonly container: EntityId }[] = [];
 
   for (const dossier of facts.types) {
     types.set(dossier.id, dossier);
     for (const raw of dossier.operations) {
-      if (raw.kind === "lambda") continue;
+      if (raw.kind === "lambda") {
+        if (standalone.has(raw.id)) held.push({ raw, typeId: dossier.id, rule: "standalone", container: dossier.id });
+        continue;
+      }
       const folded = foldedFact(raw, multiplicity(raw.id));
       operations.set(raw.id, {
         id: raw.id,
         typeId: dossier.id,
+        rule: "member",
+        container: dossier.id,
+        label: undefined,
         fact: options.members === true ? raw : folded,
         // On the folded facts either way: the opt-in names members, it moves no template.
         template: classifyTemplate(folded, dossier),
       });
     }
+    for (const raw of dossier.standalone ?? []) held.push({ raw, typeId: dossier.id, rule: "standalone", container: dossier.id });
   }
-  for (const module of facts.modules) modules.set(module.id, module);
+  for (const module of facts.modules) {
+    modules.set(module.id, module);
+    for (const raw of module.operations ?? []) held.push({ raw, typeId: undefined, rule: "module", container: module.id });
+    for (const raw of module.standalone ?? []) held.push({ raw, typeId: undefined, rule: "standalone", container: module.id });
+  }
+  const heldBy = new Map<EntityId, EntityId[]>();
+  for (const { raw, typeId, rule, container } of held) {
+    const bucket = heldBy.get(container);
+    if (bucket === undefined) heldBy.set(container, [raw.id]);
+    else bucket.push(raw.id);
+    operations.set(raw.id, {
+      id: raw.id,
+      typeId,
+      rule,
+      container,
+      label: raw.name ?? namelessLabel(graph, raw),
+      fact: factOf(raw),
+      template: undefined,
+    });
+  }
+  for (const [id, bucket] of heldBy) heldBy.set(id, sortIds(bucket));
 
   const sortedOperations = new Map(sortIds([...operations.keys()]).map((id) => [id, operations.get(id)!]));
   const sortedTypes = new Map(sortIds([...types.keys()]).map((id) => [id, types.get(id)!]));
@@ -202,6 +302,7 @@ export function collectUnits(graph: CodeGraph, facts: DomainFacts, options: Coll
     operations: sortedOperations,
     types: sortedTypes,
     modules: sortedModules,
+    heldBy: (id) => heldBy.get(id) ?? [],
     levelOf: (id) =>
       sortedOperations.has(id) ? "operation" : sortedTypes.has(id) ? "type" : sortedModules.has(id) ? "module" : undefined,
     enclosingOperation,
