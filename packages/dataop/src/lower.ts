@@ -63,6 +63,9 @@ export interface LowerOptions {
   readonly scope?: { matches(id: EntityId): boolean } | undefined;
 }
 
+/** Why a nameless invocable is an operation of its own (docs/dataop.md §2.1): S1 `unenclosed`, S2 `entry`. */
+type Standalone = NonNullable<OperationDecl["standalone"]>;
+
 /** A lowering that cannot produce a model: nothing to lower, or a bad name. */
 export class DataOpError extends Error {
   constructor(message: string) {
@@ -240,6 +243,9 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
     return path;
   };
 
+  const entries = new Set<EntityId>(options.entries ?? []);
+  const candidateEntries = new Set<EntityId>(options.candidateEntries ?? []);
+
   const isConstructor = (entity: Entity): boolean => {
     if (!hasTrait(entity, "TInvocable") || isNamed(entity)) return false;
     if (!tableOf(entity.id).constructorKinds.includes(entity.kind)) return false;
@@ -247,13 +253,42 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
     const parentEntity = parent === undefined ? undefined : graph.entity(parent);
     return parentEntity !== undefined && isStructEntity(parentEntity);
   };
-  /** Lowered as an `operation`: named, or a constructor; a delegate (also a type) is a struct. */
+  const isInvocable = (entity: Entity): boolean => hasTrait(entity, "TInvocable") && !isType(entity) && !isModule(entity);
+  const standaloneCache = new Map<EntityId, Standalone | null>();
+  /**
+   * THE SHARED RULE OF M26 (docs/dataop.md §2.1): a nameless invocable stands on its own when nothing invocable
+   * encloses it below its module (S1, `unenclosed`: it sits in a module, a type, a variable or a property), or
+   * when a boundaries rule names it an entry (S2, `entry`). One inside a standalone one folds into it.
+   * The entries only add operations: a rule never takes one away. To hoist into the analyzer (one function).
+   */
+  const standaloneOf = (entity: Entity): Standalone | undefined => {
+    const cached = standaloneCache.get(entity.id);
+    if (cached !== undefined) return cached ?? undefined;
+    let found: Standalone | undefined;
+    if (
+      isInvocable(entity) &&
+      !isNamed(entity) &&
+      !isStubEntity(entity) &&
+      !isConstructor(entity) &&
+      moduleOf(entity.id) !== undefined &&
+      !underAnonymousType(entity.id)
+    ) {
+      const enclosed = ancestorsBelowModule(entity.id).some((ancestor) => {
+        const ancestorEntity = graph.entity(ancestor);
+        return ancestorEntity !== undefined && isInvocable(ancestorEntity);
+      });
+      if (!enclosed) found = "unenclosed";
+      else if (entries.has(entity.id) || candidateEntries.has(entity.id)) found = "entry";
+    }
+    standaloneCache.set(entity.id, found ?? null);
+    return found;
+  };
+
+  /** Lowered as an `operation`: named, a constructor, or a standalone nameless invocable; a delegate (also a type) is a struct. */
   const isOperationEntity = (entity: Entity): boolean =>
-    hasTrait(entity, "TInvocable") &&
-    !isType(entity) &&
-    !isModule(entity) &&
+    isInvocable(entity) &&
     !isStubEntity(entity) &&
-    (isNamed(entity) || isConstructor(entity)) &&
+    (isNamed(entity) || isConstructor(entity) || standaloneOf(entity) !== undefined) &&
     moduleOf(entity.id) !== undefined &&
     !underAnonymousType(entity.id);
 
@@ -700,6 +735,7 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
     /** The struct whose instance `_` is: the attachment, when it is a struct of the model. */
     readonly receiver: EntityId | undefined;
     readonly constructor: boolean;
+    readonly standalone: Standalone | undefined;
     readonly paramTypes: string;
   }
   const operationDrafts = new Map<EntityId, OperationDraft>();
@@ -720,11 +756,84 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
         entity: paramId,
       };
     });
+  /**
+   * Where a standalone nameless invocable runs: on the instance when it is written in the initializer of a
+   * schema field (the receiver rules decide, fallback included), on no instance in a global's; written
+   * directly in a type, as any member of it (`attachmentOf`).
+   */
+  const standaloneAttachment = (entity: Entity): EntityId | undefined => {
+    if (keyOf<EntityId>(entity, "attachedTo") !== undefined || receiverKnown(entity)) return attachmentOf(entity);
+    for (const ancestor of ancestorsBelowModule(entity.id)) {
+      const holder = graph.entity(ancestor);
+      if (holder === undefined || isStructEntity(holder)) break;
+      if (!hasTrait(holder, "TStructural")) continue;
+      const role = structuralRole(holder);
+      return role.k === "field" ? role.struct : undefined;
+    }
+    return attachmentOf(entity);
+  };
+  /**
+   * A standalone nameless invocable's name (docs/dataop.md §2.1): the named declarations it is written in below
+   * its struct or module, then `#` and the line it starts on (`createAdminApp#1908`; `#23` directly in a module
+   * or a type). Several starting on one line of one container take a rank (`#8.1`, `#8.2`) in an order read
+   * from the model — last line, kind, parameters, edges by their targets' names — never from an id.
+   */
+  function nameStandalones(ids: readonly EntityId[]): Map<EntityId, string> {
+    const bases = new Map<EntityId, string>();
+    const groups = new Map<string, EntityId[]>();
+    for (const id of ids) {
+      const container = structAbove(id);
+      const path: string[] = [];
+      for (const ancestor of ancestorsBelowModule(id)) {
+        if (ancestor === container) break;
+        const ancestorEntity = graph.entity(ancestor);
+        const ancestorName = ancestorEntity === undefined ? undefined : entityName(ancestorEntity);
+        if (ancestorName !== undefined) path.push(ancestorName);
+      }
+      const line = anchorOf(graph.entity(id) as Entity)?.span[0];
+      const base = `${path.reverse().join(".")}#${line ?? "?"}`;
+      bases.set(id, base);
+      const group = `${container ?? `module:${moduleOf(id) ?? ""}`}\u0000${base}`;
+      const list = groups.get(group);
+      if (list === undefined) groups.set(group, [id]);
+      else list.push(id);
+    }
+    const targetText = (to: EntityId): string => {
+      const target = graph.entity(to);
+      if (target === undefined) return "?";
+      const owner = folder.containingType(to);
+      return `${moduleKey(to)}|${owner !== undefined && owner !== to ? structPath(owner) : ""}|${entityName(target) ?? target.kind}`;
+    };
+    const rankKey = (id: EntityId): string => {
+      const entity = graph.entity(id) as Entity;
+      const edges = graph
+        .outgoing(id)
+        .map((edge) => `${edge.edge}>${targetText(edge.to)}>${(edge as { member?: string }).member ?? ""}>${edge.anchor?.span.join("-") ?? ""}`)
+        .sort(compareText);
+      return [entity.kind, paramsOf(entity).map((param) => param.name).join(","), ...edges].join("\u0001");
+    };
+    const names = new Map<EntityId, string>();
+    for (const group of groups.values()) {
+      if (group.length === 1) {
+        const only = group[0] as EntityId;
+        names.set(only, bases.get(only) as string);
+        continue;
+      }
+      group
+        .map((id) => ({ id, last: anchorOf(graph.entity(id) as Entity)?.span[1] ?? 0, key: rankKey(id) }))
+        .sort((a, b) => a.last - b.last || compareText(a.key, b.key))
+        .forEach(({ id }, index) => names.set(id, `${bases.get(id) as string}.${index + 1}`));
+    }
+    return names;
+  }
+  const standaloneNames = nameStandalones(operationIds.filter((id) => standaloneOf(graph.entity(id) as Entity) !== undefined));
+
   for (const id of operationIds) {
     const entity = graph.entity(id) as Entity;
     const module = moduleOf(id) as EntityId;
     const container = structAbove(id);
     const constructor = isConstructor(entity);
+    const standalone = standaloneOf(entity);
     const params = paramsOf(entity);
     let returns: DataOpType | undefined;
     if (constructor) returns = { k: "ref", ref: { kind: "struct", name: qnameOfStruct(container as EntityId) } };
@@ -734,7 +843,7 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
       if (expr === undefined && declared === undefined && typedModel(id) && tableOf(id).returnAlwaysWritten) returns = undefined;
       else returns = typeOf(entity);
     }
-    const attached = constructor ? undefined : attachmentOf(entity);
+    const attached = constructor ? undefined : standalone !== undefined ? standaloneAttachment(entity) : attachmentOf(entity);
     const attachedEntity = attached === undefined ? undefined : graph.entity(attached);
     const attachedStruct = attachedEntity !== undefined && isStructEntity(attachedEntity) && lowered(attached as EntityId) ? attached : undefined;
     if (attached !== undefined && attachedStruct === undefined) skip("an attachment to a struct outside the model");
@@ -748,7 +857,7 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
     } else if (attachedStruct !== undefined) on = qnameOfStruct(attachedStruct);
     operationDrafts.set(id, {
       entity,
-      name: constructor ? "new" : memberPath(entity, container),
+      name: constructor ? "new" : (standaloneNames.get(id) ?? memberPath(entity, container)),
       module,
       container,
       params,
@@ -756,6 +865,7 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
       on,
       receiver: attachedStruct,
       constructor,
+      standalone,
       paramTypes: params.map((param) => typeKey(param.type)).join(","),
     });
     if (container !== undefined) structDrafts.get(container)?.operations.push(id);
@@ -992,8 +1102,6 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
   // ------------------------------------------------------------------
   // Assemble, in canonical order (names, never ids).
   // ------------------------------------------------------------------
-  const entries = new Set<EntityId>(options.entries ?? []);
-  const candidateEntries = new Set<EntityId>(options.candidateEntries ?? []);
   const sortedValues = <T>(map: Map<string, T>): T[] => [...map.entries()].sort(([a], [b]) => compareText(a, b)).map(([, v]) => v);
 
   const operationDecl = (id: EntityId): OperationDecl => {
@@ -1011,6 +1119,7 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
       on: draft.on,
       entry: entries.has(id) ? "firm" : candidateEntries.has(id) ? "candidate" : undefined,
       constructor: draft.constructor,
+      standalone: draft.standalone,
       entity: id,
       sources: [id, ...foldedHere],
       anchor: anchorOf(draft.entity),
@@ -1091,6 +1200,17 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
     languages.push(note);
   });
   languages.sort((a, b) => compareText(a.lang, b.lang) || compareText(a.schemaVersion, b.schemaVersion));
+
+  // Every entry handed in and not marked, by why: the summary accounts for each one.
+  for (const id of new Set([...entries, ...candidateEntries])) {
+    if (operationDrafts.has(id)) continue;
+    const entity = graph.entity(id);
+    if (entity === undefined) skip("an entry the model does not declare");
+    else if (!isInvocable(entity) || isStubEntity(entity)) skip("an entry that is no invocable");
+    else if (moduleOf(id) === undefined) skip("an entry outside every module");
+    else if (!lowered(id)) skip("an entry outside the scope");
+    else skip("an entry inside a nameless type");
+  }
 
   const shadowedFields = [...structDrafts.keys()].reduce((total, id) => total + schemaOf(id).shadowed, 0);
   const model: Omit<DataOpModel, "summary"> = {
