@@ -26,6 +26,8 @@ export const PAGE = `${DOCS}edges/`;
  */
 /** MM-6: the three kinds that may name the member of a stub target. */
 const MEMBER = "member?: string, to a stub";
+/** MM-9: what a call or a throw site writes — its arguments, and the control constructs it stands under. */
+const SITE = ["arguments?: NamedArgument[]", "under?: ControlConstruct[]"];
 export const FAMILIES = [
   {
     id: "modularity",
@@ -52,9 +54,9 @@ export const FAMILIES = [
     label: "Behavior",
     cell: [2, 0],
     kinds: [
-      { name: "invocation", ends: "Invocable → Invocable", extra: ["candidates?: EntityId[]", MEMBER], keys: ["candidates", "member"] },
+      { name: "invocation", ends: "Invocable → Invocable", extra: ["candidates?: EntityId[]", MEMBER, ...SITE], keys: ["candidates", "member", "arguments", "under"] },
       { name: "access", ends: "Invocable → Structural", extra: ["isRead, isWrite: boolean", "receiver?: self | other", MEMBER], keys: ["isRead", "isWrite", "receiver", "member"] },
-      { name: "throws", ends: "Invocable → exception type", keys: [] },
+      { name: "throws", ends: "Invocable → exception type", extra: SITE, keys: ["arguments", "under"] },
     ],
   },
   {
