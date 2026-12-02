@@ -75,12 +75,27 @@ export type Literal =
   | { readonly k: "type"; readonly type: Key }
   | { readonly k: "array"; readonly items: readonly Literal[] }
   | { readonly k: "annotation"; readonly type: Key; readonly arguments: readonly NamedArgument[] }
-  | { readonly k: "unevaluated"; readonly source: string };
+  | { readonly k: "unevaluated"; readonly source: string }
+  /** MM-9: a corpus invocable written (or named) as a value. */
+  | { readonly k: "invocable"; readonly id: Key }
+  /** MM-9: a written object literal, entries in written order. */
+  | { readonly k: "object"; readonly entries: readonly NamedArgument[] };
 
 export interface NamedArgument {
   readonly name: string;
   readonly value: Literal;
 }
+
+/**
+ * MM-9: a control construct a call or throw site is written inside, within its
+ * own invocable (schemas/README.md, `$defs/ControlConstruct`).
+ */
+export type ControlConstruct =
+  | { readonly k: "if" | "conditional"; readonly branch: "then" | "else"; readonly anchor: Anchor; readonly source: string }
+  | { readonly k: "and" | "or" | "nullish" | "forOf" | "forIn" | "while" | "doWhile"; readonly anchor: Anchor; readonly source: string }
+  | { readonly k: "switch"; readonly anchor: Anchor; readonly source: string; readonly case?: string }
+  | { readonly k: "for" | "catch"; readonly anchor: Anchor; readonly source?: string }
+  | { readonly k: "try" | "finally"; readonly anchor: Anchor };
 
 export interface Entity {
   readonly key: Key;
@@ -116,7 +131,13 @@ export interface Edge {
    */
   readonly member?: string;
   readonly candidates?: readonly Key[];
+  /**
+   * `annotationUse`: always (empty omitted on the wire). MM-9: on an
+   * `invocation` or `throws`, what the site writes, positional names `"0"`….
+   */
   readonly arguments?: readonly NamedArgument[];
+  /** MM-9: on an `invocation` or `throws`, the constructs the site sits under, outermost first; never empty. */
+  readonly under?: readonly ControlConstruct[];
   readonly isRead?: boolean;
   readonly isWrite?: boolean;
   readonly sourceFile?: string;

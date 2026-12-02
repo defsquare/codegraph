@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { NamedArgument } from "./literal.js";
 import { EntityId, Provenance, SourceAnchor } from "./primitives.js";
+import { Under } from "./site.js";
 
 /**
  * Attributes carried by every edge kind (METAMODEL.md §4).
@@ -21,6 +22,14 @@ const edgeBase = {
   member: z.never().optional(),
   // Refused rather than stripped on every kind but `access` (MM-8).
   receiver: z.never().optional(),
+  // MM-9: refused rather than stripped on every kind but those of
+  // UNDER_EDGE_KINDS (src/site.ts).
+  under: z.never().optional(),
+  // MM-9: `arguments` is NOT declared here, neither as `never` nor optional:
+  // any `arguments` key on every kind made a consumer's `{ …, arguments: [] }
+  // as Edge` cast incomparable (packages/dataop/test/toy.ts). The parser
+  // strips it on the kinds outside ARGUMENT_EDGE_KINDS; `siteViolations`
+  // reports one read off the wire there.
 };
 
 /**
@@ -57,8 +66,15 @@ export const InterfaceImplementationEdge = z.object({
   ...edgeBase,
 });
 
+/**
+ * MM-9: what a call or throw site writes (src/site.ts) — its arguments in
+ * order, and the control constructs it is written under, outermost first.
+ * Both absent when the producer does not say; `under` is never empty.
+ */
+const siteFacts = { arguments: z.array(NamedArgument).optional(), under: Under.optional() };
+
 /** Invocable → Invocable. Uncertain dispatch: `dynamic-candidate` + `candidates`. */
-export const InvocationEdge = z.object({ edge: z.literal("invocation"), ...edgeBase, ...member });
+export const InvocationEdge = z.object({ edge: z.literal("invocation"), ...edgeBase, ...member, ...siteFacts });
 
 /** Invocable → Structural. Both flags are required: a read-modify-write sets both. */
 export const AccessEdge = z.object({
@@ -107,11 +123,11 @@ export const AnnotationUseEdge = z.object({
  * exits without guessing from the target's kind — which a stub target (the
  * usual case for framework exceptions) cannot answer.
  */
-export const ThrowsEdge = z.object({ edge: z.literal("throws"), ...edgeBase });
+export const ThrowsEdge = z.object({ edge: z.literal("throws"), ...edgeBase, ...siteFacts });
 
 /**
  * The single relationship concept, discriminated on `edge` (METAMODEL.md §4).
- * Only `access` and `annotationUse` contribute extra keys. Graph-level rules — closure and
+ * `access`, `annotationUse`, `invocation` and `throws` contribute extra keys. Graph-level rules — closure and
  * `from !== to` — are properties checked by the analyzer, not by this parser.
  */
 export const Edge = z.discriminatedUnion("edge", [

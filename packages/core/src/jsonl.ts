@@ -3,6 +3,7 @@ import type { Edge } from "./edges.js";
 import type { Entity } from "./entity.js";
 import { ENTITY_REFERENCE_KEYS } from "./integrity.js";
 import type { Literal, NamedArgument } from "./literal.js";
+import type { ControlConstruct } from "./site.js";
 import { mapTypeExpr, type TypeExpr } from "./type-expr.js";
 import { type NaturalKey, compareNaturalKeys, naturalKeyIndex, parseRenderedId, renderId } from "./identity.js";
 import type { EdgeKind, TraitName } from "./names.js";
@@ -55,11 +56,13 @@ const ENTITY_KEY_ORDER = [
 ] as const;
 
 // `member` (MM-6) first: it qualifies `o`. `receiver` (MM-8) beside the access
-// flags it qualifies. An edge without either writes the bytes it wrote before.
+// flags it qualifies. `under` (MM-9) after the arguments of the site it
+// situates. An edge without any of them writes the bytes it wrote before.
 const EDGE_KEY_ORDER = [
   "member",
   "candidates",
   "arguments",
+  "under",
   "isRead",
   "isWrite",
   "receiver",
@@ -79,6 +82,7 @@ const EDGE_RECORD_KEYS: readonly string[] = [
   "member",
   "candidates",
   "arguments",
+  "under",
   "isRead",
   "isWrite",
   "receiver",
@@ -176,6 +180,7 @@ export function* encodeModel(model: Model): Generator<string> {
   for (const edge of model.edges) {
     noteAnchor(edge.anchor);
     if (typeof edge.sourceFile === "string") paths.add(edge.sourceFile);
+    for (const construct of underOf(edge) ?? []) noteAnchor(construct.anchor);
   }
   const files = [...paths].sort();
   const fileIndex = new Map(files.map((path, index) => [path, index]));
@@ -260,11 +265,26 @@ export function* encodeModel(model: Model): Generator<string> {
   }
 
   const edges = [...model.edges]
-    .map((edge) => ({
-      edge,
-      f: refOf(edge.from, `edge ${edge.edge}`),
-      o: refOf(edge.to, `edge ${edge.edge}`),
-    }))
+    .map((edge) => {
+      // MM-9: the site's facts in their WIRE form — what is written, and what
+      // the canonical order compares (as JSON text) when all else ties.
+      const args = argumentsOf(edge);
+      const wireArgs =
+        args === undefined || (edge.edge === "annotationUse" && args.length === 0)
+          ? undefined
+          : encodeArguments(args, (id) => refOf(id, `edge ${edge.edge} argument`));
+      const under = underOf(edge);
+      const wireUnder = under?.map((construct) => wireConstruct(construct, wireAnchor(construct.anchor)));
+      return {
+        edge,
+        f: refOf(edge.from, `edge ${edge.edge}`),
+        o: refOf(edge.to, `edge ${edge.edge}`),
+        wireArgs,
+        argsText: wireArgs === undefined ? undefined : JSON.stringify(wireArgs),
+        wireUnder,
+        underText: wireUnder === undefined ? undefined : JSON.stringify(wireUnder),
+      };
+    })
     .sort(
       (a, b) =>
         a.f - b.f ||
@@ -279,10 +299,14 @@ export function* encodeModel(model: Model): Generator<string> {
         compareOptional(a.edge.member, b.edge.member) ||
         // MM-8: `this.x = other.x` is a self and an other access at one site —
         // two facts, in one order, by the same rule.
-        compareOptional(a.edge.receiver, b.edge.receiver),
+        compareOptional(a.edge.receiver, b.edge.receiver) ||
+        // MM-9: `get('/a', f); get('/b', g)` on one line are two sites — by
+        // arguments, then by the constructs they sit under, as wire JSON text.
+        compareOptional(a.argsText, b.argsText) ||
+        compareOptional(a.underText, b.underText),
     );
 
-  for (const { edge, f, o } of edges) {
+  for (const { edge, f, o, wireArgs, wireUnder } of edges) {
     const record: Record<string, unknown> = {
       t: "x",
       k: edgeKindRef.get(edge.edge),
@@ -299,13 +323,12 @@ export function* encodeModel(model: Model): Generator<string> {
       else if (wireKey === "candidates")
         record["candidates"] = (value as string[]).map((id) => refOf(id, "edge candidates"));
       else if (wireKey === "arguments") {
-        // Omitted when empty: the edge KIND already says the key is there, so
-        // `@Override` costs no bytes and the reader restores the empty list.
-        const args = value as readonly NamedArgument[];
-        if (args.length > 0) {
-          record["arguments"] = encodeArguments(args, (id) => refOf(id, "annotation argument"));
-        }
-      } else record[wireKey] = value;
+        // An annotation use's EMPTY list is omitted: the edge kind already
+        // says the key is there, so `@Override` costs no bytes and the reader
+        // restores it. A call or throw site's list is written as stated.
+        if (wireArgs !== undefined) record["arguments"] = wireArgs;
+      } else if (wireKey === "under") record["under"] = wireUnder;
+      else record[wireKey] = value;
     }
     yield JSON.stringify(record);
   }
@@ -360,6 +383,31 @@ function compareOptional(a: string | undefined, b: string | undefined): number {
   return compareText(a, b);
 }
 
+/** The arguments an edge carries, whatever its kind (MM-9: three kinds may). */
+function argumentsOf(edge: Edge): readonly NamedArgument[] | undefined {
+  return (edge as { arguments?: readonly NamedArgument[] }).arguments;
+}
+
+/**
+ * A construct's keys in ONE order whatever order the producer built it in —
+ * `k`, `branch`, `anchor`, `source`, `case`, each only when present — so the
+ * bytes are canonical (§6), as `mapTypeExpr` does for a type expression.
+ */
+function wireConstruct<A>(construct: ControlConstruct, anchor: A): Record<string, unknown> {
+  const bag = construct as Record<string, unknown>;
+  const out: Record<string, unknown> = { k: construct.k };
+  if (bag["branch"] !== undefined) out["branch"] = bag["branch"];
+  out["anchor"] = anchor;
+  if (bag["source"] !== undefined) out["source"] = bag["source"];
+  if (bag["case"] !== undefined) out["case"] = bag["case"];
+  return out;
+}
+
+/** The constructs a site is written under (MM-9: invocation and throws). */
+function underOf(edge: Edge): readonly ControlConstruct[] | undefined {
+  return (edge as { under?: readonly ControlConstruct[] }).under;
+}
+
 /**
  * A value, with every id inside it turned into a surrogate (§1.6). Written
  * order is kept everywhere — array items and annotation arguments are source
@@ -379,6 +427,10 @@ function encodeLiteral(value: Literal, ref: (id: string) => number): WireLiteral
         type: ref(value.type),
         arguments: encodeArguments(value.arguments, ref),
       };
+    case "invocable":
+      return { k: "invocable", id: ref(value.id) };
+    case "object":
+      return { k: "object", entries: encodeArguments(value.entries, ref) };
     default:
       return value;
   }
@@ -406,6 +458,10 @@ function decodeLiteral(value: WireLiteral, id: (ref: number) => string): Literal
         type: id(value.type),
         arguments: decodeArguments(value.arguments, id),
       };
+    case "invocable":
+      return { k: "invocable", id: id(value.id) };
+    case "object":
+      return { k: "object", entries: decodeArguments(value.entries, id) };
     default:
       return value;
   }
@@ -431,6 +487,12 @@ function literalRefs(value: WireLiteral, out: number[] = []): number[] {
     case "annotation":
       out.push(value.type);
       for (const argument of value.arguments) literalRefs(argument.value, out);
+      return out;
+    case "invocable":
+      out.push(value.id);
+      return out;
+    case "object":
+      for (const entry of value.entries) literalRefs(entry.value, out);
       return out;
     default:
       return out;
@@ -713,9 +775,10 @@ export class RecordReader {
     }
     if (record.arguments !== undefined) {
       for (const ref of argumentRefs(record.arguments)) {
-        this.#requireEntity(ref, "annotation argument");
+        this.#requireEntity(ref, "edge argument");
       }
     }
+    for (const construct of record.under ?? []) this.#requireFile(construct.anchor[0]);
     this.#requireFile(record.anchor[0]);
     if (record.sourceFile !== undefined) this.#requireFile(record.sourceFile);
     this.#edges += 1;
@@ -849,6 +912,14 @@ export class ModelBuilder {
     // (the kind vouches for it), so an absent list decodes back to `[]`.
     if (edge["edge"] === "annotationUse") {
       edge["arguments"] = decodeArguments(record.arguments ?? [], (ref) => this.#id(ref));
+    } else if (record.arguments !== undefined) {
+      // MM-9: a call or throw site's list rides as stated — absent stays absent.
+      edge["arguments"] = decodeArguments(record.arguments, (ref) => this.#id(ref));
+    }
+    if (record.under !== undefined) {
+      edge["under"] = record.under.map((construct) =>
+        wireConstruct(construct as unknown as ControlConstruct, this.#anchor(construct.anchor)),
+      );
     }
     if (record.member !== undefined) edge["member"] = record.member;
     // Where the `Edge` schema's shape puts it (edgeBase declares the key, the

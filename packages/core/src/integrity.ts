@@ -1,8 +1,9 @@
 import type { TraitName } from "./names.js";
 import type { Entity } from "./entity.js";
 import { MEMBER_EDGE_KINDS, RECEIVER_EDGE_KINDS, type Edge } from "./edges.js";
-import { argumentReferences, literalReferences, type Literal } from "./literal.js";
+import { argumentReferences, literalReferences, type Literal, type LiteralReference, type NamedArgument } from "./literal.js";
 import { typeExprReferences, type TypeExpr } from "./type-expr.js";
+import { ARGUMENT_EDGE_KINDS, UNDER_EDGE_KINDS } from "./site.js";
 import type { Model } from "./model.js";
 
 /**
@@ -92,11 +93,11 @@ function edgeReferences(edge: Edge, index: number): UnknownReference[] {
     { path: `edges[${index}].to`, id: edge.to },
   ];
   edge.candidates?.forEach((id, i) => out.push({ path: `edges[${index}].candidates[${i}]`, id }));
-  // An annotation use's arguments carry ids too (§1.6): a class literal, an
-  // enum constant's type, a nested annotation's type.
-  if (edge.edge === "annotationUse") {
-    out.push(...argumentReferences(edge.arguments, `edges[${index}].arguments`));
-  }
+  // Arguments carry ids too (§1.6): a class literal, an enum constant's type,
+  // a nested annotation's type — and at a call or throw site (MM-9) the
+  // corpus invocable passed as a value.
+  const args = (edge as { arguments?: readonly NamedArgument[] }).arguments;
+  if (args !== undefined) out.push(...argumentReferences(args, `edges[${index}].arguments`));
   return out;
 }
 
@@ -187,6 +188,59 @@ export function receiverViolations(model: Model): ReceiverViolation[] {
     if (!(RECEIVER_EDGE_KINDS as readonly string[]).includes(edge.edge)) out.push({ path, edge, reason: "kind" });
     else if (stub.get(edge.to) === true) out.push({ path, edge, reason: "target-stub" });
   });
+  return out;
+}
+
+/** Why an edge may not carry what it says a site writes (MM-9). */
+export type SiteViolationReason = "arguments-kind" | "under-kind" | "not-invocable";
+
+export interface SiteViolation {
+  readonly path: string;
+  readonly edge: Edge;
+  readonly reason: SiteViolationReason;
+  /** `not-invocable`: the entity the value names. */
+  readonly id?: string;
+}
+
+/**
+ * MM-9's rules: `arguments` only on `ARGUMENT_EDGE_KINDS`, `under` only on
+ * `UNDER_EDGE_KINDS`, and an `invocable` value, anywhere inside the
+ * arguments, names an entity carrying `TInvocable` — a corpus function,
+ * method or nameless invocable; a type, a variable or a stub (a type or a
+ * module, never a member) is none. An id this model does not declare is
+ * closure's finding, not this one's, so it is not reported twice.
+ */
+export function siteViolations(model: Model): SiteViolation[] {
+  const invocable = new Map<string, boolean>();
+  for (const entity of model.entities) invocable.set(entity.id, entity.traits.includes("TInvocable"));
+  const out: SiteViolation[] = [];
+  model.edges.forEach((edge, index) => {
+    const bag = edge as { arguments?: readonly NamedArgument[]; under?: unknown };
+    const path = `edges[${index}]`;
+    if (bag.under !== undefined && !(UNDER_EDGE_KINDS as readonly string[]).includes(edge.edge)) {
+      out.push({ path: `${path}.under`, edge, reason: "under-kind" });
+    }
+    if (bag.arguments === undefined) return;
+    if (!(ARGUMENT_EDGE_KINDS as readonly string[]).includes(edge.edge)) {
+      out.push({ path: `${path}.arguments`, edge, reason: "arguments-kind" });
+      return;
+    }
+    for (const { path: at, id } of invocableValues(bag.arguments, `${path}.arguments`)) {
+      if (invocable.get(id) === false) out.push({ path: at, edge, reason: "not-invocable", id });
+    }
+  });
+  return out;
+}
+
+function invocableValues(args: readonly NamedArgument[], prefix: string): LiteralReference[] {
+  const out: LiteralReference[] = [];
+  const walk = (value: Literal, path: string): void => {
+    if (value.k === "invocable") out.push({ path: `${path}.id`, id: value.id });
+    else if (value.k === "array") value.items.forEach((item, i) => walk(item, `${path}.items[${i}]`));
+    else if (value.k === "object") value.entries.forEach((entry, i) => walk(entry.value, `${path}.entries[${i}].value`));
+    else if (value.k === "annotation") value.arguments.forEach((arg, i) => walk(arg.value, `${path}.arguments[${i}].value`));
+  };
+  args.forEach((argument, i) => walk(argument.value, `${prefix}[${i}].value`));
   return out;
 }
 

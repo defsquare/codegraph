@@ -192,8 +192,11 @@ describe("the wire", () => {
 });
 
 describe("the schema version (1.1.0 → 1.2.0, additive)", () => {
-  it("is 1.2.0", () => {
-    expect(SCHEMA_VERSION).toBe("1.2.0");
+  // typeExpr arrived in 1.2.0; a later, additive step keeps it (1.3.0: MM-9).
+  it("is 1.2.0 or later", () => {
+    const [major, minor] = SCHEMA_VERSION.split(".").map(Number);
+    expect(major).toBe(1);
+    expect(minor).toBeGreaterThanOrEqual(2);
   });
 
   it("still decodes a 1.1.0 and a 1.0.0 file, and keeps the version each states", () => {

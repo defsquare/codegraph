@@ -179,11 +179,18 @@ function edgeArb(profile: Profile, ids: fc.Arbitrary<string>): fc.Arbitrary<unkn
       fc.boolean(),
       fc.boolean(),
       fc.option(fc.constantFrom("self", "other"), { nil: undefined }),
+      fc.option(siteArgumentsArb(ids), { nil: undefined }),
+      fc.option(fc.array(constructArb, { minLength: 1, maxLength: 3 }), { nil: undefined }),
     )
-    .map(([kind, from, to, provenance, anchor, candidates, sourceFile, isRead, isWrite, receiver]) => {
+    .map(([kind, from, to, provenance, anchor, candidates, sourceFile, isRead, isWrite, receiver, args, under]) => {
       const edge: Record<string, unknown> = { edge: kind, from, to, provenance, anchor };
       // An annotation use always carries its (possibly empty) argument list.
       if (kind === "annotationUse") edge["arguments"] = [];
+      // MM-9: a call or throw site may say what it writes — an empty list too.
+      if (kind === "invocation" || kind === "throws") {
+        if (args !== undefined) edge["arguments"] = args;
+        if (under !== undefined) edge["under"] = under;
+      }
       if (candidates !== undefined) edge["candidates"] = candidates;
       if (sourceFile !== undefined) edge["sourceFile"] = sourceFile;
       if (kind === "access") {
@@ -195,6 +202,30 @@ function edgeArb(profile: Profile, ids: fc.Arbitrary<string>): fc.Arbitrary<unkn
       return edge;
     });
 }
+
+/** MM-9: a site's arguments, positional, every value form including the two references-bearing ones. */
+function siteArgumentsArb(ids: fc.Arbitrary<string>): fc.Arbitrary<unknown[]> {
+  const value = fc.oneof(
+    fc.record({ k: fc.constant("string"), v: fc.string() }),
+    fc.record({ k: fc.constant("invocable"), id: ids }),
+    fc.record({ k: fc.constant("unevaluated"), source: textArb }),
+    fc.record({
+      k: fc.constant("object"),
+      entries: fc.array(fc.record({ name: textArb, value: fc.record({ k: fc.constant("invocable"), id: ids }) }), { maxLength: 2 }),
+    }),
+  );
+  return fc.array(value, { maxLength: 3 }).map((values) => values.map((v, i) => ({ name: String(i), value: v })));
+}
+
+/** MM-9: one construct a site is written under, in a key order a producer might build it in. */
+const constructArb: fc.Arbitrary<unknown> = fc.oneof(
+  fc.record({ source: textArb, anchor: anchorArb, branch: fc.constantFrom("then", "else"), k: fc.constant("if") }),
+  fc.record({ k: fc.constant("switch"), anchor: anchorArb, source: textArb, case: textArb }),
+  fc.record({ k: fc.constant("switch"), anchor: anchorArb, source: textArb }),
+  fc.record({ k: fc.constant("forOf"), anchor: anchorArb, source: textArb }),
+  fc.record({ k: fc.constant("try"), anchor: anchorArb }),
+  fc.record({ k: fc.constant("catch"), anchor: anchorArb }),
+);
 
 /**
  * A whole conforming model. Ids are drawn from one unique pool and every entity

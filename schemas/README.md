@@ -1,4 +1,4 @@
-# Codegraph interchange contract (`model.jsonl`, 1.2.0)
+# Codegraph interchange contract (`model.jsonl`, 1.3.0)
 
 **Generated from `@codegraph/core` — edit the source and re-run `pnpm run gen:schemas`, never these files.**
 
@@ -81,19 +81,22 @@ Every reference to an entity is its surrogate — the integer `i` of its record.
 
 Two keys hold a TREE rather than a reference, and every id inside the tree is a
 surrogate by the same rule: `value` (`TWithValue`, a `$defs/Literal`; its
-`enum`, `type` and `annotation` forms name a type) with an edge's
-`arguments`, and `typeExpr` (`TTypedEntity`, since 1.2.0, a
-`$defs/TypeExpr`; its `named` form names a type in `type`). Closure reaches
-inside both: a surrogate in a tree that resolves to no entity is an error like
-any other.
+`enum`, `type` and `annotation` forms name a type, and since 1.3.0 its
+`invocable` form names an invocable in `id` and its `object` form nests
+values) with an edge's `arguments`, and `typeExpr` (`TTypedEntity`, since
+1.2.0, a `$defs/TypeExpr`; its `named` form names a type in `type`). Closure
+reaches inside both: a surrogate in a tree that resolves to no entity is an
+error like any other.
 
 Surrogates are **file-scoped and not identity**: they are assigned by canonical
 order, so they change whenever the model changes, and they must never be stored
 outside the file that assigned them or compared across files. Joining two models
 is done on natural keys (§2).
 
-Paths are interned the same way: `anchor` is `[fileRef, startLine, endLine]`,
-`definedIn` is an array of file references, and an edge's `sourceFile` is one.
+Paths are interned the same way: `anchor` is `[fileRef, startLine, endLine]`
+(an edge's own, and since 1.3.0 that of each construct in its `under`,
+`$defs/ControlConstruct`), `definedIn` is an array of file references, and
+an edge's `sourceFile` is one.
 Line numbers are 1-based and `startLine ≤ endLine`.
 
 Closed vocabularies are indices into the header's dictionaries: `k` into
@@ -165,6 +168,14 @@ A conforming file satisfies all of:
   implied; `"other"` through any other expression) is legal only on an
   `access` edge whose `o` is **not** a stub: a stub has no members, so the
   model holds nothing a receiver could be about.
+- **What a site writes only where a site is** (since 1.3.0) — an edge's
+  `arguments` is legal on `annotationUse` (where it is always meant, and
+  omitted from the line when empty), `invocation` and `throws` (written as
+  stated, `[]` included: `throw new E()` constructs with no argument, while
+  `throw err` constructs nothing and carries no key); its `under` on
+  `invocation` and `throws` only, never empty. A positional argument is named
+  by its 0-based position as decimal text. An `invocable` value names an
+  entity that carries `TInvocable` — never a type, a variable or a stub.
 - **Counts** — `eof.counts` states how many `f`, `e` and `x` records were
   written. A reader that reaches end-of-input without an `eof`, or whose tallies
   disagree with it, must reject the file: that is how a truncated or killed run
@@ -178,13 +189,16 @@ Entities are sorted by natural key — `lang`, then `module`, then `symbol`, the
 order **is** the surrogate assignment.
 
 Edges follow, sorted by `f`, then `o`, then edge kind, then anchor
-(file, start, end), then provenance, then `member`, then `receiver` — each of
-the last two with the absent one first, then by UTF-16 code units. Within an
-edge record the keys are written `t`, `k`, `f`, `o`, `p`, then `member`,
-`candidates`, `arguments`, `isRead`, `isWrite`, `receiver`, `sourceFile`,
-`anchor` — each optional key only when present. Inside a `typeExpr` the keys
-are written `k` first, then the form's own in the order `$defs/TypeExpr`
-lists them; nothing inside a tree is sorted, since written order is a fact.
+(file, start, end), then provenance, then `member`, then `receiver`, then
+`arguments`, then `under` — each of the last four with the absent one first,
+then by UTF-16 code units (the last two compared as the JSON text of their
+line form). Within an edge record the keys are written `t`, `k`, `f`, `o`,
+`p`, then `member`, `candidates`, `arguments`, `under`, `isRead`,
+`isWrite`, `receiver`, `sourceFile`, `anchor` — each optional key only when
+present. Inside a `typeExpr` the keys are written `k` first, then the form's
+own in the order `$defs/TypeExpr` lists them; inside a construct of `under`,
+`k`, `branch`, `anchor`, `source`, `case`; nothing inside a tree is sorted,
+since written order is a fact.
 
 File records are sorted by path; dictionary entries are sorted.
 

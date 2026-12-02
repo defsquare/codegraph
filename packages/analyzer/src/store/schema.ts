@@ -98,7 +98,7 @@ export const STORE_OPEN_OPTIONS: SqliteOpenOptions = { enableForeignKeyConstrain
  * (A store that holds revisions is the one exception: the cache refuses to
  * touch it, because K snapshots cost K extractions — see `cache.ts`.)
  */
-export const DB_VERSION = 6;
+export const DB_VERSION = 7;
 
 /**
  * `meta` keys the importer writes. Values are TEXT; anything structured is
@@ -186,9 +186,13 @@ export const EDGE_KEY_STORAGE = {
   member: { table: "edge", columns: ["member"] },
   // MM-8: how an access reached its target, `self` or `other`. NULL = not said.
   receiver: { table: "edge", columns: ["receiver"] },
-  // The same, for an annotation use's arguments: absent column = absent key,
-  // which on the wire means the empty list the edge kind implies.
+  // An edge's arguments (an annotation use's; MM-9: a call or throw site's), a
+  // TREE kept whole as JSON with its surrogates, like `entity.value`. NULL =
+  // absent key — for an annotation use, the empty list its kind implies.
   arguments: { table: "edge", columns: ["arguments"] },
+  // MM-9: the constructs a call or throw site is written under, JSON, anchors
+  // as the wire writes them (`[fileRef, start, end]`). NULL = under nothing.
+  under: { table: "edge", columns: ["under"] },
 } as const satisfies KeyStorage;
 
 /**
@@ -306,7 +310,8 @@ CREATE TABLE edge (
   anchor_file_id INTEGER NOT NULL REFERENCES file,
   anchor_start   INTEGER NOT NULL,
   anchor_end     INTEGER NOT NULL,
-  arguments      TEXT,                              -- JSON NamedArgument[] (annotationUse)
+  arguments      TEXT,                              -- JSON NamedArgument[] (annotationUse; MM-9 invocation, throws)
+  under          TEXT,                              -- MM-9: JSON ControlConstruct[] (invocation, throws)
   is_read        INTEGER,
   is_write       INTEGER,
   source_file_id INTEGER REFERENCES file,

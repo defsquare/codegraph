@@ -227,8 +227,11 @@ describe("the writer: `member` first among the optional keys, last in the sort",
   };
   const out = [...encode(model)];
 
-  it("writes schema version 1.1.0", () => {
-    expect(JSON.parse(out[0] as string).schemaVersion).toBe("1.1.0");
+  // The member arrived in 1.1.0; a later, additive step keeps it (1.3.0: MM-9).
+  it("writes schema version 1.1.0 or later", () => {
+    const [major, minor] = (JSON.parse(out[0] as string).schemaVersion as string).split(".").map(Number);
+    expect(major).toBe(1);
+    expect(minor).toBeGreaterThanOrEqual(1);
   });
 
   it("orders edges that tie on everything else by member, the absent one first, and writes it right after `p`", () => {

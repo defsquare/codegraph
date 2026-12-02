@@ -111,8 +111,9 @@ describe("the committed Java fixture (M25b)", () => {
 describe("model.db", () => {
   const dbPath = importModel(extendedPath, join(scratch, "extended.db")).path;
 
+  // 6 added `entity.type_expr` and `edge.receiver`; a later step keeps them (7: MM-9's `edge.under`).
   it("bumps the store version, so an older cache is regenerated", () => {
-    expect(DB_VERSION).toBe(6);
+    expect(DB_VERSION).toBeGreaterThanOrEqual(6);
   });
 
   it("holds the type expression in `entity.type_expr`, as JSON with surrogates inside", () => {

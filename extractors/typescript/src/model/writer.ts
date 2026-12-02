@@ -1,5 +1,5 @@
 import { compareKeys, compareText, isModuleKey, keyIndex, renderKey, type Key } from "./keys.js";
-import type { Anchor, Edge, Entity, Literal, Model, NamedArgument } from "./model.js";
+import type { Anchor, ControlConstruct, Edge, Entity, Literal, Model, NamedArgument } from "./model.js";
 
 /**
  * The JSONL writer (schemas/README.md): one record per line in canonical
@@ -9,8 +9,12 @@ import type { Anchor, Edge, Entity, Literal, Model, NamedArgument } from "./mode
  * serializer, so the only thing to get right is the order of everything.
  */
 
-/** 1.1.0: edges to stubs name the member they reach (MM-6). */
-const SCHEMA_VERSION = "1.1.0";
+/**
+ * 1.1.0: edges to stubs name the member they reach (MM-6). 1.3.0: a call or
+ * throw site carries its arguments and the constructs it sits under (MM-9).
+ * (1.2.0's keys, `typeExpr` and `receiver`, this extractor does not write.)
+ */
+const SCHEMA_VERSION = "1.3.0";
 
 /** The key order every entity record is written in (core's ENTITY_KEY_ORDER). */
 const ENTITY_KEY_ORDER = [
@@ -74,6 +78,7 @@ export function* encode(model: Model): Generator<string> {
   for (const edge of model.edges) {
     paths.add(edge.anchor.file);
     if (edge.sourceFile !== undefined) paths.add(edge.sourceFile);
+    for (const construct of edge.under ?? []) paths.add(construct.anchor.file);
   }
   const files = [...paths].sort(compareText);
   const fileIndex = new Map(files.map((path, index) => [path, index]));
@@ -147,11 +152,24 @@ export function* encode(model: Model): Generator<string> {
   }
 
   const edges = model.edges
-    .map((edge) => ({
-      edge,
-      f: refOf(edge.from, `edge ${edge.kind}`),
-      o: refOf(edge.to, `edge ${edge.kind}`),
-    }))
+    .map((edge) => {
+      // MM-9: the site's facts in their wire form — what is written, and what
+      // the last two tiebreaks compare as JSON text (core's jsonl.ts).
+      const wireArgs =
+        edge.arguments === undefined || (edge.kind === "annotationUse" && edge.arguments.length === 0)
+          ? undefined
+          : encodeArguments(edge.arguments, `edge ${edge.kind} argument`);
+      const wireUnder = edge.under?.map((construct) => encodeConstruct(construct));
+      return {
+        edge,
+        f: refOf(edge.from, `edge ${edge.kind}`),
+        o: refOf(edge.to, `edge ${edge.kind}`),
+        wireArgs,
+        argsText: wireArgs === undefined ? undefined : JSON.stringify(wireArgs),
+        wireUnder,
+        underText: wireUnder === undefined ? undefined : JSON.stringify(wireUnder),
+      };
+    })
     .sort(
       (a, b) =>
         a.f - b.f ||
@@ -161,10 +179,13 @@ export function* encode(model: Model): Generator<string> {
         a.edge.anchor.span[0] - b.edge.anchor.span[0] ||
         a.edge.anchor.span[1] - b.edge.anchor.span[1] ||
         compareText(a.edge.provenance, b.edge.provenance) ||
-        compareMember(a.edge.member, b.edge.member),
+        compareMember(a.edge.member, b.edge.member) ||
+        // (core sorts by `receiver` here; this extractor writes none)
+        compareMember(a.argsText, b.argsText) ||
+        compareMember(a.underText, b.underText),
     );
 
-  for (const { edge, f, o } of edges) {
+  for (const { edge, f, o, wireArgs, wireUnder } of edges) {
     const record: Record<string, unknown> = {
       t: "x",
       k: edgeKindRef(edge.kind),
@@ -177,10 +198,10 @@ export function* encode(model: Model): Generator<string> {
     if (edge.candidates !== undefined) {
       record["candidates"] = edge.candidates.map((key) => refOf(key, "edge candidates"));
     }
-    // Omitted when empty: the edge KIND already says the key is there.
-    if (edge.arguments !== undefined && edge.arguments.length > 0) {
-      record["arguments"] = encodeArguments(edge.arguments, "annotation argument");
-    }
+    // An annotation use's empty list is omitted: the edge KIND already says
+    // the key is there. A call or throw site's is written as stated (MM-9).
+    if (wireArgs !== undefined) record["arguments"] = wireArgs;
+    if (wireUnder !== undefined) record["under"] = wireUnder;
     if (edge.isRead !== undefined) record["isRead"] = edge.isRead;
     if (edge.isWrite !== undefined) record["isWrite"] = edge.isWrite;
     if (edge.sourceFile !== undefined) record["sourceFile"] = fileRef(edge.sourceFile);
@@ -234,9 +255,24 @@ export function* encode(model: Model): Generator<string> {
           type: refOf(value.type, from),
           arguments: encodeArguments(value.arguments, from),
         };
+      case "invocable":
+        return { k: "invocable", id: refOf(value.id, from) };
+      case "object":
+        return { k: "object", entries: encodeArguments(value.entries, from) };
       default:
         return value;
     }
+  }
+
+  /** `k`, `branch`, `anchor`, `source`, `case` — core's one key order inside a construct. */
+  function encodeConstruct(construct: ControlConstruct): Record<string, unknown> {
+    const bag = construct as Record<string, unknown>;
+    const out: Record<string, unknown> = { k: construct.k };
+    if (bag["branch"] !== undefined) out["branch"] = bag["branch"];
+    out["anchor"] = wireAnchor(construct.anchor);
+    if (bag["source"] !== undefined) out["source"] = bag["source"];
+    if (bag["case"] !== undefined) out["case"] = bag["case"];
+    return out;
   }
 
   function encodeArguments(args: readonly NamedArgument[], from: string): unknown[] {
@@ -244,7 +280,7 @@ export function* encode(model: Model): Generator<string> {
   }
 }
 
-/** The last edge tiebreak (MM-6): no member first, then UTF-16 code units. */
+/** An optional-text tiebreak (MM-6's `member`, MM-9's wire JSON): absent first, then UTF-16 code units. */
 function compareMember(a: string | undefined, b: string | undefined): number {
   if (a === b) return 0;
   if (a === undefined) return -1;
@@ -269,6 +305,7 @@ export function plannedRecords(model: Model): number {
   for (const edge of model.edges) {
     paths.add(edge.anchor.file);
     if (edge.sourceFile !== undefined) paths.add(edge.sourceFile);
+    for (const construct of edge.under ?? []) paths.add(construct.anchor.file);
   }
   return 2 + paths.size + model.entities.length + model.edges.length;
 }

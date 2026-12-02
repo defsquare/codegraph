@@ -28,6 +28,9 @@ export * from "./type-expr.js";
 // The single relationship concept (METAMODEL.md §4).
 export * from "./edges.js";
 
+// What a call or throw site writes: arguments and the constructs it sits under (MM-9).
+export * from "./site.js";
+
 // The interchange file (METAMODEL.md §8a).
 export * from "./model.js";
 

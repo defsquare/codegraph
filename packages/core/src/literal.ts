@@ -2,9 +2,9 @@ import { z } from "zod";
 import { EntityId } from "./primitives.js";
 
 /**
- * THE VALUE DOOR (METAMODEL.md §1.6): a written, declaration-site value — what
- * an annotation argument, a constant initializer or a default carries in the
- * SOURCE. Never runtime state.
+ * THE VALUE DOOR (METAMODEL.md §1.6): a written value — what an annotation
+ * argument, a constant initializer or a default carries in the SOURCE, and
+ * (MM-9) what a call or throw site writes as an argument. Never runtime state.
  *
  * Two rules decide everything here:
  *
@@ -51,7 +51,15 @@ export type Literal =
   | { readonly k: "array"; readonly items: readonly Literal[] }
   | { readonly k: "annotation"; readonly type: EntityId; readonly arguments: readonly NamedArgument[] }
   /** A written constant expression the extractor did not fold; the text is still a fact. */
-  | { readonly k: "unevaluated"; readonly source: string };
+  | { readonly k: "unevaluated"; readonly source: string }
+  /**
+   * MM-9: a CORPUS invocable written as a value — an inline arrow or function
+   * expression, or a function or method named where a value goes. A reference,
+   * like `type`: the entity exists, the value points at it.
+   */
+  | { readonly k: "invocable"; readonly id: EntityId }
+  /** MM-9: a written object literal, its entries in written order. */
+  | { readonly k: "object"; readonly entries: readonly NamedArgument[] };
 
 export const Literal: z.ZodType<Literal> = z
   .discriminatedUnion("k", [
@@ -75,11 +83,18 @@ export const Literal: z.ZodType<Literal> = z
       },
     }),
     z.object({ k: z.literal("unevaluated"), source: z.string().min(1) }),
+    z.object({ k: z.literal("invocable"), id: EntityId }),
+    z.object({
+      k: z.literal("object"),
+      get entries() {
+        return z.array(NamedArgument);
+      },
+    }),
   ])
   .meta({
     id: "Literal",
     description:
-      "A written, declaration-site value (METAMODEL.md §1.6). Never runtime state: " +
+      "A written value (METAMODEL.md §1.6): a declaration-site value, or a call site's argument. Never runtime state: " +
       "an expression the extractor did not fold rides as `unevaluated` with its source text.",
   }) as unknown as z.ZodType<Literal>;
 
@@ -92,7 +107,9 @@ export const NamedArgument: z.ZodType<NamedArgument> = z
   })
   .meta({
     id: "NamedArgument",
-    description: "One argument of an annotation use; a language-implicit name is normalized explicit.",
+    description:
+      "One argument of an annotation use or a call site, or one entry of an object value; " +
+      "a language-implicit name is normalized explicit (a positional argument: its 0-based position).",
   }) as unknown as z.ZodType<NamedArgument>;
 
 /** One id a value points at, and where inside the value it was written. */
@@ -118,12 +135,16 @@ export function literalReferences(value: Literal, prefix = ""): LiteralReference
         { path: `${prefix}.type`, id: value.type },
         ...argumentReferences(value.arguments, `${prefix}.arguments`),
       ];
+    case "invocable":
+      return [{ path: `${prefix}.id`, id: value.id }];
+    case "object":
+      return argumentReferences(value.entries, `${prefix}.entries`);
     default:
       return [];
   }
 }
 
-/** The same walk over an annotation use's arguments (§4's `annotationUse`). */
+/** The same walk over an argument list (an annotation use's, a call or throw site's) or an object's entries. */
 export function argumentReferences(
   args: readonly NamedArgument[],
   prefix: string,

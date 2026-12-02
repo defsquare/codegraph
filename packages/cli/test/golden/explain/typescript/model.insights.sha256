@@ -26,6 +26,7 @@ i operation ts:packages%2Forder%2Fsrc%2Forder.ts/Order.parse sha256=c148688f1687
 i operation ts:packages%2Forder%2Fsrc%2Forder.ts/Order.parse#static sha256=42443da20db7971b6c3cb2bdae5504e7b7fc2b2732778092e6184cab955a87d1
 i operation ts:packages%2Forder%2Fsrc%2Fpriceable.ts/Priceable.price sha256=b47d5aabeeca30b3681bf889893787854e461fc249c553f052d673c5ab7bb8ff
 i operation ts:packages%2Forder%2Fsrc%2Freporting.ts/OrderError.constructor sha256=5cf28af8014c6c5965cf0d492d0bfb197ccd615398035389f46260a22ce80d01
+i operation ts:packages%2Forder%2Fsrc%2Froutes.ts/Router.on sha256=e31fd687b1d2cde508e378343a14579b88dd0978643455819bea4fe82e45868f
 i operation ts:packages%2Fpricing%2Fsrc%2Findex.ts/Priced.price sha256=e3fe58389e22264c964ef551b0a592aca9b625b70e7377549efad4d031b6ad04
 i type ts:legacy%2Facme-report.ts/Acme.Order.Line sha256=2b443a400b2e81f249ec34511681b5dcd4729e47a5bf4da93def503eff03976f
 i type ts:legacy%2Facme-report.ts/Acme.Order.Report sha256=14573c36b8a08f3ca902f572af83b407caf89c56b5714059b45b8d8818270da0
@@ -47,6 +48,7 @@ i type ts:packages%2Forder%2Fsrc%2Fmoney.ts/Money sha256=01b8059f8440f953b035cfc
 i type ts:packages%2Forder%2Fsrc%2Forder.ts/Order sha256=8b0107bca30f2bf473df028430d36a8b09a30635c91e6cfd7de8903e513cda4e
 i type ts:packages%2Forder%2Fsrc%2Fpriceable.ts/Priceable sha256=bb072aadcdc1c73101f7cf4d90a5a52735cd71f029cbec66e74f06d84cb2df96
 i type ts:packages%2Forder%2Fsrc%2Freporting.ts/OrderError sha256=8c5fd6c4b0fe6693465a8aa30f3a1ebbb7e376d1bdcce8c81bf022486a1bfcbc
+i type ts:packages%2Forder%2Fsrc%2Froutes.ts/Router sha256=6e4caaa818c54b93586ec2ed126b0eda658dc305f2bd00b93e27fd139ddee16d
 i type ts:packages%2Forder%2Fsrc%2Frésumé.ts/Résumé sha256=c29d1c53627ebb901ca616ee498a16419c6bf4cf61e26a496d65ee222a00a6ca
 i type ts:packages%2Fpricing%2Fsrc%2Findex.ts/Priced sha256=e5d1a460dc7aba73935d92398e947dc7d42e0243f9a24e24d0f57e9615554f93
 i module ts:legacy%2Facme-report.ts sha256=7f85911a90ec76738e671fa482ec7399fe7c83c92f134b5451b3841e61eb2ba8
@@ -70,7 +72,8 @@ i module ts:packages%2Forder%2Fsrc%2Forder.ts sha256=18562ab06522f4bc23728fe5163
 i module ts:packages%2Forder%2Fsrc%2Fpriceable.ts sha256=e056359084aa6f214a625b19ea0d2532f5f81a696ed36be78714a1ae227709f4
 i module ts:packages%2Forder%2Fsrc%2Fpromo%232024.ts sha256=7a7dc7da29f68006ac5be8f15c69ac446c97840c25ef19021c12024f7c562115
 i module ts:packages%2Forder%2Fsrc%2Freporting.ts sha256=110d4aff3b2b52e88578d132feb0950888866651f3da9f42bcc172c7eb1a26cf
+i module ts:packages%2Forder%2Fsrc%2Froutes.ts sha256=6a8f16f3ba5e2f38ed041a274b0c0a81efd815445b5647f795ff52bf382e4dfc
 i module ts:packages%2Forder%2Fsrc%2Frésumé.ts sha256=cc0d9afd2104347cd902eea65ac7be54b9b8278d8cd0fe4cbe06906e23bc6226
 i module ts:packages%2Forder%2Fsrc%2Fui%2Forder-table.tsx sha256=4b6df4872054f8d7d599d0150f1713ca48bdf3e91af863e84c4f5483c33f422f
 i module ts:packages%2Fpricing%2Fsrc%2Findex.ts sha256=818fa32e109dae56d64a06d79a35b1c807dd2e5b4097a60bb28ceda11d6c28a8
-{"t":"eof","counts":{"records":74,"llm":71,"template":3,"reused":0,"failed":0},"usage":{"promptTokens":71000,"completionTokens":4544,"cost":0.017333984375},"generatedAt":"2026-11-21T00:00:00.000Z"}
+{"t":"eof","counts":{"records":77,"llm":74,"template":3,"reused":0,"failed":0},"usage":{"promptTokens":74000,"completionTokens":4736,"cost":0.01806640625},"generatedAt":"2026-11-21T00:00:00.000Z"}
