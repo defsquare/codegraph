@@ -5,9 +5,11 @@ import {
   applyBoundaries,
   dispatchSteps,
   flows,
+  flowArguments,
   flowLabel,
   flowParticipant,
   flowToMermaid,
+  flowUnder,
   parseBoundaries,
   parseTerm,
   reach,
@@ -16,7 +18,9 @@ import {
   type FlowStep,
 } from "../src/index.js";
 import { buildGraph, type CodeGraph } from "../src/graph.js";
-import { loadModels } from "../src/load.js";
+import { fileURLToPath } from "node:url";
+import { readModelFileSync } from "@codegraph/core";
+import { loadDecodedModels, loadModels } from "../src/load.js";
 import { toyModel } from "./fixture.js";
 
 /**
@@ -420,5 +424,70 @@ describe("flow properties (generated graphs)", () => {
         expect(bounded.steps).toEqual(prefix(whole.steps, n));
       }),
     );
+  });
+});
+
+describe("what a site writes (MM-9): a step carries its edge's arguments and constructs", () => {
+  const typescript = buildGraph(loadDecodedModels([readModelFileSync(fileURLToPath(new URL("../../../fixtures/typescript/expected/model.jsonl", import.meta.url)))]).union);
+  const SETTLE = "ts:packages%2Forder%2Fsrc%2Froutes.ts/settle";
+  const flow = flows(typescript, [SETTLE]).flows[0]!;
+
+  it("a raise holds the arguments of the throw and what it is written under, outermost first", () => {
+    const raises = flow.steps.filter((step) => step.kind === "raise");
+    expect(raises.map((step) => [step.arguments, step.under?.map((construct) => [construct.k, "source" in construct ? construct.source : undefined, "branch" in construct ? construct.branch : undefined])])).toEqual([
+      [[{ name: "0", value: { k: "string", v: "ORDER_WITHOUT_REFERENCE" } }], [["forOf", "orders", undefined], ["if", 'order.reference === ""', "then"]]],
+      [
+        [{ name: "0", value: { k: "string", v: "REFERENCE_TOO_SHORT" } }],
+        [["forOf", "orders", undefined], ["if", 'order.reference === ""', "else"], ["if", 'mode === "strict"', "then"], ["switch", "order.reference.length", undefined]],
+      ],
+    ]);
+  });
+
+  it("a call holds them too, and a step whose edge says neither has neither key", () => {
+    const call = flow.steps.find((step) => step.kind !== "raise" && step.to.endsWith("/label"))!;
+    expect(call.under?.map((construct) => construct.k)).toEqual(["forOf", "if", "if", "switch"]);
+    expect("arguments" in call).toBe(false);
+    const registering = flows(typescript, ["ts:packages%2Forder%2Fsrc%2Froutes.ts/mount"]).flows[0]!.steps.find((step) => step.to.endsWith("/Router.on"))!;
+    expect(registering.arguments?.map((argument) => argument.value.k)).toEqual(["string", "invocable"]);
+    expect("under" in registering).toBe(false);
+  });
+});
+
+describe("flowUnder and flowArguments: a site's constructs and arguments as one line of text", () => {
+  const anchor = span(1);
+  it("names each construct by its keyword and its text, the `else` side as a negation", () => {
+    expect(
+      flowUnder([
+        { k: "try", anchor },
+        { k: "forOf", anchor, source: "orders" },
+        { k: "if", branch: "then", anchor, source: "a" },
+        { k: "if", branch: "else", anchor, source: "b && c" },
+        { k: "conditional", branch: "then", anchor, source: "d" },
+        { k: "and", anchor, source: "e" },
+        { k: "or", anchor, source: "f" },
+        { k: "nullish", anchor, source: "g" },
+        { k: "switch", anchor, source: "h", case: "'x'" },
+        { k: "switch", anchor, source: "h" },
+        { k: "while", anchor, source: "i" },
+        { k: "doWhile", anchor, source: "j" },
+        { k: "for", anchor },
+        { k: "forIn", anchor, source: "k" },
+        { k: "catch", anchor, source: "error" },
+        { k: "catch", anchor },
+        { k: "finally", anchor },
+      ]),
+    ).toBe("try > for of orders > if a > if not (b && c) > if d > e && > f || > g ?? > switch h case 'x' > switch h default > while i > do while j > for > for in k > catch error > catch > finally");
+  });
+
+  it("writes a string between quotes, a number bare, an invocable by its label, anything else as its text", () => {
+    const toy = buildGraph(loadModels({ ...toyModel([moduleOf("java:app")]), schemaVersion: "1.1.0" }).union);
+    expect(
+      flowArguments(toy, [
+        { name: "0", value: { k: "string", v: "A_CODE" } },
+        { name: "1", value: { k: "number", v: "3" } },
+        { name: "2", value: { k: "unevaluated", source: "`n ${x}`" } },
+        { name: "3", value: { k: "object", entries: [{ name: "id", value: { k: "null" } }] } },
+      ]),
+    ).toBe('"A_CODE", 3, `n ${x}`, { id: null }');
   });
 });

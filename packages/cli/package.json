@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@codegraph/analyzer": "workspace:*",
+    "@codegraph/behaviour": "workspace:*",
     "@codegraph/city": "workspace:*",
     "@codegraph/core": "workspace:*",
     "@codegraph/dataop": "workspace:*",

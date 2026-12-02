@@ -1,0 +1,53 @@
+{
+  "kind": "codegraph.walk/1",
+  "name": "rules",
+  "version": "1",
+  "levels": [
+    "operation"
+  ],
+  "roots": "entries",
+  "reach": {
+    "maxDepth": null,
+    "via": "dispatch"
+  },
+  "context": {
+    "members": true
+  },
+  "prompt": {
+    "task": "This operation lies behind an entry point of the code. List the business rules it enforces or decides ITSELF: each guard that refuses (a throw, an early error return), each branch that changes the outcome (a call made only under a condition is one), each loop over domain data, each state change, each computation that has a business meaning. Do not repeat the rules of the operations it calls: their own answers hold them.",
+    "instructions": "A rule is one item of `rules`. `kind` is the closed word of the schema. `when` is the condition in domain words, over the operation's parameters, its receiver's fields and what its calls returned; `then` is the outcome. `error` is the error code or the error type raised, exactly as the source line writes it, or null when the rule refuses nothing. `token` is one name or literal on the line that decides the rule, exactly as written, and `at` is that line. An item whose line is not shown, or whose line does not hold its `token`, is removed: list only what the shown source holds. An operation that enforces nothing and decides nothing answers an empty list."
+  },
+  "answer": {
+    "fields": {
+      "operation": {
+        "rules": {
+          "list": {
+            "kind": {
+              "enum": [
+                "guard",
+                "validation",
+                "authorization",
+                "branch",
+                "loop",
+                "state change",
+                "computation"
+              ]
+            },
+            "when": "string",
+            "then": "string",
+            "error": {
+              "type": "string",
+              "nullable": true
+            },
+            "token": "string",
+            "at": {
+              "anchor": {
+                "mentions": "token"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

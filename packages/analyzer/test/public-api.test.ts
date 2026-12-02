@@ -49,7 +49,7 @@ const PUBLIC_API = {
     "hierarchyOf",
   ],
   // BD-12: the ordered call tree behind an entry point, and its sequence diagram.
-  flow: ["flows", "flowLabel", "flowParticipant", "flowToMermaid"],
+  flow: ["flows", "flowArguments", "flowLabel", "flowParticipant", "flowToMermaid", "flowUnder"],
   queries: [
     "importGraph",
     "typeDependencyGraph",

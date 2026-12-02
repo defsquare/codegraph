@@ -3,7 +3,9 @@ import {
   applyBoundaries,
   checkBoundaryTerms,
   entrySeeds,
+  flowArguments,
   flowLabel,
+  flowUnder,
   flows,
   flowToMermaid,
   formatTerm,
@@ -54,7 +56,7 @@ const ORDER =
   "a unit's sites by the end line of their anchor, then the later start first (the model holds lines, no column: " +
   "an argument before the call that takes it); on one line a raise after the calls, then the model's edge order";
 
-const LEGEND = "anchors: file:line, file:start-end over several lines   -> call   ~> call an inference admitted   ^ ref (expanded earlier in this flow)   + cut (--max-depth)   ! raise   => exit";
+const LEGEND = "anchors: file:line, file:start-end over several lines   -> call   ~> call an inference admitted   ^ ref (expanded earlier in this flow)   + cut (--max-depth)   ! raise   => exit   […]: the control constructs a site is written under, outermost first";
 
 interface Context {
   readonly source: AnalysisSource;
@@ -156,7 +158,7 @@ function stepLines(graph: CodeGraph, steps: readonly FlowStep[], lines: string[]
     const at = `  ${anchorText(step.anchor)}`;
     switch (step.kind) {
       case "raise":
-        lines.push(`${pad}! raise ${flowLabel(graph, step.to)}${hop(graph, step)}${at}`);
+        lines.push(`${pad}! raise ${flowLabel(graph, step.to)}${step.arguments === undefined ? "" : `(${flowArguments(graph, step.arguments)})`}${hop(graph, step)}${under(step)}${at}`);
         break;
       case "exit":
         lines.push(
@@ -168,13 +170,16 @@ function stepLines(graph: CodeGraph, steps: readonly FlowStep[], lines: string[]
       case "cut": {
         const marker = step.kind === "ref" ? "^" : step.kind === "cut" ? "+" : step.via === null ? "->" : "~>";
         const excluded = step.excluded === 0 ? "" : ` (+${step.excluded} excluded)`;
-        lines.push(`${pad}${marker} ${flowLabel(graph, step.to)}${hop(graph, step)}${excluded}${at}`);
+        lines.push(`${pad}${marker} ${flowLabel(graph, step.to)}${hop(graph, step)}${excluded}${under(step)}${at}`);
         if (step.kind === "call") stepLines(graph, step.steps, lines);
         break;
       }
     }
   }
 }
+
+/** `  [if a > for of b]`: what the site is written under, when the model says. */
+const under = (step: FlowStep): string => (step.under === undefined ? "" : `  [${flowUnder(step.under)}]`);
 
 /** `file:line`; a site written over several lines `file:start-end`: its END places it in the order. */
 function anchorText(anchor: SourceAnchor): string {
@@ -234,7 +239,7 @@ function flowJson(result: FlowResult, context: Context, from: string): Record<st
   };
 }
 
-/** One step, kind-tagged; `via` null on a fact. The keys `arguments` and `guard` are left to the call-site facts. */
+/** One step, kind-tagged; `via` null on a fact. `arguments` and `under` (MM-9) are the edge's, present when it states them. */
 function stepJson(graph: CodeGraph, step: FlowStep): Record<string, unknown> {
   const base = {
     kind: step.kind,
@@ -246,6 +251,8 @@ function stepJson(graph: CodeGraph, step: FlowStep): Record<string, unknown> {
     provenance: step.provenance,
     via: step.via,
     anchor: step.anchor,
+    ...(step.arguments === undefined ? {} : { arguments: step.arguments }),
+    ...(step.under === undefined ? {} : { under: step.under }),
   };
   switch (step.kind) {
     case "raise":

@@ -52,7 +52,7 @@ Every key but `kind` is optional, and every object is strict: an unknown key is 
 | `name` | a name for the file, printed in each report's header |
 | `lang` | the language it was written for (`java`, `ex`, …); a report on a model of another language prints a warning and still applies it |
 | `proposal` | `{ "digest": … }`, written by [`boundaries propose`](/docs/reference/cli/boundaries/): the sha256 of the file without this key, so an edit is noticed and the file never overwritten. No rule reads it |
-| `inbound` | the six maps of an M23 stack table, and `concepts`, below |
+| `inbound` | the six maps of an M23 stack table, then `registrations`, `declarations` and `concepts`, below |
 | `outbound` | `modules`, `types`, `effects` and `concepts`, below |
 
 ### Inbound: where the outside comes in
@@ -70,7 +70,44 @@ The maps of a [stack table](/docs/discover/stimuli/#the-stack-table), read as [`
 
 An **uncalled operation** is one nothing in the model calls: not the target of an invocation, not a candidate of any edge, not an operation of a type below a called one with the same name and number of parameters, not a constructor, not a stub, and not written inside another operation. Every uncalled operation that no rule classifies is still a row, with no stimulus: **unclassified**.
 
-A row found by two layers is printed under the stronger one, in the order of the table: `annotation`, `supertype`, `by hand`, `type name`, `no caller` — and last `concept`, from [`concepts`](#concepts-rules-over-insights).
+A row found by two layers is printed under the stronger one: `annotation`, `supertype`, `by hand`, then `registration` and `declaration` from the [two maps below](#handlers-wired-by-value), then `type name`, `no caller` — and last `concept`, from [`concepts`](#concepts-rules-over-insights).
+
+### Handlers wired by value
+
+Some frameworks name no handler: a function is handed to a call, often with no name of its own.
+
+```ts
+app.get("/orders/:id", (c) => show(c));            // a registration
+export const completeOp = defineOperation({          // a declaration: a helper of the code's own
+  name: "complete_session", method: "POST", path: "/sessions/{id}/complete",
+  handle: async (input) => complete(input),
+});
+```
+
+Two inbound maps find them. They are keys of a boundaries file only: a stack table cannot hold them.
+
+| Map | A key is | It finds | Layer |
+|---|---|---|---|
+| `registrations` | a target, then a member: `{ "Hono": { "use": "framework callback", "*": "inbound request" } }` | every function written among the arguments of a call of that member on that target | `registration` |
+| `declarations` | the name of a helper of the code's own, or of the variable that holds it: `defineOperation`, `define*Job` | every function written in the arguments of a call to it | `declaration` |
+
+```json
+{
+  "kind": "codegraph.boundaries/1",
+  "inbound": {
+    "registrations": { "Hono": { "use": "framework callback", "*": "inbound request" } },
+    "declarations": { "defineOperation": "inbound request" }
+  }
+}
+```
+
+- **The target** is a name [pattern](#patterns) over the type the member is called on and every container above it: `Hono` and `hono` both name the class `Hono` of the module `hono`. For a call to a function of the code's own, it is matched against what holds the function, and the member is the function's name.
+- **The member** is a pattern over the member as written (`get`, `use`). A call goes to the first member that matches it, in file order: write the particular ones before `*`.
+- **A function is found** written inline, named where a value goes (`app.get(path, show)`), or inside an object or an array among the arguments.
+- **The row** carries what the site wrote: `evidence` is the target and member (`Hono.get`) or the helper's name, and `arguments` the call's arguments — for a declaration, the entries of the object the function is written in. That is where a route and a method are.
+- **Not found:** a handler wrapped in a call (`app.post(path, guarded(fn))` hands `app.post` the result of `guarded`: add `guarded` to `declarations`), a route table built as data, a handler registered through a variable that is not the function itself.
+
+Both read what a call site writes, which the model holds when its extractor writes it: TypeScript today. On a model that does not, a rule finds nothing and is counted zero. `hono.json` ships with the plugin, in `references/boundaries/`.
 
 ### Outbound: where the code goes out
 
@@ -170,11 +207,12 @@ Every rule has a stable name, which each row carries and each report counts by, 
 | Rule | Name |
 |---|---|
 | an inbound key | `inbound.MAP:KEY`: `inbound.annotations:GetMapping`, `inbound.types:*Controller`, `inbound.entries:java:com.acme/Batch.run()` |
+| a registration | `inbound.registrations:TARGET>MEMBER`: `inbound.registrations:Hono>use` |
 | a system | `outbound.modules:Ecto.Repo`, `outbound.types:RestTemplate` |
 | an effect | `outbound.effects:STUB>MEMBER`: `outbound.effects:Ecto.Repo>insert*` |
 | a concept | `inbound.concepts:applicationService`, `outbound.concepts:repository` |
 
-The name splits at its first `:`, and an effect's key at its first `>`. `conventional` is not a rule: it finds nothing. An unclassified row carries no rule.
+The name splits at its first `:`, and an effect's or a registration's key at its first `>`. `conventional` is not a rule: it finds nothing. An unclassified row carries no rule.
 
 ## In a selector
 
@@ -221,12 +259,12 @@ One row per entry point and layer, in the order of `entry-points.sql`: layer, cl
 |---|---|
 | `entry` | the entity, or the id an `entries` rule names |
 | `kind` | its kind; none for an `entries` id the model does not declare |
-| `layer` | `annotation`, `supertype`, `by hand`, `type name`, `no caller`, `concept` |
-| `evidence` | the annotation, the supertype, the pattern or the concept |
+| `layer` | `annotation`, `supertype`, `by hand`, `registration`, `declaration`, `type name`, `no caller`, `concept` |
+| `evidence` | the annotation, the supertype, the pattern or the concept; the target and member of a registration, the helper of a declaration |
 | `stimulus` | the rule's kind of stimulus; none: unclassified |
 | `rule` | the rule that found the row |
 | `calls` | the invocations the entity writes |
-| `arguments` | (`--json`) the annotation's arguments |
+| `arguments` | (`--json`) the annotation's arguments; what the site of a registration or a declaration wrote |
 
 On the five fixtures with a stack table, these rows are the rows of `entry-points.sql` with the same table, in its order: `packages/cli/test/boundaries-oracle.test.ts` holds them equal.
 

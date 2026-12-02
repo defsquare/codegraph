@@ -99,6 +99,14 @@ packages/dataop/     @codegraph/dataop — the model LOWERED into a Specy Data &
                      or a finding where it holds no fact. Per-language type
                      tables are data. A projection, never read back. Pure
                      computation (PLAN §26, docs/dataop.md).
+packages/behaviour/  @codegraph/behaviour — WHAT THE CODE DOES WHEN THE OUTSIDE
+                     CALLS IT: `buildBehaviour(graph, boundaries)` → a
+                     `codegraph.behaviour/1` document (every classified entry
+                     point, each operation's own steps once, the raise sites as
+                     rules, structures, exits), `renderPage(document)` → one
+                     self-contained HTML page. Depends on core and analyzer
+                     only; reads no source; never stored (PLAN §27,
+                     docs/behaviour.md).
 packages/insights/   @codegraph/insights — the bottom-up EXPLANATION walk: units
                      (operations → types → modules), SCC-condensed walk order,
                      context packs, prompts, Merkle fingerprints, plan/run, the
@@ -327,6 +335,11 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   model (.dataop, observed): structs, globals, operations with depends on / uses / reads / writes / errors; the summary of
 #   what was not lowered on stderr; docs/dataop.md. Snapshot: fixtures/java/expected/model.dataop
 #   (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/dataop test fixtures)
+./bin/codegraph behaviour model.jsonl --boundaries FILE [--out behaviour.json] [--html behaviour.html] [--via dispatch] [--exclude SEL]...
+#   every entry point with its flow, its rules (raise sites: code, message, conditions), its structures and its exits; the page
+#   is one self-contained file; docs/behaviour.md
+./bin/codegraph analyze model.jsonl --report flow --boundaries FILE --from entries|ID [--via dispatch] [--max-depth N] [--exclude SEL]... [--format mermaid]
+#   the ordered call tree behind an entry point: calls, raises (with what the site writes), exits; docs/boundaries.md BD-12
 ./bin/codegraph serve model.jsonl --height vocabulary:order --height-scale sqrt   # where one word lives, in the city
 ./bin/codegraph explain model.jsonl --src DIR --dry-run   # the walk plan, no call
 ./bin/codegraph explain model.jsonl --src DIR --estimate --price-in 0.10 --price-out 0.60   # tokens in/out + cost, no call

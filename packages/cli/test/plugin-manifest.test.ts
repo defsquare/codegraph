@@ -105,6 +105,7 @@ describe("the plugin is text and SQL, nothing executable", () => {
 describe("every skill", () => {
   it("is found", () => {
     expect(SKILLS.map((skill) => skill.name)).toEqual([
+      "behaviour",
       "discover",
       "discover-1-structure",
       "discover-2-boundaries",
