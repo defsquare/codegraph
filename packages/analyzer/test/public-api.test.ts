@@ -45,8 +45,11 @@ const PUBLIC_API = {
     "reachFromEntries",
     "reach",
     "reachSteps",
+    "dispatchSteps",
     "hierarchyOf",
   ],
+  // BD-12: the ordered call tree behind an entry point, and its sequence diagram.
+  flow: ["flows", "flowLabel", "flowParticipant", "flowToMermaid"],
   queries: [
     "importGraph",
     "typeDependencyGraph",

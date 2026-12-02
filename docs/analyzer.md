@@ -356,6 +356,10 @@ deriveFrameworkWiring(graph, profile)
 // stage 6
 coupling(folded, options) · cycles(folded, options) · topByFanIn/topByFanOut(table, n)
 feedbackArcSet(edges)
+// boundaries (docs/boundaries.md): rules applied, the slice, the flow
+parseBoundaries(json) · applyBoundaries(graph, file) · entrySeeds · reach(graph, seeds, options)
+reachSteps(graph, via) · dispatchSteps(graph) · flows(graph, starts, options) · flowLabel · flowParticipant
+flowToMermaid(graph, flow)
 // stage 7
 toDot(folded, options) · toPlantUml(folded, options) · foldedGraphToCsv · couplingToCsv
 cyclesToCsv · foldedGraphToJson · couplingToJson · cyclesToJson · toJsonString

@@ -59,6 +59,11 @@ export * from "./selectors.js";
 // found it), and the forward slice on M23c's three inferences. Never stored.
 export * from "./boundaries/index.js";
 
+// The flow (BD-12): the ordered call tree behind an entry point — calls, raises and
+// exits in anchor order, reach's three inferences marked, never mixed with facts —
+// and its Mermaid sequence diagram. Never stored.
+export * from "./flow/index.js";
+
 // Stage 5: the two comparable layers — module imports and type dependencies —
 // plus the neighbourhood of one entity (METAMODEL.md §9).
 export * from "./queries.js";

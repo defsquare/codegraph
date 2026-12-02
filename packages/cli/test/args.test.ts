@@ -92,7 +92,7 @@ describe("the option specs are data", () => {
 
   it("summarises a command's options for an error message", () => {
     const summary = optionSummary(ANALYZE_SPEC);
-    expect(summary).toContain("--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach>");
+    expect(summary).toContain("--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach|flow>");
     expect(summary).toContain("--top N");
   });
 });
@@ -226,7 +226,7 @@ describe("analyze", () => {
   });
 
   it("offers the default as an optional flag, and says so in the help", () => {
-    expect(usageLine(ANALYZE_SPEC)).toContain("[--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach>]");
+    expect(usageLine(ANALYZE_SPEC)).toContain("[--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach|flow>]");
     expect(renderHelp(ANALYZE_SPEC)).toContain(`default: ${DEFAULT_REPORT}`);
   });
 
@@ -438,7 +438,7 @@ describe("parseArgs errors are re-said in codegraph's terms", () => {
     const error = usageErrorFor(["analyze", "a.json", "--repot", "deps"]);
     expect(error.message).toBe("unknown option '--repot' for 'codegraph analyze'");
     expect(error.message).not.toContain("place it at the end");
-    expect(error.hint ?? "").toContain("--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach>");
+    expect(error.hint ?? "").toContain("--report <deps|cycles|coupling|wiring|entrypoints|outbound|reach|flow>");
   });
 
   it("says which option is missing its value", () => {
