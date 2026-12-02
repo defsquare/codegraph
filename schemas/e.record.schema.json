@@ -1,7 +1,7 @@
 {
   "$defs": {
     "Literal": {
-      "description": "A written, declaration-site value (METAMODEL.md §1.6), with entity ids as surrogates. Never runtime state: an expression the extractor did not fold rides as `unevaluated` with its source text.",
+      "description": "A written value (METAMODEL.md §1.6), with entity ids as surrogates. Never runtime state: an expression the extractor did not fold rides as `unevaluated` with its source text.",
       "oneOf": [
         {
           "properties": {
@@ -165,11 +165,48 @@
             "source"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "k": {
+              "const": "invocable",
+              "type": "string"
+            }
+          },
+          "required": [
+            "k",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "entries": {
+              "items": {
+                "$ref": "#/$defs/NamedArgument"
+              },
+              "type": "array"
+            },
+            "k": {
+              "const": "object",
+              "type": "string"
+            }
+          },
+          "required": [
+            "k",
+            "entries"
+          ],
+          "type": "object"
         }
       ]
     },
     "NamedArgument": {
-      "description": "One argument of an annotation use; an implicit name is normalized explicit.",
+      "description": "One argument of an annotation use or a call site, or one entry of an object value; an implicit name is normalized explicit (a positional argument: its 0-based position).",
       "properties": {
         "name": {
           "minLength": 1,
@@ -341,7 +378,7 @@
       ]
     }
   },
-  "$id": "https://codegraph.dev/schemas/e.record-1.2.0.schema.json",
+  "$id": "https://codegraph.dev/schemas/e.record-1.3.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": {},
   "description": "One entity. `i` is its surrogate and equals its position in the section; `m`/`s`/`d` are the natural key, with `lang` taken from the header — no rendered id appears in the file. A module names ITSELF in `m` and writes its own path in `s`.",
@@ -490,6 +527,6 @@
     "m",
     "s"
   ],
-  "title": "Codegraph model.jsonl \"e\" record (interchange contract 1.2.0)",
+  "title": "Codegraph model.jsonl \"e\" record (interchange contract 1.3.0)",
   "type": "object"
 }

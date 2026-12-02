@@ -185,6 +185,7 @@ The full rules live in the profile's `notes`
   | Site | Edge, target | `member` |
   |---|---|---|
   | method call on an external type, `xs.push(x)` | `invocation` → `<lib>/Array` | `push` |
+  | call through a callable PROPERTY of an external type, `app.get(…)` (`get: HandlerInterface`), `c.html(…)` | `invocation` → the type declaring it, `hono/Hono`, `hono/Context` (MM-9 §1) | `get`, `html` |
   | property read / write, `cache.size = 2` | `access` → `store/Cache`, `isWrite` | `size` |
   | static member, `Math.round(x)`, `Array.isArray(x)` | `invocation` → `<lib>/Math`, `<lib>/ArrayConstructor` | `round`, `isArray` |
   | module function, named or aliased import, namespace import | `invocation` → the module stub | the EXPORTED name: `readFileSync` for `import { readFileSync as r }` and `fs.readFileSync` |
@@ -201,6 +202,31 @@ The full rules live in the profile's `notes`
 
   An edge to a corpus entity never names one. `codegraph validate` prints
   `members named: 14 of 18 edges to stubs` on the fixture.
+- **What a call or throw site writes** (MM-9, schema 1.3.0):
+  - `arguments`, positional (`"0"`, `"1"`…), each a value the language fixes
+    (`'/admin/programs/:slug'`, `201`, `true`, an enum member), a corpus
+    invocable written or named as a value — an inline arrow or function
+    expression, a function or method by name, a `const` bound to an arrow
+    (the arrow, as a call through it does) — as `{k: "invocable"}`, an object
+    literal as `{k: "object"}` entry by entry (`{ name: "x", handle: (d, i) =>
+    … }`), anything else as its text, whitespace-collapsed, at most 200
+    code units. An `invocation` to a stub carries them when one argument says
+    more than its text; to a corpus entity, when one holds an invocable or the
+    site is a `new` with one value; a tagged template and a JSX element carry
+    none. A `throws` edge carries those of `throw new E(…)` (`[]` for
+    `new E()`), none for `throw err` or `throw make(…)`.
+  - `under`: the `if`/`else`, conditional arm, `&&`/`||`/`??` right operand,
+    `switch` clause, loop body, `try`/`catch`/`finally` block the site is
+    written in, outermost first, up to its own invocable — never an early exit
+    above it (`if (x) return;` puts nothing after it under anything).
+
+  Two lines of a real model (a Hono `app.get("/", async (c) => …)`, and the
+  second throw of a `Session.complete`):
+
+  ```jsonl
+  {"t":"x","k":4,"f":2707,"o":24051,"p":0,"member":"get","arguments":[{"name":"0","value":{"k":"string","v":"/"}},{"name":"1","value":{"k":"invocable","id":2708}}],"anchor":[31,33,33]}
+  {"t":"x","k":6,"f":23366,"o":23630,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"NO_TRAINER_ASSIGNED"}},{"name":"1","value":{"k":"string","v":"Cannot complete a session with no trainer"}}],"under":[{"k":"if","branch":"then","anchor":[580,633,633],"source":"this.trainerSlugs.length === 0"}],"anchor":[580,634,637]}
+  ```
 - **Values** ride only for constant-shaped initializers; TypeScript folds
   nothing, so `4 * 25` is `unevaluated`. An initializer that is code carries
   no value and owns its edges.

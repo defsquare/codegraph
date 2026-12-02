@@ -123,9 +123,10 @@ explicit node only where a language has file-level dependencies (PHP
 
 ### 1.6 Literal
 
-A **written, declaration-site value**: what an annotation argument, a constant
-initializer, or a default carries in the source. A tagged union whose tags are
-a closed core-owned vocabulary (MM-3):
+A **written value**: what an annotation argument, a constant initializer, or a
+default carries in the source — and, since contract 1.3.0 (MM-9), what a call
+or throw site writes as an argument. A tagged union whose tags are a closed
+core-owned vocabulary (MM-3):
 
 | Form | Shape | Notes |
 |---|---|---|
@@ -138,9 +139,15 @@ a closed core-owned vocabulary (MM-3):
 | `array` | `{k: "array", items: Literal[]}` | written order kept — a source fact, like parameter order |
 | `annotation` | `{k: "annotation", type: EntityId, arguments: NamedArgument[]}` | a nested annotation value |
 | `unevaluated` | `{k: "unevaluated", source: string}` | a written constant expression the extractor did not fold. The source text is still a fact — kept, and honest about what it is, mirroring stub degradation |
+| `invocable` | `{k: "invocable", id: EntityId}` | (1.3.0) a **corpus** invocable written where a value goes — an inline lambda, arrow or function expression, or a function or method named there. A reference, like `type`: the entity exists and the value points at it, so a handler registered by value is a fact, not a guess from anchors. It names an entity carrying `TInvocable`, never a type, a variable or a stub (`siteViolations`) |
+| `object` | `{k: "object", entries: NamedArgument[]}` | (1.3.0) a written object literal, its entries in written order, each named as written (a spread `...`, a computed name its bracketed text) |
 
 `NamedArgument` is `{name: string, value: Literal}`; a language-implicit name
-is normalized explicit (Java's `@Foo("x")` is `value = "x"`).
+is normalized explicit (Java's `@Foo("x")` is `value = "x"`). A call site's
+positional argument is named by its 0-based position as decimal text (`"0"`,
+`"1"`): the position is what the site writes, the parameter's name a fact
+about the callee — which a stub does not have, and an overload or a rest
+parameter would make ambiguous.
 
 Two rules:
 
@@ -153,8 +160,8 @@ Two rules:
   an edge endpoint — in the M6 encoding they are file-scoped surrogates, so a
   dangling one is unwritable.
 
-**Relations:** carried by Entities via `TWithValue` (§3.6) and by
-`annotationUse` edges (§4).
+**Relations:** carried by Entities via `TWithValue` (§3.6), by
+`annotationUse` edges, and by `invocation` and `throws` edges (§4, MM-9).
 
 ### 1.7 TypeExpr
 
@@ -433,6 +440,46 @@ one site — two facts — so it orders edges after `member`, absent first. A
 consumer reads `edge.receiver`; `model.db` holds it in `edge.receiver` and the
 `dep` view. Decision and evidence: `docs/model-metamodel.md` MM-8.
 
+**What a call or throw site writes (MM-9).** An `invocation` or a `throws`
+edge may carry two keys, both absent when the producer does not say:
+
+- `arguments: NamedArgument[]` — the written arguments, in order, each a
+  Literal (§1.6): a value the language fixes at the site, a corpus invocable
+  passed as a value (`invocable`), a written object (`object`), else the
+  bounded source text (`unevaluated`). On a `throws` edge, the arguments of the
+  error constructed at the site (`throw new E("CODE", …)`); `[]` when it is
+  constructed with none; ABSENT when the site constructs nothing (`throw err`,
+  `throw make()`) — what is thrown was made elsewhere. When a producer states
+  arguments is its profile's to say (the TypeScript one: §5 of
+  `docs/typescript-extractor.md`); a present list is the whole list.
+- `under: ControlConstruct[]` — the control constructs the site is written
+  inside, within its own invocable, OUTERMOST first; never empty (a site under
+  nothing carries no key). Each is `{k, branch?, anchor, source?, case?}`:
+
+  | `k` | the site is written in | `source` (the test's text) |
+  |---|---|---|
+  | `if` | the `branch: "then"` or `"else"` of an `if` statement | the condition |
+  | `conditional` | the `then`/`else` arm of a conditional expression | the condition |
+  | `and` / `or` / `nullish` | the right operand of a short-circuit (`&&`, `\|\|`, `??` and their assignments) | the left operand |
+  | `switch` | a clause; `case` is the case's text, absent for `default` | the discriminant |
+  | `for` / `forOf` / `forIn` / `while` / `doWhile` | the body of the loop | the condition, or what it iterates (absent for `for (;;)`) |
+  | `try` / `catch` / `finally` | that block | `catch`: its binding, when written |
+
+  `anchor` is the test's (or the header's, or the clause's first line). Text is
+  whitespace-collapsed and at most 200 code units, a cut one ending in `…`.
+  **It says where the site is WRITTEN, not what was checked before it**: an
+  early exit (`if (x === null) throw A;` and later code) puts the later code
+  under nothing — that is data flow, which the model does not hold. The site's
+  own test is not a construct it is under: a call in an `if`'s condition sits
+  under that `if`'s enclosing constructs only.
+
+Both are part of the edge, like `member`: two calls on one line differing
+only in what they write are two edges, ordered after `receiver` by
+`arguments` then `under` (absent first, then the JSON text of their wire
+form). Ids inside `arguments` count for closure (§8a); `under` holds none.
+`model.db` keeps both as JSON (`edge.arguments`, `edge.under`). Decision and
+evidence: `docs/model-metamodel.md` MM-9.
+
 ![The edge in the middle: its eleven kinds in four families, its four provenance values, the entities at its ends, its anchor and the profile that licenses it](website/assets/diagrams/edges-metamodel.svg)
 
 The relation on one sheet: an edge has exactly one kind, so at most one of a
@@ -465,9 +512,9 @@ Eleven kinds, in four families by what an edge connects.
 
 | Kind | From → To | Extra attributes | Notes |
 |---|---|---|---|
-| `invocation` | Invocable → Invocable | `candidates`, `member` (to a stub) | uncertain dispatch → `provenance: dynamic-candidate` + candidates list |
+| `invocation` | Invocable → Invocable | `candidates`, `member` (to a stub), `arguments`, `under` | uncertain dispatch → `provenance: dynamic-candidate` + candidates list |
 | `access` | Invocable → Structural | `isRead: bool`, `isWrite: bool`, `member` (to a stub), `receiver` (not to a stub) | field/variable reads and writes |
-| `throws` | Invocable → Type (exception) | | a written `throw` statement whose static exception type resolved; the anchor is the throw SITE — the evidence a guard clause leaves. A declared propagation clause (Java `throws E`) is a plain `reference`, not this. Distinct from `reference` so failure exits are selectable without reading the target's kind, which a stub target cannot answer |
+| `throws` | Invocable → Type (exception) | `arguments`, `under` | a written `throw` statement whose static exception type resolved; the anchor is the throw SITE — the evidence a guard clause leaves. A declared propagation clause (Java `throws E`) is a plain `reference`, not this. Distinct from `reference` so failure exits are selectable without reading the target's kind, which a stub target cannot answer |
 
 #### References
 
@@ -668,6 +715,9 @@ The integrity properties a model must satisfy, whatever encodes it:
 - **member and receiver legality** — an edge's `member` only on an
   `invocation`, `access` or `reference` to a stub, its `receiver` only on an
   `access` to an entity that is not one (§4);
+- **site legality** — `arguments` only on `annotationUse`, `invocation` and
+  `throws`, `under` only on the last two and never empty, and an `invocable`
+  value naming an entity that carries `TInvocable` (§1.6, §4);
 - **no self-reference** — `from ≠ to` on every edge;
 - **provenance set** on every edge, from the closed set of §1.3;
 - **profile validity** for every entity (§5);

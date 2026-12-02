@@ -70,7 +70,7 @@ describe("the hand counts of the fixtures' READMEs", () => {
     ["csharp", "order", 42, 14, 14],
     ["csharp", "priceable", 9, 2, 2],
     ["typescript", "legacy", 11, 4, 4],
-    ["typescript", "packages", 21, 21, 21],
+    ["typescript", "packages", 22, 22, 22],
     ["elixir", "pricing", 28, 9, 9],
     ["ruby", "pricing", 8, 5, 5],
     ["python", "currency", 13, 4, 4],

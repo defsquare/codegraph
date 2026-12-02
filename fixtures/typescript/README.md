@@ -1,6 +1,6 @@
 # `fixtures/typescript` — the reference corpus for the TypeScript extractor
 
-A small, plausible order-management corpus (23 files, ~330 lines) that
+A small, plausible order-management corpus (24 files, ~390 lines) that
 exercises every extraction hazard PLAN.md §14 names — `acme-order` as an ES
 module package tree, plus a **legacy script half** in the `namespace` +
 `/// <reference path>` style. It is the acceptance corpus for
@@ -55,6 +55,7 @@ bare checkout on any machine.
 | `ui/order-table.tsx` | **JSX**: `<Row order={row}/>` is an `invocation` of `Row` from the arrow at 7:17; `<table>`/`<tr>`/`<td>` yield nothing. A destructured parameter `{ rows }` → `#param:rows`; a type-literal member (`{ order: Order }`) is NOT an entity. | An element is a call by the language definition. |
 | `legacy/list.ts` | **Recursion**: `length()` calls `this.tail.length()` — a self-edge, dropped at the source (`self-edges dropped: 1`). | Cyclomatic 2 (one ternary). |
 | `basket.ts` | An **object literal used as a namespace**: `Ops` is a `variable` with `TWithChildren`, `create` a `method` below it, `"max.lines"` and `[Symbol.iterator]` properties (the latter holding a nameless generator `function`). `new Basket()` with no written constructor → an invocation of the CLASS. `readonly lines: Line[] = []` → an array value. | `Symbol.iterator` as a computed name is an access to `<lib>/SymbolConstructor` from the property — once, not once per merged lib declaration. |
+| `routes.ts` | **What a call or throw site writes** (MM-9). A handler registered BY VALUE: `router.on("/orders/:id", (order) => …)` carries `arguments` `0` = the string, `1` = `{k: "invocable"}` naming the arrow `mount#21:28`; `router.on("/orders", label)` names the function `label`; `router.on("/audit", audit)` names the ARROW the `const audit` is bound to; `document.addEventListener("submit", () => …)` does the same into a lib stub (`member: addEventListener`). `this.routes.set(path, handler)` carries none: nothing written there is a value. **Throws**: `throw new OrderError("ORDER_WITHOUT_REFERENCE")` carries its string under `forOf orders` → `if then`; `"REFERENCE_TOO_SHORT"` under the loop, the `else` of that `if`, a nested `if`, and `switch … case 1`; the `default:` clause's call says `switch` with no `case`. The guard `if (orders.length === 0) return 0;` puts nothing after it under anything. | `under` is where a site is WRITTEN, not what was checked before it: an early exit is data flow, and the model does not hold it. |
 | `lazy.ts` | A dynamic `import("./reporting.js")` with a literal is an import edge; `` import(`./${name}.js`) `` is dropped and counted. | Only statically literal specifiers produce edges. |
 | `handler.ts` | A **nameless default export** → `default`; an import of `./promo#2024.js`. | |
 | `promo#2024.ts` | A **`#` in a file name** → `promo%232024.ts` in the key, the written path in `name`. | `#` is a reserved separator of the rendered id. |
@@ -66,11 +67,11 @@ bare checkout on any machine.
 ## What the summary says, and why
 
 ```
-type references : 33   resolved : 32   unresolved : 1   (LedgerClient)
+type references : 41   resolved : 40   unresolved : 1   (LedgerClient)
 any-typed receivers (dropped) : 1                        (this.send in LedgerAdapter.post)
-imports : 20 (unresolved: 1, workspace-resolved: 1)      (@megacorp/ledger; @acme/pricing)
-entities : 193 (stubs: 14 — lib 10, packages 0, <unresolved> 1, modules 3)
-edges : 127 (self-edges dropped: 1, indirect calls dropped: 2, computed imports dropped: 1, throw sites dropped: 1)
+imports : 22 (unresolved: 1, workspace-resolved: 1)      (@megacorp/ledger; @acme/pricing)
+entities : 217 (stubs: 17 — lib 13, packages 0, <unresolved> 1, modules 3)
+edges : 159 (self-edges dropped: 1, indirect calls dropped: 2, computed imports dropped: 1, throw sites dropped: 1)
 ```
 
 Every dropped thing is counted: the model is a lower bound that says where it
@@ -93,5 +94,5 @@ vocabulary's tests:
 | `legacy/acme-report.ts`, `legacy/acme.ts`, `packages/order/src/legacy/list.ts` | module | qualifier | 3 × 1 |
 
 **`legacy`: weight 11, 4 occurrences, 4 carriers.** A module is named by its
-path: the directories qualify the file, so `packages` (21 modules) weighs 21,
-not 168.
+path: the directories qualify the file, so `packages` (22 modules) weighs 22,
+not 176.

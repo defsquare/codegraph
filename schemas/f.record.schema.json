@@ -1,5 +1,5 @@
 {
-  "$id": "https://codegraph.dev/schemas/f.record-1.2.0.schema.json",
+  "$id": "https://codegraph.dev/schemas/f.record-1.3.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "One interned file path. `i` is its own index: dense, ascending from 0, gap-free. Anchors and `definedIn` reference these.",
   "properties": {
@@ -22,6 +22,6 @@
     "i",
     "path"
   ],
-  "title": "Codegraph model.jsonl \"f\" record (interchange contract 1.2.0)",
+  "title": "Codegraph model.jsonl \"f\" record (interchange contract 1.3.0)",
   "type": "object"
 }

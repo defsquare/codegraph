@@ -55,7 +55,7 @@ const repo = (path: string): string => fileURLToPath(new URL(`../../../${path}`,
 const FIXTURES: ReadonlyArray<{ lang: string; profile: Profile; joined: number }> = [
   { lang: "java", profile: javaProfile, joined: 70 },
   { lang: "csharp", profile: csharpProfile, joined: 101 },
-  { lang: "typescript", profile: typescriptProfile, joined: 89 },
+  { lang: "typescript", profile: typescriptProfile, joined: 98 }, // 98 since M26 added routes.ts (9 measured entities)
   { lang: "elixir", profile: elixirProfile, joined: 97 }, // 97 since M24a added Line.clear_errors/1
   { lang: "ruby", profile: rubyProfile, joined: 106 },
   { lang: "python", profile: pythonProfile, joined: 192 },

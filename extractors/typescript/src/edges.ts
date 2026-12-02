@@ -2,11 +2,19 @@ import { dirname, resolve } from "node:path";
 import ts from "typescript";
 import type { Corpus } from "./corpus.js";
 import type { EntityTable } from "./entities.js";
-import { boundName, Ids, isInvocable, isKeyedDeclaration, isLocalOrParameter, isTypeDeclaration, type ValueTarget } from "./ids.js";
+import { boundName, Ids, isInvocable, isKeyedDeclaration, isLocalOrParameter, isTypeDeclaration, unwrap, type ValueTarget } from "./ids.js";
 import { decoratorArguments } from "./literals.js";
 import { escapePath, keysEqual, type Key } from "./model/keys.js";
-import type { Anchor, Edge, EdgeKind } from "./model/model.js";
+import type { Anchor, Edge, EdgeKind, NamedArgument } from "./model/model.js";
 import { slashes } from "./paths.js";
+import { holdsInvocable, isInformative, SiteFacts } from "./site.js";
+import type { ControlConstruct } from "./model/model.js";
+
+/** MM-9's two keys, spread into an edge (each absent when there is nothing to say). */
+interface SiteKeys {
+  arguments?: NamedArgument[];
+  under?: ControlConstruct[];
+}
 import type { ResolutionStats } from "./stats.js";
 import type { Stubs } from "./stubs.js";
 
@@ -33,6 +41,7 @@ const IDENTIFIER_PATH = /^[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*$/;
 
 class EdgeVisitor {
   readonly #relative: string;
+  readonly #site: SiteFacts;
 
   constructor(
     private readonly corpus: Corpus,
@@ -44,6 +53,7 @@ class EdgeVisitor {
     private readonly edges: Edge[],
   ) {
     this.#relative = corpus.relative(source.fileName);
+    this.#site = new SiteFacts(ids, source, (node) => this.anchorOf(node));
   }
 
   get checker(): ts.TypeChecker {
@@ -223,12 +233,22 @@ class EdgeVisitor {
       this.stats.anyReceiversDropped += 1;
       return;
     }
+    const site = this.callSiteFacts(node);
+    // MM-6: a call through a callable PROPERTY of an external type (`app.get(…)`,
+    // `get: HandlerInterface`) reaches that property — the type declaring it,
+    // naming it — exactly as a method call does, not the property's callable type.
+    const property = callee !== undefined && ts.isPropertyAccessExpression(callee) ? this.externalProperty(callee) : undefined;
+    if (property !== undefined) {
+      this.push({ kind: "invocation", from, to: property.key, provenance: "declared", anchor, ...memberOf(property), ...site(property.key) });
+      this.markOwner(from, "TWithInvocations");
+      return;
+    }
     const signature = this.checker.getResolvedSignature(node);
     const declaration = signature?.declaration;
     if (declaration !== undefined && !ts.isJSDocSignature(declaration)) {
       const target = this.invocationTarget(declaration);
       if (target !== undefined) {
-        this.push({ kind: "invocation", from, to: target.key, provenance: "declared", anchor, ...memberOf(target) });
+        this.push({ kind: "invocation", from, to: target.key, provenance: "declared", anchor, ...memberOf(target), ...site(target.key) });
         this.markOwner(from, "TWithInvocations");
         return;
       }
@@ -246,9 +266,46 @@ class EdgeVisitor {
       return;
     }
     for (const target of targets) {
-      this.push({ kind: "invocation", from, to: target.key, provenance: "declared", anchor, ...memberOf(target) });
+      this.push({ kind: "invocation", from, to: target.key, provenance: "declared", anchor, ...memberOf(target), ...site(target.key) });
     }
     this.markOwner(from, "TWithInvocations");
+  }
+
+  /**
+   * MM-9: what a call writes, for an edge to `to`. Its arguments ride on an
+   * edge to a STUB when one of them says more than its text (`isInformative`:
+   * a literal, an invocable, an object or array holding one) — the site is the
+   * only place the model can say what was asked of the outside world. On an
+   * edge to a CORPUS entity, when one of them holds a corpus invocable
+   * (`holdsInvocable`) — a registration by value, which no other fact states —
+   * or when the site is a `new` with one informative: a construction is where
+   * a value is made from what is written (`new Violation("CODE")` in a
+   * factory). An ordinary call's values flow into code the model holds whole.
+   * A tagged template and a JSX element write no argument list. `under` always.
+   */
+  callSiteFacts(node: ts.CallLikeExpression): (to: Key) => SiteKeys {
+    const args = (ts.isCallExpression(node) || ts.isNewExpression(node)) && node.arguments !== undefined ? this.#site.argumentsOf(node) : [];
+    const toStub = args.some((argument) => isInformative(argument.value));
+    const toCorpus = (ts.isNewExpression(node) && toStub) || args.some((argument) => holdsInvocable(argument.value));
+    const under = this.#site.under(node);
+    return (to) => {
+      const out: SiteKeys = {};
+      if (this.table.get(to) === undefined ? toStub : toCorpus) out.arguments = args;
+      if (under !== undefined) out.under = under;
+      return out;
+    };
+  }
+
+  /** The callee's symbol, when it is a PROPERTY (not a method) declared outside the corpus: its fold, with its name. */
+  externalProperty(callee: ts.PropertyAccessExpression): ValueTarget | undefined {
+    const symbol = this.checker.getSymbolAtLocation(callee.name);
+    const resolved = symbol === undefined ? undefined : this.ids.resolveAlias(symbol);
+    if (resolved === undefined || !(resolved.flags & ts.SymbolFlags.Property)) return undefined;
+    const declaration = this.ids.primaryDeclaration(resolved);
+    if (declaration === undefined || this.ids.isCorpus(declaration)) return undefined;
+    if (!ts.isPropertySignature(declaration) && !ts.isPropertyDeclaration(declaration)) return undefined;
+    const target = this.ids.valueTarget(declaration);
+    return target?.member === undefined ? undefined : target;
   }
 
   /** A resolved signature's declaration as an edge target: the entity itself in the corpus, a fold outside. */
@@ -444,7 +501,14 @@ class EdgeVisitor {
       this.stats.throwsDropped += 1;
       return;
     }
-    this.push({ kind: "throws", from, to, provenance: "declared", anchor: this.anchorOf(node) });
+    // MM-9: `throw new E(…)` carries what E is handed — `[]` for `new E()`;
+    // `throw err` constructs nothing here and carries no arguments.
+    const thrown = unwrap(node.expression);
+    const site: SiteKeys = {};
+    if (thrown !== undefined && ts.isNewExpression(thrown)) site.arguments = this.#site.argumentsOf(thrown);
+    const under = this.#site.under(node);
+    if (under !== undefined) site.under = under;
+    this.push({ kind: "throws", from, to, provenance: "declared", anchor: this.anchorOf(node), ...site });
   }
 
   // --------------------------------------------------------------- owners ----

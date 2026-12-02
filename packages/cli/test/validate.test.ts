@@ -96,7 +96,9 @@ describe("codegraph validate on clean output", () => {
     // which name no member; 61 was 60 before Reporting.first's `get` and `isEmpty`
     // on one line became two edges, 62 since LedgerAdapter's `super.post` became an
     // ancestor-attributed invocation naming `post`. TypeScript (M24a): 14 of 18 — the other 4 are
-    // two `String(x)` call signatures, a `super` call and a type reference.
+    // two `String(x)` call signatures, a `super` call and a type reference; 19 of 24
+    // since M26's `routes.ts` (MM-9) added `Map.set`, `Document.addEventListener`,
+    // `Array.length` and two `String.length` (named) and `new Map()` (none).
     // C# (M24a): 17 of 119 — the other 102 are type uses, constructor calls,
     // delegate calls and indexers, which name no member (the 17th is the unbound
     // receiver's `JsonConvert.SerializeObject`, LedgerAdapter.cs:24); 119 was 116 before
@@ -112,7 +114,7 @@ describe("codegraph validate on clean output", () => {
       java: [21, 62],
       python: [16, 25],
       ruby: [13, 24],
-      typescript: [14, 18],
+      typescript: [19, 24],
     };
     for (const [lang, [named, edges]] of Object.entries(counts)) {
       const path = fileURLToPath(new URL(`../../../fixtures/${lang}/expected/model.jsonl`, import.meta.url));

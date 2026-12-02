@@ -268,6 +268,12 @@ export function renderLiteral(value: Literal): string {
       return `@${value.type.slice(value.type.lastIndexOf("/") + 1)}(${renderArguments(value.arguments)})`;
     case "unevaluated":
       return value.source;
+    // MM-9 (contract 1.3.0): a call site's values. No entity's value holds one
+    // today; rendered so the switch stays total over core's closed vocabulary.
+    case "invocable":
+      return value.id.slice(value.id.lastIndexOf("/") + 1);
+    case "object":
+      return `{${value.entries.map((e) => `${e.name}: ${renderLiteral(e.value)}`).join(", ")}}`;
   }
 }
 

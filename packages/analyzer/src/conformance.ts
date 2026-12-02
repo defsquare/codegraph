@@ -1,6 +1,7 @@
 import {
   PROVENANCES,
   MEMBER_EDGE_KINDS,
+  siteViolations,
   getProfile,
   isStubEntity,
   memberViolations,
@@ -60,6 +61,7 @@ export const CONFORMANCE_RULES = [
   "duplicate-id",
   "member",
   "receiver",
+  "site",
 ] as const;
 export type ConformanceRule = (typeof CONFORMANCE_RULES)[number];
 
@@ -81,6 +83,9 @@ export const CONFORMANCE_CODES = [
   "member-target-not-stub",
   "receiver-kind",
   "receiver-target-stub",
+  "arguments-kind",
+  "under-kind",
+  "argument-not-invocable",
 ] as const;
 export type ConformanceCode = (typeof CONFORMANCE_CODES)[number] | ValidationCode;
 
@@ -310,6 +315,31 @@ export function checkConformance(union: ModelUnion, options: ConformanceOptions 
           ? `${path}: a ${edge.edge} edge states receiver "${String(edge.receiver)}"; only access edges may`
           : `${path}: states receiver "${String(edge.receiver)}" on an access to "${edge.to}", which is a stub — a stub has no members, so nothing says the field needs an instance`,
       );
+    }
+
+    // ---- SITE (MM-9): what a call or throw site writes, where it may be ------
+    for (const violation of siteViolations(model)) {
+      const { edge, path, reason } = violation;
+      if (reason === "not-invocable") {
+        at(
+          "error",
+          "site",
+          "argument-not-invocable",
+          path,
+          violation.id,
+          `${path}: an invocable value names "${String(violation.id)}", which carries no TInvocable — a function, method or nameless invocable is what a site can pass as one`,
+        );
+      } else {
+        const key = reason === "under-kind" ? "under" : "arguments";
+        at(
+          "error",
+          "site",
+          reason,
+          path,
+          edge.from,
+          `${path}: a ${edge.edge} edge states ${key}; only ${reason === "under-kind" ? "invocation and throws" : "annotationUse, invocation and throws"} edges may`,
+        );
+      }
     }
 
     // ---- PROVENANCE, CANDIDATES, ANCHORS ------------------------------------

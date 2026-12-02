@@ -117,7 +117,7 @@ describe("the wire", () => {
 });
 
 describe("the schema version (1.0.0 → 1.1.0, additive)", () => {
-  // The member arrived in 1.1.0; a later, additive step keeps it (1.2.0: MM-7, MM-8).
+  // The member arrived in 1.1.0; later, additive steps keep it (1.2.0: MM-7, MM-8; 1.3.0: MM-9).
   it("is 1.1.0 or later", () => {
     const [major, minor] = SCHEMA_VERSION.split(".").map(Number);
     expect(major).toBe(1);

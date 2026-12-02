@@ -4,6 +4,7 @@ import { Provenance, Space } from "./primitives.js";
 import { ExtractorInfo, Repository } from "./model.js";
 import { Receiver } from "./edges.js";
 import { typeExprSchema, type TypeExprOf } from "./type-expr.js";
+import { controlConstructSchema } from "./site.js";
 
 /**
  * The JSONL interchange records (docs/model-encoding.md §2). One JSON object
@@ -61,7 +62,9 @@ export type WireLiteral =
       readonly type: number;
       readonly arguments: readonly WireNamedArgument[];
     }
-  | { readonly k: "unevaluated"; readonly source: string };
+  | { readonly k: "unevaluated"; readonly source: string }
+  | { readonly k: "invocable"; readonly id: number }
+  | { readonly k: "object"; readonly entries: readonly WireNamedArgument[] };
 
 export interface WireNamedArgument {
   readonly name: string;
@@ -92,11 +95,18 @@ export const WireLiteral: z.ZodType<WireLiteral> = z
       },
     }),
     z.object({ k: z.literal("unevaluated"), source: z.string().min(1) }),
+    z.object({ k: z.literal("invocable"), id: Ref }),
+    z.object({
+      k: z.literal("object"),
+      get entries() {
+        return z.array(WireNamedArgument);
+      },
+    }),
   ])
   .meta({
     id: "Literal",
     description:
-      "A written, declaration-site value (METAMODEL.md §1.6), with entity ids as " +
+      "A written value (METAMODEL.md §1.6), with entity ids as " +
       "surrogates. Never runtime state: an expression the extractor did not fold " +
       "rides as `unevaluated` with its source text.",
   }) as unknown as z.ZodType<WireLiteral>;
@@ -110,7 +120,9 @@ export const WireNamedArgument: z.ZodType<WireNamedArgument> = z
   })
   .meta({
     id: "NamedArgument",
-    description: "One argument of an annotation use; an implicit name is normalized explicit.",
+    description:
+      "One argument of an annotation use or a call site, or one entry of an object value; an " +
+      "implicit name is normalized explicit (a positional argument: its 0-based position).",
   }) as unknown as z.ZodType<WireNamedArgument>;
 
 /**
@@ -127,6 +139,20 @@ export const WireTypeExpr: z.ZodType<WireTypeExpr> = typeExprSchema<WireTypeExpr
     "surrogates. Never inferred: a written type the extractor did not structure rides as " +
     "`unevaluated` with its source text.",
 );
+
+/**
+ * A ControlConstruct (MM-9) with its anchor interned like every other anchor.
+ * It sits in the same invocable as the site, so in the same file — but it says
+ * so itself rather than borrowing the edge's, the one anchor shape everywhere.
+ */
+export const WireControlConstruct = controlConstructSchema(WireAnchor).meta({
+  id: "ControlConstruct",
+  description:
+    "A control construct a call or throw site is written inside, within its own invocable " +
+    "(METAMODEL.md §4, MM-9): its kind, the branch taken where it has two, the anchor of its " +
+    "test or header (interned) and that test's written text (whitespace collapsed, bounded).",
+});
+export type WireControlConstruct = z.infer<typeof WireControlConstruct>;
 
 /**
  * The wire form of each trait's contributed keys — the mirror of `TRAITS`, with
@@ -251,9 +277,13 @@ export const EdgeRec = z.looseObject({
   // the stub target are integrity rules (schemas/README.md §5), not schema.
   member: z.string().min(1).optional(),
   candidates: z.array(Ref).optional(),
-  // annotationUse only. Omitted when EMPTY: the edge kind already says the key
-  // is there, so `@Override` costs no bytes and the reader restores `[]`.
+  // annotationUse: omitted when EMPTY — the edge kind already says the key is
+  // there, so `@Override` costs no bytes and the reader restores `[]`.
+  // invocation, throws (MM-9): written as stated, `[]` included (`throw new E()`
+  // writes no argument; `throw err` constructs nothing and carries no key).
   arguments: z.array(WireNamedArgument).optional(),
+  // MM-9: invocation and throws only, never empty. Legal kinds are integrity rules.
+  under: z.array(WireControlConstruct).min(1).optional(),
   isRead: z.boolean().optional(),
   isWrite: z.boolean().optional(),
   // MM-8: access only, to an entity that is not a stub — integrity rules again.

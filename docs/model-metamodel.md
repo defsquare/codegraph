@@ -337,6 +337,148 @@ trait dictionary and the record schemas grow by one name and three optional
 keys; `model.db` goes to version 6 (`entity.type_expr`, `edge.receiver`, the
 `receiver` column of the `dep` view), so an older cache is regenerated.
 
+## MM-9 A call site and a throw site carry what they write
+
+Status: **accepted 2026-12-02, core and the TypeScript extractor shipped in
+M26** (contract 1.3.0).
+
+A trial on a real TypeScript back office (Hono on Cloudflare Workers, 695
+files) found the model keeping where a call goes and dropping what the site
+writes: `app.get('/admin/programs/:slug', async (c) => …)` was an edge to the
+callable TYPE `hono/HandlerInterface` with no member, no route and no handler;
+`throw new PreconditionViolation('SESSION_NOT_FOUND', …)` kept the class and
+lost the code and the `if` it sits under. Entry points were found by anchor
+containment (an arrow whose lines fall inside a registration call) — a guess.
+
+### 1. A callable property of a stub is a member (MM-6, unchanged rule)
+
+`get` in `app.get(…)` is a PROPERTY of `Hono` whose type has call signatures.
+The extractor followed the resolved signature to that type. MM-6 says an edge
+to a stub names "the member it reaches, as written at the site": the site
+reaches the property `get` of the app, exactly as `xs.push(…)` reaches the
+method `push` of `Array`. So a call whose callee is a property access naming
+an external PROPERTY folds like any external member — to the type DECLARING
+it, naming it: `invocation → hono/Hono`, `member: "get"`; `c.html(…)` →
+`hono/Context` `html`, `c.get('user')` → `Context` `get` (it was `Get`). The
+property's callable type is a fact about the stub's member, not about the site,
+and is no longer the target; on trainings 11 such type stubs disappear
+(178 → 167 stubs). A corpus property is unchanged (its own entity, or the arrow
+it is bound to), and a variable of callable type stays as MM-6 left it.
+
+### 2. `arguments` on `invocation` and `throws`
+
+The key already existed, required, on `annotationUse`. It becomes OPTIONAL on
+`invocation` and `throws` (refused elsewhere by the `Edge` schema). Absent =
+the producer does not say; present = the whole written list.
+
+- **Names.** `NamedArgument.name` is required. A positional argument is named
+  by its 0-based position as decimal text. Not the parameter's name: that is a
+  fact about the callee, unknown for a stub without an install, varying with
+  the overload chosen, and repeated by a rest parameter (`...handlers`). A
+  decorator keeps its parameter-named arguments (unchanged).
+- **Two new Literal forms** (MM-3, core-owned). `invocable` (`{k, id}`) — a
+  corpus invocable written or named where a value goes. Without it a handler
+  registered by value is not a fact. It is a REFERENCE like `type`: closure
+  reaches it, the wire writes a surrogate, `siteViolations` checks it
+  names an entity carrying `TInvocable`. Only corpus invocables: an external
+  function passed by name stays `unevaluated` (its `reference` edge already
+  names it, MM-6). `object` (`{k, entries: NamedArgument[]}`) — a written
+  object literal. Needed because the 57 API operations of the trial register
+  their handler as the `handle` PROPERTY of an object handed to a corpus
+  helper (`defineOperation({ name, method, path, input, handle })`): without
+  it the object is one `unevaluated` text and the handler is again found by
+  containment.
+- **When a call carries them** (the TypeScript rule; another producer states
+  its own). To a STUB, when at least one argument says more than its text — a
+  literal, an invocable, an object or array holding one: the site is the only
+  place the model can say what was asked of the outside world (a route, a SQL
+  text, a header name). To a CORPUS entity, when one holds an invocable (a
+  registration by value, which no other fact states) or the site is a `new`
+  with one informative argument (a construction makes a value from what is
+  written: `new PreconditionViolation('CODE', …)` in a factory); an ordinary
+  call's values flow into code the model holds whole. `unevaluated` text is
+  whitespace-collapsed and at most 200 code units (`…` when cut).
+- **A throw** carries the arguments of the error it CONSTRUCTS:
+  `throw new E(…)` its list, `[]` for `new E()`; `throw err` and
+  `throw make(…)` construct nothing at the site and carry no key — the
+  invocation edge to `make` carries that call's own facts.
+
+Measured on trainings (sources /home/jeremie/trainings/src, tests included —
+the extractor has no exclude): every argument on every invocation would add
+2.13 MB (+19.6%), 1.63 MB of it in test files (`it('…', () => …)`,
+`expect(…).toBe(…)`); the rule above adds 1.48 MB. What it leaves out is the
+ordinary corpus calls whose arguments are only literals: 0.65 MB, 0.56 MB of
+it in test files.
+
+### 3. `under`: the constructs a site is written inside
+
+A new optional key on `invocation` and `throws`: `ControlConstruct[]`,
+outermost first, within the site's own invocable (the walk stops at an
+invocable, a class body, a field initializer, a module). Never empty — a
+site under nothing carries no key, the rule `args` follows in a `TypeExpr`.
+The vocabulary is closed (`CONTROL_CONSTRUCT_KINDS`): `if` and `conditional`
+with `branch: then|else`; `and`, `or`, `nullish` for the right operand of a
+short circuit; `switch` with the clause's `case` text (absent for `default`);
+`for`, `forOf`, `forIn`, `while`, `doWhile` for a loop's body; `try`, `catch`,
+`finally`. Each has the anchor of its test (or header, or the clause's first
+line) and that test's text, bounded like an argument's.
+
+**It is syntax, not data flow.** It answers "where is this written", which is
+evidence; it never answers "what holds when this runs". An early-exit guard
+(`if (x === null) throw A;` followed by code) puts the later code under
+nothing, and a site in an `if`'s own condition is not under that `if`. A
+consumer that wants "the throw happens when …" reads the throw's chain; one
+that wants the preconditions of later code needs a flow analysis the model
+does not hold. Optional chaining (`a?.b()`) is not a construct here.
+
+### 4. The encoding
+
+- Wire: `arguments` as before (annotationUse omits an empty list; invocation
+  and throws write it as stated, `[]` included); `under` with each anchor
+  interned (`[fileRef, start, end]`) and its keys in one order (`k`,
+  `branch`, `anchor`, `source`, `case`). Record key order: `member,
+  candidates, arguments, under, isRead, isWrite, receiver, sourceFile,
+  anchor`.
+- Canonical order: after `receiver`, by `arguments` then `under`, absent
+  first, then the JSON text of the wire form — `get('/a', f); get('/b', g)`
+  on one line are two edges in one order, as MM-6 made two members two edges.
+- Version: 1.2.0 → **1.3.0**, additive. A reader accepts any version: a
+  1.2.0, 1.1.0 or 1.0.0 file decodes unchanged. An OLDER reader handed a 1.3.0
+  file keeps `under` as an extension key (the record is loose) and drops a
+  call site's `arguments` on decode; it REFUSES a line whose arguments hold an
+  `invocable` or `object` value — a tag outside its closed vocabulary, the
+  rule an unknown dictionary index follows. `schemas/` publishes
+  `$defs/ControlConstruct` and the two forms.
+- `model.db`: `edge.under` (JSON) beside `edge.arguments`, which now also holds
+  a site's list; `dbVersion` 7, so an older cache is regenerated (a store
+  holding revisions is refused, as at 6). The `dep` view is unchanged; join
+  `edge` on `dep.ref = edge.id`.
+- Legality: the `Edge` parser refuses `under` on the nine other kinds (as it
+  refuses `member` and `receiver`); `arguments` it STRIPS there rather than
+  refuses — declaring it `never` on every kind made a consumer's
+  `{ …, arguments: [] } as Edge` cast incomparable (`packages/dataop/test/toy.ts`).
+  `siteViolations` reports either key read off the wire on the wrong kind, and
+  an `invocable` value naming no `TInvocable`: conformance rule `site`, codes
+  `arguments-kind`, `under-kind`, `argument-not-invocable`.
+
+### 5. As built (M26), on trainings
+
+10 885 262 → 12 741 032 bytes (+17.1%: `arguments` 1.48 MB, `under` 0.36 MB),
+61 711 edges before and after (nothing merged, nothing added). Edge phase
+3.5–4.2 s → 4.0–5.3 s on a shared host, wall 13.5–16.2 s → 14.0–16.6 s.
+All 175 Hono registrations outside tests name their member (`get` 67,
+`post` 77, `use` 23, `delete` 5, `on` 2, `all` 1); 148 handler references
+are read off the edges (140 distinct invocables), against the 144 found by
+containment: 7 of those are callbacks handed to a corpus helper that BUILDS
+the handler (`emailSendRoute('convention', async (…) => …)`, whose argument
+the registration keeps as text and the helper's own edge keeps as an
+`invocable`), and 11 references containment could not see are middlewares
+passed by name (`app.use('*', referrerPolicy)`). The 57 `defineOperation`
+edges each carry `name`, `method`, `path` and the `handle` invocable — the
+same 57 handlers. Of 372 throw edges outside tests, 305 carry arguments,
+288 a string first, 143 distinct; 366 carry `under`, 362 with an `if`
+innermost.
+
 ## Task list (metamodel track)
 
 - [x] METAMODEL.md: restate identity as the natural key (MM-1, §1.1), extend the
