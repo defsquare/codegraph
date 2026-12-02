@@ -48,8 +48,15 @@ export type Effect = (typeof EFFECTS)[number];
  * The inbound maps, in the order a stack table spells them; `conventional` is a list and finds nothing.
  * `concepts` (M24g, BD-11) comes last in each half: rules over insights, matched on a projection of
  * explain's store, never on the code; no stack table holds it.
+ *
+ * `registrations` and `declarations` (BD-13) find a handler WIRED BY VALUE: an invocable a call site
+ * hands over, read from the site's written arguments (MM-9). `registrations` is two levels deep, as
+ * `outbound.effects` is — `{ target: { member glob: stimulus } }`, the target an external type or module
+ * and the member the one called on it (`app.get(path, fn)`); `declarations` is `{ helper glob: stimulus }`,
+ * the helper an operation of the code's own (`defineOperation({ …, handle: fn })`). No stack table holds
+ * them: `entry-points.sql` reads no argument.
  */
-export const INBOUND_MAPS = ["annotations", "supertypes", "types", "operations", "entries", "concepts"] as const;
+export const INBOUND_MAPS = ["annotations", "supertypes", "types", "operations", "entries", "registrations", "declarations", "concepts"] as const;
 export type InboundMap = (typeof INBOUND_MAPS)[number];
 export const OUTBOUND_MAPS = ["modules", "types", "effects", "concepts"] as const;
 export type OutboundMap = (typeof OUTBOUND_MAPS)[number];
@@ -63,8 +70,9 @@ export const PROPOSAL_KEY = "proposal";
 const INBOUND_KEYS = [...INBOUND_MAPS, "conventional"] as const;
 
 /**
- * A rule's stable name: `HALF.MAP:KEY`, and for an effect `outbound.effects:STUB>MEMBER`.
- * Split at the FIRST `:` (no half or map holds one) and, for an effect, the
+ * A rule's stable name: `HALF.MAP:KEY`, and for the two maps that are two levels deep
+ * `outbound.effects:STUB>MEMBER` and `inbound.registrations:TARGET>MEMBER`.
+ * Split at the FIRST `:` (no half or map holds one) and, for those two, the
  * key at the first `>` (a stub's name holds none). `rule:NAME` selects by it.
  */
 export type RuleName = string;
@@ -80,6 +88,8 @@ export interface InboundRule extends RuleBase {
   readonly half: "inbound";
   readonly map: InboundMap;
   readonly kind: StimulusKind;
+  /** A `registrations` rule's member GLOB, over the member as written (`get`, `use`); absent on every other map. */
+  readonly member?: string;
 }
 export interface SystemRule extends RuleBase {
   readonly half: "outbound";
@@ -113,6 +123,9 @@ export function ruleName(half: "inbound" | "outbound", map: string, key: string,
   return `${half}.${map}:${key}${member === undefined ? "" : `>${member}`}`;
 }
 
+/** The maps whose rules are named `KEY>MEMBER`. */
+const TWO_LEVEL_MAPS: readonly string[] = ["effects", "registrations"];
+
 export interface ParsedRuleName {
   readonly half: string;
   readonly map: string;
@@ -128,7 +141,7 @@ export function parseRuleName(name: string): ParsedRuleName | undefined {
   if (half === undefined || map === undefined || rest.length > 0) return undefined;
   const key = name.slice(colon + 1);
   if (key === "") return undefined;
-  if (map !== "effects") return { half, map, key, member: undefined };
+  if (!TWO_LEVEL_MAPS.includes(map)) return { half, map, key, member: undefined };
   const gt = key.indexOf(">");
   if (gt <= 0 || gt === key.length - 1) return undefined;
   return { half, map, key: key.slice(0, gt), member: key.slice(gt + 1) };
@@ -322,14 +335,42 @@ function inboundAt(value: unknown, path: string, rules: BoundaryRule[], issues: 
   if (path !== "") unknownKeys(value, INBOUND_KEYS, path, issues);
   for (const map of INBOUND_MAPS) {
     const here = field(path, map);
+    if (map === "registrations") {
+      registrationsAt(value[map], here, rules, issues);
+      continue;
+    }
     for (const [key, raw] of mapAt(value[map], here, issues)) {
       const at = entry(here, key);
-      if (map === "types" && !patternAt(key, at, issues)) continue;
+      if ((map === "types" || map === "declarations") && !patternAt(key, at, issues)) continue;
       const word = wordAt(raw, STIMULUS_KINDS, "kind of stimulus", at, issues);
       if (word !== undefined) rules.push({ name: ruleName("inbound", map, key), half: "inbound", map, key, kind: word.kind, why: word.why });
     }
   }
   return conventionalAt(value["conventional"], field(path, "conventional"), issues);
+}
+
+/** `{ target: { member glob: stimulus } }`: one rule per member, in file order — the first member glob that matches a call files it. */
+function registrationsAt(value: unknown, path: string, rules: BoundaryRule[], issues: Issues): void {
+  for (const [target, members] of mapAt(value, path, issues)) {
+    const at = entry(path, target);
+    if (!patternAt(target, at, issues)) continue;
+    if (!isPlainObject(members)) {
+      fault(issues, at, `expected an object { member glob: kind of stimulus }, got ${describeValue(members)}`);
+      continue;
+    }
+    for (const [member, raw] of Object.entries(members)) {
+      const memberAt = entry(at, member);
+      if (member === "") {
+        fault(issues, memberAt, "a member glob must not be empty");
+        continue;
+      }
+      if (!patternAt(member, memberAt, issues)) continue;
+      const word = wordAt(raw, STIMULUS_KINDS, "kind of stimulus", memberAt, issues);
+      if (word !== undefined) {
+        rules.push({ name: ruleName("inbound", "registrations", target, member), half: "inbound", map: "registrations", key: target, member, kind: word.kind, why: word.why });
+      }
+    }
+  }
 }
 
 function conventionalAt(value: unknown, path: string, issues: Issues): readonly string[] {

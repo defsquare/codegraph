@@ -72,6 +72,37 @@ nothing on the corpus is in the table because the framework documents it.
   that extends a gem's controller (Devise, Doorkeeper) is found only when
   that class is added to `supertypes` from the census.
 
+## Handlers wired by value: a boundaries file, not a table
+
+Some frameworks name no handler: a function is **handed** to a call
+(`app.get("/orders/:id", (c) => …)`), often with no name of its own. No map of
+a table finds it. A `codegraph.boundaries/1` file does, with two inbound maps
+(https://codegraph.biz/docs/reference/boundaries/):
+
+| Map | A key is | It finds |
+|---|---|---|
+| `registrations` | a target — the type the member is called on, or a module above it — then a member pattern: `{ "Hono": { "use": …, "*": … } }` | every function written among the arguments of such a call. The first member that matches, in file order, files the call |
+| `declarations` | the name of a helper **of the code's own**, or of the variable that holds it: `defineOperation`, `define*Job` | every function written in the arguments of a call to it, with the strings written beside it (`name`, `method`, `path`) |
+
+Both read what the call site writes, so they need a model whose extractor
+writes it: TypeScript today. On another language the rule counts zero rows;
+say so, and use `entries`.
+
+One file ships, in `boundaries/` beside this file:
+
+- `boundaries/hono.json` — Hono. Checked on one application of 180
+  registrations: every route written inline or named was found, with its
+  method and path. **Not found:** a handler **wrapped** in a call
+  (`app.post(path, guarded(async (c) => …))`): what `app.post` is handed is
+  the result of `guarded`, not a function. Add `guarded` to `declarations`.
+  A sub-application mounted with `app.route` is not a handler; its own
+  registrations are found where they are written.
+
+Copy it into the workspace, add `outbound` for the systems of this codebase,
+and add a `declarations` line per helper the entry point report leaves out.
+For Express, Fastify, Koa or minimal APIs, write the same shape with the names
+the external-modules query shows, and say the file is yours.
+
 ## A framework with no table: not covered
 
 Jakarta EE and JAX-RS, Micronaut, Quarkus, Azure Functions, Express, Fastify,

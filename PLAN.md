@@ -2736,7 +2736,7 @@ under one command-line contract (§13.5, schemas/README.md §8) exactly so
 this could be true: the app needs to know nothing about them but that
 contract and the file extensions they claim.
 
-Locked decisions, each with its reason (the delta table in §28 repeats them):
+Locked decisions, each with its reason (the delta table in §29 repeats them):
 
 - **Tauri is the shell, not a runtime.** Window, native menu, folder dialog,
   drag-and-drop, sidecar lifecycle, bundling, signing and notarization. No
@@ -3642,7 +3642,7 @@ file without one of them lying, so they do not share one:
 | will not open | degrade to the `.jsonl`, silently | a usage error naming the file; never overwritten |
 | committed / shared | never | never — the JSONL export is what is committed, diffed and handed to Specy |
 
-Locked decisions, each with its reason (the delta table in §28 repeats them):
+Locked decisions, each with its reason (the delta table in §29 repeats them):
 
 - **The db is the working copy; the JSONL becomes its deterministic export.**
   `<model>.insights.jsonl` keeps its format, its byte-determinism and its
@@ -9315,7 +9315,141 @@ next phase, not this one.
   when M25 was written; whichever lands second regenerates the Java snapshots,
   `fixtures/java/expected/model.dataop` included.
 
-## 27. Milestones
+## 27. Phase 24 — Behaviour: what the code does when the outside calls it (M26)
+
+> Decisions taken by the owner on 2026-12-02, after a trial on a private Hono
+> back office (TypeScript, 2,800 operations): a skill extracts every entry
+> point of a codebase with its data, its ordered flow of calls and the rules
+> met on the way, as one page a person browses; and the five gaps the trial
+> found in the tool are closed first, so the skill writes no script of its own.
+> Test scenarios from the result (Specy's synthesis) are the phase after, not
+> this one. Started 2026-12-02 on `feat/m26-behaviour-skill`.
+
+The discovery skills (§24) answer "what is this codebase". This phase answers
+a narrower question, per entry point: **what happens, in what order, and
+where can it refuse.** Everything up to the page is a function of the model
+and a boundaries file; the one paid step, a walk that asks a model for the
+rules a graph cannot state, is separate and waits for a yes.
+
+### 27.1 What the trial found
+
+The first run on the back office needed a 400-line script beside the tool.
+Each thing the script did by hand is one gap:
+
+| # | The script had to | Because |
+|---|---|---|
+| 1 | list 201 handlers by id | a handler passed to `app.get(path, fn)` has no name, no annotation, no supertype: no layer of §25 finds it |
+| 2 | walk the edges itself, in anchor order | reach (BD-7) answers a set, not an order |
+| 3 | open the source for every `throw` | the model held the raised type, not the code written in the `new E("CODE", …)` nor the `if` around it |
+| 4 | treat each handler as an operation | a nameless arrow was no unit of a walk and no operation of a `.dataop` |
+| 5 | drop test doubles from dispatch | `InMemory…` repositories implement the same interfaces as the real ones |
+
+### 27.2 What a call site writes (MM-9)
+
+`invocation` and `throws` edges gain two optional keys (docs/model-metamodel.md
+MM-9, contract 1.3.0, `model.db` store version 7): `arguments` — the written
+arguments, positional (`"0"`, `"1"`), each a `Literal`, with two new value
+forms, `invocable` (a corpus function written as a value) and `object` (a
+written object literal) — and `under`, the control constructs the site is
+written inside, outermost first, each with its anchor and its text (≤ 200
+characters). A call through a callable property of a stub now reaches the type
+that declares the property and names the member (`app.get` → `hono/Hono`,
+`member: "get"`). The TypeScript extractor writes all of it; the other
+extractors write none, and every consumer reads an absent key as "not said".
+
+### 27.3 Handlers wired by value (BD-13)
+
+Two inbound maps of a `codegraph.boundaries/1` file read §27.2:
+`registrations: { target: { member: stimulus } }` — an invocable among the
+arguments of a call of that member — and `declarations: { helper: stimulus }`
+— an invocable in the arguments of a call to a helper of the code's own. The
+entry row carries what the site wrote (the route, the method, the declared
+name). Layers `registration` and `declaration`, after `by hand`. A stack table
+(M23) cannot hold them; `plugin/references/boundaries/hono.json` ships beside
+the tables.
+
+### 27.4 The flow (BD-12)
+
+`analyze --report flow --from ID|entries`: the ordered tree behind an
+invocable — calls, raises, exits — from the model alone, the three inferences
+of reach marked on every step they admit, an invocable expanded once per flow,
+`--exclude SEL` for what a flow may not enter (gap 5), text, JSON and a
+Mermaid sequence diagram. A step carries its edge's `arguments` and `under`.
+No SQL twin: held by properties.
+
+### 27.5 Operations no type holds (IN-15, AN-12c, docs/dataop.md §2.1)
+
+One rule, S1/S2: a nameless invocable stands on its own when nothing named or
+invocable encloses it (S1), or when a boundaries file classifies it (S2);
+nameless invocables inside a standalone one fold into it. A walk's operation
+units now include a module's functions and the classified entries (`walk` and
+`explain` read `--boundaries` for that alone when no selector uses it), and
+`dataop` lowers each as an operation of its own, `entry` when a rule
+classifies it. Two departures, recorded where they were taken: at type level
+S1 is not applied (a Java field lambda stays folded, so Java outputs are
+byte-identical), and an S2 entry rolls up to its module, not to the function
+it is written in (37 handlers otherwise closed into cycles with the function
+that registers them).
+
+### 27.6 The document and the page (docs/behaviour.md)
+
+`@codegraph/behaviour`: `buildBehaviour` turns the flows of every classified
+entry into a `codegraph.behaviour/1` document — each operation's own steps
+once, the raise sites as rules (error, code, message, conditions), each
+entry's rules sorted `request` or `stored`, the structures the request side
+names, the exits — and `renderPage` into one self-contained HTML page.
+`codegraph behaviour MODEL --boundaries FILE [--out] [--html] [--via]
+[--exclude]…`.
+
+### 27.7 The skill and the walk
+
+`plugin/skills/behaviour/SKILL.md` (`/codegraph:behaviour <path>`), eight
+steps: the model of this commit; style and stack; the boundaries file, both
+halves, confirmed by the person; `dataop`; flows at `dispatch` and at `facts`;
+the rules the graph states, request path apart from stored data; the paid
+`rules` walk behind an estimate and a yes; the page. `plugin/walks/rules.json`
+asks of every operation within reach of an entry the rules it decides itself
+(guard, validation, authorization, branch, loop, state change, computation),
+each with a line that must hold the name it cites.
+
+### 27.8 As built
+
+- **M26a — call-site facts.** Core, `schemas/`, the TypeScript extractor, the
+  store. Fixture `routes.ts`. On the back office: every Hono registration
+  names its member, carries its route and points at its handler; 273 of 346
+  raise sites carry a code, 342 a condition.
+- **M26b — flow.** `flows`, `flowLabel`, `flowParticipant`, `flowToMermaid`,
+  `flowUnder`, `flowArguments`, `dispatchSteps`; the report.
+- **M26c — units and operations.** `ModuleFact.operations`, the unit `rule`
+  (`member | module | standalone`), `heldBy`; dataop's standalone operations.
+  The `rules` walk plans 1,181 operations from 208 entries on the back office;
+  before, none.
+- **M26d — registrations and declarations.** Parse, apply, the Hono file, the
+  entry point report (the two layers named when the file holds their rules,
+  the route beside the evidence). The shipped file and two declarations find
+  the 201 entries the trial listed by hand and seven it missed.
+- **M26e — document, page, command, skill.** On the back office: 208 entries,
+  912 operations, 346 rules (340 on a request path of some entry), in 2
+  seconds, reading no source.
+
+**Owed.** (1) S1/S2 is written three times — `standaloneOf` in
+`@codegraph/dataop`, the `standalone` option of `buildDomainFacts`, the flow's
+folding — and belongs once in `@codegraph/analyzer`. (2) The claims of the
+`rules` walk are not read into the document; no live run of that walk was
+made. (3) `under` and `arguments` from the five other extractors. (4) The
+`.dataop` text does not print a raise's code or conditions: Specy's grammar
+has no place for them at the `observed` level. (5) The website pages for
+`behaviour` and `dataop` (the two inbound maps and the flow report are on
+the boundaries and `analyze` pages). (6) The skill has no eval.
+
+### 27.9 Not in this phase
+
+Scenarios. A rule on the request path, the structures of its entry and the
+state its condition needs are what a test scenario is written from; Specy's
+synthesis writes the data. That phase starts from `behaviour.json` and adds
+nothing to the model.
+
+## 28. Milestones
 
 | # | Milestone | Definition of done |
 |---|---|---|
@@ -9387,8 +9521,13 @@ next phase, not this one.
 | M25b | Data & Operation — the Java extractor | built on `feat/m25-dataop` (§26.8 as built), uncommitted: `typeExpr`, `TWithReceiver` and `receiver` from Spoon, header 1.2.0; hand-counted on the fixture (one wildcard written into an existing parameter); the snapshot and its metrics and explain goldens regenerated; PetClinic `validate`-clean; commons-lang not run (no checkout) |
 | M25c | Data & Operation — the lowering | built on `feat/m25-dataop` (§26.8 as built), uncommitted: `@codegraph/dataop` (`lower`, `print`, the edge ledger and the summary) and `codegraph dataop [--out] [--name] [--boundaries] [--scope]`; the lexical (a test-side lexer and parser from the EBNF), closure and agreement properties of §26.6 and the scrambled-ids property on all seven fixture models; a unit test per row of §26.4; inferred entries written `entry?` |
 | M25d | Data & Operation — together | built on `feat/m25-dataop` (§26.8 as built), the website page owed: `fixtures/java/expected/model.dataop` pinned byte for byte; PetClinic lowered with the `spring` table and `Owner`, `OwnerRepository` and `OwnerController` read against their source; uncalled operations no rule names no longer marked; `docs/dataop.md`, `docs/cli.md`, README, CLAUDE.md |
+| M26a | Behaviour — call-site facts | built on `feat/m26-behaviour-skill` (§27.8 as built), uncommitted: MM-9 `arguments` and `under` on `invocation` and `throws`, the `invocable` and `object` value forms, the member of a callable property; contract 1.3.0, store version 7; the TypeScript extractor |
+| M26b | Behaviour — flow | built, uncommitted: `analyze --report flow` (BD-12): the ordered tree behind an entry, inferences marked, `--exclude`, text / JSON / Mermaid; steps carry `arguments` and `under` |
+| M26c | Behaviour — operations no type holds | built, uncommitted: a module's functions and classified entries as walk units (IN-15) and as `.dataop` operations (docs/dataop.md §2.1) |
+| M26d | Behaviour — handlers wired by value | built, uncommitted: `inbound.registrations` and `inbound.declarations` (BD-13), layers `registration` and `declaration`, `plugin/references/boundaries/hono.json` |
+| M26e | Behaviour — document, page, skill | built, uncommitted: `@codegraph/behaviour`, `codegraph behaviour`, `plugin/skills/behaviour`, `plugin/walks/rules.json`; the walk's live run, its claims in the page, the website pages and an eval owed |
 
-## 28. Decisions made in this plan (deltas vs. the design doc)
+## 29. Decisions made in this plan (deltas vs. the design doc)
 
 | Topic | Decision | Rationale |
 |---|---|---|

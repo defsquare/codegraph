@@ -14,6 +14,7 @@ answered from the code itself.
 | `/codegraph:discover-4-stimuli <path>` | Step 4 — what reacts to the outside or to time: the entry points by kind, the chain behind each, the use cases, what nothing reaches. Free, seconds. |
 | `/codegraph:discover-5-meaning <path>` | Step 5 — what each unit does, in domain words: the plan and the price of `codegraph explain` first, a run only after your yes for a stated scope and ceiling, then the purposes, the concepts and the glossary. The one paid step. |
 | `/codegraph:discover-6-domain <path>` | Step 6 — which part is the business: purity, position in the chains and invariant evidence give a verdict per module; with the Specy plugin, a `.domain` model and a refactoring report weighed by the hotspots. Free with codegraph. |
+| `/codegraph:behaviour <path>` | What the code does when the outside calls it: every entry point with its ordered flow of calls, the rules that can refuse it, the structures it names and the systems it reaches, as one page to browse. Free up to its last step, which asks a model for the rules a graph cannot state, after your yes. |
 | `/codegraph:query <path> <question>` | One question about the code as one saved, read-only SQL query, with its rows. |
 
 ## Install

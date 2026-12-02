@@ -91,6 +91,11 @@ codegraph dataop   [model.jsonl] [--out FILE] [--name NAME]
                    # the model as a Specy Data & Operation model (.dataop,
                    # observed); what was not lowered is counted on stderr
 
+codegraph behaviour [model.jsonl] --boundaries FILE [--out FILE] [--html FILE]
+                   [--via facts|candidates|dispatch] [--exclude SEL]...
+                   # every entry point with its flow, its rules, its structures
+                   # and its exits (codegraph.behaviour/1), and a page to browse it
+
 codegraph explain  [model.jsonl] [--src DIR] [--out FILE] [--dry-run]
                    [--estimate [--price-in USD --price-out USD]]
                    [--provider auto|openrouter|cloudflare|claude-code]
@@ -398,6 +403,22 @@ invocable (a module's functions; absent when there are none, so a Java model's
 artifact is unchanged; docs/analyzer.md AN-12c). `--framework spring` adds the one
 inference layer (stereotypes, entry points, injection candidates), labelled as
 such. Deterministic: two runs over one model are byte-identical.
+
+### `behaviour`
+What the code does when the outside calls it (docs/behaviour.md). For every
+entry point the boundaries file classifies — `--boundaries` is required:
+nothing else says what an entry point is — the document holds the ordered
+steps of each operation within reach (calls, raises, exits), the raise sites
+as rules with what each writes and the conditions it is written under, the
+structures the request side names, and the systems reached. `--out` writes
+the JSON (`codegraph.behaviour/1`; stdout without it, unless `--html` is
+given), `--html` one self-contained page that carries the document and
+fetches nothing. `--via` is the flow's (default `dispatch`: a call through a
+declaration continues into every implementation, each marked a candidate);
+`--exclude SEL` (repeatable) keeps flows out of test code and test doubles,
+and the document lists the terms. What it holds is counted on stderr. It reads
+no source file: a route, an error code and a condition are there only when the
+model's extractor wrote them on the edge (MM-9: TypeScript today).
 
 ### `dataop`
 The model lowered into a Specy Data & Operation model (`.dataop`) at the

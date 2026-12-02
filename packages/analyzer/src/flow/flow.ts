@@ -1,4 +1,4 @@
-import type { Edge, EdgeKind, Entity, EntityId, Provenance, SourceAnchor } from "@codegraph/core";
+import type { ControlConstruct, Edge, EdgeKind, Entity, EntityId, NamedArgument, Provenance, SourceAnchor } from "@codegraph/core";
 import type { BoundaryResult, OutboundRow } from "../boundaries/apply.js";
 import type { Effect, SystemKind, RuleName } from "../boundaries/parse.js";
 import { dispatchSteps, type ReachInference } from "../boundaries/reach.js";
@@ -51,11 +51,12 @@ interface FlowStepBase {
   /** Null: a fact. */
   readonly via: FlowVia | null;
   /**
-   * Reserved for the next wave (call-site facts): the written arguments of a call or a raise, and the
-   * conditions it is written under. Never set here: the model does not hold them yet, and no source is read.
+   * MM-9, as the edge states them: the arguments the site writes, and the control constructs it is written
+   * under, outermost first. Each key is absent when the edge has none — a model whose extractor does not
+   * say, or a site under no construct. No source is read to complete either.
    */
-  readonly arguments?: unknown;
-  readonly guard?: unknown;
+  readonly arguments?: readonly NamedArgument[];
+  readonly under?: readonly ControlConstruct[];
 }
 
 /** `call`: expanded here; `ref`: expanded earlier in this flow (or the start itself); `cut`: its body is beyond `maxDepth`. */
@@ -325,7 +326,7 @@ function flowFrom(context: Context, start: EntityId, maxDepth: number | undefine
     for (const site of context.sitesOf(unit)) {
       const { edge } = site;
       const via: FlowVia | null = edge.provenance === "declared" ? null : { inference: "candidates", through: null };
-      const base = { depth, site: edge.from, edge: edge.edge, provenance: edge.provenance, anchor: edge.anchor };
+      const base = { depth, site: edge.from, edge: edge.edge, provenance: edge.provenance, anchor: edge.anchor, ...writtenAt(edge) };
       let primary: MutableCall | undefined;
       switch (site.kind) {
         case "raise":
@@ -468,4 +469,10 @@ function bound(steps: readonly FlowStep[], maxDepth: number): FlowStep[] {
     out.push(copy);
   }
   return out;
+}
+
+/** The edge's `arguments` and `under`, each only when it states one (an annotation use never reaches a flow). */
+function writtenAt(edge: Edge): { readonly arguments?: readonly NamedArgument[]; readonly under?: readonly ControlConstruct[] } {
+  if (edge.edge !== "invocation" && edge.edge !== "throws") return {};
+  return { ...(edge.arguments === undefined ? {} : { arguments: edge.arguments }), ...(edge.under === undefined ? {} : { under: edge.under }) };
 }

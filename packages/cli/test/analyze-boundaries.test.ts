@@ -228,3 +228,25 @@ describe("--report reach", () => {
   });
 });
 
+
+describe("--report entrypoints: handlers wired by value (BD-13)", () => {
+  const TS = join(ROOT, "fixtures/typescript/expected/model.jsonl");
+  const BY_VALUE = write("by-value.json", {
+    kind: "codegraph.boundaries/1",
+    inbound: { registrations: { Router: { on: "inbound request" } }, declarations: { defineNothing: "inbound request" } },
+  });
+
+  it("names the two layers when the file holds such a rule, and prints what the registering call wrote", () => {
+    const { code, stdout } = run([TS, "--report", "entrypoints", "--boundaries", BY_VALUE]);
+    expect(code).toBe(EXIT.OK);
+    expect(stdout).toMatch(/entry points: \d+ rows — 0 annotation, 0 supertype, 0 by hand, 3 registration, 0 declaration, 0 type name, \d+ no caller; /u);
+    expect(stdout).toMatch(/registration\s+Router\.on "\/orders\/:id"\s+inbound request/u);
+    expect(stdout).toContain("found nothing: inbound.declarations:defineNothing");
+  });
+
+  it("a file without one prints the layers it always printed", () => {
+    const { stdout } = run([JAVA, "--report", "entrypoints", "--boundaries", PAGE_TABLE]);
+    expect(stdout).not.toContain("registration");
+    expect(stdout).not.toContain("declaration");
+  });
+});

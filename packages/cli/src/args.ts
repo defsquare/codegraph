@@ -45,6 +45,7 @@ export const COMMAND_NAMES = [
   "serve",
   "domain-facts",
   "dataop",
+  "behaviour",
   "explain",
   "walk",
   "insights",
@@ -709,6 +710,52 @@ export const DATAOP_SPEC: CommandSpec = {
         "id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM], " +
         "and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. Repeatable: several are any of them. " +
         "What falls outside is declared external.",
+      placeholder: "SEL",
+    },
+  ],
+};
+
+/**
+ * `codegraph behaviour`: every entry point a boundaries file classifies, with
+ * the ordered flow behind it, the rules that can refuse it, the structures it
+ * names and the systems it reaches (PLAN.md §27). The document and the page
+ * are `@codegraph/behaviour`'s; this command reads the files and moves bytes.
+ */
+export const BEHAVIOUR_SPEC: CommandSpec = {
+  name: "behaviour",
+  summary: "Write what the code does when the outside calls it: each entry point with its flow, its rules, its structures and its exits (codegraph.behaviour/1), and a page to browse it.",
+  positional: MODELS_POSITIONAL_DEFAULTED,
+  options: [
+    {
+      name: "boundaries",
+      type: "string",
+      describe: "Required. A codegraph.boundaries/1 file (or an M23 stack table): its inbound rules say what an entry point is, its outbound rules which calls leave for which system.",
+      placeholder: "FILE",
+    },
+    {
+      name: "out",
+      type: "string",
+      describe: "Write the document (JSON) to this file instead of stdout.",
+      placeholder: "FILE",
+    },
+    {
+      name: "html",
+      type: "string",
+      describe: "Write the page to this file: one self-contained HTML document that carries the document and fetches nothing. With --html and no --out, no document is printed.",
+      placeholder: "FILE",
+    },
+    {
+      name: "via",
+      type: "string",
+      describe: "The inferences a flow takes, each adding to the one before. dispatch (the default) continues a call through a declaration into every implementation, each marked a candidate.",
+      choices: VIA_CHOICES,
+      defaultValue: "dispatch",
+    },
+    {
+      name: "exclude",
+      type: "string",
+      multiple: true,
+      describe: "What no flow may enter (test code, test doubles): one selector term, as analyze --report flow reads it. Repeatable. The document lists them.",
       placeholder: "SEL",
     },
   ],
@@ -1724,6 +1771,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   SERVE_SPEC,
   DOMAIN_FACTS_SPEC,
   DATAOP_SPEC,
+  BEHAVIOUR_SPEC,
   EXPLAIN_SPEC,
   WALK_SPEC,
   INSIGHTS_SPEC,
@@ -1862,6 +1910,18 @@ export interface DomainFactsOptions extends ModelInputOptions, ViewOptions, Cach
   readonly framework: string | undefined;
   /** `--out FILE`; undefined means stdout. */
   readonly out: string | undefined;
+}
+
+export interface BehaviourOptions extends ModelInputOptions {
+  /** `--boundaries FILE`: required — what an entry point is, and what a system is. */
+  readonly boundaries: string;
+  /** `--out FILE`; undefined means stdout, unless `html` is set. */
+  readonly out: string | undefined;
+  /** `--html FILE`: the page; undefined means none. */
+  readonly html: string | undefined;
+  readonly via: ReachInference;
+  /** `--exclude SEL`, each one term with the text it was written as. */
+  readonly exclude: readonly { readonly text: string; readonly selector: Selector }[];
 }
 
 export interface DataOpOptions extends ModelInputOptions {
@@ -2139,6 +2199,7 @@ export type Invocation =
   | { readonly kind: "run"; readonly command: "boundaries"; readonly options: BoundariesOptions }
   | { readonly kind: "run"; readonly command: "domain-facts"; readonly options: DomainFactsOptions }
   | { readonly kind: "run"; readonly command: "dataop"; readonly options: DataOpOptions }
+  | { readonly kind: "run"; readonly command: "behaviour"; readonly options: BehaviourOptions }
   | { readonly kind: "run"; readonly command: "explain"; readonly options: ExplainOptions }
   | { readonly kind: "run"; readonly command: "walk"; readonly options: WalkOptions }
   | { readonly kind: "run"; readonly command: "scm"; readonly options: ScmOptions }
@@ -2695,6 +2756,27 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           name,
           boundaries: stringOf(values, "boundaries"),
           scope: stringsOf(values, "scope").map((text) => termOf("scope", text)),
+        },
+      };
+    }
+    case "behaviour": {
+      const boundaries = stringOf(values, "boundaries");
+      if (boundaries === undefined) {
+        throw new UsageError(
+          "behaviour needs --boundaries FILE",
+          "The file's inbound rules say what an entry point is; without one there is nothing to start a flow from. A stack table is one: plugin/references/stacks/spring.json.",
+        );
+      }
+      return {
+        kind: "run",
+        command: "behaviour",
+        options: {
+          models,
+          boundaries,
+          out: stringOf(values, "out"),
+          html: stringOf(values, "html"),
+          via: (stringOf(values, "via") ?? "dispatch") as ReachInference,
+          exclude: stringsOf(values, "exclude").map((text) => ({ text, selector: termOf("exclude", text) })),
         },
       };
     }

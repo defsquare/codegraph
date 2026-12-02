@@ -359,3 +359,87 @@ inference (a property).
 - **Measured** on the trainings model (27 315 entities, 61 711 edges): the
   201 entries on `dispatch` with the three exclusions in 2 s, 34 732 steps,
   byte-identical on a second run (text and JSON).
+- **What a site writes (MM-9).** A step carries its edge's `arguments` and
+  `under` — the written arguments, and the control constructs the site is
+  written under, outermost first — each key absent when the edge states none.
+  No source is read to complete either: on a model whose extractor does not
+  write them (every language but TypeScript today) a flow is what it was. The
+  text prints a raise with its arguments (`! raise OrderError("REFERENCE_TOO_SHORT")`)
+  and any step with its constructs between brackets (`[for of orders > if not
+  (order.reference === "") > switch order.reference.length case 1]`):
+  `flowArguments` and `flowUnder`. A call's arguments are in the JSON only — an
+  object literal on every line would bury the tree. `under` is SYNTAX, as MM-9
+  says: a guard that exits earlier in the body (`if (x) return;`) puts what
+  follows under nothing, so a bracket is a lower bound of the conditions a
+  step runs under, never the whole of them.
+
+## BD-13 · Handlers wired by value: `registrations` and `declarations` (M26)
+
+The five layers of BD-3 find a handler by a NAME: an annotation, a supertype,
+a type pattern, an operation's name, or the absence of a caller. A framework
+that takes a function as a value names nothing: `app.get("/orders/:id", (c) =>
+…)` is a call to a stub with a nameless arrow among its arguments, and that
+arrow has no caller only because nothing in the corpus can call it. On the
+trainings back office (Hono) the five layers classified none of the 180 route
+handlers; they had been listed one by one under `inbound.entries`.
+
+MM-9 writes what the call site writes — the member, the arguments, an
+`invocable` value pointing at the function handed over — so two inbound maps
+can read it. Both are `codegraph.boundaries/1` only: a stack table (BD-1) is
+six maps of names and stays what `entry-points.sql` reads.
+
+- **`registrations: { target: { member: stimulus } }`.** Every invocable
+  written among the arguments of an invocation of `member` on `target`. The
+  member is the one the edge writes on a stub (`member: "get"`), else what the
+  callee is called: its own name, or the name of the variable that holds it.
+  The target is matched by name (the selectors' `name` term, BD-4) against the
+  stub and every container above it when the edge writes a member — so `Hono`
+  and `hono` both name `hono/Hono` — and against the containers above the
+  callee otherwise (a corpus `Router.on` is the member `on` of `Router`). The
+  member is a glob (`*`, as `effects`' members). **A call goes to the first rule
+  that matches it, in file order**: `{ use: callback, "*": request }` files
+  middleware apart from routes, and the other order files everything under `*`.
+  The rule's name is `inbound.registrations:TARGET>MEMBER`, as an effect's.
+- **`declarations: { helper: stimulus }`.** Every invocable written in the
+  arguments of a call to a corpus invocable called `helper` (a glob over the
+  same "called as"). It exists because code wraps its own registration:
+  `defineOperation({ name, method, path, handle: async (…) => … })` hands the
+  handler to a helper, which registers a wrapper elsewhere; `app.post(path,
+  guarded(async (c) => …))` hands `app.post` the RESULT of `guarded`, which the
+  model writes as text (`unevaluated`), not as an invocable. A `registrations`
+  rule on `Hono` finds neither; no rule could without following values.
+- **Where an invocable is written.** Directly among the arguments, inside an
+  object literal among them at any depth, or in an array. A function named
+  where a value goes (`router.on("/orders", label)`) is found like an inline
+  one: the model points at the entity either way.
+- **What the row carries.** Layer `registration` or `declaration`. `evidence`
+  is `Target.member` (the nearest named target) or the helper's name.
+  `arguments` — the annotation layer's key, reused — is what the site wrote of
+  the handler: the registering call's arguments, or, for a declaration, the
+  entries of the object literal the handler is written in (else the call's
+  arguments). That is where a route and a method are: `["/orders/:id", ‹fn›]`,
+  `{ name: "complete_session", method: "POST", path: "/sessions/{id}/complete",
+  handle: ‹fn› }`. One invocable handed to seven calls is seven rows, as one
+  method under two annotations is two.
+- **Precedence.** `annotation, supertype, by hand, registration, declaration,
+  type name, no caller, concept`. After `by hand`: what a person said of one
+  entity wins over a rule. Before `type name` and `no caller`: these two read a
+  fact of the call site, those two a name or an absence. The oracle of BD-3 is
+  unchanged: the five stack tables cannot hold either map, and with neither the
+  rows are the SQL's, byte for byte.
+- **A model that does not say.** A rule over a model whose extractor writes no
+  call-site arguments finds nothing and is counted zero (BD-5), which is how a
+  reader learns it. It is not refused: the same file serves a TypeScript root
+  and a Java one.
+- **What it does not find**, on purpose: a handler stored in a variable and
+  registered later through that variable when the variable is not the function
+  itself (`const h = pick(a, b); app.get(p, h)`), a route table built as data
+  and looped over, a handler wrapped in a helper no `declarations` rule names.
+  The entry point report's unclassified rows and a rule's zero count are where
+  each shows.
+- **Shipped.** `plugin/references/boundaries/hono.json`: `use`, `onError` and
+  `notFound` are `framework callback`, every other member of `Hono` an `inbound
+  request`. On trainings, with `defineOperation` and `emailSendRoute` added as
+  declarations, it finds the 201 entries that had been listed by hand and
+  seven the list had missed (three middlewares, two error handlers, `notFound`,
+  one wrapped route), and the flows reach the same 346 raise sites.

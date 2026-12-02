@@ -207,8 +207,6 @@ function table(header: readonly string[], rows: readonly (readonly string[])[]):
 
 const dash = (value: string | null): string => value ?? "-";
 
-const hasConceptRules = (boundaries: Boundaries): boolean => boundaries.rules.some((rule) => rule.map === "concepts");
-
 /**
  * What each rule found, the rules that found nothing named: they are the ones to drop or fix. A concepts rule
  * applied without the store was not asked, which is not finding nothing: counted apart, with the reason.
@@ -247,8 +245,11 @@ function entrypointsReport(result: BoundaryResult, context: Context, json: boole
     io.out(toJsonString({ ...envelope(context), total: rows.length, rows: rows.map(entryJson), rules: rulesJson(result, "inbound") }));
     return;
   }
-  // The concept layer is named only when the file holds a concept rule: a file without one prints as before.
-  const layers = ENTRY_LAYERS.filter((layer) => layer !== "concept" || hasConceptRules(context.boundaries));
+  // A layer only some files can fill is named only when the file holds its rule: a file without one prints as before.
+  const layers = ENTRY_LAYERS.filter((layer) => {
+    const map = RULE_OF_LAYER[layer];
+    return map === undefined || context.boundaries.rules.some((rule) => rule.map === map);
+  });
   const byLayer = layers.map((layer) => `${rows.filter((row) => row.layer === layer).length} ${layer}`);
   const unclassified = rows.filter((row) => row.stimulus === null);
   // A concept row keeps the entity's unclassified `no caller` row beside it (the report only adds): say how many.
@@ -263,12 +264,29 @@ function entrypointsReport(result: BoundaryResult, context: Context, json: boole
   lines.push(
     ...table(
       ["ENTRY", "KIND", "LAYER", "EVIDENCE", "STIMULUS", "CALLS", "RULE"],
-      rows.map((row) => [row.entry, dash(row.kind), row.layer, dash(row.evidence), row.stimulus ?? "unclassified", String(row.calls), dash(row.rule)]),
+      rows.map((row) => [row.entry, dash(row.kind), row.layer, dash(evidenceText(row)), row.stimulus ?? "unclassified", String(row.calls), dash(row.rule)]),
     ),
   );
   if (rows.some((row) => row.kind === null)) lines.push("", "kind '-': an entries id the model does not declare.");
   lines.push("", ...rulesLines(result, "inbound", context.concepts));
   outLines(io, lines);
+}
+
+/** The layers a stack table cannot fill, with the map whose rule fills each (BD-11, BD-13). */
+const RULE_OF_LAYER: Partial<Record<EntryRow["layer"], string>> = { concept: "concepts", registration: "registrations", declaration: "declarations" };
+
+const EVIDENCE_WIDTH = 80;
+
+/**
+ * The evidence column. A handler wired by value (BD-13) adds the strings its site wrote — a route, a declared
+ * name — after the target and member or the helper: `Hono.get "/orders/:id"`. Cut at 80 characters; the JSON
+ * carries the arguments whole.
+ */
+function evidenceText(row: EntryRow): string | null {
+  if (row.evidence === null || (row.layer !== "registration" && row.layer !== "declaration")) return row.evidence;
+  const strings = (row.arguments ?? []).flatMap((argument) => (argument.value.k === "string" ? [JSON.stringify(argument.value.v)] : []));
+  const text = strings.length === 0 ? row.evidence : `${row.evidence} ${strings.join(", ")}`;
+  return text.length <= EVIDENCE_WIDTH ? text : `${text.slice(0, EVIDENCE_WIDTH - 1)}…`;
 }
 
 function entryJson(row: EntryRow): Record<string, unknown> {

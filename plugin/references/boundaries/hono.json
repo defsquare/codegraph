@@ -1,0 +1,15 @@
+{
+  "kind": "codegraph.boundaries/1",
+  "name": "hono",
+  "lang": "ts",
+  "inbound": {
+    "registrations": {
+      "Hono": {
+        "use": { "kind": "framework callback", "why": "middleware: runs before the routes it guards" },
+        "onError": { "kind": "framework callback", "why": "called when a handler throws" },
+        "notFound": { "kind": "framework callback", "why": "called when no route matches" },
+        "*": { "kind": "inbound request", "why": "get, post, put, patch, delete, all, on: a route's handler" }
+      }
+    }
+  }
+}

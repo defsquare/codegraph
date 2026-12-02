@@ -124,3 +124,33 @@ describe("--report flow", () => {
     expect(readFileSync(FILE, "utf8")).toBe(JSON.stringify(TABLE));
   });
 });
+
+describe("flow: what a site writes (MM-9)", () => {
+  const TS = join(ROOT, "fixtures/typescript/expected/model.jsonl");
+  const SETTLE = "ts:packages%2Forder%2Fsrc%2Froutes.ts/settle";
+
+  it("prints a raise with the arguments of its throw and the conditions it is written under", () => {
+    const { code, stdout } = run([TS, "--report", "flow", "--from", SETTLE]);
+    expect(code).toBe(EXIT.OK);
+    expect(stdout).toContain('  ! raise OrderError("ORDER_WITHOUT_REFERENCE")  [for of orders > if order.reference === ""]  packages/order/src/routes.ts:33');
+    expect(stdout).toContain('  ! raise OrderError("REFERENCE_TOO_SHORT")  [for of orders > if not (order.reference === "") > if mode === "strict" > switch order.reference.length case 1]  packages/order/src/routes.ts:37');
+    expect(stdout).toContain("[…]: the control constructs a site is written under, outermost first");
+  });
+
+  it("prints a call's conditions and not its arguments; the JSON holds both as the edge states them", () => {
+    const { stdout } = run([TS, "--report", "flow", "--from", SETTLE]);
+    expect(stdout).toContain('-> label  [for of orders > if not (order.reference === "") > if mode === "strict" > switch order.reference.length default]  packages/order/src/routes.ts:39');
+    const json = JSON.parse(run([TS, "--report", "flow", "--from", SETTLE, "--json"]).stdout) as { flows: { steps: { kind: string; arguments?: unknown; under?: { k: string }[] }[] }[] };
+    const raise = json.flows[0]!.steps.find((step) => step.kind === "raise")!;
+    expect(raise.arguments).toEqual([{ name: "0", value: { k: "string", v: "ORDER_WITHOUT_REFERENCE" } }]);
+    expect(raise.under!.map((construct) => construct.k)).toEqual(["forOf", "if"]);
+  });
+
+  it("a model that states neither prints as before: no bracket, no key", () => {
+    const { stdout } = run([JAVA, "--report", "flow", "--from", ID]);
+    expect(stdout).not.toMatch(/\[(?:if|for|while|switch|try)/u);
+    const json = run([JAVA, "--report", "flow", "--from", ID, "--json"]).stdout;
+    expect(json).not.toContain('"under"');
+    expect(json).not.toContain('"arguments"');
+  });
+});

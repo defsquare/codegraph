@@ -49,6 +49,7 @@ const RUNS = {
   "entry-residue": { fixture: "java", boundaries: SPRING, list: "evidence", mention: "token" },
   "outbound-systems": { fixture: "elixir", boundaries: EXAMPLE, list: "crossings", mention: "call" },
   "process-state": { fixture: "elixir", boundaries: undefined, list: "keys", mention: "key" },
+  rules: { fixture: "elixir", boundaries: PHOENIX, list: "rules", mention: "token" },
 } as const satisfies Record<string, { fixture: Fixture; boundaries: string | undefined; list: string; mention: string }>;
 type Shipped = keyof typeof RUNS;
 
@@ -104,9 +105,9 @@ async function asked(name: Shipped): Promise<Step[]> {
 }
 
 describe("plugin/walks/: the files", () => {
-  it("holds the four shipped walks and one boundaries file, nothing else of JSON", () => {
-    expect(DEFINITIONS.map((entry) => entry.json["name"])).toEqual(["boundaries-audit", "entry-residue", "outbound-systems", "process-state"]);
-    expect(DEFINITIONS.map((entry) => entry.file)).toEqual(["boundaries-audit.json", "entry-residue.json", "outbound-systems.json", "process-state.json"]);
+  it("holds the five shipped walks and one boundaries file, nothing else of JSON", () => {
+    expect(DEFINITIONS.map((entry) => entry.json["name"])).toEqual(["boundaries-audit", "entry-residue", "outbound-systems", "process-state", "rules"]);
+    expect(DEFINITIONS.map((entry) => entry.file)).toEqual(["boundaries-audit.json", "entry-residue.json", "outbound-systems.json", "process-state.json", "rules.json"]);
     expect(FILES.filter((entry) => entry.json["kind"] !== WALK_DEFINITION_KIND).map((entry) => [entry.file, entry.json["kind"]])).toEqual([
       ["example.boundaries.json", "codegraph.boundaries/1"],
     ]);
@@ -118,8 +119,8 @@ describe("plugin/walks/: the files", () => {
     expect(definitionToJson(parseWalkDefinition(definitionToJson(definition)))).toEqual(definitionToJson(definition));
   });
 
-  it("only outbound-systems opts in to members", () => {
-    expect(DEFINITIONS.filter((entry) => parseWalkDefinition(entry.json).context.members === true).map((entry) => entry.json["name"])).toEqual(["outbound-systems"]);
+  it("only the two walks that name what an operation calls opt in to members", () => {
+    expect(DEFINITIONS.filter((entry) => parseWalkDefinition(entry.json).context.members === true).map((entry) => entry.json["name"])).toEqual(["outbound-systems", "rules"]);
   });
 
   it("the example boundaries file parses, and holds an outbound half", () => {
@@ -151,6 +152,12 @@ describe("each shipped walk plans on a fixture and asks at least one unit (no pr
   it("process-state on the Elixir fixture: the GenServer, alone", async () => {
     const steps = await asked("process-state");
     expect(steps.map((step) => [step.level, step.id])).toEqual([["type", "ex:lib%2Facme_order%2Fstock.ex/AcmeOrder%2EStock"]]);
+  });
+
+  it("rules on the Elixir fixture with phoenix.json: operations only, from the entry points the table finds", async () => {
+    const steps = await asked("rules");
+    expect(steps.length).toBeGreaterThan(0);
+    expect(new Set(steps.map((step) => step.level))).toEqual(new Set(["operation"]));
   });
 
   it("outbound-systems without a boundaries file is a usage error, not an empty walk", async () => {

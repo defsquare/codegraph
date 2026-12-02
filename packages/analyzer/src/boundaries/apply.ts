@@ -1,4 +1,4 @@
-import type { Edge, EdgeKind, EntityId, NamedArgument, Provenance, SourceAnchor } from "@codegraph/core";
+import type { Edge, EdgeKind, EntityId, Literal, NamedArgument, Provenance, SourceAnchor } from "@codegraph/core";
 import { folderFor } from "../fold.js";
 import { entityName, entityParent, type CodeGraph } from "../graph.js";
 import { compareIds } from "../order.js";
@@ -21,8 +21,10 @@ import { arityOf, hierarchyOf, isOperation } from "./structure.js";
  * The layers, in precedence order: a row of a later layer is dropped when an earlier one found the same entity.
  * `concept` (M24g) is last and yields only to a row a rule CLASSIFIED: an unclassified `no caller` row of
  * the same entity is kept beside it, so a report with the store only adds rows to one without.
+ * `registration` and `declaration` (BD-13) read what a call site writes (MM-9): facts, so they stand
+ * before the layers that go by a name or by the absence of a caller.
  */
-export const ENTRY_LAYERS = ["annotation", "supertype", "by hand", "type name", "no caller", "concept"] as const;
+export const ENTRY_LAYERS = ["annotation", "supertype", "by hand", "registration", "declaration", "type name", "no caller", "concept"] as const;
 export type EntryLayer = (typeof ENTRY_LAYERS)[number];
 
 export interface EntryRow {
@@ -31,7 +33,10 @@ export interface EntryRow {
   /** The entity's kind; null for an `entries` id the model does not declare. */
   readonly kind: string | null;
   readonly layer: EntryLayer;
-  /** The annotation, supertype, pattern or concept label that found it; null for `by hand` and `no caller`. */
+  /**
+   * The annotation, supertype, pattern or concept label that found it; null for `by hand` and `no caller`.
+   * `registration`: the target and the member as written (`Hono.get`); `declaration`: the helper's name.
+   */
   readonly evidence: string | null;
   /** Null: no rule classifies it (a `no caller` row no `operations` rule names). */
   readonly stimulus: StimulusKind | null;
@@ -39,7 +44,11 @@ export interface EntryRow {
   readonly rule: RuleName | null;
   /** Invocation edges the entity writes, every provenance. */
   readonly calls: number;
-  /** The annotation's arguments, for the `annotation` layer; null otherwise. */
+  /**
+   * What the site that made it an entry wrote: the annotation's arguments (`annotation`), the registering
+   * call's (`registration`), the entries of the object the handler is written in, else the call's
+   * (`declaration`). Null on every other layer.
+   */
   readonly arguments: readonly NamedArgument[] | null;
 }
 
@@ -270,9 +279,12 @@ function inboundRows(graph: CodeGraph, boundaries: Boundaries, concepts: Concept
       }
       case "operations":
       case "concepts":
+      case "registrations":
+      case "declarations":
         break;
     }
   }
+  for (const hit of handedOver(graph, rules)) add(hit.id, hit.id, hit.layer, hit.evidence, hit.rule, hit.arguments);
   const byName = new Map<string, InboundRule>();
   for (const rule of rules) if (rule.map === "operations" && !byName.has(rule.key)) byName.set(rule.key, rule);
   const conventional = new Set(boundaries.conventional);
@@ -294,8 +306,10 @@ function inboundRows(graph: CodeGraph, boundaries: Boundaries, concepts: Concept
     annotation: new Set(),
     supertype: refsOf(["annotation"]),
     "by hand": refsOf(["annotation", "supertype"]),
-    "type name": refsOf(["annotation", "supertype", "by hand"]),
-    "no caller": refsOf(["annotation", "supertype", "by hand", "type name"]),
+    registration: refsOf(["annotation", "supertype", "by hand"]),
+    declaration: refsOf(["annotation", "supertype", "by hand", "registration"]),
+    "type name": refsOf(["annotation", "supertype", "by hand", "registration", "declaration"]),
+    "no caller": refsOf(["annotation", "supertype", "by hand", "registration", "declaration", "type name"]),
     // Only a CLASSIFIED row wins over a concept: an unclassified `no caller` row stays beside it.
     concept: new Set(found.filter((row) => row.layer !== "concept" && row.rule !== null && row.ref !== null).map((row) => row.ref as EntityId)),
   };
@@ -316,6 +330,88 @@ function inboundRows(graph: CodeGraph, boundaries: Boundaries, concepts: Concept
     })
     .sort(compareEntryRows);
   return { kept, matched };
+}
+
+// ---------------------------------------------------------------------------
+// Handlers wired by value (BD-13): an invocable a call site hands over
+// ---------------------------------------------------------------------------
+
+interface HandedOver {
+  readonly id: EntityId;
+  readonly layer: "registration" | "declaration";
+  readonly evidence: string;
+  readonly rule: InboundRule;
+  readonly arguments: readonly NamedArgument[];
+}
+
+/** Every invocable written in these arguments, with the list it is written in: the call's, or an object literal's entries. */
+function invocablesIn(args: readonly NamedArgument[], out: { id: EntityId; beside: readonly NamedArgument[] }[] = []): { id: EntityId; beside: readonly NamedArgument[] }[] {
+  const visit = (value: Literal, beside: readonly NamedArgument[]): void => {
+    if (value.k === "invocable") out.push({ id: value.id, beside });
+    else if (value.k === "object") invocablesIn(value.entries, out);
+    else if (value.k === "array") for (const item of value.items) visit(item, beside);
+  };
+  for (const argument of args) visit(argument.value, args);
+  return out;
+}
+
+/**
+ * `registrations` and `declarations`, over the invocation edges that write an
+ * invocable among their arguments (MM-9). A model whose extractor writes no
+ * arguments gives no row: the rule then counts zero, and that is what it says.
+ *
+ * - A REGISTRATION names a target and a member. The member is the one the edge
+ *   writes on a stub (`app.get` → `get`), else the callee's own name; the
+ *   target is the stub, or the callee's type, or any container above — so
+ *   `hono` and `Hono` both name `hono/Hono`. Each call goes to the first rule
+ *   that matches it, in file order.
+ * - A DECLARATION names a helper of the corpus by its own name, or by the name
+ *   of the variable that holds it; the row carries
+ *   the entries of the object the handler is written in (`{ name, method, path,
+ *   handle }`), which is what the code itself declares of that handler.
+ */
+function handedOver(graph: CodeGraph, rules: readonly InboundRule[]): HandedOver[] {
+  const nameMatcher = (key: string): SelectorMatcher => compileSelector({ type: "name", glob: wholeNameGlob(key) }, graph);
+  const registrations = rules.filter((rule) => rule.map === "registrations").map((rule) => ({ rule, target: nameMatcher(rule.key), member: memberMatcher(rule.member ?? "*") }));
+  const declarations = rules.filter((rule) => rule.map === "declarations").map((rule) => ({ rule, helper: memberMatcher(rule.key) }));
+  if (registrations.length + declarations.length === 0) return [];
+
+  const nameOf = (id: EntityId): string | undefined => {
+    const entity = graph.entity(id);
+    return entity === undefined ? undefined : (entityName(entity) as string | undefined);
+  };
+  /** What a callee is called: its own name, else the name of the variable or property that holds it (`const f = () => …`). */
+  const calledAs = (id: EntityId): string | undefined => {
+    const own = nameOf(id);
+    if (own !== undefined) return own;
+    const parent = graph.parentOf(id);
+    const holder = parent === undefined ? undefined : graph.entity(parent);
+    return holder === undefined || isOperation(holder) ? undefined : (entityName(holder) as string | undefined);
+  };
+  const hits: HandedOver[] = [];
+  for (const edge of graph.edges) {
+    if (edge.edge !== "invocation" || edge.arguments === undefined) continue;
+    const handed = invocablesIn(edge.arguments).filter(({ id }) => graph.has(id) && !graph.isStub(id));
+    if (handed.length === 0) continue;
+
+    const written = edge.member;
+    const member = written ?? calledAs(edge.to);
+    const chain = containersOf(graph, edge.to);
+    const targets = written === undefined ? chain.slice(1) : chain;
+    const registration = member === undefined ? undefined : registrations.find((candidate) => candidate.member(member) && targets.some((id) => candidate.target.matches(id)));
+    if (registration !== undefined && member !== undefined) {
+      const owner = targets.map(nameOf).find((name) => name !== undefined);
+      const evidence = owner === undefined ? member : `${owner}.${member}`;
+      for (const { id } of handed) hits.push({ id, layer: "registration", evidence, rule: registration.rule, arguments: edge.arguments });
+    }
+
+    const helper = graph.isStub(edge.to) ? undefined : calledAs(edge.to);
+    const declaration = helper === undefined ? undefined : declarations.find((candidate) => candidate.helper(helper));
+    if (declaration !== undefined && helper !== undefined) {
+      for (const { id, beside } of handed) hits.push({ id, layer: "declaration", evidence: helper, rule: declaration.rule, arguments: beside });
+    }
+  }
+  return hits;
 }
 
 function argumentsOf(edge: Edge): readonly NamedArgument[] | null {

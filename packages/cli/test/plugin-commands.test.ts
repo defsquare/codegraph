@@ -40,6 +40,8 @@ const PLACEHOLDERS: Readonly<Record<string, string>> = {
   IN: "0.10",
   OUT: "0.60",
   STDLIB: '["java.*"]',
+  // The behaviour skill: one entry point's id, pasted from the inventory.
+  ENTRY: "java:com.acme.order/OrderService.place(Order)",
   CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT,
 };
 
