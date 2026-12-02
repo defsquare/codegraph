@@ -30,6 +30,7 @@ import { benignDuplicateIds } from "../load.js";
 import { openAnalysis, type AnalysisSource } from "../source.js";
 import { resolveView, viewLabel } from "../view.js";
 import { boundaryReport, readBoundaries } from "./boundaries-reports.js";
+import { checkFlowSelectors, flowReport } from "./flow-report.js";
 
 /**
  * `codegraph analyze <model.jsonl...> --report deps|cycles|coupling`.
@@ -53,9 +54,16 @@ import { boundaryReport, readBoundaries } from "./boundaries-reports.js";
  */
 export function analyzeCommand(options: AnalyzeOptions, io: IoSink): ExitCode {
   // A faulty boundaries file is refused before any model is read or imported.
-  const boundaries = BOUNDARY_REPORTS.includes(options.report) ? readBoundaries(options.boundaries ?? "") : undefined;
+  const flow = options.report === "flow";
+  const boundaries =
+    BOUNDARY_REPORTS.includes(options.report) || (flow && options.boundaries !== undefined) ? readBoundaries(options.boundaries ?? "") : undefined;
+  if (flow) checkFlowSelectors(options.exclude ?? [], boundaries);
   const source = openAnalysis(options.models, options, io);
   try {
+    if (flow) {
+      reportLoadHealth(source, io);
+      return flowReport(source, options, boundaries, io);
+    }
     if (boundaries === undefined) return analyzeSource(source, options, io);
     reportLoadHealth(source, io);
     return boundaryReport(source, options, boundaries, io);
@@ -108,6 +116,8 @@ function analyzeSource(source: AnalysisSource, options: AnalyzeOptions, io: IoSi
     case "outbound":
     case "reach":
       throw new Error(`analyze: --report ${options.report} is answered by boundaryReport, never by a fold`);
+    case "flow":
+      throw new Error("analyze: --report flow is answered by flowReport, never by a fold");
   }
 }
 

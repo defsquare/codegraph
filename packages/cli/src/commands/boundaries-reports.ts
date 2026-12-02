@@ -96,8 +96,8 @@ export function boundariesFor(
   return { selectors: boundaries, entriesOnly: undefined };
 }
 
-const ARTEFACT_KIND = "codegraph.analyze/1";
-const LAYER = "the base graph, not folded: every entity and every edge, stubs and inferences included";
+export const ARTEFACT_KIND = "codegraph.analyze/1";
+export const LAYER = "the base graph, not folded: every entity and every edge, stubs and inferences included";
 
 interface Context {
   readonly report: "entrypoints" | "outbound" | "reach";
@@ -138,7 +138,7 @@ export function boundaryReport(source: AnalysisSource, options: AnalyzeOptions, 
 }
 
 /** The file says which language it was written for; another model's rows are still printed, with a note. */
-function noteLanguage(graph: CodeGraph, boundaries: Boundaries, io: IoSink): void {
+export function noteLanguage(graph: CodeGraph, boundaries: Boundaries, io: IoSink): void {
   if (boundaries.lang === undefined) return;
   const langs = [...new Set(graph.union.models.map((model) => model.lang))].sort();
   if (!langs.includes(boundaries.lang)) {
@@ -161,7 +161,7 @@ function headerLines(context: Context): string[] {
 }
 
 /** Where the concept labels came from, or why the concepts rules were not evaluated; nothing for a file without one. */
-function conceptsHeader(concepts: ConceptReading): string[] {
+export function conceptsHeader(concepts: ConceptReading): string[] {
   switch (concepts.status) {
     case "unused":
       return [];
@@ -172,7 +172,7 @@ function conceptsHeader(concepts: ConceptReading): string[] {
   }
 }
 
-function conceptsJson(concepts: ConceptReading): Record<string, unknown> {
+export function conceptsJson(concepts: ConceptReading): Record<string, unknown> {
   switch (concepts.status) {
     case "unused":
       return {};

@@ -37,6 +37,10 @@ codegraph validate model.jsonl [--json]
 codegraph analyze  [model.jsonl] [--report deps|cycles|coupling|wiring]   # default: deps
                    [--level module|type] [--internal-only] [--declared-only]
                    [--json] [--top N]
+codegraph analyze  [model.jsonl] --report flow --from ID|entries [--boundaries FILE]
+                   [--via facts|candidates|dispatch] [--max-depth N] [--exclude SEL]…
+                   [--show-accessors] [--json | --format mermaid]
+                   # the ordered call tree behind an entry point (docs/boundaries.md BD-12)
 
 codegraph export   model.jsonl --format dot|json|csv|plantuml
                    [--level module|type] [--internal-only] [--declared-only]
@@ -152,6 +156,7 @@ Reports over the loaded graph, folded to `--level module` (default) or `type`:
 | `cycles` | strongly connected components, each with its Structure101-style tangle score and the minimum feedback set — the cheapest cut that leaves the graph acyclic; exit `3` when any exist |
 | `coupling` | afferent/efferent coupling (Ca/Ce), instability, per module or type |
 | `wiring` | framework injection points and their corpus candidates, from the Spring profile; an inference, labelled as one |
+| `flow` | the ORDERED call tree behind `--from ID` (an invocable, nameless included) or every classified entry (`--from entries`, needs `--boundaries`): calls, raises and — with `--boundaries FILE` — exits in anchor order, each invocable expanded once (later: a ref). `--via` as reach, every inferred step marked; `--max-depth N` cuts the unbounded tree; `--exclude SEL` (repeatable) keeps a flow out of what a selector matches, counted; getters with nothing beneath are hidden and counted unless `--show-accessors`; `--json`, or `--format mermaid` for one flow as a sequence diagram. Reads the base graph: `--level`, `--internal-only`, `--declared-only`, `--top` are refused. docs/boundaries.md BD-12 |
 
 ### `export`
 The folded graph as `dot`, `json`, `csv` or `plantuml`. Every rendering keeps

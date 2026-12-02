@@ -74,11 +74,33 @@ export function reachSteps(graph: CodeGraph, via: ReachInference): Steps {
     const parent = entityParent(entity);
     if (parent !== undefined && isOperation(entity) && isOperation(graph.entity(parent))) add(parent, id);
   }
-  if (via === "dispatch") addDispatch(graph, add);
+  if (via === "dispatch") for (const [from, targets] of dispatchSteps(graph)) for (const to of targets) add(from, to);
 
   const steps = new Map<EntityId, readonly EntityId[]>();
   for (const [from, set] of sets) steps.set(from, [...set].sort(compareIds));
   byInference.set(via, steps);
+  return steps;
+}
+
+const DISPATCH = new WeakMap<CodeGraph, Steps>();
+
+/**
+ * The dispatch arm alone (BD-7), built once per graph: s → o for every operation s of a type above T and every
+ * operation o of T with s's name and arity, sorted. `reachSteps` adds it on `dispatch`; the flow report reads it
+ * to say which hop it inferred (BD-12), so there is one dispatch rule.
+ */
+export function dispatchSteps(graph: CodeGraph): Steps {
+  const cached = DISPATCH.get(graph);
+  if (cached !== undefined) return cached;
+  const sets = new Map<EntityId, Set<EntityId>>();
+  addDispatch(graph, (from, to) => {
+    const set = sets.get(from);
+    if (set === undefined) sets.set(from, new Set([to]));
+    else set.add(to);
+  });
+  const steps = new Map<EntityId, readonly EntityId[]>();
+  for (const [from, set] of sets) steps.set(from, [...set].sort(compareIds));
+  DISPATCH.set(graph, steps);
   return steps;
 }
 

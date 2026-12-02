@@ -256,3 +256,106 @@ of an explain TYPE record (`TypeBlock.concept`, the closed vocabulary
 - **A claim never becomes a fact** (§25.4). Nothing writes the store, the model
   or the file; the rows are never stored (BD-8). A file without concepts rules
   never opens a store and prints the same bytes as before.
+
+## BD-12 · Flow: the ordered call tree behind an entry point (M26)
+
+`flows(graph, starts, { via, maxDepth, boundaries, exclude, showAccessors })`
+(`src/flow/`) answers what reach (BD-7) cannot: the ORDER of what runs behind
+one invocable — first this, then that, refused here — the tree a sequence
+diagram is drawn from. `analyze MODEL --report flow --from ID|entries
+[--boundaries FILE] [--via …] [--max-depth N] [--exclude SEL]…
+[--show-accessors] [--json | --format mermaid]` prints it. Like every rule
+result it is never stored (BD-8). **It has no SQL twin**: BD-3 and BD-7 hold
+the inventory and the slice equal to `entry-points.sql` and `reach.sql`; an
+ordered tree with "expanded once" and inference marks is not a statement worth
+keeping in the plugin's SQL, so the flow is held by its own properties instead
+(below), and every call step it draws lies inside `reach` of the same start and
+inference (a property).
+
+- **A unit's sites.** The edges the invocable writes, and those written by the
+  nameless invocables inside it (lambdas, arrow functions; found through its
+  children, local variables included, stopping at a type and at a named
+  invocable) that do not stand on their own: the common rule's S1/S2 — an
+  entity an inbound rule classifies (`inbound.entries` today) is never folded
+  into its parent. **One refinement of the shared rule:** a nameless invocable
+  that an `invocation` edge targets (`const presentAt = (…) => …` then
+  `presentAt(…)`) is a CALL, expanded where it is called, not folded where it is
+  written: its body runs at the call. Without a boundaries file only S1 holds,
+  so the 144 Hono handlers written inside `createAdminApp` would fold into it.
+- **Steps.** An `invocation` — or an `access` that reaches an invocable, which
+  is how TypeScript reads a getter — of a corpus invocable is a `call`; a
+  `throws` is a `raise`; an `invocation` or `access` to a stub that an outbound
+  rule files is an `exit` carrying exactly what `--report outbound` says of that
+  edge (system, stub, member, effect or why none, rule, effect rule). A call to a
+  stub no rule names is counted (`external`), not drawn. `throw new E(…)` writes
+  an invocation of `E`'s constructor at the throw's own anchor: it is folded into
+  the raise (`constructor`), counted, so a refusal reads as one step.
+- **Order.** An anchor holds a file and a LINE span — no column. A site ends
+  where its expression ends, so a unit's sites are ordered by the end line, then
+  the later start first: an argument runs before the call that takes it
+  (`completeSession(…, ids.ulid(), …)` written over five lines puts `ulid` first;
+  `db.batch([db.prepare(…)…])` puts the prepares first), and a chained call after
+  the one it is chained on. On one line a raise comes after the calls; other
+  ties keep the model's edge order, which is deterministic but says nothing of
+  the source (`prepare`, `bind`, `first` on one line are not ordered by it). The
+  text prints a multi-line site as `file:start-end` so the order can be read.
+- **Inferences, never mixed with facts.** `facts` admits declared edges;
+  `candidates` the others (each step marked `via: { inference: "candidates",
+  through: null }`) and an edge's `candidates` (`through` the edge's target);
+  `dispatch` adds, after the fact step of a call to a member, one sibling step
+  per operation below it — `dispatchSteps(graph)`, the dispatch arm of BD-7 now
+  exported and read by both reach and the flow, so there is one rule — marked
+  `via: { inference: "dispatch", through: member }`, at the call's depth. A
+  dispatched step is not dispatched again (the arm is already transitive).
+  Keeping the steps whose `via` is null keeps exactly the facts; `facts ⊆
+  candidates ⊆ dispatch` as step sets is a property.
+- **Once per flow, and the bound.** An invocable expanded once is a `ref`
+  afterwards (recursion ends there; the start is expanded already). `maxDepth`
+  cuts the UNBOUNDED tree: steps deeper than N are dropped and a call at depth N
+  with steps beneath becomes a `cut` (a property: the bounded flow is a
+  prefix-cut of the unbounded one). The price: a `ref` above the bound may point
+  at an expansion below it — the bound never moves an expansion, so a deeper
+  read of the same flow only adds lines.
+- **Leaving things out.** `--exclude SEL` takes the selectors (BD-9 terms
+  included) and matches the ENTITY itself; it applies to what a flow may enter —
+  call targets and dispatch or candidate alternatives — and to the starts of
+  `--from entries` (listed, not drawn). An excluded alternative is counted on
+  the call it would have followed (`excluded: n`, "(+2 excluded)"), and every
+  flow lists what it kept out by id: dropped and listed. On the trainings back
+  office `file:**/__fakes__/**`, `file:**/*.test.*` and `file:test/**` keep 28
+  calls out of the complete-session flow (the `InMemory…` repositories) and 2632
+  out of the 201 entries.
+- **Accessors.** A step reached through an `access` edge — the language reads
+  the invocable as a property: a getter or setter — whose own sites hold no
+  call, raise or exit, and that dispatches nowhere, is hidden by default and
+  counted (`accessors`); `--show-accessors` shows them. The rule reads model
+  facts only (the edge kind and the target's sites; no source, no measure, no
+  `@codegraph/insights`). Default hidden because such a step is a field read in
+  the source, it has nothing beneath it to lose, and showing it floods the tree:
+  143 of them in the complete-session flow (`Session.cohort`, `Slug.value`…),
+  3860 over the 201 entries. A getter with a step beneath (`Session.dayDates`)
+  stays. The rule reads the getter's own sites, not what hiding left of them.
+- **Names.** Labels are display only (the JSON carries ids, invariant 7): a
+  member is its owner's label and its name (`Session.complete`), a module-level
+  function its name, a nameless invocable the variable it is assigned to
+  (`completeSessionOp`), its type's constructor (`Money.constructor`), or its
+  parent's label, kind and line (`createAdminApp/arrowFunction@1908`).
+- **The sequence diagram.** `flowToMermaid(graph, flow)`: a participant is the
+  nearest type at or above an invocable, else its module named as the model
+  names it (a path in TypeScript); a stub an exit reaches is a participant with
+  its system kind. A fact is `->>`, an inferred step `--)` with `[dispatch]`,
+  `[candidate]` or its provenance; the alternatives of one call sit in an `alt`
+  block naming the member; a raise is a note over the raising participant;
+  `(above)` and `(cut)` mark a ref and a cut. `#`, `;`, `<`, `>` are written as
+  entity codes. One flow per diagram, so `--format mermaid` needs `--from ID`.
+- **JSON.** `codegraph.analyze/1`, `report: "flow"`, the options it ran under,
+  then per flow `entry`, `label`, `anchor`, `cut`, `counts`, `excluded` and a
+  tree of steps: `kind` (`call | raise | exit | ref | cut`), `depth`, `to`,
+  `label`, `site` (the invocable that writes the edge — the unit or a lambda
+  folded into it), `edge`, `provenance`, `via`, `anchor`, then the kind's keys
+  (`steps` and `excluded` on the call family, `constructor` on a raise, the
+  outbound fields on an exit). `arguments` and `guard` are reserved in the
+  type for the call-site facts and never written here: no source is read.
+- **Measured** on the trainings model (27 315 entities, 61 711 edges): the
+  201 entries on `dispatch` with the three exclusions in 2 s, 34 732 steps,
+  byte-identical on a second run (text and JSON).
