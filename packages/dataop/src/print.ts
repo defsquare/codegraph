@@ -40,6 +40,12 @@ export function receiverSentence(note: LanguageNote): string {
   }
 }
 
+/** Said once, in the header, when the text holds an operation lowered from a nameless invocable (docs/dataop.md §2.1). */
+export const STANDALONE_SENTENCE =
+  "nameless invocables: one that no invocable encloses, or that a boundaries rule names an entry, is an operation of its " +
+  'own, named after the declarations it is written in and the line it starts on (@"createApp#12"; @"#12.2", the second ' +
+  "starting on that line); one written inside an operation folds into it.";
+
 export function typeSentence(note: LanguageNote): string {
   const table = note.emptyTypeTable
     ? `the type table is empty: a primitive prints as opaque and a library type as an external struct`
@@ -197,6 +203,7 @@ export function headerLines(model: DataOpModel): string[] {
     "// A Data & Operation model lowered by codegraph from a code graph (observed): what the graph holds and",
     "// nothing else. Not lowered: states, contracts, flows, descriptions, lineage, domain links.",
     ...model.languages.flatMap((note) => [`// ${receiverSentence(note)}`, `// ${typeSentence(note)}`]),
+    ...(model.summary.standaloneUnenclosed + model.summary.standaloneEntries === 0 ? [] : [`// ${STANDALONE_SENTENCE}`]),
   ];
 }
 

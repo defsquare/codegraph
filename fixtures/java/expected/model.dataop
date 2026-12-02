@@ -2,6 +2,7 @@
 // nothing else. Not lowered: states, contracts, flows, descriptions, lineage, domain links.
 // receivers (java, contract 1.2.0): TWithReceiver is read as a fact on attribute, constructor, method, and its absence as no receiver; every other kind takes the fallback: every field of a type is a schema field and every method is attached; an access to a field of the operation's own struct or of a flattened supertype reads as `_`.
 // types (java): scalars, sequences and optionals from the type table; types from typeExpr.
+// nameless invocables: one that no invocable encloses, or that a boundaries rule names an entry, is an operation of its own, named after the declarations it is written in and the line it starts on (@"createApp#12"; @"#12.2", the second starting on that line); one written inside an operation folds into it.
 model src observed {
 
   external module com.megacorp.ledger
@@ -239,6 +240,10 @@ model src observed {
         onShipped: opaque "java.util.function.Consumer<com.acme.order.Order>"
           // source: com/acme/order/Notifications.java:8-8
       }
+
+      operation @"#8"(order: Order)
+        // source: com/acme/order/Notifications.java:8-8
+        depends on { AbstractOrder.reference, Notifications.log }
 
       operation both(order: Order): java.lang.Runnable
         // source: com/acme/order/Notifications.java:10-12

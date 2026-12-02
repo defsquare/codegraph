@@ -224,7 +224,7 @@ describe("a constructor → operation new(…): Struct on module", () => {
   });
 });
 
-describe("any other nameless invocable → nothing", () => {
+describe("a nameless invocable an operation encloses → nothing of its own", () => {
   it("folds its outgoing edges into the nearest named enclosing operation", () => {
     const Order = `${M}/Order`;
     const { model, text } = lowered({
@@ -241,16 +241,33 @@ describe("any other nameless invocable → nothing", () => {
     expect(model.summary.foldedInvocables).toBe(1);
   });
 
-  it("with no operation above it, its edges are counted, not declared", () => {
+  it("with nothing invocable above it, is an operation of its own (S1, standalone.test.ts), its edges declared", () => {
+    const Order = `${M}/Order`;
+    const { model, text } = lowered({
+      entities: [
+        pkg(M, "com.acme.order"),
+        type(Order, "Order", M),
+        lambda(`${Order}#init`, Order, { line: 3 }),
+        method(`${Order}.price()`, "price", Order, { receiver: true }),
+      ],
+      edges: [edge("invocation", `${Order}#init`, `${Order}.price()`)],
+    });
+    expect(text).toMatch(/operation @"#3"\(\)[^\n]*\n[^]*depends on \{ Order\.price \}/u);
+    expect(model.summary.unplacedInvocables).toBe(0);
+    expect(model.summary.edgesNotDeclared["no enclosing operation"]).toBeUndefined();
+  });
+
+  it("inside a nameless type with no operation above it, its edges are counted, not declared", () => {
     const Order = `${M}/Order`;
     const { model } = lowered({
       entities: [
         pkg(M, "com.acme.order"),
         type(Order, "Order", M),
-        lambda(`${Order}#init`, Order),
+        type(`${Order}#anon`, undefined, Order),
+        lambda(`${Order}#anon#init`, `${Order}#anon`),
         method(`${Order}.price()`, "price", Order, { receiver: true }),
       ],
-      edges: [edge("invocation", `${Order}#init`, `${Order}.price()`)],
+      edges: [edge("invocation", `${Order}#anon#init`, `${Order}.price()`)],
     });
     expect(model.summary.unplacedInvocables).toBe(1);
     expect(model.summary.edgesNotDeclared["no enclosing operation"]).toBe(1);

@@ -149,15 +149,20 @@ export function method(
   } as Entity;
 }
 
-export function lambda(id: string, parent: string, options: Common = {}): Entity {
+export function lambda(
+  id: string,
+  parent: string,
+  options: Common & { readonly params?: readonly string[]; readonly endLine?: number } = {},
+): Entity {
+  const line = options.line ?? 1;
   return {
     id,
     kind: options.kind ?? "lambda",
     traits: ["TInvocable", "TWithParameters", "TChildOf", "TSourceAnchor"],
     parent,
     signature: "lambda()",
-    parameters: [],
-    ...anchorAt(options.line ?? 1, options.file),
+    parameters: [...(options.params ?? [])],
+    anchor: { file: options.file ?? "T.java", span: [line, options.endLine ?? line] },
   } as Entity;
 }
 

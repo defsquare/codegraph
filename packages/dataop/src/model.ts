@@ -115,6 +115,11 @@ export interface OperationDecl {
   readonly entry: "firm" | "candidate" | undefined;
   /** True for `new`, the lowering of a constructor. */
   readonly constructor: boolean;
+  /**
+   * A nameless invocable lowered as an operation of its own (docs/dataop.md §2.1): `unenclosed` when nothing
+   * invocable encloses it (S1), `entry` when only a boundaries rule makes it one (S2); absent for the rest.
+   */
+  readonly standalone?: "unenclosed" | "entry" | undefined;
   readonly entity: EntityId;
   /** The operation, then every nameless invocable folded into it, sorted. */
   readonly sources: readonly EntityId[];
@@ -222,6 +227,10 @@ export interface LoweringSummary {
   readonly opaqueTypes: number;
   readonly unknownTypes: number;
   readonly opaqueValues: number;
+  /** Nameless invocables lowered as operations of their own: nothing invocable encloses them (S1). */
+  readonly standaloneUnenclosed: number;
+  /** Nameless invocables lowered as operations of their own because a boundaries rule names them entries (S2). */
+  readonly standaloneEntries: number;
   readonly foldedInvocables: number;
   /** Nameless invocables with no operation above them: their edges are counted, not declared. */
   readonly unplacedInvocables: number;
