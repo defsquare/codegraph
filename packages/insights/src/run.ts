@@ -281,7 +281,8 @@ export async function executeRun<R extends WalkRecord = InsightRecord>(
         // Planned only under a spec that templates (plan.ts `templateOf`).
         const id = unit.members[0] ?? "";
         const op = env.units.operations.get(id)!;
-        const block = spec.template!(op, step.template!, env.units.types.get(op.typeId)!);
+        // Only a type's member is templated (units.ts): its type is always there.
+        const block = spec.template!(op, step.template!, env.units.types.get(op.typeId ?? "")!);
         await emit([record(unit, id, { block }, step.fingerprint, "template", undefined, undefined)], step);
         counts.template += 1;
         hooks.onStep?.({ step, outcome: "done", calls: 0, usage: stepUsage });

@@ -17,6 +17,7 @@ import {
   decodeRecords,
   downCone,
   executeRun,
+  heldUnitsChange,
   memoryBook,
   mergeRecords,
   planRun,
@@ -26,6 +27,7 @@ import {
   retryScope,
   sqliteInsightsStore,
   sqliteStoreReader,
+  standaloneEntries,
   storeBook,
   walkChange,
   walkStorePathFor,
@@ -48,6 +50,7 @@ import {
   type ResolvedSelection,
   type RunPlan,
   type RunUsage,
+  type UnitSet,
   type Selection,
   type SelectionPrice,
   type StoreBook,
@@ -296,6 +299,8 @@ export interface WalkRun {
   readonly journal: boolean;
   /** The boundaries file a selector reads (`--boundaries`), applied to the walk's graph; undefined: none is read. */
   readonly boundaries: Boundaries | undefined;
+  /** The file given when no selector reads it: applied for its entries alone (M26 S2), and said. */
+  readonly entriesOnly?: { readonly path: string; readonly boundaries: Boundaries } | undefined;
   /** What explain's store says each type is, for the file's concepts rules (M24g); absent: they are not evaluated. */
   readonly concepts?: ConceptProjection;
   /** A down walk's order (PLAN.md §25.6), laid out from the selection's reach; undefined: bottom-up. */
@@ -345,17 +350,26 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     const graph = source.graph();
     const view = resolveView(options);
     const profile = options.framework === undefined ? undefined : FRAMEWORK_PROFILES[options.framework];
-    const facts = buildDomainFacts(graph, { view, ...(profile === undefined ? {} : { framework: profile }) });
-    const units = collectUnits(graph, facts, { members: walk.context.members === true });
+    // The rules are applied to the base graph, as the boundary reports apply them; the selectors then match inside the view.
+    const boundaries = walk.boundaries === undefined ? undefined : applyBoundaries(graph, walk.boundaries, walk.concepts === undefined ? {} : { concepts: walk.concepts });
+    // The file's entries stand on their own (M26 S2, docs/insights.md IN-15), whether a selector reads it or not:
+    // applied before the units, never after.
+    const entriesOnly = walk.entriesOnly === undefined ? undefined : applyBoundaries(graph, walk.entriesOnly.boundaries);
+    const entriesFile = boundaries ?? entriesOnly;
+    const standalone = entriesFile === undefined ? undefined : standaloneEntries(graph, entriesFile);
+    const facts = buildDomainFacts(graph, { view, ...(profile === undefined ? {} : { framework: profile }), ...(standalone === undefined ? {} : { standalone }) });
+    const units = collectUnits(graph, facts, { members: walk.context.members === true, ...(standalone === undefined ? {} : { standalone }) });
     const order = buildWalk(units, graph, view);
+    if (walk.entriesOnly !== undefined) {
+      const stood = [...units.operations.values()].some((unit) => unit.rule === "standalone");
+      errLine(io, `note: --boundaries ${walk.entriesOnly.path} is ${stood ? "read for its entries alone" : "not read"}: no selector uses entry, outbound or rule.`);
+    }
 
     const srcRoot = resolveSourceRoot(options, graph.union.models[0]?.root, units, seam);
     const reader = createSourceReader((relative) => seam.fs.readFile(join(srcRoot, relative)));
     // The words a prompt asks to define are the cloud's (PLAN.md §20.3); the module weights are counted on first ask.
     let vocabulary: VocabularyArtifact | undefined;
     const speller = { words: definitionSpeller(graph), ranked: (id: string) => rankedWords((vocabulary ??= buildVocabulary(graph, { view })), id) };
-    // The rules are applied to the base graph, as the boundary reports apply them; the selectors then match inside the view.
-    const boundaries = walk.boundaries === undefined ? undefined : applyBoundaries(graph, walk.boundaries, walk.concepts === undefined ? {} : { concepts: walk.concepts });
     const entityEnv: EntityEnv = { graph, view, units, walk: order, ...(boundaries === undefined ? {} : { boundaries }) };
     const spec = walk.spec(entityEnv);
     // The quoted walk's store, read only: missing or unreadable, refused here, before any plan or spend.
@@ -418,7 +432,7 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
         : undefined;
     // What an edit re-asks in a down walk, before a run (PLAN.md §25.8): the plan and the estimate print it.
     const cone = options.estimate || options.dryRun ? coneOf(ordered) : undefined;
-    const notice = changeLines(plan, loaded, walk);
+    const notice = [...changeLines(plan, loaded, walk), ...heldUnitsLines(plan, units, loaded)];
 
     if (!source.clean) {
       errLine(io, "warning: the models are not clean; the walk was built anyway.");
@@ -768,6 +782,30 @@ function changeLines(plan: RunPlan, existing: Pick<Existing, "book" | "header">,
       ? "no unit it holds is asked again (the change moves no fingerprint)"
       : `these ${replaced} unit${replaced === 1 ? " is" : "s are"} asked again and ${replaced === 1 ? "its record" : "their records"} REPLACED`;
   return [`note: the definition changed since this store was written: ${what}; ${walk.words.keepBoth}.`];
+}
+
+/**
+ * What the M26 operation units do to this run (docs/insights.md IN-15), said
+ * before any count as the digest notice is: the entries the boundaries file
+ * stands apart, and the records of a store from before them that this run
+ * asks again because they call, hold or sit above a new unit. Nothing on a
+ * corpus whose invocables all sit in types, nor once the store matches.
+ */
+function heldUnitsLines(plan: RunPlan, units: UnitSet, existing: Pick<Existing, "book">): string[] {
+  const change = heldUnitsChange(plan, units, existing.book);
+  const lines: string[] = [];
+  if (change.standalone > 0) {
+    const n = change.standalone;
+    lines.push(`note: ${n} entr${n === 1 ? "y" : "ies"} of the boundaries file stand${n === 1 ? "s as an operation unit of its" : " as operation units of their"} own, out of the operation ${n === 1 ? "it is" : "they are"} written in; a run that reads no boundaries file folds ${n === 1 ? "it" : "them"} back, and asks that operation again.`);
+  }
+  if (change.replaced > 0) {
+    const n = change.replaced;
+    const k = change.fresh;
+    lines.push(
+      `note: ${n} unit${n === 1 ? "" : "s"} holding a record ${n === 1 ? "is" : "are"} asked again and ${n === 1 ? "its record" : "their records"} REPLACED: ${n === 1 ? "it calls" : "they call"}, or ${n === 1 ? "sits" : "sit"} above, ${k === 1 ? "the one operation unit" : `one of the ${k} operation units`} this store holds no record of that stand${k === 1 ? "s" : ""} in a module or as an entry (M26, docs/insights.md IN-15).`,
+    );
+  }
+  return lines;
 }
 
 /**

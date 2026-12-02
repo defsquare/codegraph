@@ -1,4 +1,5 @@
 import type {
+  Entity,
   EntityId,
   Literal,
   NamedArgument,
@@ -7,7 +8,7 @@ import type {
 } from "@codegraph/core";
 import { folderFor } from "./fold.js";
 import { entityName, hasTrait, type CodeGraph } from "./graph.js";
-import { compareIds } from "./order.js";
+import { compareIds, sortIds } from "./order.js";
 import { importGraph } from "./queries.js";
 import { identityView, includesEdge, type View, type ViewDescriptor } from "./views.js";
 import { ARTEFACT_GENERATOR } from "./exports/json.js";
@@ -150,6 +151,12 @@ export interface TypeDossier {
   readonly operations: readonly OperationFact[];
   /** Where the container hands dependencies in, with the corpus candidates. */
   readonly injectionPoints: readonly InjectionPoint[];
+  /**
+   * M26: the invocables the `standalone` option names that are written inside
+   * this type below its members (a handler registered in a method), sorted by
+   * id; their facts are theirs, not the member's. Absent when none.
+   */
+  readonly standalone?: readonly OperationFact[];
 }
 
 export interface ModuleImportFact {
@@ -165,6 +172,16 @@ export interface ModuleFact {
   readonly name?: string;
   /** The dossier types this module contains, sorted. */
   readonly types: readonly EntityId[];
+  /**
+   * M26: the invocables that stand in the module itself, sorted by id — every
+   * invocable no type and no other invocable encloses: a function written at
+   * its top level, one bound to a variable or held by a namespace, a nameless
+   * one passed at the top level. Each rolls up what is written inside it, as
+   * a type's member does. Absent when none (a Java package holds none).
+   */
+  readonly operations?: readonly OperationFact[];
+  /** M26: the invocables the `standalone` option names inside those, as `TypeDossier.standalone`. Absent when none. */
+  readonly standalone?: readonly OperationFact[];
   readonly imports: readonly ModuleImportFact[];
 }
 
@@ -199,6 +216,14 @@ export interface DomainFactsOptions {
   readonly view?: View;
   /** Classify types/operations by this framework's vocabulary (§9.1). */
   readonly framework?: FrameworkProfile;
+  /**
+   * M26: invocables that stand on their own wherever they are written — the
+   * entries a boundaries file names (the caller decides which). Each gets a
+   * fact of its own (`standalone` of its type or module) and its facts leave
+   * the invocable around it. An id that is not a kept corpus invocable, or
+   * that already has a fact of its own, changes nothing.
+   */
+  readonly standalone?: ReadonlySet<EntityId>;
 }
 
 /** Anchor-then-target order: facts read in source order, ties broken by id. */
@@ -289,8 +314,10 @@ export function buildDomainFacts(
    * The invocables whose outgoing facts belong to this operation: itself plus
    * every descendant BELOW it that is not a type — a lambda's call is written
    * inside the operation's body, and its anchor says exactly where. A nested
-   * TYPE is a dossier of its own, so the walk stops there.
+   * TYPE is a dossier of its own, so the walk stops there — and so is an
+   * invocable the `standalone` option names.
    */
+  const standalone = options.standalone ?? new Set<EntityId>();
   const factSourcesOf = (operation: EntityId): EntityId[] => {
     const sources: EntityId[] = [];
     const queue: EntityId[] = [operation];
@@ -302,7 +329,7 @@ export function buildDomainFacts(
       sources.push(current);
       for (const child of graph.childrenOf(current)) {
         const entity = graph.entity(child);
-        if (entity === undefined || hasTrait(entity, "TType")) continue;
+        if (entity === undefined || hasTrait(entity, "TType") || standalone.has(child)) continue;
         queue.push(child);
       }
     }
@@ -488,6 +515,51 @@ export function buildDomainFacts(
     });
   }
 
+  // M26: what stands in a module — its top-level invocables, reached through anything that is
+  // neither a type, a module nor an invocable (a variable, a property, a namespace).
+  const isContainer = (entity: Entity): boolean => hasTrait(entity, "TType") || hasTrait(entity, "TModule");
+  const isInvocable = (entity: Entity): boolean => hasTrait(entity, "TInvocable") && !isContainer(entity);
+  const topLevelOf = (module: EntityId): EntityId[] => {
+    const found: EntityId[] = [];
+    const queue = [...graph.childrenOf(module)];
+    for (let at = 0; at < queue.length; at += 1) {
+      const id = queue[at]!;
+      const entity = graph.entity(id);
+      if (entity === undefined || !kept(id) || isContainer(entity)) continue;
+      if (isInvocable(entity)) found.push(id);
+      else queue.push(...graph.childrenOf(id));
+    }
+    return sortIds(found);
+  };
+  const operationsByModule = new Map<EntityId, EntityId[]>();
+  const standing = new Set<EntityId>();
+  for (const id of graph.ids()) {
+    const entity = graph.entity(id)!;
+    // A module that IS a type (an Elixir `defmodule`) holds its invocables as the type's members.
+    if (!hasTrait(entity, "TModule") || hasTrait(entity, "TType") || graph.isStub(id) || !view.entity(entity, graph)) continue;
+    const top = topLevelOf(id);
+    if (top.length > 0) operationsByModule.set(id, top);
+    for (const op of top) standing.add(op);
+  }
+  for (const dossier of types) for (const op of dossier.operations) standing.add(op.id);
+  // The option's invocables that do not stand already, under their nearest type or module.
+  const standaloneBy = new Map<EntityId, EntityId[]>();
+  for (const id of sortIds(standalone)) {
+    const entity = graph.entity(id);
+    if (entity === undefined || standing.has(id) || graph.isStub(id) || !kept(id) || !isInvocable(entity)) continue;
+    let container = graph.parentOf(id);
+    while (container !== undefined && !isContainer(graph.entity(container) ?? entity)) container = graph.parentOf(container);
+    if (container === undefined) continue;
+    const bucket = standaloneBy.get(container);
+    if (bucket === undefined) standaloneBy.set(container, [id]);
+    else bucket.push(id);
+  }
+  const typeIds = new Set(types.map((dossier) => dossier.id));
+  for (const [index, dossier] of types.entries()) {
+    const placed = standaloneBy.get(dossier.id);
+    if (placed !== undefined) types[index] = { ...dossier, standalone: placed.map(operationFactOf) };
+  }
+
   // The module summary: the bounded-context candidate layer (§9's import graph).
   const imports = importGraph(graph, view);
   const modules: ModuleFact[] = [];
@@ -495,10 +567,14 @@ export function buildDomainFacts(
     const entity = graph.entity(id)!;
     if (!hasTrait(entity, "TModule") || graph.isStub(id) || !view.entity(entity, graph)) continue;
     const name = entityName(entity);
+    const operations = operationsByModule.get(id);
+    const placed = typeIds.has(id) ? undefined : standaloneBy.get(id);
     modules.push({
       id,
       ...(name === undefined ? {} : { name }),
       types: typesByModule.get(id) ?? [],
+      ...(operations === undefined ? {} : { operations: operations.map(operationFactOf) }),
+      ...(placed === undefined ? {} : { standalone: placed.map(operationFactOf) }),
       imports: imports.outgoing(id).map((edge) => {
         const target = imports.node(edge.to);
         return {

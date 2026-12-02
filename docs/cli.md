@@ -387,7 +387,10 @@ BroadleafCommerce's city with `--height vocabulary:order`. Design record: [vocab
 One JSON artifact (`codegraph.domainFacts/1`) with one dossier per corpus
 type, every fact the model holds about it pre-joined: annotations with their
 written arguments, fields joined to their declared types, operations with
-their invocations, accesses and throw sites. `--framework spring` adds the one
+their invocations, accesses and throw sites. A module's summary lists, under
+`operations`, the invocables written in it outside any type and any other
+invocable (a module's functions; absent when there are none, so a Java model's
+artifact is unchanged; docs/analyzer.md AN-12c). `--framework spring` adds the one
 inference layer (stereotypes, entry points, injection candidates), labelled as
 such. Deterministic: two runs over one model are byte-identical.
 
@@ -539,7 +542,22 @@ its flag (`name (from --name): …`) and the digest is the effective
 definition's. `--walk explain` runs explain itself under walk's JSON kinds, on
 explain's store; it refuses `--prompt`, `--prompt-file` and `--name`.
 `--retry-failed` takes its selection from the failure records and refuses
-every selection flag. Every other run flag is explain's (`--src`, `--out`,
+every selection flag.
+
+The operation units (explain's and every walk's) are a type's direct members,
+every invocable written in a module outside any type and any other invocable
+(a function, an arrow held by a variable, a nameless callback), and — when
+`--boundaries FILE` is given — every entry the file classifies, wherever it is
+written (a handler passed inside a registering function): docs/insights.md
+IN-15. A file no selector reads is still read for those entries, said as
+`note: --boundaries FILE is read for its entries alone: no selector uses entry,
+outbound or rule.` (or `… is not read: …` when it stands nothing apart). The
+plan, the estimate and the confirmation open with `note: N entries of the
+boundaries file stand as operation units of their own, …` when the file stands
+some apart, and with `note: N units holding a record are asked again and their
+records REPLACED: they call, or sit above, one of the K operation units this
+store holds no record of …` when a store written before those units meets
+them. Every other run flag is explain's (`--src`, `--out`,
 `--provider`, `--claude-path`, `--model`, `--rollup-model`, `--max-calls`,
 `--max-tokens`, `--concurrency`, `--max-scc`, the view flags, `--no-cache`,
 `--dry-run`, `--estimate` and its prices, `--force`, `--export`, `--import`,

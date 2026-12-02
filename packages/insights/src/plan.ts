@@ -327,3 +327,51 @@ function planWith(
     },
   };
 }
+
+/** What the M26 operation units change for a store written before them (docs/insights.md IN-15). */
+export interface HeldUnitsChange {
+  /** Operation units that are no type's direct member: a module's, or an entry standing alone. None were asked before M26. */
+  readonly added: number;
+  /** Of those, the entries the boundaries file stood apart (S2): a run without the file folds them back. */
+  readonly standalone: number;
+  /** Of those, the ones no member of which holds a record: new to this store. */
+  readonly fresh: number;
+  /** Units this plan asks again although they hold a record, whose dependency cone holds a fresh unit. */
+  readonly replaced: number;
+}
+
+/**
+ * The plan's account of the M26 units: what is new, and which records it
+ * replaces next to them — a unit asked again whose hashes reach, through its
+ * dependencies, an added unit the store holds no record of (it calls one, or
+ * is the type or module above one): a store written before M26. Records do
+ * not keep their inputs, so "no record" is the mark of a unit the store's
+ * runs never had. Zero everywhere on a corpus whose invocables all sit in
+ * types, and once a run under M26 has recorded the new units.
+ */
+export function heldUnitsChange(plan: RunPlan, units: UnitSet, existing: Pick<RecordSource, "fingerprint">): HeldUnitsChange {
+  let added = 0;
+  let standalone = 0;
+  let fresh = 0;
+  const isFresh = new Set<string>();
+  for (const unit of units.operations.values()) {
+    if (unit.rule === "member") continue;
+    added += 1;
+    if (unit.rule === "standalone") standalone += 1;
+    if (existing.fingerprint(unit.id) === undefined) {
+      fresh += 1;
+      isFresh.add(unit.id);
+    }
+  }
+  if (fresh === 0) return { added, standalone, fresh, replaced: 0 };
+  // Steps come dependencies first, so one pass settles which cones hold a fresh unit.
+  const touched = new Set<string>();
+  let replaced = 0;
+  for (const step of plan.steps) {
+    const { unit } = step;
+    if (!(unit.members.some((id) => isFresh.has(id)) || unit.deps.some((dep) => touched.has(dep)))) continue;
+    touched.add(unit.id);
+    if (step.status === "llm" && unit.members.some((id) => existing.fingerprint(id) !== undefined)) replaced += 1;
+  }
+  return { added, standalone, fresh, replaced };
+}

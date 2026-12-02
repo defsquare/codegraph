@@ -110,9 +110,10 @@ entry in `providers.ts`, nothing above the port.
 A **unit** is one thing the model is asked about:
 
 - an **operation**: a method or constructor that is a direct member of a
-  type. Lambdas and blocks are never units — their calls already roll up to
-  the enclosing operation in the domain-facts dossier, and their source sits
-  inside its span;
+  type; since M26 also every invocable that stands in a module, and every
+  entry a boundaries file names (IN-15). Any other lambda or block is never a
+  unit — its calls already roll up to the enclosing operation in the
+  domain-facts dossier, and its source sits inside its span;
 - a **type**: every non-stub corpus type the dossier covers;
 - a **module**: every non-stub corpus module.
 
@@ -1494,3 +1495,177 @@ rule, not every row: a rule that finds 400 operations is judged by five.
   (the eight kinds, or `none`) and `wiring`, a list of anchors that mention
   their `token`. Its prompt names no rule: the answer is about the entity,
   and the reader (`auditRules`) compares it with the rule afterwards.
+
+## IN-15 · Operations no type holds: a module's functions, and entries (M26)
+
+Before M26 an operation unit was "a method or constructor that is a DIRECT
+member of a type". On a functional codebase that skips the application layer
+whole: on the trial model of a TypeScript back office (695 files, 27 315
+entities) `explain` planned 750 operation units, all type members, while
+`codegraph dataop` lowers 1 674 named operations; a use case such as
+`completeSession`, a module-level function, was no unit, and its module was
+explained without it. And the 201 entries of its boundaries file — 144 Hono
+handlers (arrow functions written as arguments inside `createAdminApp` and
+its siblings) and 57 API handlers (an arrow in an object literal held by a
+module-level variable) — are nameless invocables: `roots: "entries"` found no
+root unit, and nothing was reached.
+
+### Three ways to be an operation unit
+
+`OperationUnit.rule` (`units.ts`) says which:
+
+- **`member`** — a direct member of a dossier type, a lambda excepted: the
+  rule before M26, unchanged, with its template and its fingerprint.
+- **`module`** — an invocable that **stands in a module**: walking up its
+  parents reaches a module without crossing a type or another invocable. A
+  function written at the top level; one held by a variable
+  (`export const f = (x) => …`: the extractor writes the variable `f` and its
+  child arrow, and calls resolve to the arrow, so the ARROW is the unit,
+  labelled after the variable); one held by a namespace or by an object
+  literal bound to a variable; a nameless one passed at the top level (a
+  test's `describe` callback). This is the shared rule S1 of M26, at module
+  level.
+- **`standalone`** — an invocable a boundaries file names as an entry (S2):
+  the ids an inbound rule CLASSIFIED (`standaloneEntries`; a `no caller` row
+  is not one) that the model declares as invocables and that are not units
+  already. A Hono handler written inside `createAdminApp` is one.
+
+Anything written inside an operation unit (a lambda, a local function, an
+arrow inside an entry) rolls up to the nearest unit above it, as it always
+did; `enclosingOperation` stops at a module as at a type.
+
+**Departure from S1, at type level.** S1 says a nameless invocable stands
+alone when walking up reaches a module, a TYPE or a variable without crossing
+a named invocable. Here it does so at module level only: a nameless invocable
+whose nearest container is a type (a Java field initialized with a lambda, a
+C# property's lambda) stays what it was — no unit — unless the boundaries
+file names it. The Java fixture holds one (`Notifications#…:8:47`), so
+standing it alone would move the Java fixture's plan, fingerprints and
+goldens, which this change keeps byte for byte; and such a lambda is the
+value of a member, read in its type's source. A later decision may stand
+them alone, and would then say what it re-asks.
+
+### Where they come from: the dossier grows, compatibly
+
+`buildDomainFacts` (`codegraph.domainFacts/1`, docs/analyzer.md) carries two
+optional keys, absent when empty, so a corpus with no invocable outside a
+type writes the bytes it wrote (the Java, C# and Elixir fixtures' artifacts
+are identical, a test):
+
+- `ModuleFact.operations` — the module's own invocables (the `module` rule),
+  each an `OperationFact` rolling up what is written inside it. A module that
+  IS a type (an Elixir `defmodule`) holds none: its functions are its type's
+  members.
+- `ModuleFact.standalone` / `TypeDossier.standalone` — the invocables named by
+  the new option `standalone` that are written inside another invocable,
+  under their nearest type or module. Their facts leave the invocable around
+  them: `createAdminApp` no longer reports the calls of the handlers it
+  registers once they stand alone.
+
+### Where they roll up, and the order
+
+A `module` or `standalone` unit's **container** is its type, else its module —
+never the operation it is written in. The trial's handlers call helpers their
+registering function declares (`const render = …` inside `createAdminApp`,
+which roll up to `createAdminApp`), so holding a handler under that function
+closed 37 handlers into cycles with it (measured, on the first attempt). The
+walk order gains one edge per such unit, container → unit, as a type has
+towards its members, and `UnitSet.heldBy(id)` lists them: a module's prompt
+shows its types, then its functions and entries, under "Types and functions
+in this module, as already explained:" (the old heading when a module holds
+no operation). A unit's other dependencies are its calls, as before: a
+handler that calls a helper of `createAdminApp` is asked after
+`createAdminApp`.
+
+Every place that assumed "an operation has a type": `OperationUnit.typeId` is
+now optional. The context pack shows no `in type` for a module's function;
+templates (IN-7) are a type member's only (a module's one-line `getX` is a
+function, not an accessor); `closure: "containers"` adds the type, else the
+module, above an operation; the selectors' rule 1 (nearest type, nearest
+module) needed nothing, it reads the graph. A nameless unit is named for a
+person `<nearest named ancestor> › <kind> (line N)` (`completeSessionOp ›
+arrowFunction (line 785)`): in its prompt's heading, in the call and
+dependency lines of the units that call it, and in a down walk's list of
+dependents; a `member` keeps the name it had, so no Java prompt moves. The
+store, its export and `decode → import → export` need nothing: a record is
+keyed by id and level, and these are operation records.
+
+### Filter-blind, and the boundaries file
+
+The walk stays filter-blind (PLAN.md §25.5): the unit set depends on no
+selection, no root and no level. S2 makes it depend on the boundaries FILE,
+decided so:
+
+- **A file given is read for its entries.** It stands its entries alone
+  whether a selector reads it or not — S2 is "a boundaries file names it",
+  not "a selector reads it" — so `walk --roots id:<an entry> --boundaries F`
+  finds the entry as a unit. When no selector reads the file, the runner says
+  `note: --boundaries F is read for its entries alone: no selector uses entry,
+  outbound or rule.`, or, when it stands nothing apart (a Spring stack table:
+  its entries are methods, units already), the note it always printed, `… is
+  not read: …`, now after the model is loaded.
+- **The digest is unchanged.** The definition digest takes the file's rules
+  when a selector reads them, as IN-11 decided, and only then: whether S2
+  moved a unit is known after the model is read, the digest before. What
+  keeps reuse honest is the fingerprint, which carries every input the split
+  moves (the holder's facts, the new dependencies). The plan says the rest
+  every time S2 applies: `note: N entries of the boundaries file stand as
+  operation units of their own, out of the operation they are written in; a
+  run that reads no boundaries file folds them back, and asks that operation
+  again.` A walk that alternates runs with and without the file pays for the
+  holders each time; the note is there so that it is no surprise. Explain's
+  identity hashes its instructions alone, as before.
+
+### Compatibility, counted
+
+For a corpus with no invocable outside a type nothing moves: every unit is a
+`member`, `heldBy` is empty everywhere, the dossier carries no new key, and
+the Java, `java-max-scc-1`, `java-scope-order`, C# and Elixir explain goldens,
+`cycles.test.ts` and the fingerprint suites pass with no snapshot rewritten.
+Where there are some, a store's records meet three cases:
+
+- **New units** — every `module` and `standalone` unit: never asked before. On
+  the goldens: TypeScript 18, Ruby 1 (a spec's top-level `build_order`); on the
+  trial model 892 named functions and 957 nameless invocables (948 of the 1 849
+  in test files: `describe`/`it` callbacks, which a walk excludes with `file:`
+  terms), plus the 144 entries under S2.
+- **Moved fingerprints** — a unit whose dependency cone now holds a new unit:
+  an operation that calls one (a new dependency; its call line now shows the
+  label), the type above such an operation, and every module holding a new
+  unit (a new part). Under S2, also the operation an entry is written in (its
+  facts lose the entry's). Nothing else moves: on the goldens 18 TypeScript
+  and 1 Ruby fingerprints move, the 56 and 102 others keep theirs
+  (`units.txt`, rewritten for those two languages only).
+- **Said by the plan.** `heldUnitsChange` counts, on the plan, the units asked
+  again that hold a record and whose cone reaches a new unit the store holds
+  NO record of. Records do not keep their inputs; a unit the store's runs
+  never had is the mark of a store written before M26. The plan, the estimate
+  and the confirmation then open with `note: N units holding a record are
+  asked again and their records REPLACED: they call, or sit above, one of the
+  K operation units this store holds no record of that stand in a module or as
+  an entry (M26, docs/insights.md IN-15).` — before any count, as the digest
+  notice. Once a run has recorded the new units the note is gone; on a corpus
+  without them it never appears.
+
+### Measured on the trial model (dry runs only, no call)
+
+| | before | after |
+|---|---|---|
+| explain, operation units (no boundaries file) | 750 | 2 599 |
+| explain, units / calls planned | 2 163 / 2 120 | 4 012 / 3 969 |
+| `walk --walk rules.walk.json --boundaries …`, root units | 0 | 201 |
+| its reach (via dispatch, tests excluded): units asked | 0 | 1 181, to depth 8 |
+
+`completeSession`, `Session.complete` and `D1SessionRepository.load` are in
+that reach. A down walk rooted at the handler `createAdminApp#1908:66` asks it
+at layer 0, `completeSession` at layer 1 and `Session.complete` at layer 2.
+
+### Left open
+
+- S1 at type level (above).
+- A handler's call into a closure helper of its registering function reaches
+  the helper's ENTITY in the analyzer's reach, not the function's unit: a reach
+  walk from a handler does not ask `createAdminApp` (a unit's distance is its
+  members'). Right by IN-11's rule, and a gap for a reader of the handler.
+- A label names the line, not the route: the call site's literal
+  (`app.post("/admin/…", …)`) is not in the model.
