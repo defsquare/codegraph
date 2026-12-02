@@ -59,11 +59,18 @@ export const COMMAND_NAMES = [
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
 /** `analyze --report` values. */
-export const REPORTS = ["deps", "cycles", "coupling", "wiring", "entrypoints", "outbound", "reach"] as const;
+export const REPORTS = ["deps", "cycles", "coupling", "wiring", "entrypoints", "outbound", "reach", "flow"] as const;
 export type ReportName = (typeof REPORTS)[number];
 
 /** The reports a boundaries file feeds (PLAN §25.2): they read the base graph and `--boundaries FILE`, never a fold. */
 export const BOUNDARY_REPORTS: readonly ReportName[] = ["entrypoints", "outbound", "reach"];
+
+/** The reports that read the base graph, never a fold: the boundary reports and `flow` (whose file is optional). */
+export const BASE_GRAPH_REPORTS: readonly ReportName[] = [...BOUNDARY_REPORTS, "flow"];
+
+/** `analyze --report flow --format`: the tree as text, or one flow as a Mermaid sequence diagram (`--json` is the JSON). */
+export const FLOW_FORMATS = ["text", "mermaid"] as const;
+export type FlowFormat = (typeof FLOW_FORMATS)[number];
 
 /** `analyze --report reach --via` values: the analyzer's three inferences, never a local copy. */
 export const VIA_CHOICES: readonly ReachInference[] = REACH_INFERENCES;
@@ -230,7 +237,7 @@ export const VALIDATE_SPEC: CommandSpec = {
 
 export const ANALYZE_SPEC: CommandSpec = {
   name: "analyze",
-  summary: "Report dependencies, cycles, coupling, framework wiring, or the entry points, outbound calls and reach a boundaries file finds.",
+  summary: "Report dependencies, cycles, coupling, framework wiring, the entry points, outbound calls and reach a boundaries file finds, or the ordered flow of calls behind an entry.",
   positional: MODELS_POSITIONAL_DEFAULTED,
   options: [
     {
@@ -243,7 +250,7 @@ export const ANALYZE_SPEC: CommandSpec = {
     {
       name: "boundaries",
       type: "string",
-      describe: "The codegraph.boundaries/1 file (or an M23 stack table) entrypoints, outbound and reach apply.",
+      describe: "The codegraph.boundaries/1 file (or an M23 stack table) entrypoints, outbound and reach apply; flow reads it for its exits and its entries.",
       placeholder: "FILE",
     },
     {
@@ -257,22 +264,42 @@ export const ANALYZE_SPEC: CommandSpec = {
     {
       name: "from",
       type: "string",
-      describe: "reach: walk from every classified entry point (`entries`) or from one entity id.",
+      describe: "reach, flow: walk from every classified entry point (`entries`) or from one entity id (flow: an invocable, nameless included).",
       placeholder: "entries|ID",
     },
     {
       name: "via",
       type: "string",
-      describe: "reach: the inferences the walk takes, each adding to the one before.",
+      describe: "reach, flow: the inferences the walk takes, each adding to the one before (flow marks every step one admitted).",
       choices: VIA_CHOICES,
       defaultValue: "facts",
     },
     {
       name: "max-depth",
       type: "string",
-      describe: "reach: stop N hops from the start.",
+      describe: "reach: stop N hops from the start. flow: nest N calls deep at most; a call cut there says so.",
       placeholder: "N",
       integer: true,
+    },
+    {
+      name: "exclude",
+      type: "string",
+      multiple: true,
+      describe:
+        "flow: never enter an invocable this selector term matches (id:ID, kind:K, name:GLOB, module:GLOB, file:GLOB, …; " +
+        "with --boundaries entry[:KIND], outbound[:KIND], rule:NAME). Repeatable: any of them. What it kept out is counted.",
+      placeholder: "SEL",
+    },
+    {
+      name: "show-accessors",
+      type: "boolean",
+      describe: "flow: show the getters and setters with no step beneath them (hidden and counted by default).",
+    },
+    {
+      name: "format",
+      type: "string",
+      describe: "flow: the tree as text, or one flow (--from ID) as a Mermaid sequence diagram. --json is the JSON.",
+      choices: FLOW_FORMATS,
     },
     LEVEL_OPTION,
     ...VIEW_OPTIONS,
@@ -1740,8 +1767,14 @@ export interface AnalyzeOptions extends ModelInputOptions, ViewOptions, CacheOpt
   readonly boundaries: string | undefined;
   /** `--insights FILE`: the store a concepts rule reads (M24g); absent = `<model>.insights.db` beside the first model. */
   readonly insights?: string;
-  /** `--from`: `"entries"` or an entity id; set exactly for `reach`. */
+  /** `--from`: `"entries"` or an entity id; set exactly for `reach` and `flow`. */
   readonly from: string | undefined;
+  /** `flow --exclude SEL` (repeatable): what a flow may not enter; empty for every other report. */
+  readonly exclude?: readonly Selector[];
+  /** `flow --show-accessors`. */
+  readonly showAccessors?: boolean;
+  /** `flow --format`; text unless given. */
+  readonly format?: FlowFormat;
   readonly via: ReachInference;
   /** `--max-depth N`; undefined walks to the end. */
   readonly maxDepth: number | undefined;
@@ -3227,25 +3260,43 @@ function analyzeOf(values: ParsedValues): Omit<AnalyzeOptions, "models"> {
   const boundaries = stringOf(values, "boundaries");
   const from = stringOf(values, "from");
   const bounded = BOUNDARY_REPORTS.includes(report);
-  const given = (name: string): boolean => values[name] !== undefined && values[name] !== false;
+  const base = BASE_GRAPH_REPORTS.includes(report);
+  const flow = report === "flow";
+  const given = (name: string): boolean => {
+    const value = values[name];
+    return value !== undefined && value !== false && !(Array.isArray(value) && value.length === 0);
+  };
   const unread: readonly (readonly [boolean, string, string])[] = [
-    [!bounded && boundaries !== undefined, "--boundaries", "entrypoints, outbound and reach read it"],
-    [bounded && given("level"), "--level", "it reads the base graph, not a fold"],
-    [bounded && given("internal-only"), "--internal-only", "it reads every entity: a stub is where the code goes out"],
-    [bounded && given("declared-only"), "--declared-only", "reach says which inferences it takes with --via"],
-    [bounded && given("top"), "--top", "it prints every row; --json and a pipe make them shorter"],
+    [!base && boundaries !== undefined, "--boundaries", "entrypoints, outbound, reach and flow read it"],
+    [base && given("level"), "--level", "it reads the base graph, not a fold"],
+    [base && given("internal-only"), "--internal-only", "it reads every entity: a stub is where the code goes out"],
+    [base && given("declared-only"), "--declared-only", `${report} says which inferences it takes with --via`],
+    [base && given("top"), "--top", "it prints every row; --json and a pipe make them shorter"],
   ];
   for (const [conflict, flag, why] of unread) {
     if (conflict) throw new UsageError(`${flag} does not apply with --report ${report}`, `${flag}: ${why}.`);
   }
   for (const flag of ["from", "via", "max-depth"]) {
-    if (report !== "reach" && given(flag)) throw new UsageError(`--${flag} does not apply with --report ${report}`, `--${flag} belongs to --report reach.`);
+    if (report !== "reach" && !flow && given(flag)) throw new UsageError(`--${flag} does not apply with --report ${report}`, `--${flag} belongs to --report reach and --report flow.`);
+  }
+  for (const flag of ["exclude", "show-accessors", "format"]) {
+    if (!flow && given(flag)) throw new UsageError(`--${flag} does not apply with --report ${report}`, `--${flag} belongs to --report flow.`);
   }
   if (bounded && boundaries === undefined) {
     throw new UsageError(`--report ${report} needs --boundaries FILE`, "A codegraph.boundaries/1 file, or a stack table such as plugin/references/stacks/spring.json.");
   }
-  if (report === "reach" && from === undefined) {
-    throw new UsageError("--report reach needs --from entries|ID", "`--from entries` walks from every classified entry point; `--from ID` from one entity.");
+  if ((report === "reach" || flow) && from === undefined) {
+    throw new UsageError(`--report ${report} needs --from entries|ID`, "`--from entries` walks from every classified entry point; `--from ID` from one entity.");
+  }
+  const format = stringOf(values, "format") as FlowFormat | undefined;
+  if (flow) {
+    if (from === "entries" && boundaries === undefined) {
+      throw new UsageError("--report flow --from entries needs --boundaries FILE", "The entries are what a boundaries file classifies; without one, name an invocable with --from ID.");
+    }
+    if (format === "mermaid" && flagOf(values, "json")) throw new UsageError("--format mermaid and --json are two forms of the same flow", "Pass one of them.");
+    if (format === "mermaid" && from === "entries") {
+      throw new UsageError("--format mermaid draws one flow", "Name one entry with --from ID (the text and --json reports list the entries' ids).");
+    }
   }
   return {
     report,
@@ -3259,6 +3310,7 @@ function analyzeOf(values: ParsedValues): Omit<AnalyzeOptions, "models"> {
     via: (stringOf(values, "via") ?? "facts") as ReachInference,
     maxDepth: integerOf(values, "max-depth"),
     ...optionalInsights(values),
+    ...(flow ? { exclude: stringsOf(values, "exclude").map((text) => termOf("exclude", text)), showAccessors: flagOf(values, "show-accessors"), format: format ?? "text" } : {}),
   };
 }
 
