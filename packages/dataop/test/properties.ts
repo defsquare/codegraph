@@ -84,6 +84,17 @@ export function closureViolations(model: DataOpModel): string[] {
     }
   }
 
+  // A nameless invocable lowered as an operation has no name of its own to tell it from its neighbours: its must be unique.
+  const checkStandaloneNames = (ops: readonly OperationDecl[], at: string): void => {
+    for (const op of ops) {
+      if (op.standalone !== undefined && ops.filter((other) => other.name === op.name).length > 1) where(`${at}.${op.name}`, "a nameless operation's name is not unique in its container");
+    }
+  };
+  for (const module of model.modules) {
+    checkStandaloneNames(module.operations, module.segments.join("."));
+    for (const struct of module.structs) checkStandaloneNames(struct.operations, `${module.segments.join(".")}.${struct.name}`);
+  }
+
   const checkOperation = (op: OperationDecl, at: string, enclosing: StructDecl | undefined): void => {
     op.params.forEach((param) => checkType(param.type, `${at}(${param.name})`));
     checkType(op.returns, at);
@@ -184,11 +195,21 @@ export function agreementViolations(graph: CodeGraph, model: DataOpModel): strin
     }
     return false;
   };
+  /** The nearest self-or-ancestor of an entity that the model declares as an operation: what its edges belong to. */
+  const nearest = (id: EntityId): EntityId | undefined => {
+    const seenIds = new Set<EntityId>();
+    for (let cursor: EntityId | undefined = id; cursor !== undefined && !seenIds.has(cursor); cursor = graph.parentOf(cursor)) {
+      seenIds.add(cursor);
+      if (operations.has(cursor)) return cursor;
+    }
+    return undefined;
+  };
   for (const entry of model.ledger) {
     if (!("declared" in entry.outcome)) continue;
     const op = entry.operation === undefined ? undefined : operations.get(entry.operation);
     if (op === undefined) out.push(`declared edge ${entry.edge.from} -> ${entry.edge.to} is charged to no operation of the model`);
     else if (!within(entry.edge.from, op)) out.push(`edge from ${entry.edge.from} charged to ${op.name}, which neither is nor folds it`);
+    else if (nearest(entry.edge.from) !== op.entity) out.push(`edge from ${entry.edge.from} charged to ${op.name}, past the nearest operation above it`);
     for (const clause of entry.outcome.declared) if (CLAUSE_EDGE[clause] !== entry.edge.edge) out.push(`a ${entry.edge.edge} edge declared a ${clause} item`);
   }
 

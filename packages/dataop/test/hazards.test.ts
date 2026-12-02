@@ -12,7 +12,7 @@ import {
 } from "../src/index.js";
 import { lex, parse } from "./grammar.js";
 import { agreementViolations, closureViolations, lexicalViolations } from "./properties.js";
-import { edge, field, graphOf, lowered, method, param, pkg, type } from "./toy.js";
+import { edge, field, graphOf, lambda, lowered, method, param, pkg, type } from "./toy.js";
 
 /**
  * §26.9: each hazard with the test that pins it (the scrambled-ids one runs on
@@ -188,5 +188,55 @@ describe("a fold losing an edge: the agreement and closure properties bite", () 
 
     expect(closureViolations({ ...model, externals: [] })).not.toEqual([]);
     expect(print({ ...model, externals: [] })).not.toContain("external");
+  });
+});
+
+describe("a standalone nameless operation: the properties bite", () => {
+  const MOD = "ts:src%2Fapp.ts";
+  const toy = {
+    lang: "typescript",
+    entities: [
+      pkg(MOD, "src/app.ts", { kind: "module" }),
+      method(`${MOD}/createApp`, "createApp", MOD, { kind: "function", line: 2 }),
+      lambda(`${MOD}/createApp#3:20`, `${MOD}/createApp`, { kind: "arrowFunction", line: 3 }),
+      lambda(`${MOD}/createApp#4:20`, `${MOD}/createApp`, { kind: "arrowFunction", line: 4 }),
+      method(`${MOD}/handle`, "handle", MOD, { kind: "function", line: 6 }),
+    ],
+    edges: [edge("invocation", `${MOD}/createApp#3:20`, `${MOD}/handle`)],
+  };
+  const options = { entries: [`${MOD}/createApp#3:20`, `${MOD}/createApp#4:20`] };
+
+  it("holds on the honest model", () => {
+    const graph = graphOf(toy);
+    const model = lower(graph, options);
+    expect(agreementViolations(graph, model)).toEqual([]);
+    expect(closureViolations(model)).toEqual([]);
+  });
+
+  it("finds an edge charged past the entry it belongs to, and two nameless operations under one name", () => {
+    const graph = graphOf(toy);
+    const model = lower(graph, options);
+    const module = model.modules[0]!;
+    const handler = module.operations.find((op) => op.name === "createApp#3")!;
+    const createApp = module.operations.find((op) => op.name === "createApp")!;
+    // The fold of old: the handler's call charged to the function it is written in.
+    const folded: DataOpModel = {
+      ...model,
+      ledger: model.ledger.map((entry) => (entry.operation === handler.entity ? { ...entry, operation: createApp.entity } : entry)),
+      modules: [
+        {
+          ...module,
+          operations: module.operations.map((op) =>
+            op === createApp ? { ...op, dependsOn: handler.dependsOn, sources: [...op.sources, handler.entity] } : op === handler ? { ...op, dependsOn: [] } : op,
+          ),
+        },
+      ],
+    };
+    expect(agreementViolations(graph, folded).some((line) => line.includes("past the nearest operation"))).toBe(true);
+    const renamed: DataOpModel = {
+      ...model,
+      modules: [{ ...module, operations: module.operations.map((op) => (op.name === "createApp#4" ? { ...op, name: "createApp#3" } : op)) }],
+    };
+    expect(closureViolations(renamed).some((line) => line.includes("not unique"))).toBe(true);
   });
 });

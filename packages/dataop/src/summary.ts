@@ -94,6 +94,8 @@ export function summarize(model: Omit<DataOpModel, "summary">, tally: LoweringTa
     opaqueTypes: opaque.opaque,
     unknownTypes: opaque.unknown,
     opaqueValues,
+    standaloneUnenclosed: operations.filter((operation) => operation.standalone === "unenclosed").length,
+    standaloneEntries: operations.filter((operation) => operation.standalone === "entry").length,
     foldedInvocables: tally.foldedInvocables,
     unplacedInvocables: tally.unplacedInvocables,
     skipped: tally.skipped,
@@ -116,7 +118,9 @@ export function formatSummary(summary: LoweringSummary): string[] {
       `(${plural(summary.constructors, "constructor")}, ${plural(summary.entries, "entry", "entries")}, ${summary.candidateEntries} entry?), ` +
       `${plural(summary.externalModules, "external module")}, ${plural(summary.externalStructs, "external struct")}.`,
     `types: ${summary.opaqueTypes} opaque, of which ${summary.unknownTypes} unknown (opaque "?"); ${plural(summary.opaqueValues, "opaque initial value")}.`,
-    `invocables: ${summary.foldedInvocables} nameless folded into their operation, ${summary.unplacedInvocables} with no operation above them.`,
+    `invocables: ${summary.standaloneUnenclosed + summary.standaloneEntries} nameless lowered as operations of their own ` +
+      `(${summary.standaloneUnenclosed} enclosed by no invocable, ${summary.standaloneEntries} named entries by a boundaries rule), ` +
+      `${summary.foldedInvocables} folded into their operation, ${summary.unplacedInvocables} with no operation above them.`,
     `edges (invocation, access, throws): ${summary.edgesDeclared} declared, ` +
       `${Object.values(summary.edgesNotDeclared).reduce((total, count) => total + (count ?? 0), 0)} not declared.`,
   ];

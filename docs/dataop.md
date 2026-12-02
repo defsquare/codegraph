@@ -36,7 +36,9 @@ back, and nothing of it enters `model.jsonl`.
   corpus declaration outside it becomes an `external` one.
 
 stderr carries a summary: what was lowered, how many types are `opaque`, how
-many nameless invocables were folded, and every `invocation`, `access` and
+many nameless invocables were lowered as operations of their own (§2.1), by
+which rule, how many were folded and how many have nothing above them, and
+every `invocation`, `access` and
 `throws` edge that was not declared, by reason. The command reads the
 `.jsonl`, never `model.db`: the contract version in the header decides how a
 missing receiver marker is read (§4).
@@ -52,7 +54,9 @@ missing receiver marker is read (§4).
 | a field without a receiver (static, an enum constant) | a `global` written in the struct; its initial value is the constant when the model holds one, `opaque` otherwise |
 | a named invocable | an `operation`, nested where it is written: attached to the struct with a receiver, `on module` without |
 | a constructor | `operation new(…): Struct on module` |
-| a lambda, an anonymous invocable | nothing of its own: its edges fold into the nearest named operation |
+| a nameless invocable (lambda, arrow, function expression) nothing invocable encloses | an `operation` of its own (§2.1), named `@"<path>#<line>"`: on its module, or in its struct (attached when written in a schema field's initializer, `on module` in a global's) |
+| a nameless invocable a boundaries rule names an entry | an `operation` of its own wherever it is written, marked (§3) |
+| any other lambda or anonymous invocable | nothing of its own: its edges fold into the nearest operation above it |
 
 And per operation, one clause per edge kind:
 
@@ -72,7 +76,59 @@ printed, since it is all the model knows.
 
 A name is printed as the code spells it: bare when it is letters, digits and
 `_`, quoted (`@"model"`, `@"src/a.ts"`) when it is not or when it is a keyword
-of the grammar.
+of the grammar. The one name the code does not spell is a nameless operation's
+(§2.1), and it is always quoted.
+
+### 2.1 Nameless invocables that stand on their own (M26)
+
+An entry point is often written without a name: a Hono handler passed to
+`app.get(path, (c) => …)` inside `createAdminApp`, the `handle` arrow of an
+object literal bound to a module-level `const`. Folding each into "the nearest
+named operation" charged every request of an app to the one function that
+registers them, and left the second kind with nothing above it, so its calls
+were declared nowhere. The rule, shared with the insights walk:
+
+- **S1** — a nameless invocable that nothing invocable encloses below its
+  module (it sits in the module, a type, a variable or a property) is an
+  operation of its own. In TypeScript this is every arrow bound to a `const`:
+  the extractor writes the variable (a `global`) and, as its child, the arrow
+  (the operation); a call through the variable lands on the arrow, so it is
+  now a `depends on` rather than a "target is a nameless invocable".
+- **S2** — a nameless invocable the boundaries' entry inventory names
+  (`inbound.entries` today) is an operation of its own even inside a named
+  one; its edges, and those of every nameless invocable written in it, are no
+  longer the enclosing function's.
+- A nameless invocable inside a standalone one folds into it, as into any
+  operation. S1 never marks anything: only a rule does (§3).
+
+**The name** is the names of the declarations it is written in, below its
+struct or module, then `#` and the line it starts on: `createAdminApp#1908`,
+`completeSessionOp#785`, `byStart#246`, `#23` for an arrow written directly in
+a module or (Java) directly in a class. When several start on one line of one
+container each takes a rank, `#8.1`, `#8.2`, ordered by their last line, kind,
+parameters and edges by their targets' names. The model's id ends in
+`#line:column` and its `// source:` anchor is printed, so a reader traces it
+either way. Rejected: the id's own tail (`…#785:11`): the lowering never
+parses an id, and a model whose ids are scrambled must print the same text
+(§6); the variable's name alone (`completeSessionOp`): it is already the
+global's, and the arrow is not the variable's value there (it is a property
+of the object handed to `defineOperation`), while the model cannot tell the
+two cases apart; an ordinal (`createAdminApp#3`): it says nothing of where
+to look and shifts when a sibling is added; a route or a property name: the
+model holds neither.
+
+**Where it runs.** In a struct, a standalone operation written in the
+initializer of a schema field (one with a receiver, or any field under the
+fallback of §4) runs on the instance and is attached; one in a global's
+initializer is `on module`; one written directly in the type follows the
+rules for any member (the Java extractor parents a field initializer's lambda
+to the class, so it is attached by the fallback). Its parameters and return
+come from the entity as for any operation.
+
+What is still counted rather than declared: a nameless invocable inside a
+nameless type with no operation above it, and the edges a module-level
+variable or property writes itself (its initializer calls `defineOperation`,
+`z.object`): no invocable writes them.
 
 ## 3. Entries
 
@@ -83,6 +139,13 @@ hand) is marked `entry`. One the inventory inferred (an uncalled operation an
 An uncalled operation that no rule names is **not** marked: that nothing calls
 it is a position in the graph, which Specy says the mark does not mean. stderr
 counts those rows.
+
+The marks apply to a nameless invocable the same way (§2.1, S2): `inbound.entries`
+is a rule by hand, read at the declaration, so its rows are `entry`. Every
+entry the inventory names that is not an operation of the text is counted on
+stderr by why: the model does not declare it, it is no invocable (an
+annotation rule's class), it is outside `--scope` or every module, or it sits
+inside a nameless type.
 
 ## 4. When the model does not say
 

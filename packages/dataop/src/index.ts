@@ -11,6 +11,6 @@ export * from "./model.js";
 export * from "./names.js";
 export * from "./type-tables.js";
 export { lower, defaultModelName, receiverKinds, DataOpError, type LowerOptions } from "./lower.js";
-export { print, printType, headerLines, receiverSentence, typeSentence, RECEIVER_FALLBACK } from "./print.js";
+export { print, printType, headerLines, receiverSentence, typeSentence, RECEIVER_FALLBACK, STANDALONE_SENTENCE } from "./print.js";
 export { summarize, formatSummary, type LoweringTally } from "./summary.js";
 export { compareText, qnameKey, refKey, typeKey } from "./keys.js";
