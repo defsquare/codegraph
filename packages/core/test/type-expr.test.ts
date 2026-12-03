@@ -89,11 +89,12 @@ describe("the value (MM-7)", () => {
     { k: "function", params: [{ k: "variable", name: "T" }], returns: { k: "primitive", name: "boolean" } },
     { k: "union", of: [{ k: "named", type: line }, { k: "primitive", name: "null" }] },
     { k: "variable", name: "T" },
+    { k: "literal", value: { k: "string", v: "acquis" } },
     { k: "unevaluated", source: "? extends Number" },
   ];
 
-  it("is a closed tagged union of exactly the eight forms of PLAN §26.2", () => {
-    expect([...TYPE_EXPR_FORMS]).toEqual(["named", "primitive", "array", "nullable", "function", "union", "variable", "unevaluated"]);
+  it("is a closed tagged union of exactly the nine forms of PLAN §26.2 and MM-11", () => {
+    expect([...TYPE_EXPR_FORMS]).toEqual(["named", "primitive", "array", "nullable", "function", "union", "variable", "literal", "unevaluated"]);
     expect(EVERY_FORM.map((expr) => expr.k)).toEqual([...TYPE_EXPR_FORMS]);
     for (const expr of EVERY_FORM) expect(TypeExpr.safeParse(expr).success, expr.k).toBe(true);
     expect(TypeExpr.safeParse({ k: "wildcard", bound: "Number" }).success).toBe(false);
@@ -108,6 +109,24 @@ describe("the value (MM-7)", () => {
     expect(TypeExpr.safeParse({ k: "unevaluated", source: "" }).success).toBe(false);
     // A function returning nothing writes no `returns`; one taking nothing, an empty list.
     expect(TypeExpr.safeParse({ k: "function", params: [] }).success).toBe(true);
+  });
+
+  it("writes a literal type's value as a scalar Literal: a string, canonical decimal text, a boolean (MM-11)", () => {
+    for (const value of [{ k: "string", v: "" }, { k: "number", v: "-1.5" }, { k: "boolean", v: false }]) {
+      expect(TypeExpr.safeParse({ k: "literal", value }).success, JSON.stringify(value)).toBe(true);
+    }
+    // `null` is the language's word for a type (a primitive); an enum member, a type,
+    // an array or an unfolded expression is not a literal type's value.
+    for (const value of [
+      { k: "null" },
+      { k: "enum", type: line, name: "A" },
+      { k: "array", items: [] },
+      { k: "unevaluated", source: "1n" },
+      { k: "number", v: "0x10" },
+    ]) {
+      expect(TypeExpr.safeParse({ k: "literal", value }).success, JSON.stringify(value)).toBe(false);
+    }
+    expect(TypeExpr.safeParse({ k: "literal" }).success).toBe(false);
   });
 
   it("is the optional second key of TTypedEntity; declaredType is untouched", () => {
@@ -177,10 +196,26 @@ describe("the wire", () => {
     expect(WireTypeExpr.safeParse({ k: "named", type: list }).success).toBe(false);
   });
 
+  it("writes a literal type's value with its keys in canonical order (MM-11)", () => {
+    const scrambled = {
+      of: [{ value: { v: "acquis", k: "string" }, k: "literal" }, { value: { v: "2", k: "number" }, k: "literal" }],
+      k: "union",
+    } as unknown as TypeExpr;
+    const text = entityLine(model([field(scrambled, undefined)]), "Basket.lines");
+    expect(text).toContain(
+      '"typeExpr":{"k":"union","of":[{"k":"literal","value":{"k":"string","v":"acquis"}},{"k":"literal","value":{"k":"number","v":"2"}}]}',
+    );
+    expect(EntityRec.safeParse(JSON.parse(text)).success).toBe(true);
+  });
+
   it("round-trips every form, and an entity without one decodes without the key", () => {
     const fn: TypeExpr = {
       k: "function",
-      params: [{ k: "array", of: { k: "primitive", name: "int" } }, { k: "variable", name: "T" }],
+      params: [
+        { k: "array", of: { k: "primitive", name: "int" } },
+        { k: "variable", name: "T" },
+        { k: "union", of: [{ k: "literal", value: { k: "boolean", v: true } }, { k: "literal", value: { k: "string", v: "é\"" } }] },
+      ],
       returns: { k: "nullable", of: { k: "union", of: [LIST_OF_LINES, { k: "unevaluated", source: "Map<String, ?>" }] } },
     };
     const original = model([field(fn), { ...field(undefined, undefined), id: `${lines}2`, name: "lines2" }]);
@@ -223,6 +258,14 @@ describe("the schema version (1.1.0 → 1.2.0, additive)", () => {
   }
 });
 
+describe("the schema version (1.4.0 → 1.5.0, additive: MM-11)", () => {
+  it("is 1.5.0 or later, the first to carry a literal type", () => {
+    const [major, minor] = SCHEMA_VERSION.split(".").map(Number);
+    expect(major).toBe(1);
+    expect(minor).toBeGreaterThanOrEqual(5);
+  });
+});
+
 describe("properties", () => {
   const pool = [basket, line, list, map] as const;
   const ids = fc.constantFrom(...pool);
@@ -234,6 +277,13 @@ describe("properties", () => {
       fc.record({ k: fc.constant("primitive" as const), name: word }),
       fc.record({ k: fc.constant("variable" as const), name: word }),
       fc.record({ k: fc.constant("unevaluated" as const), source: word }),
+      fc
+        .oneof(
+          word.map((v) => ({ k: "string" as const, v })),
+          fc.constantFrom("0", "-1", "2.5", "1e+21").map((v) => ({ k: "number" as const, v })),
+          fc.boolean().map((v) => ({ k: "boolean" as const, v })),
+        )
+        .map((value): TypeExpr => ({ k: "literal", value })),
       fc
         .tuple(ids, fc.option(fc.array(tie("expr"), { minLength: 1, maxLength: 2 }), { nil: undefined }))
         .map(([type, args]): TypeExpr => (args === undefined ? { k: "named", type } : { k: "named", type, args })),

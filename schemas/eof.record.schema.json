@@ -1,5 +1,5 @@
 {
-  "$id": "https://codegraph.dev/schemas/eof.record-1.4.0.schema.json",
+  "$id": "https://codegraph.dev/schemas/eof.record-1.5.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Trailer. The counts make truncation detectable: a reader that reaches end-of-input without this record, or whose tallies disagree with it, must reject the file.",
   "properties": {
@@ -37,6 +37,6 @@
     "t",
     "counts"
   ],
-  "title": "Codegraph model.jsonl \"eof\" record (interchange contract 1.4.0)",
+  "title": "Codegraph model.jsonl \"eof\" record (interchange contract 1.5.0)",
   "type": "object"
 }

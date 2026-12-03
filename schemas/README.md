@@ -1,4 +1,4 @@
-# Codegraph interchange contract (`model.jsonl`, 1.4.0)
+# Codegraph interchange contract (`model.jsonl`, 1.5.0)
 
 **Generated from `@codegraph/core` — edit the source and re-run `pnpm run gen:schemas`, never these files.**
 

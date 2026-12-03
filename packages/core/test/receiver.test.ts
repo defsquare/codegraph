@@ -107,7 +107,7 @@ describe("the marker (MM-8)", () => {
     expect(validateEntity(javaProfile, lambda as never).map((issue) => issue.code)).toContain("trait-not-allowed");
   });
 
-  it("is licensed by no other profile, whose notes say its extractor does not emit MM-7 or MM-8 yet", () => {
+  it("is licensed by no other profile, whose notes say its extractor does not emit MM-8 (nor MM-7, but TypeScript's since M28)", () => {
     for (const profile of Object.values(PROFILES)) {
       const notes = (profile.notes ?? []).join("\n");
       if (profile === javaProfile) {
@@ -115,7 +115,8 @@ describe("the marker (MM-8)", () => {
         continue;
       }
       for (const spec of Object.values(profile.kinds)) expect(spec.optional, profile.lang).not.toContain("TWithReceiver");
-      expect(notes, profile.lang).toMatch(/MM-7 and MM-8 .*not emitted/);
+      if (profile.lang === "ts") expect(notes, profile.lang).toMatch(/emitted since M28.*MM-8 is not emitted/s);
+      else expect(notes, profile.lang).toMatch(/MM-7 and MM-8 .*not emitted/);
     }
   });
 });
