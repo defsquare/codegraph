@@ -185,6 +185,17 @@ describe("buildingDetails", () => {
     expect(details.operations).toEqual([{ signature: "bill(Order)" }, { signature: "place(Order)" }]);
   });
 
+  it("shows the module as the source writes it, its key's escapes decoded", () => {
+    const service = boxes.find((box) => box.id === "java:com.acme.order/OrderService");
+    expect(service).toBeDefined();
+    if (service === undefined) return;
+    const typescript = {
+      ...service,
+      identity: { lang: "ts", module: "src%2Fdomain%2Forder.ts", symbol: "Order" },
+    };
+    expect(buildingDetails(typescript).meta).toBe("class — src/domain/order.ts");
+  });
+
   it("keeps 'unmeasured' distinguishable from a value, and flags stubs", () => {
     const stub = boxes.find((box) => box.id === "java:com.acme.web/OrderController");
     expect(stub).toBeDefined();

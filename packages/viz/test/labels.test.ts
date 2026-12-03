@@ -29,6 +29,30 @@ describe("buildingLabel", () => {
     expect(buildingLabel(anonymous)).toBe("com.acme/Order$1#A.java:12");
   });
 
+  it("shows the key's escaped characters as the source writes them (`%2F` is a `/`)", () => {
+    const box = boxes[0];
+    expect(box).toBeDefined();
+    if (box === undefined) return;
+    const typescript = {
+      ...box,
+      identity: {
+        lang: "ts",
+        module: "src%2Fapplication%2Ftypes.ts",
+        symbol: "Foo.%23secret",
+        disambiguator: "3:15",
+      },
+    };
+    expect(buildingLabel(typescript)).toBe("src/application/types.ts/Foo.#secret#3:15");
+  });
+
+  it("decodes an escaped `%` once, so a literal `%2F` in a name stays `%2F`", () => {
+    const box = boxes[0];
+    expect(box).toBeDefined();
+    if (box === undefined) return;
+    const literal = { ...box, identity: { lang: "rb", module: "lib%2Fa.rb", symbol: "Money.%252F" } };
+    expect(buildingLabel(literal)).toBe("lib/a.rb/Money.%2F");
+  });
+
   it("falls back to the name, then the id, when identity is absent", () => {
     const old = buildingBoxes(makeOldCity());
     const named = old.find((box) => box.id === "java:com.acme.order/Order");

@@ -1,7 +1,7 @@
 import type { BuildingSource } from "@codegraph/city";
 import type { BuildingBox } from "./buildings.js";
 import type { Plate } from "./districts.js";
-import { districtLabel, districtPath, holdsDistrictsOnly } from "./labels.js";
+import { displayComponent, districtLabel, districtPath, holdsDistrictsOnly } from "./labels.js";
 import { sourceUrl, type RepositoryFacts } from "./source.js";
 
 /**
@@ -163,7 +163,7 @@ export function buildingDetails(
     // opaque fallback for artifacts from before `identity` existed.
     meta:
       `${box.kind}${box.isStub ? " (stub)" : ""} — ` +
-      `${box.identity?.module ?? box.district}`,
+      `${box.identity === undefined ? box.district : displayComponent(box.identity.module)}`,
     rows: [
       ...Object.entries(box.metrics).map(([metric, value]) =>
         value === null
