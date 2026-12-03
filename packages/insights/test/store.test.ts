@@ -96,7 +96,7 @@ const glossaryArb = fc.record({
 });
 // Prompt 2 adds them; a record explained under prompt 1 has neither.
 const wordsArb = maybe(fc.array(wordArb, { maxLength: 3 }));
-// M28a adds them to an asked operation (PLAN.md §29); a record explained before, or templated, has none.
+// M30a adds them to an asked operation (PLAN.md §30); a record explained before, or templated, has none.
 const effectArb = fc.record({ kind: fc.constantFrom("write", "raise", "return", "call", "emit"), target: wild, value: fc.option(wild, { nil: null }), matched: fc.option(fc.boolean(), { nil: null }) });
 const ruleArb = fc.record({
   name: wild, kind: fc.constantFrom("guard", "branch", "loop"), when: wild,
@@ -725,9 +725,9 @@ describe("version 2 (M19c): insight_word, a projection of every record's words",
   });
 });
 
-/* ── version 3 (M28): no table moved; the number says what a block may hold ── */
+/* ── version 3 (M30): no table moved; the number says what a block may hold ── */
 
-describe("version 3 (M28): an operation's block may hold rules, and a build that reads 2 must not open it", () => {
+describe("version 3 (M30): an operation's block may hold rules, and a build that reads 2 must not open it", () => {
   /*
    * A build that reads version 2 parses a block with a schema that does not know `rules` and drops the key on
    * read: its export of a store that was PAID for would lose them without a word. Version 3 is the refusal. It

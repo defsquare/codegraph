@@ -1212,7 +1212,7 @@ export interface ExplainCustomization {
   readonly entities?: readonly EntityInstruction[];
   /** `context.directories: false` (M27d): read by the identity alone; the section rides on the context env, not on the spec. */
   readonly directories?: false;
-  /** `answer.rules: false` (PLAN.md §29.2): read by the identity alone; the caller hands `customizeExplain` the base that asks no rules. */
+  /** `answer.rules: false` (PLAN.md §30.2): read by the identity alone; the caller hands `customizeExplain` the base that asks no rules. */
   readonly rules?: false;
 }
 
@@ -1286,7 +1286,7 @@ export interface ExplainFile {
   readonly selection: Selection;
   readonly context: WalkContext;
   readonly customization: { readonly instructions: string; readonly entities: readonly EntityInstruction[] };
-  /** `answer.rules` (PLAN.md §29.2): false asks an operation no rules; absent or true, explain's default stands. */
+  /** `answer.rules` (PLAN.md §30.2): false asks an operation no rules; absent or true, explain's default stands. */
   readonly rules: boolean;
 }
 

@@ -273,8 +273,8 @@ and its tests start from one the version-1 build wrote
 and export stamp come through intact, the export is the same bytes, a reader
 refuses the file untouched, and a migration that fails leaves it at version 1.
 
-**Version 3: a stamp, no table (M28, ruled by the owner on 2026-12-03).**
-Since M27d a store may hold directory records, and since M28 an operation's
+**Version 3: a stamp, no table (M30, ruled by the owner on 2026-12-03).**
+Since M27d a store may hold directory records, and since M30 an operation's
 block may hold `rules`. Neither needed a table, and a build that reads up to
 version 2 opened such a store without a word: it showed a directory record
 wrongly, dropped `rules` on read (its block schema does not know the key)
@@ -1709,7 +1709,8 @@ at layer 0, `completeSession` at layer 1 and `Session.complete` at layer 2.
 ## IN-16 · Directories: where a unit is written, and a level of their own (M27d)
 
 Since M27a a TypeScript model holds one `directory` entity per directory
-between its root and a corpus file (PLAN.md §28.1): a `TModule` whose
+between its root and a corpus file (PLAN.md §28.1), and since M27e a Python or
+an Elixir model does too; Ruby, Java and C# models hold none: a `TModule` whose
 `definedIn` names a directory row of the file table, told apart by
 `isDirectoryModule` and by nothing else, never by its kind's name or by its id.
 The file modules written in it carry it as their `parent`. A directory is not
@@ -1729,16 +1730,21 @@ back office of §27 (§28.8, the owner's ruling): a unit's directory says where
 it belongs, and the prompts are better read with it. The level stays opt-in:
 it adds units, and every explain run would buy them.
 
-**What does not move.** On a model without directories (Java and C#, and
-Elixir, Ruby and Python until M27e) the default shows no section, so nothing
-moves: no prompt, no fingerprint, no printed byte, no header key. 170 command
-outputs captured before M27d were compared after it: the twelve that differ
-are the TypeScript fixture's plans and estimates, which now show the section;
-with `--no-directories` the explain ones are byte-identical to before, and a
-walk's differ only by its digest (below). The explain golden suite pins both:
-`typescript` with the section, `typescript-no-directories` as explain was.
+**What does not move.** On a model without directories (Ruby, Java and C#)
+the default shows no section, so nothing moves: no prompt, no fingerprint, no
+printed byte, no header key. 170 command outputs captured before M27d were
+compared after it: the twelve that differ are the TypeScript fixture's plans
+and estimates, which now show the section; with `--no-directories` the explain
+ones are byte-identical to before, and a walk's differ only by its digest
+(below). When the Python and Elixir extractors began writing directories
+(M27e), the same 170 were compared again: the twenty that differ are those two
+fixtures' plans and estimates (Python's twelve; Elixir's eight, its walk that
+selects `kind:class` selecting nothing there), and with `--no-directories`
+they are again as before but for a walk's digest. The explain golden suite
+pins both: `typescript` and `elixir` with the section,
+`typescript-no-directories` and `elixir-no-directories` as explain was.
 `directory-gate.test.ts` pins the units, order, fingerprints, estimates and
-prompts of the six fixtures with the level unnamed.
+prompts of the six fixtures with neither option.
 
 ### `context.directories`: where a unit is written
 
@@ -1812,7 +1818,8 @@ To try the other choice on a store already paid for, run it under another
 name (`--name`, a walk) or into another side-car (`--out FILE`, explain).
 
 **The upgrade.** A store filled before this version, on a model that now
-holds directories (a TypeScript model re-extracted with this version), was
+holds directories (a TypeScript, Python or Elixir model re-extracted with
+this version), was
 filled without the section. Its first default run asks again every unit
 written under a directory, which is nearly all of it, and the estimate says
 so before any call. On the TypeScript fixture, a walk store of 96 records
@@ -1866,14 +1873,16 @@ filled with the section (nothing to send).
   units, order, plan, hashes, every printed byte.
 - **A directory unit** is a directory module with at least one module unit or
   directory unit directly below it, found bottom-up: the 8 directories of the
-  TypeScript fixture are 8 units, and a model without directories has none.
+  TypeScript fixture are 8 units, as are the Elixir fixture's 8 and the
+  Python fixture's 12, and a model without directories has none.
 - **The order.** A directory depends on the module units and the directory
   units directly below it (their `parent` is the directory), and on nothing
   else: no import edge orders two directories, so a directory is never in a
   cycle, and no unit depends on a directory. Hence naming the level changes no
   other unit's fingerprint, status or relative order (a test on the six
   fixtures), and **a store filled without the level, the level then named,
-  plans calls for the directory units alone**: 8 on the TypeScript fixture, 0
+  plans calls for the directory units alone**: 8 on the TypeScript fixture
+  (8 on Elixir's, 12 on Python's), 0
   for the three other levels.
 - **The prompt.** `# Unit: directory <id>`, the entity's kind and name, no
   source. `Imports:` are the directory with its whole subtree against its
@@ -1983,8 +1992,8 @@ half of what it will cost.
 ### Compatibility, counted
 
 - A model without directories: the gate above; every explain golden but the
-  TypeScript one keeps its bytes, and `typescript-no-directories` keeps the
-  TypeScript one's as they were.
+  TypeScript and Elixir ones keeps its bytes, and `typescript-no-directories`
+  and `elixir-no-directories` keep those two's as they were.
 - A store written before M27d holds no directory row: it opens as before,
   explain's and every walk's. On a model without directories it plans as
   before; on a model with them, see the upgrade above.
@@ -2000,13 +2009,13 @@ half of what it will cost.
   live run above asked two.
 - A directory's glossary: its files' glossaries are not shown it yet.
 
-## IN-17 · Rules: what an operation decides (M28)
+## IN-17 · Rules: what an operation decides (M30)
 
 Explain asked an operation for its `preconditions` (the guards that reject,
 each with a reason), its `postconditions` and the invariants it enforces
 (IN-3). A condition that does not reject had no place in the answer: a
 discount applied above a threshold, a `switch` that picks a tariff, a loop
-that accumulates a total. Since M28 (PLAN.md §29) every operation explain asks
+that accumulates a total. Since M30 (PLAN.md §30) every operation explain asks
 is also asked its **rules**: one item per conditional construct it holds
 itself, as a predicate over the inputs it reads and the effects it has.
 
@@ -2018,7 +2027,7 @@ anchor. A write, a raise and a call are also facts of the code model, so the
 engine restates on each effect whether one matches. Nothing of it enters
 `model.jsonl`.
 
-Ruled by the owner (§29.8): rules are **on by default**, `--no-rules` asks
+Ruled by the owner (§30.8): rules are **on by default**, `--no-rules` asks
 the question as it was; a guard is in `rules` **and** in `preconditions`; the
 shipped walk `plugin/walks/rules.json` (IN-12) is kept, the cheaper purchase
 behind entry points, in its own store.
@@ -2197,7 +2206,7 @@ Not built: the navigator's panel, and any reader that joins a rule to the
 
 ### Compatibility, counted
 
-- **A store filled before M28** opens as before. Its operations hold no
+- **A store filled before M30** opens as before. Its operations hold no
   `rules` key: the summary says how many, and its first default run asks
   those operations again and nothing above them (the table above).
   `--no-rules` keeps it as it is, at no call.
@@ -2206,7 +2215,7 @@ Not built: the navigator's panel, and any reader that joins a rule to the
   three values of `matched` (`store.test.ts`).
 - **The store is at version 3.** `rules` is a key of the block, read with
   `json_type(block, '$.rules')`, not a column, so no table moved. But a build
-  older than M28 does not know the key: it would drop it on read, show the
+  older than M30 does not know the key: it would drop it on read, show the
   operation without its rules and export a side-car that carries none (read
   off the code, the block schemas are not strict; not run against an older
   build). The owner ruled the bump on 2026-12-03: that build now refuses the
@@ -2215,7 +2224,7 @@ Not built: the navigator's panel, and any reader that joins a rule to the
 - **`RULES_ASKED` is `1`.** A change to what a rule asks bumps it, and then
   re-asks the asked operations and nothing else.
 
-### Measured: the two live runs of M28e
+### Measured: the two live runs of M30e
 
 Two runs on 2026-12-03, OpenRouter, `openai/gpt-5.6-luna`, four calls at a
 time, no call failed. **Spring PetClinic** (Java, re-extracted with the
@@ -2298,7 +2307,7 @@ at 0.76 and 0.70 of their estimate. Neither figure was moved here.
   unmatched today, on every one of the eight seen. Matching it would need
   a fact the model does not hold (which callee refuses).
 - **A header that says rules were asked.** A plain header means *asked* since
-  M28 and *not asked* before it; the record tells them apart, the header does
+  M30 and *not asked* before it; the record tells them apart, the header does
   not.
 - **`under` on `accesses` edges**: "this field is written under this `if`" as
   a fact. A contract change (MM-9 covers `invocation` and `throws`), and the

@@ -71,10 +71,10 @@ describe("the hand counts of the fixtures' READMEs", () => {
     ["csharp", "priceable", 9, 2, 2],
     ["typescript", "legacy", 27, 6, 6],
     ["typescript", "packages", 36, 29, 29],
-    ["elixir", "pricing", 28, 9, 9],
+    ["elixir", "pricing", 36, 10, 10],
     ["ruby", "pricing", 8, 5, 5],
     ["python", "currency", 13, 4, 4],
-    ["python", "pricing", 4, 4, 4],
+    ["python", "pricing", 12, 5, 5],
   ];
 
   it.each(rows)("%s: %s weighs %i over %i occurrences, %i carriers", (fixture, word, weight, occurrences, carriers) => {
@@ -90,6 +90,13 @@ describe("the hand counts of the fixtures' READMEs", () => {
     expect(legacy?.entities).toBe(12);
     const term = artifact.terms.findIndex((entry) => entry.text === "acme" && entry.class === "domain");
     expect(legacy?.terms.find(([index]) => index === term)?.slice(1)).toEqual([18, 4, 4]);
+  });
+
+  it("elixir: pricing weighs 12 over 5 occurrences, 5 carriers, in the directory lib/acme_order/pricing", () => {
+    const artifact = buildVocabulary(graphOf("elixir"));
+    const pricing = artifact.scopes.find((scope) => scope.level === "directory" && scope.name === "lib/acme_order/pricing");
+    const term = artifact.terms.findIndex((entry) => entry.text === "pricing" && entry.class === "domain");
+    expect(pricing?.terms.find(([index]) => index === term)?.slice(1)).toEqual([12, 5, 5]);
   });
 
   it("csharp: the interface marker is no word", () => {

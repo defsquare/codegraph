@@ -2078,7 +2078,7 @@ export interface ExplainOptions extends RunFlags, SelectionFlags {
   readonly instructions: string | undefined;
   /** `--walk FILE`: a definition customizing explain. */
   readonly walkFile: string | undefined;
-  /** `--no-rules` (PLAN §29.2): `answer.rules: false`; absent, the `--walk` file's stands, else rules are asked. */
+  /** `--no-rules` (PLAN §30.2): `answer.rules: false`; absent, the `--walk` file's stands, else rules are asked. */
   readonly noRules: boolean;
 }
 

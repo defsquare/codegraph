@@ -170,7 +170,7 @@ INSERT INTO insight_word (id, entry)
   SELECT insight.id, json_remove(entry.value, '$.meaning') FROM insight, json_each(insight.block, '$.words') AS entry
   ORDER BY insight.rowid, entry.key;
 `,
-  // Version 3 (M28) moves no table. The stamp alone is the change: a build that reads up to 2 drops an operation's
+  // Version 3 (M30) moves no table. The stamp alone is the change: a build that reads up to 2 drops an operation's
   // `rules` on read, so it must refuse a store that may hold them. One statement, so the rung is not empty.
   "SELECT 1;",
 ];

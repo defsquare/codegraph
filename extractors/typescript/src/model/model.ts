@@ -114,6 +114,8 @@ export interface Entity {
   definedIn?: string[];
   isStub?: boolean;
   declaredType?: Key;
+  /** MM-7: the type as WRITTEN (never inferred), beside its erased head `declaredType`. */
+  typeExpr?: TypeExpr;
   signature?: string;
   parameters?: Key[];
   localVariables?: Key[];
@@ -169,3 +171,18 @@ export interface Model {
   readonly entities: readonly Entity[];
   readonly edges: readonly Edge[];
 }
+
+/** The scalar values a literal TYPE may hold (MM-11): core's `ScalarLiteral`. */
+export type ScalarLiteral = Extract<Literal, { k: "string" | "number" | "boolean" }>;
+
+/** METAMODEL.md §1.7 (MM-7, MM-11): the closed forms of a written type, keys in memory. */
+export type TypeExpr =
+  | { k: "named"; type: Key; args?: TypeExpr[] }
+  | { k: "primitive"; name: string }
+  | { k: "array"; of: TypeExpr }
+  | { k: "nullable"; of: TypeExpr }
+  | { k: "function"; params: TypeExpr[]; returns?: TypeExpr }
+  | { k: "union"; of: TypeExpr[] }
+  | { k: "variable"; name: string }
+  | { k: "literal"; value: ScalarLiteral }
+  | { k: "unevaluated"; source: string };

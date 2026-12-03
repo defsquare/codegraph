@@ -1,4 +1,5 @@
 import type { CityLayout, ReplayCityLayout } from "@codegraph/city";
+import { MODULE_ARROWS_REST_LIMIT } from "../theme.js";
 import { legendModel, type LegendEntry } from "./legend.js";
 
 /**
@@ -21,6 +22,25 @@ export interface HelpModel {
 /** Where the shell remembers that the help was shown once. */
 export const HELP_SEEN_KEY = "codegraph.help.seen";
 
+/** What the landscape's order means, as far as this artifact's layout applied it. */
+function dependencyOrderParagraph(city: CityLayout | null): string {
+  const order =
+    city?.layout.directoryAlgorithm === undefined
+      ? "The landscape itself is ordered by dependency: a district stands " +
+        "above every district it depends on, and mutually dependent " +
+        "districts (a cycle) share a row side by side."
+      : "This city has directories, and directory ground is packed for " +
+        "compactness: where a district stands says nothing there. Only " +
+        "districts nested together inside a module follow the dependency order.";
+  return (
+    `${order} The flat arrows painted on the land carry the dependencies — one ` +
+    "arrow per district pair, aggregating every underlying dependency, " +
+    "pointing at what the source depends on. 'Module arrows' shows or " +
+    `hides them at rest; a city with more than ${MODULE_ARROWS_REST_LIMIT} ` +
+    "starts with them hidden, and a selected district always shows its own."
+  );
+}
+
 export function helpModel(city: CityLayout | null): HelpModel {
   const sections: HelpSection[] = [
     {
@@ -39,7 +59,8 @@ export function helpModel(city: CityLayout | null): HelpModel {
     {
       heading: "Dependencies",
       paragraphs: [
-        "Dependency arrows rest hidden until you ask for them: click a " +
+        dependencyOrderParagraph(city),
+        "Type-level arrows rest hidden until you ask for them: click a " +
           "building or a district to see exactly its fan-in (who depends on " +
           "it) and fan-out (what it depends on), direction by hue.",
         "Saturation carries provenance: a declared fact keeps its full hue, " +

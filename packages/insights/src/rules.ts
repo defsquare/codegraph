@@ -5,7 +5,7 @@ import type { FieldDeclaration } from "./definition.js";
 import type { AnswerBlock, Kept } from "./spec.js";
 
 /**
- * WHAT IS KEPT OF AN OPERATION'S RULES (PLAN.md §29.3). Two checks and a count,
+ * WHAT IS KEPT OF AN OPERATION'S RULES (PLAN.md §30.3). Two checks and a count,
  * on receipt, none of which reads the model's judgement:
  *
  * 1. THE LINE. `at` must be a line the member's OWN source showed — in a

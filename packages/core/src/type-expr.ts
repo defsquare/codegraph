@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SCALAR_LITERAL_FORMS, canonicalScalar, type ScalarLiteral } from "./literal.js";
 import { EntityId } from "./primitives.js";
 
 /**
@@ -22,7 +23,7 @@ import { EntityId } from "./primitives.js";
  */
 export type TypeExpr = TypeExprOf<EntityId>;
 
-/** The eight tags, in the order METAMODEL.md §1.7 lists them. */
+/** The nine tags, in the order METAMODEL.md §1.7 lists them (`literal`: MM-11, contract 1.5.0). */
 export const TYPE_EXPR_FORMS = [
   "named",
   "primitive",
@@ -31,6 +32,7 @@ export const TYPE_EXPR_FORMS = [
   "function",
   "union",
   "variable",
+  "literal",
   "unevaluated",
 ] as const;
 
@@ -80,6 +82,7 @@ export function typeExprSchema<T>(ref: z.ZodType, self: () => z.ZodType<T>, desc
         },
       }),
       z.object({ k: z.literal("variable"), name: z.string().min(1) }),
+      z.object({ k: z.literal("literal"), value: z.discriminatedUnion("k", [...SCALAR_LITERAL_FORMS]) }),
       z.object({ k: z.literal("unevaluated"), source: z.string().min(1) }),
     ])
     .meta({ id: "TypeExpr", description }) as unknown as z.ZodType<T>;
@@ -157,6 +160,8 @@ export function mapTypeExpr<From, To>(
       return { k: "union", of: expr.of.map((member) => mapTypeExpr(member, map)) };
     case "variable":
       return { k: "variable", name: expr.name };
+    case "literal":
+      return { k: "literal", value: canonicalScalar(expr.value) };
     case "unevaluated":
       return { k: "unevaluated", source: expr.source };
   }
@@ -180,5 +185,10 @@ export type TypeExprOf<R> =
   | { readonly k: "union"; readonly of: readonly TypeExprOf<R>[] }
   /** A type parameter, by its written name. */
   | { readonly k: "variable"; readonly name: string }
+  /**
+   * MM-11: a literal type — `'acquis'`, `42`, `true` — its value spelled as the
+   * value door spells it (§1.6). `null` and `undefined` stay `primitive`.
+   */
+  | { readonly k: "literal"; readonly value: ScalarLiteral }
   /** A written type the extractor did not structure; the text is still a fact. */
   | { readonly k: "unevaluated"; readonly source: string };

@@ -236,9 +236,10 @@ directory that holds no file at the chosen depth is not a node.
 
 Two limits:
 
-- Only the TypeScript extractor writes directories today. Java and C# models
-  have packages and namespaces, which nest already, and no directory: there
-  `--level directory` gives the module fold's nodes and edges.
+- The TypeScript, Python and Elixir extractors write directories; the Ruby,
+  Java and C# ones do not. Java and C# models have packages and namespaces,
+  which nest already, and a Ruby model files only: on a model without
+  directories `--level directory` gives the module fold's nodes and edges.
 - The root is not an entity, and a directory's key is its path from the root.
   A model extracted with `--src src` and one extracted with `--src .` hold
   different directories: in the second, `src` is one, and every depth counts
@@ -626,20 +627,22 @@ shows the directories above it, with the names written directly in each
 (`context.directories`); the plan and the estimate then print `directories:
 shown in N prompts, ~T prompt tokens (in the totals); K of the units they ask
 hold a record and are asked again`, a line absent when no prompt to send shows
-the section (a model without directories, Java's or C#'s, moves not a byte).
+the section (a model without directories, Ruby's, Java's or C#'s, moves not
+a byte).
 `--no-directories` turns the section off: adding, removing or renaming a file
 asks again every unit written below its directory, and what depends on them,
 which a codebase whose files move may not want to pay. A store keeps the
 choice it was filled with, either way: switching asks again every unit that
 shows the section. **Upgrading:** a store filled before this version, on a
-model that now holds directories (a TypeScript model re-extracted), is asked
+model that now holds directories (a TypeScript, Python or Elixir model
+re-extracted), is asked
 again for nearly every unit on its first default run (`K of the units they
 ask hold a record`); `--no-directories` keeps it whole, at the cost of one
 `note: the definition changed since this store was written: no unit it holds
 is asked again (the change moves no fingerprint); --out FILE keeps both.`
 (insights.md IN-16).
 
-**Rules (PLAN.md §29).** By default every operation that is asked is also
+**Rules (PLAN.md §30).** By default every operation that is asked is also
 asked the rules it holds itself: one item of `rules` per conditional
 construct (an `if`, a conditional expression, a `switch` clause, a loop, an
 early exit), with its `kind` (`guard`, `branch`, `loop`), the predicate
@@ -673,7 +676,7 @@ no prompt to send asks a rule (and under `--no-rules`); `--json` carries it
 as `rules` (`estimates.rules` in a plan). An operation is expected to answer
 its cyclomatic complexity less one where the metrics pass measured it, 1
 where it did not, at 265 output tokens a rule: both figures were fitted on
-the two live runs of M28e (docs/insights.md IN-17, "Measured"), and the
+the two live runs of M30e (docs/insights.md IN-17, "Measured"), and the
 estimate says so.
 **Upgrading:** a store filled before this version asks its asked
 operations again on its first default run, and nothing above them: a type,
@@ -828,7 +831,7 @@ invocation:
 - `--concerns` — per module: how many distinct words its records define, and
   how many the model called `domain`, `technical` and `ambiguous` (a word two
   units judged differently counts under both), the most-worded module first;
-- `--rules` — every rule explain's operations hold (PLAN.md §29,
+- `--rules` — every rule explain's operations hold (PLAN.md §30,
   docs/insights.md IN-17), one tab-separated line each, in side-car order
   then block order: the operation's id, `file:line`, the kind, the name, the
   predicate, the effects, and the else arm (`else: …`, an empty cell without

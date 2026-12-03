@@ -1,8 +1,10 @@
 defmodule CodegraphElixir.Model.Key do
   @moduledoc """
   A natural key `(module, symbol, disambiguator?)` — `lang` is `ex` for every
-  key this extractor writes, so it is not carried. A module names itself:
-  empty symbol, no disambiguator (schemas/README.md §2).
+  key this extractor writes, so it is not carried. The module of a path is
+  its key with an empty symbol and no disambiguator (`module?/1`); a
+  directory `(<path>, "", "dir")` is a module too and names itself, but no
+  other record is filed under it (schemas/README.md §2, contract 1.4.0).
 
   Canonical order compares by UTF-16 code unit, component by component, a
   missing disambiguator before any present one — that order IS the surrogate
@@ -21,6 +23,7 @@ defmodule CodegraphElixir.Model.Key do
 
   def module(module), do: %__MODULE__{module: module, symbol: ""}
 
+  @doc "The UNdisambiguated module of a path: what every record not a module is filed under."
   def module?(%__MODULE__{symbol: "", d: nil}), do: true
   def module?(%__MODULE__{}), do: false
 

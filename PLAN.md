@@ -2736,7 +2736,7 @@ under one command-line contract (§13.5, schemas/README.md §8) exactly so
 this could be true: the app needs to know nothing about them but that
 contract and the file extensions they claim.
 
-Locked decisions, each with its reason (the delta table in §31 repeats them):
+Locked decisions, each with its reason (the delta table in §32 repeats them):
 
 - **Tauri is the shell, not a runtime.** Window, native menu, folder dialog,
   drag-and-drop, sidecar lifecycle, bundling, signing and notarization. No
@@ -3642,7 +3642,7 @@ file without one of them lying, so they do not share one:
 | will not open | degrade to the `.jsonl`, silently | a usage error naming the file; never overwritten |
 | committed / shared | never | never — the JSONL export is what is committed, diffed and handed to Specy |
 
-Locked decisions, each with its reason (the delta table in §31 repeats them):
+Locked decisions, each with its reason (the delta table in §32 repeats them):
 
 - **The db is the working copy; the JSONL becomes its deterministic export.**
   `<model>.insights.jsonl` keeps its format, its byte-determinism and its
@@ -9304,8 +9304,8 @@ next phase, not this one.
 
 - The walk definition that writes flows, contracts, states and descriptions.
 - Candidate lineage (`derives from { X? }`) inferred from writes.
-- `typeExpr` and the receiver in the C#, TypeScript, Elixir, Ruby and Python
-  extractors.
+- `typeExpr` in the C#, Elixir, Ruby and Python extractors (TypeScript writes
+  it since M28, §29), and the receiver in all five.
 - Supertype operations: a struct does not list what it inherits, only its own.
 - A `.dataop` parser and validator: Specy's.
 - The Java extractor folding a call on a corpus type to a member that only a
@@ -9460,7 +9460,7 @@ nothing to the model.
 > same message: a module's functions as operation units. §27.5 built that the
 > same day, and this phase adds no unit rule. Started 2026-12-02 on
 > `docs/m27-directory-entities`: M27a to M27d are built (§28.9), M27d's live
-> run is made and read; M27e is owed.
+> run is made and read; M27e is built for Python and Elixir, Ruby is owed.
 
 In TypeScript, Python, Ruby and Elixir the module is the file (§14, §16, §19,
 §23). Nothing in a model says that two files share a directory. On the back
@@ -9891,8 +9891,54 @@ loop of `buildDomainFacts` and the TypeScript explain golden.
     - not compared: no run without the section was made on the same scope,
       so what the section adds to an answer is not measured.
 
+- **M27e — Python and Elixir.** Built 2026-12-03 on
+  `feat/m27e-directories-python-elixir`, asked for these two languages
+  only: Ruby is owed.
+  - *The writers.* `extractors/model-rs` and Elixir's writer take core's
+    rule: an empty-symbol `TModule` names itself whatever its
+    disambiguator, and every other record's `m` is the undisambiguated
+    module of its path. The shared writer states 1.4.0 exactly when a file
+    holds a directory, so Ruby's output keeps every byte (its binary
+    reproduces its snapshot). Elixir's header says 1.4.0.
+  - *The extractors.* Read off the corpus files' paths, as in TypeScript.
+    Python: 12 directories on the fixture, 376 entities become 388, 50
+    file modules gain `parent` and `TChildOf`, 227 edges of 227 equal.
+    Elixir: 8 directories, 212 become 220, 22 files gain a parent
+    (`mix.exs` sits at the root and has none), 178 edges of 178 equal.
+    No key moved, read on the decoded snapshots.
+  - *Decided while building (design, open to the owner).* The model root
+    is the common ancestor of the `--src` roots, the one every file key
+    already starts from: with `--src apps/a/lib --src apps/b/lib` the
+    directories are `a`, `a/lib`, `b`, `b/lib`. Python's `--import-root`
+    adds and removes none. Elixir's `--deps` makes no entity, so no
+    directory; a trace touches none. Both lexicons gain `directory: "/"`.
+  - *A Python directory is not a package* (§28.5), pinned in the extractor
+    and in the analyzer: `acme_order/__init__.py` and `money.py` are
+    children of the same directory and nothing else links them.
+  - *Downstream, no source changed*: nothing in the analyzer, the views or
+    the walk tells a directory by language. 30 tests were red. Those that
+    said "the Python and the Elixir fixtures hold no directory" moved to
+    the family of models that hold them, with expectations counted by
+    hand on the fixtures' trees (fold nodes, coupling rows, the city's
+    districts, the units and what each directory holds). The vocabulary's
+    hand counts were recounted before the snapshots were regenerated:
+    Elixir's `pricing` weighs 36 over 10 carriers (28 over 9), Python's 12
+    over 5 (4 over 4), the directory of that name carrying the word.
+  - *What moved for explain and walk*, under the default ruled in
+    M27d: Python's and Elixir's plans, prompts and fingerprints (20 of the
+    170 captured outputs; Java, C#, Ruby, `unicode`, TypeScript and both
+    printed definitions keep their bytes). The Elixir explain goldens were
+    regenerated: the same 106 units, the section in 100 prompts; a case
+    `elixir-no-directories` keeps the earlier ones. A Python or an Elixir
+    store filled before is asked again on its first run, as a TypeScript
+    one; `--no-directories` keeps it.
+  - *The website's profiles page* was regenerated, and with it TypeScript's
+    part, stale since M27a.
+
 **Owed.** (1) The measure of what the section adds to an answer (the same
-scope, with `--no-directories`, into another file). (2) The completion
+scope, with `--no-directories`, into another file). Ruby's directories: its
+extractor, its profile and its snapshots, on the writer that already takes
+the rule. (2) The completion
 figure of a directory is still the borrowed one (530 under explain, 620 in a
 walk): two blocks measured, both near 1,290, too few to restate it. `insights`
 names "types, modules" on its models line for a store that holds
@@ -9908,24 +9954,199 @@ last two should read the first. (7) A file that holds no type has no building
 and so no district, and a directory that holds only such files is no district
 either: the rule the city already had, more visible on a functional codebase.
 (8) A building's tooltip prints its id escaped (`packages%2Forder…`), and the
-page logs one 404, both from before this phase. (9) The website's generated
-profiles page; `pnpm -r build` stops on the website's Hugo step, as before
-this phase. (10) No Rust test pins that `--history` opens no directory row:
+page logs one 404, both from before this phase. (9) `pnpm -r build` stops on
+the website's Hugo step on this machine, as before this phase. (10) No Rust test pins that `--history` opens no directory row:
 the property is read in the code. (11) An ambient `declare module` block is
 no stub, so `--internal-only` keeps it among the directories (`vitest` on the
 back office); that is M13's rule, seen again here. (12) Tests with a 5 s
 limit time out when the machine is loaded (`scale.test.ts`, the end-to-end
 `explain` and `walk` runs): every suite passes run alone.
 
-## 29. Phase 26 — Rules: what an operation decides, in explain (M28)
+## 29. Phase 26 — Types in TypeScript: written, literal, then inferred (M28, M29)
+
+> Decisions taken by the owner on 2026-12-03, after the `.dataop` of the back
+> office of §27 printed `opaque "?"` 7,170 times: (1) the TypeScript extractor
+> writes MM-7's `typeExpr`, lifting it out of §26.10; (2) a literal type is a
+> form of the metamodel (MM-11), not `unevaluated` text; (3) `?:` is the
+> `nullable` the language writes; (4) the types the checker INFERS are planned
+> as an addition beside the written ones (§29.5), not folded into `typeExpr`.
+> M28 is built on `feat/m28-ts-type-expr` (§29.4); M29 is planned.
+
+Measured on the back office before M28, with a script over the TypeScript
+checker (production code, declarations that name no single declaration):
+2,747 values and 421 returns WRITE a type that `declaredType` cannot hold
+(1,840 primitives, 474 unions, 168 literal types), and 1,789 values and 1,017
+returns write none (973 inferred primitives, 560 unions, 133 object types).
+M28 takes the first group. M29 is for the second.
+
+### 29.1 What the model gains (MM-11, and MM-7 in TypeScript)
+
+- **The form `literal`.** `{k: "literal", value: Literal}`, a scalar of the
+  value door: `string`, `number` (canonical decimal text), `boolean`. `null`
+  and `undefined` stay `primitive`. Contract 1.4.0 → 1.5.0, additive. The
+  decision record is `docs/model-metamodel.md` MM-11.
+- **TypeScript writes `typeExpr`.** On a property, variable or parameter that
+  writes a type, a written return, and a type alias. The rules are the
+  profile's note: the written node only, a `named` target is the key the
+  `reference` edge reaches, `?:` / `| undefined` / `| null` are `nullable`
+  once, a written `: void` return is `primitive void` (absence there means
+  "not written"), and what is not structured is `unevaluated` with its text.
+- **dataop has a TypeScript table.** `string`, `number`, `bigint`, `boolean`;
+  `<lib>`'s `Array`, `ReadonlyArray`, `Set`, `ReadonlySet` are sequences; the
+  table's `noValue` words (`void`) make a written return no return. A literal
+  prints inside `opaque "…"` as the type writes it.
+
+### 29.2 What must not move
+
+- Every entity key and edge: the type walk resolves through the same
+  `typeKeyOfSymbol` the edges use and registers no stub they do not.
+- Every other extractor's bytes, and every decoded fixture of another
+  language: an entity without a `typeExpr` writes what it wrote.
+
+### 29.3 Milestone split (M28)
+
+| Step | What | Verification |
+|---|---|---|
+| M28a | MM-11 in core: the form, `SCALAR_LITERAL_FORMS`, `canonicalScalar`, 1.5.0, `schemas/`; the dataop rendering | `type-expr.test.ts`: the nine forms, the literal's value refused outside the three scalars, canonical key order on the wire, the round-trip property with literals; every committed fixture re-encodes byte for byte |
+| M28b | The TypeScript extractor: `src/type-exprs.ts`, the writer, the profile note, the snapshot | `type-expr.test.ts` (extractor): one claim per form on a small corpus, nothing inferred, a decoded model closed in core; the fixture decoded before and after: same 225 entities, same edges, 93 typed |
+| M28c | dataop's TypeScript table, `noValue` | `types.test.ts`: the scalars, the four sequences, `Promise` not one, a written void returns nothing, the header |
+
+### 29.4 As built (M28, 2026-12-03)
+
+On the back office's current source, extracted by `main` and by this branch,
+lowered by the same build:
+
+| | before | after |
+|---|---|---|
+| `opaque "?"` in the `.dataop` | 8,372 | 4,469 |
+| every `opaque` type | 8,410 | 6,570 |
+| entities, edges | 32,026, 71,528 | the same, edges byte-identical |
+| `model.jsonl` | 14.93 MB | 15.46 MB (+3.5%) |
+| entities with a `typeExpr` | — | 8,622 |
+
+`formatDureeFr(hours: opaque "?"): opaque "?"` now reads
+`formatDureeFr(hours: number): string`; 2,450 types print `string`, 332
+`number`, 129 `boolean`, 404 `array<…>`. What stays `opaque` with text is
+mostly a generic the table does not say (`Promise<…>` 612, `Record`, `Pick`,
+`Partial`, `Readonly`), a type alias (`Ulid` 348, see §29.6), an object type
+literal (179), a literal union (143) and `this` (124).
+
+### 29.5 Planned: the inferred type (MM-12, M29)
+
+**The gap.** What remains `opaque "?"` is what the code does not write: a
+`const x = await repo.load(id)`, a callback parameter typed by its context
+(`app.get("/x", (c) => …)`, `c: Context`), an arrow's return. In production
+code that is 1,789 values and 1,017 returns. The checker knows each type;
+MM-7 forbids `typeExpr` to say it, rightly: a reader that needs what the
+author committed to must be able to tell the two apart.
+
+**The key.** `TTypedEntity` gains an optional `inferredType: TypeExpr`: the
+type the language's own checker gives a declaration that writes none. Same
+nine forms, same closure. Never both: an entity with a `typeExpr` carries no
+`inferredType`, so a consumer reads `typeExpr ?? inferredType` and knows which
+it got. One key per meaning, as for edges, where `derived` sits beside
+`declared` and never replaces it (invariant 2).
+
+Rejected: a provenance flag on `typeExpr` (one key, two meanings; every
+consumer written before reads an inference as written), and filling
+`declaredType` more widely (it is an erased head, it cannot say `string`).
+
+**What the extractor writes (TypeScript).**
+
+1. **Where.** A variable, parameter, binding element, property assignment of
+   a bound object literal, and an invocable whose return is not written. Not
+   on an entity that writes its type, and not where the checker's type is
+   `any` (an implicit `any` or an error type says nothing).
+2. **Which type.** The declared type of the symbol (`getTypeOfSymbol`), which
+   applies the language's widening (`const s = "a"` is `"a"`, `let s = "a"`
+   is `string`); for a return, `getReturnTypeOfSignature`. A `Promise` stays
+   `Promise<T>`.
+3. **The walk is over `ts.Type`, not a node.** `boolean` (the checker's
+   `true | false`) is `primitive boolean`; a union containing `undefined` or
+   `null` is `nullable` of the rest; literal types are `literal`; an array or
+   readonly array is `array`; a type parameter is `variable`; an object type
+   with a symbol is `named` with its type arguments; an anonymous function
+   type is `function`. Anything else, and anything past a budget, is
+   `unevaluated` with `typeToString`'s text.
+4. **A budget, because inferred types can be enormous.** A Hono app's or a Zod
+   schema's type runs to kilobytes. At most 32 nodes per tree and 200 code
+   units per `unevaluated` text (MM-9's bound for an argument's text); past
+   either, the subtree is `unevaluated` with its text cut at 200 code units
+   and ending in `…`. The cut is part of the contract and is tested.
+5. **An inferred type never creates an entity.** A `named` target is written
+   only when its key already exists once the edge pass is done, a corpus type
+   or a stub an edge made; otherwise `unevaluated`. So the walk runs as a
+   post-pass over the recorded declarations, after the edges. The gate: every
+   key and every edge byte-identical to a run without inference.
+6. **Determinism.** The checker orders a union's members by internal type id,
+   which follows the order it checked things in. An inferred union is written
+   in canonical order (by the member's encoded JSON), so two runs over the
+   corpus in different file orders give the same bytes.
+
+**The contract.** 1.5.0 → 1.6.0, additive. On the record `inferredType`
+follows `typeExpr` (`ENTITY_KEY_ORDER`); the closure walk and the surrogate
+mapping cover it as `typeExpr`; `model.db` gains `entity.inferred_type` and
+`dbVersion` goes up by one (a cache, rebuilt). Java (`var`, Spoon resolves
+it), C# (`var`) and Rust may fill it later; no other extractor moves.
+
+**The lowering.** `typeOf` reads `typeExpr`, then `inferredType`, then
+`declaredType`, then `opaque "?"`. The header says which models carry inferred
+types (`types (ts): … inferred by the checker where none is written`), and
+`--written-types-only` restores M28's output exactly. A `// inferred` comment
+per declaration was considered and rejected: on the back office it would be
+thousands of lines saying what the header says once.
+
+**Milestone split.**
+
+| Step | What | Verification |
+|---|---|---|
+| M29a | MM-12 in core: the key, the record order, closure, 1.6.0, `schemas/`, `model.db` | a 1.5.0 file decodes unchanged; every fixture re-encodes byte for byte; a dangling id inside `inferredType` is unwritable; an entity carrying both keys is refused by `validateModel` (rule `inferred-type`) |
+| M29b | The TypeScript extractor's post-pass | a corpus per hazard below; the fixture's keys and edges byte-identical with and without inference; the self-hosting and determinism suites with the corpus files read in reverse order |
+| M29c | dataop: the fallback, the header, `--written-types-only` | `types.test.ts`: the fallback order; `--written-types-only` reproduces M28's text exactly |
+| M29d | The back office, measured | `opaque "?"` below 1,000 in the `.dataop` (what remains: `any`, error types, budget cuts); model growth and extraction time reported, and the time stays under +50%; if the growth is over +25%, the budget is lowered before anything is merged |
+
+**Hazards, each with the test that pins it.**
+
+| Hazard | Test |
+|---|---|
+| a widened literal read as a literal (`let s = "a"`) | `let` gives `primitive string`, `const` gives `literal "a"` |
+| `boolean` written as `true \| false` | an inferred boolean is `primitive boolean` |
+| an inferred type that creates a stub | entity count and keys equal with and without the post-pass |
+| union order following check order | two extractions, files read in opposite orders, byte-identical |
+| a giant type (Hono, Zod) | a 2,000-character inferred type is cut at 32 nodes and 200 code units, ending `…` |
+| an error type or implicit `any` | an unresolved import's value and an untyped parameter carry no `inferredType` |
+| both keys on one entity | `validateModel` refuses it |
+
+**Open for the owner before M29a.** The key's name (`inferredType`); the
+budget (32 nodes, 200 code units); whether `.dataop` prints inferred types by
+default (planned: yes, `--written-types-only` to turn them off).
+
+### 29.6 Deferred, explicitly
+
+- **A type alias in `.dataop`.** `Ulid` (348 prints) is `string & {__brand}`;
+  `AcquisitionLevel` is `(typeof ACQUISITION_LEVELS)[number]`. dataop lowers
+  no alias, so a field typed by one prints `opaque "Ulid"`. Expanding an
+  alias's own `typeExpr` at its use, or lowering a literal union as a Specy
+  enumeration if the language gains one, is a lowering change, not a model one.
+- **An enum member as a literal type** (`Kind.A` in type position), a bigint
+  literal and a template literal type: `unevaluated` until a form says them.
+- **MM-8 in TypeScript** (`TWithReceiver`, `receiver`): still §26.10.
+- **`Promise<T>` in `.dataop`**: 612 prints. Whether an operation's
+  asynchrony belongs in its return type is Specy's call, not the table's.
+
+## 30. Phase 27 — Rules: what an operation decides, in explain (M30)
 
 > Asked by the owner on 2026-12-03: explain should give, beside the meaning of
 > every code element, the rules of the code — wherever a branch or a loop has
 > a condition, the condition as a predicate over inputs and what it does as
 > effects on variables that exist — and they should be explain's, not a
 > separate walk's. Planned on `worktree-explain-walk`. The three questions of
-> §29.8 were ruled the same day: rules on by default, a guard in `rules` and
-> in `preconditions`, the `rules` walk kept. M28a started.
+> §30.8 were ruled the same day: rules on by default, a guard in `rules` and
+> in `preconditions`, the `rules` walk kept. M30a started.
+>
+> Built on its branch as §29 and M28a–M28e, the numbers its commit messages
+> carry. Renumbered §30 and M30a–M30e when merged into `main`, where §29, M28
+> and M29 had been taken by the TypeScript types phase.
 
 Explain asks an operation for its `preconditions` (guards that reject, with a
 reason), its `postconditions` and the invariants it enforces (IN-3). A
@@ -9944,7 +10165,7 @@ facts of the code model (`accesses`, `throws`, `invocations`), so the engine
 restates on each effect whether one matches. Nothing here enters
 `model.jsonl`.
 
-### 29.1 The answer: `rules` on the operation block
+### 30.1 The answer: `rules` on the operation block
 
 One item per conditional construct the operation holds ITSELF (an `if`, a
 conditional expression, a `switch` clause, a loop, a guard that exits early).
@@ -9979,8 +10200,8 @@ rules: [{
   before the construct: a field, a parameter, a local declared earlier.
 - **A guard is also a precondition.** `preconditions` keeps its Specy
   meaning (the caller's obligation and the reason given); the rule adds the
-  line and the effect. Ruled (§29.8); what the duplication costs is counted
-  in M28e.
+  line and the effect. Ruled (§30.8); what the duplication costs is counted
+  in M30e.
 - **`PROMPT_VERSION` stays `"2"`.** The record schema takes `rules` as
   optional, as it took `words`; the answer schema requires it. **Absent means
   not asked** (a record from before, a templated member, `--no-rules`);
@@ -9988,10 +10209,10 @@ rules: [{
 - **Trivial members are not asked** (IN-7): the template rule already
   requires no branch and no throw. Their records keep their bytes.
 
-### 29.2 What moves, and what a store pays
+### 30.2 What moves, and what a store pays
 
 Rules are on by default; `--no-rules` on `explain` asks the question as it
-was (§29.8). A definition file handed to explain says the same with one
+was (§30.8). A definition file handed to explain says the same with one
 key, emitted only when set (IN-10, "what a later definition key must
 respect"); the header's `walk` digest records it, as it records
 `directories: false`.
@@ -10007,11 +10228,11 @@ respect"); the header's `walk` digest records it, as it records
   `answer: { rules: false }`), as it does under `--no-directories`.
 - **Numbered source.** The operation level declares an anchor, so its shown
   source carries file line numbers (IN-10). The slices hashed are unchanged.
-  Built with M28a, not M28b: a question that asks for a line must show one.
+  Built with M30a, not M30b: a question that asks for a line must show one.
 - The estimate and the `[y/N]` stand before any call, so an existing store
   is never re-asked unseen.
 
-### 29.3 What is kept: two checks and a count, on receipt
+### 30.3 What is kept: two checks and a count, on receipt
 
 1. **The line** (`checks.ts`, reused). `at` must be a line the prompt showed
    OF THIS MEMBER (in a cycle's prompt, a line of another member fails) and
@@ -10034,17 +10255,17 @@ A check proves the line was shown and holds the name, and that a write or a
 raise exists somewhere in the operation; it does not prove the write happens
 under that condition. What passes is still a claim (§25.8).
 
-### 29.4 The estimate
+### 30.4 The estimate
 
 `COMPLETION_TOKENS_PER_BLOCK.operation` was fitted without rules. The
 estimate adds a figure per expected rule: `cyclomatic − 1` where an
 operation's `cyclomatic` is measured (the metrics pass, §18), a flat mean
 where it is not. `Prompt.asked` gains the count, beside `words` and
 `glossary`. Both figures were assumptions (110 a rule, 2 where unmeasured)
-until the live runs of M28e fitted them (265, and 1: §29.10), and
+until the live runs of M30e fitted them (265, and 1: §30.10), and
 `--estimate` says which.
 
-### 29.5 The readers
+### 30.5 The readers
 
 - `codegraph insights model.jsonl --rules [--kind K] [--unmatched] [--json]`:
   every rule of the store, per operation, with its line and its effects'
@@ -10057,38 +10278,38 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   insights pages, `CLAUDE.md`, the `discover-5-meaning` skill and
   `capabilities.md`.
 
-### 29.6 Milestone split — five steps, each with its verification
+### 30.6 Milestone split — five steps, each with its verification
 
 | Step | What | Verification |
 |---|---|---|
-| M28a | The answer and the fingerprint: `rules` in the operation block (answer schema required, record schema optional), the three closed vocabularies in `ddd.ts`, the task text, the input hashed outside the chain, `--no-rules` and its definition key, the header digest | red first: a block with a rule round-trips; one without `rules` still decodes to its bytes. With `--no-rules`, every golden of every fixture byte-identical to the build before. By default, a pre-M28 store of the Java fixture plans its asked operations and zero types, modules and directories. The side-car identity property with generated rules |
-| M28b | The checks: numbered operation source, the line check on the member's own slice, `matched` restated from the facts, the `under` count | a fabricating fake client: a rule on an unshown line, on another cycle member's line, with a token the line does not hold — each dropped and counted; a write to a field with no write access `false`, to a local `null`; a templated member untouched |
-| M28c | The estimate: the per-rule figure, `asked.rules` from `cyclomatic` | `--estimate` on a fixture with metrics and on one without; the plan `--json` carries the count; `--no-rules` prints the estimate of before |
-| M28d | The readers and the docs (§29.5) | `insights --rules` over a fixture store built by the fake client, text and JSON pinned; the read-only handle test of M16c; `plugin-commands.test.ts` parses every command the skill writes |
-| M28e | Two live runs, read by the owner: Spring PetClinic (Java, no `under`) and one bounded context of the back office (TypeScript, with `under`) | 20 rules of each read against their source: predicate right, effects right, line right. Figures kept: rules per operation, dropped, `matched` true / false / null, the `under` count, tokens per rule (the fit of §29.4), the cost against the run of before |
+| M30a | The answer and the fingerprint: `rules` in the operation block (answer schema required, record schema optional), the three closed vocabularies in `ddd.ts`, the task text, the input hashed outside the chain, `--no-rules` and its definition key, the header digest | red first: a block with a rule round-trips; one without `rules` still decodes to its bytes. With `--no-rules`, every golden of every fixture byte-identical to the build before. By default, a pre-M30 store of the Java fixture plans its asked operations and zero types, modules and directories. The side-car identity property with generated rules |
+| M30b | The checks: numbered operation source, the line check on the member's own slice, `matched` restated from the facts, the `under` count | a fabricating fake client: a rule on an unshown line, on another cycle member's line, with a token the line does not hold — each dropped and counted; a write to a field with no write access `false`, to a local `null`; a templated member untouched |
+| M30c | The estimate: the per-rule figure, `asked.rules` from `cyclomatic` | `--estimate` on a fixture with metrics and on one without; the plan `--json` carries the count; `--no-rules` prints the estimate of before |
+| M30d | The readers and the docs (§30.5) | `insights --rules` over a fixture store built by the fake client, text and JSON pinned; the read-only handle test of M16c; `plugin-commands.test.ts` parses every command the skill writes |
+| M30e | Two live runs, read by the owner: Spring PetClinic (Java, no `under`) and one bounded context of the back office (TypeScript, with `under`) | 20 rules of each read against their source: predicate right, effects right, line right. Figures kept: rules per operation, dropped, `matched` true / false / null, the `under` count, tokens per rule (the fit of §30.4), the cost against the run of before |
 
-### 29.7 Hazards, each with the test that pins it
+### 30.7 Hazards, each with the test that pins it
 
 | Hazard | Test |
 |---|---|
-| an existing store is re-explained whole | M28a's plan count: zero types, modules, directories; `--no-rules` byte-identical |
-| a rule invented for a line of another cycle member | M28b: the check reads the member's slice, not the prompt's |
-| a strict-schema provider refuses the nested lists | `response-schemas.jsonl` regenerated and validated by each adapter's fake transport; a live call per provider in M28e |
-| a long operation yields forty rules and the answer is cut at `--max-tokens` | the failure record names the cut (IN-6, a failure is a record); the estimate's count is the warning. Measured in M28e |
+| an existing store is re-explained whole | M30a's plan count: zero types, modules, directories; `--no-rules` byte-identical |
+| a rule invented for a line of another cycle member | M30b: the check reads the member's slice, not the prompt's |
+| a strict-schema provider refuses the nested lists | `response-schemas.jsonl` regenerated and validated by each adapter's fake transport; a live call per provider in M30e |
+| a long operation yields forty rules and the answer is cut at `--max-tokens` | the failure record names the cut (IN-6, a failure is a record); the estimate's count is the warning. Measured in M30e |
 | `matched: false` read as "the rule is wrong" | the reader prints the three states with their meaning; docs say an extractor may miss a site |
-| a guard told twice (precondition and rule) drifts apart | counted in M28e: guards whose rule and precondition name different reasons |
+| a guard told twice (precondition and rule) drifts apart | counted in M30e: guards whose rule and precondition name different reasons |
 | a walk definition's digests move | `checked-fields.test.ts` pinned digests untouched: the new fingerprint input is absent for every spec that does not give it |
 
-### 29.8 Decided by the owner (2026-12-03)
+### 30.8 Decided by the owner (2026-12-03)
 
 1. **Default.** Rules are on by default; `--no-rules` asks the question as
    it was (as `context.directories` was ruled, §28.8).
 2. **Guards.** A guard is in `rules` and in `preconditions`.
 3. **The `rules` walk.** Kept: the cheaper purchase behind entry points.
-4. **The store's version** (same day, after M28d). Bumped to 3: a build from
-   before rules refuses a store that may hold them (§29.10).
+4. **The store's version** (same day, after M30d). Bumped to 3: a build from
+   before rules refuses a store that may hold them (§30.10).
 
-### 29.9 Deferred, explicitly
+### 30.9 Deferred, explicitly
 
 - **A header that says rules were asked.** A plain header means rules asked
   since this phase and not asked before it; the record tells them apart
@@ -10110,9 +10331,9 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   guard read by a language model is not that.
 - **The navigator panel.** A type's panel listing its operations' rules.
 
-### 29.10 As built
+### 30.10 As built
 
-- **M28a — the answer and the fingerprint** (2026-12-03, on
+- **M30a — the answer and the fingerprint** (2026-12-03, on
   `worktree-explain-walk`). `Rule` and `RuleEffect` in `schema.ts`, the three
   vocabularies and their definitions in `ddd.ts`; `ANSWER_BLOCKS` is the answer
   of before (no `rules` key), `RULES_ANSWER_BLOCKS` the default's.
@@ -10129,15 +10350,15 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   **Counted on the goldens:** Java, 77 units — 48 asked operations move their
   fingerprint, 9 templated members and every type and module keep theirs, no
   chain moves. TypeScript, 99 units — 48 asked operations, 3 templated, the
-  same. The checks, the `matched` mark and the estimate are M28b and M28c: a
+  same. The checks, the `matched` mark and the estimate are M30b and M30c: a
   rule answered now is stored unchecked.
-- **M28b — the checks** (2026-12-03). `rules.ts`: `keepRules`, called by
+- **M30b — the checks** (2026-12-03). `rules.ts`: `keepRules`, called by
   `explainWithRules`'s `keep` after explain's own. **The line** is
   `checkBlock` handed the member's own slice as all that was shown, so a
   line of another cycle member fails; a member the prompt did not show in
   full, or whose source is missing, loses every rule. **`matched`** is on
   the record's effect (`RuleEffect`), absent from the answer's: the response
-  schema did not move. As built it is narrower than §29.3 wrote it, in what
+  schema did not move. As built it is narrower than §30.3 wrote it, in what
   it calls `false`: only where the member's language profile licenses the
   edge kind (`access`, `throws`, `invocation`); a `write` is `false` when
   the facts name the field and hold no write, or when the target is written
@@ -10155,15 +10376,15 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   there is a construct. **Moved:** the two default goldens' side-cars
   (records gain their `checks.*` metadata); every plan, prompt, system
   message and response schema, and the eight `--no-rules` cases, untouched.
-  `RULES_ASKED` stays `1`: no build between M28a and M28b was released.
-- **M28c — the estimate** (2026-12-03). `WalkSpec.expects(member)` says
+  `RULES_ASKED` stays `1`: no build between M30a and M30b was released.
+- **M30c — the estimate** (2026-12-03). `WalkSpec.expects(member)` says
   what a fully shown member is expected to answer (`{ rules, measured }`);
   explain's is `cyclomatic − 1` where the member carries the measure,
   `RULES_PER_UNMEASURED_OPERATION` (2) where not, undefined above an
   operation. `Prompt.asked.rules` is their sum, present only in a walk that
   declares `expects`; `estimateCompletionTokens` adds
   `COMPLETION_TOKENS_PER_RULE` (110) each. Both constants are ASSUMPTIONS
-  until M28e fits them, and the estimate's last line and its
+  until M30e fits them, and the estimate's last line and its
   `assumptions.completionTokens` say so. The plan holds `estimates.rules`
   (`operations`, `expected`, `measured`, `completionTokens`, `reasked`),
   built as `estimates.directories` is: present exactly when a prompt to
@@ -10175,7 +10396,7 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   TypeScript, 48 operations, 13 rules, 1 430 on 74 275 — the fixtures hold
   few decisions, a real codebase will weigh more. **Moved:** line 1 of the
   two default goldens' plans; the `--no-rules` cases, untouched.
-- **M28d — the readers and the docs** (2026-12-03). Two readers on the store
+- **M30d — the readers and the docs** (2026-12-03). Two readers on the store
   port, explain's alone as the words are: `ruleHits()` (the operation records
   holding a `rules` list, projected with `block -> '$.rules'`, never the
   block) and `withoutRules()` (operations a model wrote with no key; a
@@ -10200,17 +10421,17 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   reference pages, the side-car reference (`rules`, `Rule`), the
   walk-definition page (`answer.rules`), the discover page of step 5, and
   the four pages that quote the Java plan, restated from the command (the
-  website had not been told of M28a–M28c). The `discover-5-meaning` skill
+  website had not been told of M30a–M30c). The `discover-5-meaning` skill
   reads the guards and the unmatched rules, and offers `--no-rules` to a
   store filled before. `capabilities.md` is generated from the profiles,
   which did not move: nothing to regenerate. The `--walk` option's help said
   a file never holds `answer`; it now names `answer.rules: false`.
   **Known limit, stated in IN-17 (closed by store version 3, below):** the store's version did not move, so a
-  build older than M28 opens a store that holds rules, drops the key on
+  build older than M30 opens a store that holds rules, drops the key on
   read (its block schema does not know it) and exports a side-car without
   them. Read off the code, not run. To bump the version or not is the
   owner's decision, with the same question IN-16 left for directories.
-- **M28e — the two live runs** (2026-12-03, asked by the owner). OpenRouter,
+- **M30e — the two live runs** (2026-12-03, asked by the owner). OpenRouter,
   `openai/gpt-5.6-luna`, no call failed. PetClinic, re-extracted (0.5.0,
   metrics): 106 calls, 293 905 + 106 725 tokens, $0.1509; 76 operations
   asked, 60 rules expected, 57 answered, 4 dropped, 53 kept (19 guard, 31
@@ -10242,7 +10463,7 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   the October store are kept outside the repository (the back office is
   private source).
 - **Store version 3** (2026-12-03, ruled by the owner on reading the limit
-  M28d stated). `INSIGHTS_DB_VERSION` 2 → 3, migration 2: no table moves, the
+  M30d stated). `INSIGHTS_DB_VERSION` 2 → 3, migration 2: no table moves, the
   stamp is the change. A build that reads up to 2 dropped an operation's
   `rules` on read and showed a directory record wrongly (§28's item 4); it
   now refuses the store as a newer one. What held the bump back in §28 —
@@ -10255,7 +10476,7 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   same bytes, rules included; the version-1 fixture climbs both rungs.
   **Not covered:** a side-car with rules imported by an older build.
 
-## 30. Milestones
+## 31. Milestones
 
 | # | Milestone | Definition of done |
 |---|---|---|
@@ -10336,14 +10557,18 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
 | M27b | Directories — the analyzer | built on `docs/m27-directory-entities` (§28.9 as built): `--level directory [--depth N]` on `deps`, `coupling`, `cycles`, in `fold.ts` and `fold-sql.ts`; every report byte-identical without it |
 | M27c | Directories — the views | built on `docs/m27-directory-entities` (§28.9 as built): navigator rows, nested city districts, the Graph tab's third mode, a vocabulary scope per directory |
 | M27d | Directories — explain and walk | built on `docs/m27-directory-entities` (§28.9 as built), its live run made and read (2026-12-03); `context.directories` on by default since, the level opt-in, both priced: `context.directories` in a prompt, a `directory` level asked after its files; fingerprints byte-identical on a model without directories |
-| M27e | Directories — Python, Ruby, Elixir | planned: the same kind and rule through `extractors/model-rs`, Elixir's key and the metrics pass's reader; a Python directory is not a package |
-| M28a | Rules — the answer and the fingerprint | built on `worktree-explain-walk` (§29.10 as built): `rules` on explain's operation block (`kind`, `when`, `inputs`, `effects`, `otherwise`, a line), hashed outside the chain; with `--no-rules` every golden plan, prompt and schema byte-identical (the side-car header gains its `walk` line), by default a pre-M28 store re-asks its asked operations and nothing above them |
-| M28b | Rules — the checks | built on `worktree-explain-walk` (§29.10 as built): the line shown of the member and holding its token, else dropped; `matched` restated on each effect from the write, throw and call facts; the `under` count where the model writes it |
-| M28c | Rules — the estimate | built on `worktree-explain-walk` (§29.10 as built): a figure per expected rule, from `cyclomatic` where measured, both figures assumed until M28e; the plan line that tells a store what it is asked again |
-| M28d | Rules — the readers and the docs | built on `worktree-explain-walk` (§29.10 as built): `insights --rules [--kind K] [--unmatched]`, the summary's and `--id`'s not-asked count, the three marks, IN-17, the CLI and website pages, the skill |
-| M28e | Rules — two live runs | run on `worktree-explain-walk` (§29.10 as built): PetClinic and one bounded context of the back office, no call failed; the per-rule figure fitted (110 → 265, unmeasured 2 → 1); 20 rules of each read by the builder and accepted by the owner (predicate and effects 40 of 40, line 39). Owed: the Cloudflare call |
+| M27e | Directories — Python, Ruby, Elixir | Python and Elixir built on `feat/m27e-directories-python-elixir` (§28.9 as built), Ruby owed: the same kind and rule through `extractors/model-rs`, Elixir's key and the metrics pass's reader; a Python directory is not a package |
+| M28a | Types — the literal form | built on `feat/m28-ts-type-expr` (§29.4): MM-11, `{k: "literal", value}` with a scalar Literal; contract 1.5.0; dataop prints it inside `opaque "…"` |
+| M28b | Types — TypeScript writes `typeExpr` | built (§29.4): the written type node as a tree, `?:` nullable, a written `void` return `primitive void`; fixture keys and edges unchanged, 93 of 225 entities typed; on the back office `opaque "?"` 8,372 → 4,469 |
+| M28c | Types — dataop's TypeScript table | built (§29.4): `string`, `number`, `bigint`, `boolean`; `<lib>` arrays and sets as sequences; `noValue` |
+| M29 | Types — inferred (MM-12) | planned (§29.5): `inferredType` beside `typeExpr`, a post-pass that creates no entity, a budget, canonical union order; contract 1.6.0 |
+| M30a | Rules — the answer and the fingerprint | built on `worktree-explain-walk` (§30.10 as built): `rules` on explain's operation block (`kind`, `when`, `inputs`, `effects`, `otherwise`, a line), hashed outside the chain; with `--no-rules` every golden plan, prompt and schema byte-identical (the side-car header gains its `walk` line), by default a pre-M30 store re-asks its asked operations and nothing above them |
+| M30b | Rules — the checks | built on `worktree-explain-walk` (§30.10 as built): the line shown of the member and holding its token, else dropped; `matched` restated on each effect from the write, throw and call facts; the `under` count where the model writes it |
+| M30c | Rules — the estimate | built on `worktree-explain-walk` (§30.10 as built): a figure per expected rule, from `cyclomatic` where measured, both figures assumed until M30e; the plan line that tells a store what it is asked again |
+| M30d | Rules — the readers and the docs | built on `worktree-explain-walk` (§30.10 as built): `insights --rules [--kind K] [--unmatched]`, the summary's and `--id`'s not-asked count, the three marks, IN-17, the CLI and website pages, the skill |
+| M30e | Rules — two live runs | run on `worktree-explain-walk` (§30.10 as built): PetClinic and one bounded context of the back office, no call failed; the per-rule figure fitted (110 → 265, unmeasured 2 → 1); 20 rules of each read by the builder and accepted by the owner (predicate and effects 40 of 40, line 39). Owed: the Cloudflare call |
 
-## 31. Decisions made in this plan (deltas vs. the design doc)
+## 32. Decisions made in this plan (deltas vs. the design doc)
 
 | Topic | Decision | Rationale |
 |---|---|---|
@@ -10484,3 +10709,6 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
 | Directory key (M27) | the path plus the disambiguator `dir`; a record whose `m` is its own `i` is a module whatever its `d` | owner ruling: a stub is keyed by its import specifier, so a bare path can be a stub's key (`assets`). No key written before moves, and the insights stores are keyed by them |
 | Directory in the file table (M27) | one `f` row per directory, ending with `/`, the directory's single `definedIn` entry | owner ruling for the row: `definedIn` stays non-empty for what the corpus holds, and empty keeps meaning external. The trailing `/` tells a directory from a file with no extension |
 | Directory module (M27) | defined by its `definedIn` row, never by its kind's name nor by "all its children are modules"; not a unit, not a report row, unless asked | a C# outer namespace can have only modules for children and is a module unit today; and a directory that became a unit by accident would be an accidental charge |
+| Literal types (M28) | a ninth `TypeExpr` form, `literal`, whose value is a scalar Literal; `null` and `undefined` stay `primitive` | owner ruling: a TypeScript domain model writes its enumerations as literal unions; as `unevaluated` text they could not be read as values |
+| A written `void` (M28) | `primitive void` where a return may go unwritten (TypeScript); none where every return is written (Java) | absence must keep one meaning per language: "not written" in TypeScript, "returns nothing" in Java |
+| Inferred types (M29, planned) | a separate key, `inferredType`, never on an entity that writes its type | owner ruling to plan them; MM-7's "written, never inferred" keeps its meaning, as `derived` sits beside `declared` on an edge |

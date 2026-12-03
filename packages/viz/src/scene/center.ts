@@ -28,3 +28,21 @@ export function landscapeCenter(city: CityLayout): { x: number; z: number } {
   }
   return { x: x / area, z: z / area };
 }
+
+/**
+ * The ground radius the initial camera must cover: from the orbit center to
+ * the FARTHEST corner of the city.
+ *
+ * Half a span is not that radius. The orbit center is the built mass's
+ * centroid, which is off-center by construction, and dependency-ordered
+ * districts make cities far deeper than wide — so a framing sized from
+ * max(width, depth) around the centroid cuts off whichever end the mass sits
+ * away from. Never zero: an empty city still needs a camera distance.
+ */
+export function framingRadius(city: CityLayout): number {
+  const center = landscapeCenter(city);
+  const { x, y, width, depth } = city.bounds;
+  const far = (min: number, size: number, at: number): number =>
+    Math.max(Math.abs(min - at), Math.abs(min + size - at));
+  return Math.max(Math.hypot(far(x, width, center.x), far(y, depth, center.z)), 1);
+}

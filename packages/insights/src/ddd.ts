@@ -76,7 +76,7 @@ export const FIELD_KINDS = ["primitive", "valueType", "entityReference", "enum",
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
 /**
- * THE RULES OF AN OPERATION (PLAN.md §29.1) — ours, not the domain metamodel's:
+ * THE RULES OF AN OPERATION (PLAN.md §30.1) — ours, not the domain metamodel's:
  * what a conditional construct of the code decides, read by a language model.
  * The effects are the guarded steps of Specy's Data & Operation flow
  * (DATA-OPERATION-METAMODEL.md, "Level 2 — Flow": `write … when p`,

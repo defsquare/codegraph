@@ -50,7 +50,7 @@ import { realSeam, runWalk, type HeaderInputs, type RunWords, type WalkRun, type
  * add to its prompt or narrow what it asks; its kind, its store and its
  * blocks are explain's. With nothing to carry, the spec is explain's default
  * (`explainWithRules`: `EXPLAIN_WALK` plus the rules of an asked operation,
- * PLAN.md §29) and the header gains no key; `--no-rules` asks `EXPLAIN_WALK`
+ * PLAN.md §30) and the header gains no key; `--no-rules` asks `EXPLAIN_WALK`
  * itself, whose prompts, schemas and hashes are those of before.
  */
 
@@ -98,7 +98,7 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
   const flagInstructions = instructionsOf(inputs.instructions, seam.fs);
   // Shown unless turned off, by the flag or the --walk file: off, explain is customized and its header says so.
   const hidden = inputs.noDirectories || file?.context.directories === false;
-  // Asked unless turned off, by the flag or the --walk file (PLAN §29.2): off, explain asks what it asked before and its header says so.
+  // Asked unless turned off, by the flag or the --walk file (PLAN §30.2): off, explain asks what it asked before and its header says so.
   const ruled = inputs.noRules !== true && file?.rules !== false;
   const customization: { readonly instructions: string; readonly entities: readonly EntityInstruction[]; readonly directories?: false; readonly rules?: false } = {
     instructions: flagInstructions ?? file?.customization.instructions ?? "",
@@ -210,7 +210,7 @@ function headerFor(run: HeaderInputs, identity: WalkIdentity | undefined): Insig
 
 /**
  * What explain's output figure assumes, from the constants it is computed with; a directory's is the module's,
- * unmeasured; a rule's was fitted on the two live runs of M28e (PLAN §29.4).
+ * unmeasured; a rule's was fitted on the two live runs of M30e (PLAN §30.4).
  */
 function outputAssumption(directories: boolean, ruled: boolean): string {
   const { operation, type, module, directory } = COMPLETION_TOKENS_PER_BLOCK;

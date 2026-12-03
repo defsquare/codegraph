@@ -33,7 +33,7 @@ import {
  * ONE EXCEPTION, BY VERSION: `words` and the module's `glossary` arrived with
  * prompt 2, so a RECORD may lack them (explained under prompt 1, decoded and
  * re-encoded to its own bytes) while an ANSWER may not (`ANSWER_BLOCKS`).
- * An operation's `rules` (PLAN.md §29) likewise: a record may lack them — it
+ * An operation's `rules` (PLAN.md §30) likewise: a record may lack them — it
  * was explained before, templated, or asked with `--no-rules` — and the
  * default answer may not (`RULES_ANSWER_BLOCKS`). ABSENT IS NOT ASKED; an empty
  * list is asked, and none found.
@@ -122,7 +122,7 @@ export const RuleEffect = AnsweredEffect.extend({ matched: z.boolean().nullable(
 export type RuleEffect = z.infer<typeof RuleEffect>;
 
 /**
- * One conditional construct an operation holds ITSELF (PLAN.md §29.1): its
+ * One conditional construct an operation holds ITSELF (PLAN.md §30.1): its
  * predicate over inputs and the effects it has. A language model's reading —
  * the code model holds no data flow — carried with the line that decides it.
  */
@@ -238,7 +238,7 @@ export const ANSWER_BLOCKS = {
   directory: ModuleBlock.required({ words: true, glossary: true }),
 } as const;
 
-/** What a model must answer by default (PLAN.md §29.1): `ANSWER_BLOCKS`, an operation's rules required. */
+/** What a model must answer by default (PLAN.md §30.1): `ANSWER_BLOCKS`, an operation's rules required. */
 export const RULES_ANSWER_BLOCKS = {
   ...ANSWER_BLOCKS,
   operation: OperationBlock.required({ words: true }).extend({ rules: z.array(AnsweredRule) }),

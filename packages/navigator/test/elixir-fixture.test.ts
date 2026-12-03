@@ -8,11 +8,18 @@ function model(): NavigatorModel {
 }
 
 describe("navigator over the elixir fixture", () => {
-  it("roots every file as a module named by its path, with its defmodules as types below", () => {
+  it("nests every file, a module named by its path, under its directories, with its defmodules as types below", () => {
     const built = model();
     const order = built.nodes.find((node) => node.name === "lib/acme_order/order.ex");
     expect(order).toBeDefined();
-    expect(order?.parent).toBeUndefined();
+    // MM-10 (M27e): a file is written in a directory, a module itself; the chain ends at the one directly under the root.
+    const chain: string[] = [];
+    for (let at = order?.parent; at !== undefined; at = built.nodes[at]?.parent) chain.push(built.nodes[at]?.name ?? "?");
+    expect(chain).toEqual(["lib/acme_order", "lib"]);
+    // At the root: the three top directories, mix.exs (the one file there) and the two stubs, all modules.
+    const roots = built.nodes.filter((node) => node.parent === undefined);
+    for (const root of roots) expect(root.category, root.name).toBe("module");
+    expect(roots.map((node) => node.name).sort()).toEqual(["<deps>", "<otp>", "config", "lib", "mix.exs", "test"]);
     const type = built.nodes.find((node) => node.name === "AcmeOrder.Order" && node.category === "type");
     expect(built.nodes[type?.parent ?? -1]?.name).toBe("lib/acme_order/order.ex");
     const otp = built.nodes.find((node) => node.name === "<otp>");

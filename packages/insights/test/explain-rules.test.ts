@@ -21,7 +21,7 @@ import type { WalkSpec } from "../src/spec.js";
 import { WALK_OPTIONS, javaWalk, moved } from "./definition-fixture.js";
 
 /**
- * M28a (PLAN.md §29.1, §29.2): THE RULES OF AN OPERATION, IN EXPLAIN. A rule is
+ * M30a (PLAN.md §30.1, §30.2): THE RULES OF AN OPERATION, IN EXPLAIN. A rule is
  * one conditional construct the operation holds itself: a predicate over
  * inputs and the effects it has. Asked by default of every operation that is
  * asked at all; hashed in the fingerprint and left out of the chain, so a

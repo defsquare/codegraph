@@ -102,9 +102,10 @@ defmodule CodegraphElixir.MemberTest do
     end
   end
 
-  test "the record writes `member` right after `p` and the header says 1.1.0", %{output: output} do
+  # `member` arrived in 1.1.0 (MM-6); a later contract keeps it (1.4.0: directories).
+  test "the record writes `member` right after `p` and the header says 1.1.0 or later", %{output: output} do
     [header | _] = String.split(output, "\n")
-    assert JSON.decode!(header)["schemaVersion"] == "1.1.0"
+    assert Version.compare(JSON.decode!(header)["schemaVersion"], "1.1.0") in [:eq, :gt]
     assert output =~ ~r/\{"t":"x","k":\d+,"f":\d+,"o":\d+,"p":\d+,"member":"lookup\/2","anchor":\[/
   end
 

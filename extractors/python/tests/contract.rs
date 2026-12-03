@@ -371,9 +371,91 @@ fn several_roots_are_anchored_at_their_common_ancestor() {
             .unwrap()
             .contains(r#""root":"fixtures/python/src""#)
     );
-    assert!(model.contains(r#"{"t":"f","i":0,"path":"src/acme.py"}"#));
+    // Every path is relative to the common ancestor, the first row the first directory (MM-10).
+    assert!(model.contains(r#"{"t":"f","i":0,"path":"src/"}"#), "{model}");
+    assert!(model.contains(r#""path":"src/acme.py"}"#));
     // Only what is under a root is walked: the conftest.py beside them is not.
     assert!(!model.contains(r#""path":"conftest.py""#));
+    // The model root is that ancestor, and no other notion of root: each `--src` is a
+    // directory below it like any other, the leading part of its files' paths.
+    let mut expected: Vec<&str> = FIXTURE_DIRECTORIES
+        .iter()
+        .copied()
+        .filter(|dir| *dir != "bin")
+        .collect();
+    expected.sort();
+    assert_eq!(directories(&model), expected);
+}
+
+/// The fixture's directories, hand-counted from `find fixtures/python/src`: every
+/// directory between the root and a walked file. `src/acme_order` holds an
+/// `__init__.py`, `src/acme_plugins` none (a namespace package), `src` and `tests` hold
+/// no package; all are directories alike. Skipped trees (`env`, `.tox`, `__pycache__`,
+/// `vendor/site-packages`) hold no walked file and give none.
+const FIXTURE_DIRECTORIES: [&str; 12] = [
+    "bin",
+    "src",
+    "src/acme",
+    "src/acme_order",
+    "src/acme_order/_vendor",
+    "src/acme_order/legacy",
+    "src/acme_order/orders",
+    "src/acme_order/pricing",
+    "src/acme_plugins",
+    "tests",
+    "tests/integration",
+    "tests/unit",
+];
+
+/// The `name` of every directory record of a model, sorted.
+fn directories(model: &str) -> Vec<&str> {
+    let mut out: Vec<&str> = model
+        .lines()
+        .filter(|line| line.starts_with(r#"{"t":"e""#) && line.contains(r#""d":"dir""#))
+        .map(|line| field(line, "name").expect("a directory is named"))
+        .collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn the_fixture_holds_its_directories_each_the_parent_of_what_is_written_in_it() {
+    let snapshot = snapshot_text();
+    assert!(
+        snapshot.starts_with(r#"{"t":"header","schemaVersion":"1.4.0","#),
+        "a file that holds a directory says 1.4.0"
+    );
+    assert_eq!(directories(snapshot), FIXTURE_DIRECTORIES);
+    let entities: Vec<&str> = snapshot
+        .lines()
+        .filter(|line| line.starts_with(r#"{"t":"e""#))
+        .collect();
+    let name_of = |surrogate: &str| field(entities[surrogate.parse::<usize>().unwrap()], "name").unwrap();
+    let mut files = 0;
+    for line in &entities {
+        let Some(name) = field(line, "name") else { continue };
+        let corpus_file =
+            line.contains(r#""isStub":false"#) && line.contains(r#""anchor":"#) && field(line, "m") == field(line, "i");
+        let directory = line.contains(r#""d":"dir""#);
+        if !corpus_file && !directory {
+            continue;
+        }
+        files += usize::from(corpus_file);
+        // A directory's own row ends with `/`; its parent, and a file's, is the directory above.
+        match name.rsplit_once('/') {
+            Some((above, _)) => assert_eq!(field(line, "parent").map(name_of), Some(above), "{line}"),
+            None => assert_eq!(field(line, "parent"), None, "{line}"),
+        }
+    }
+    assert_eq!(files, 51, "every corpus file is a module");
+    // The package `src/acme/__init__.py` is the directory's child, as `src/acme.py` is `src`'s.
+    for (file, parent) in [("src/acme/__init__.py", "src/acme"), ("src/acme.py", "src")] {
+        let line = entities
+            .iter()
+            .find(|line| field(line, "name") == Some(file) && line.contains(r#""anchor":"#))
+            .unwrap();
+        assert_eq!(field(line, "parent").map(name_of), Some(parent), "{line}");
+    }
 }
 
 #[test]
@@ -575,6 +657,12 @@ fn an_import_root_changes_how_imports_resolve_and_no_key() {
     };
     assert_eq!(symbols(&before), symbols(&after));
     assert!(symbols(&after).contains(&"Thing".to_owned()));
+    // Nor a directory: an import root is no model root, `src` stays a directory under it.
+    assert_eq!(
+        directories(&before),
+        ["app", "lib", "lib/acme_lib", "src", "src/ns", "src/ns/inner"]
+    );
+    assert_eq!(directories(&before), directories(&after));
 }
 
 #[test]

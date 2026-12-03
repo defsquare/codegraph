@@ -387,7 +387,7 @@ describe("codegraph insights: the words of the names, as the model judged them (
   });
 });
 
-describe("codegraph insights --rules: what the operations decide (PLAN.md §29.5)", () => {
+describe("codegraph insights --rules: what the operations decide (PLAN.md §30.5)", () => {
   const effect = (kind: RuleEffect["kind"], target: string, matched: boolean | null, value: string | null = null): RuleEffect => ({ kind, target, value, matched });
   const rule = (name: string, kind: Rule["kind"], line: number, effects: RuleEffect[], otherwise: RuleEffect[] = []): Rule => ({
     name, kind, when: `${name}: when`, inputs: [{ name: "x", role: "parameter" }], effects, otherwise, token: "x", at: { file: "src/Order.java", line },

@@ -3,6 +3,7 @@ defmodule CodegraphElixir.TraceTest do
 
   import CodegraphElixir.Test.Harness
   alias CodegraphElixir.{CLI, Extraction, Options, Progress, Trace}
+  alias CodegraphElixir.Model.Key
 
   @moduledoc """
   The `--trace` enrichment end to end, without Mix: the tracer records what
@@ -153,5 +154,11 @@ defmodule CodegraphElixir.TraceTest do
 
     # Every declared edge of the baseline is still there, unchanged.
     for edge <- baseline.model.edges, do: assert(edge in result.model.edges)
+
+    # MM-10: the trace creates no directory and needs none — the same `lib`, no edge at it.
+    directories = fn model -> for e <- model.entities, e.kind == "directory", do: Key.render(e.key) end
+    assert directories.(result.model) == ["ex:lib#dir"]
+    assert directories.(baseline.model) == directories.(result.model)
+    refute Enum.any?(generated, &(&1.from.d == "dir" or &1.to.d == "dir"))
   end
 end

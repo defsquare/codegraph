@@ -667,7 +667,7 @@ describe("explain works against the insights store; the side-car is its export (
   });
 });
 
-describe("explain asks an operation its rules (PLAN.md §29)", () => {
+describe("explain asks an operation its rules (PLAN.md §30)", () => {
   const systemsOf = (calls: readonly LlmRequest[], schema: string): Set<string> => new Set(calls.filter((call) => call.schema.name === schema).map((call) => call.system));
   const asksRules = (call: LlmRequest): boolean => "rules" in ((call.schema.jsonSchema as { properties?: object }).properties ?? {});
 
@@ -689,7 +689,7 @@ describe("explain asks an operation its rules (PLAN.md §29)", () => {
     expect(file.header.walk).toBeUndefined();
     const asked = file.records.filter((record) => record.level === "operation" && record.origin === "llm");
     expect(asked.every((record) => Array.isArray((record.block as { rules?: unknown }).rules))).toBe(true);
-    // Checked on receipt (§29.3): the record says its rules were, and how many it lost.
+    // Checked on receipt (§30.3): the record says its rules were, and how many it lost.
     expect(asked.every((record) => record.metadata?.["checks.field.rules"] === "anchor" && record.metadata["checks.field.rules.lost"] === "0")).toBe(true);
     // A templated member was not asked: no key, never an empty list.
     const templated = file.records.filter((record) => record.origin === "template");
@@ -743,7 +743,7 @@ describe("explain asks an operation its rules (PLAN.md §29)", () => {
     expect(ruled.rules.completionTokens).toBe(ruled.rules.expected * COMPLETION_TOKENS_PER_RULE);
     expect(ruled.completionTokens - plain.completionTokens).toBe(ruled.rules.completionTokens);
     expect(ruled.assumptions.completionTokens).toContain(`${COMPLETION_TOKENS_PER_RULE} per rule`);
-    // M28e: the figure is no longer an assumption, and the sentence says what it rests on.
+    // M30e: the figure is no longer an assumption, and the sentence says what it rests on.
     expect(ruled.assumptions.completionTokens).toContain("fitted on two live runs");
     expect(ruled.assumptions.completionTokens).not.toContain("no live run");
     expect("rules" in plain).toBe(false);
@@ -775,7 +775,7 @@ describe("explain asks an operation its rules (PLAN.md §29)", () => {
     expect("rules" in same.estimates).toBe(false);
   });
 
-  it("M28d: what a run stored is what `insights --rules` reads — the rule kept with its marks, the rule on an unshown line gone", async () => {
+  it("M30d: what a run stored is what `insights --rules` reads — the rule kept with its marks, the rule on an unshown line gone", async () => {
     const ENSURE = "java:com.acme.order/StockGuard.ensure(int)";
     // A model that reads `ensure` right once, invents a call, and cites a line the prompt never showed.
     const respond = (request: LlmRequest): unknown => {

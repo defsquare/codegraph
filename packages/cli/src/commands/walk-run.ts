@@ -1168,7 +1168,7 @@ function directoriesLines(estimates: RunPlan["estimates"]): string[] {
   ];
 }
 
-/** What the rules cost (PLAN §29.4), already inside the totals: present exactly when a prompt to send asks an operation its rules. */
+/** What the rules cost (PLAN §30.4), already inside the totals: present exactly when a prompt to send asks an operation its rules. */
 function rulesLines(estimates: RunPlan["estimates"]): string[] {
   const rules = estimates.rules;
   if (rules === undefined) return [];

@@ -58,20 +58,44 @@ describe("labelUnderDirectory", () => {
     expect(labelUnderDirectory(typescript, type as EntityId)).toBeUndefined();
   });
 
-  it("labels every module that stands under a directory, and no other", () => {
-    for (const id of typescript.ids()) {
-      const entity = typescript.entity(id);
+  it.each(["typescript", "elixir", "python"])("labels every module that stands under a directory in fixtures/%s, and no other", (fixture) => {
+    const graph = fixture === "typescript" ? typescript : graphOf(fixture);
+    let labelled = 0;
+    for (const id of graph.ids()) {
+      const entity = graph.entity(id);
       if (entity === undefined || !hasTrait(entity, "TModule")) continue;
-      const parent = typescript.parentOf(id);
-      const parentEntity = parent === undefined ? undefined : typescript.entity(parent);
+      const parent = graph.parentOf(id);
+      const parentEntity = parent === undefined ? undefined : graph.entity(parent);
       const under = parentEntity !== undefined && isDirectoryModule(parentEntity);
-      const label = labelUnderDirectory(typescript, id);
+      const label = labelUnderDirectory(graph, id);
       expect(label !== undefined, id).toBe(under);
       if (label !== undefined) expect(label, id).not.toContain("/");
+      if (label !== undefined) labelled += 1;
     }
+    expect(labelled).toBeGreaterThan(0);
   });
 
-  it.each(["java", "csharp", "elixir", "ruby", "python", "unicode"])("gives nothing anywhere in fixtures/%s, which has no directory", (fixture) => {
+  it("names an Elixir file and directory by what follows their directory; a root file and a stub get nothing", () => {
+    const elixir = graphOf("elixir");
+    expect(labelUnderDirectory(elixir, moduleNamed(elixir, "lib/acme_order/order.ex"))).toBe("order.ex");
+    expect(labelUnderDirectory(elixir, moduleNamed(elixir, "lib/acme_order/pricing"))).toBe("pricing");
+    expect(labelUnderDirectory(elixir, moduleNamed(elixir, "lib"))).toBeUndefined();
+    expect(labelUnderDirectory(elixir, moduleNamed(elixir, "mix.exs"))).toBeUndefined();
+    expect(labelUnderDirectory(elixir, "ex:<otp>" as EntityId)).toBeUndefined();
+  });
+
+  it("names a Python package's file like its siblings; a root file and a flat stub get nothing", () => {
+    const python = graphOf("python");
+    expect(labelUnderDirectory(python, moduleNamed(python, "src/acme_order/orders/order.py"))).toBe("order.py");
+    expect(labelUnderDirectory(python, moduleNamed(python, "src/acme_order/__init__.py"))).toBe("__init__.py");
+    expect(labelUnderDirectory(python, moduleNamed(python, "src/acme_order/pricing"))).toBe("pricing");
+    expect(labelUnderDirectory(python, moduleNamed(python, "src"))).toBeUndefined();
+    expect(labelUnderDirectory(python, moduleNamed(python, "conftest.py"))).toBeUndefined();
+    // A relative import no file answers: a stub keyed by a path below a directory, and flat.
+    expect(labelUnderDirectory(python, "python:src%2Facme_order%2Fpricing%2Fmissing.py" as EntityId)).toBeUndefined();
+  });
+
+  it.each(["java", "csharp", "ruby", "unicode"])("gives nothing anywhere in fixtures/%s, which has no directory", (fixture) => {
     const graph = graphOf(fixture);
     for (const id of graph.ids()) expect(labelUnderDirectory(graph, id), id).toBeUndefined();
   });

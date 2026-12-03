@@ -396,7 +396,7 @@ claude plugin tag plugin --push                            # at a release: codeg
 #   keeps every byte). The level `directory` is opt-in: asked after its files and subdirectories, named or not
 #   walked at all
 ./bin/codegraph explain model.jsonl --src DIR [--no-rules] --estimate
-#   RULES (PLAN §29, docs/insights.md IN-17), explain only, ON by default: each asked operation also answers the
+#   RULES (PLAN §30, docs/insights.md IN-17), explain only, ON by default: each asked operation also answers the
 #   rules it holds itself (guard | branch | loop: predicate, inputs, effects, else arm, line), its source shown
 #   numbered. Checked on receipt: a rule on a line its own source did not show is dropped; each effect gets
 #   `matched` true | false | null from the facts, never from the model. `rules` absent = not asked, [] = none found.

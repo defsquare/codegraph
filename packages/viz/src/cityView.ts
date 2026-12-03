@@ -14,7 +14,8 @@ import {
   type DetailRow,
   type DistrictDetails,
 } from "./scene/details.js";
-import type { ArrowToggles } from "./scene/focus.js";
+import { moduleArrowsOnByDefault, type ArrowToggles } from "./scene/focus.js";
+import { framingRadius } from "./scene/center.js";
 import { HELP_SEEN_KEY, helpModel } from "./scene/help.js";
 import { buildingLabel, districtTooltip } from "./scene/labels.js";
 import {
@@ -29,7 +30,14 @@ import {
 import { sourceUrl } from "./scene/source.js";
 import { createCityScene, type CityScene } from "./three/cityScene.js";
 import { BuildingPicker } from "./three/picking.js";
-import { AGE_FADE_GRAY, CO_CHANGE_COLOR, COLORS, REPLAY_HEAT_COLOR, TANGLE_COLOR } from "./theme.js";
+import {
+  AGE_FADE_GRAY,
+  CO_CHANGE_COLOR,
+  COLORS,
+  MODULE_ARROWS_REST_LIMIT,
+  REPLAY_HEAT_COLOR,
+  TANGLE_COLOR,
+} from "./theme.js";
 import "./style.css";
 
 /**
@@ -47,6 +55,9 @@ import "./style.css";
  * Every element is created here, under the host, and every listener is
  * removed by `dispose()`: the view owns nothing outside its host.
  */
+
+/** Open ground kept around the city at first sight. */
+const FRAME_MARGIN = 1.12;
 
 /** What a selection names for the navigator: the entity id both artifacts carry. */
 export interface NavigatorTarget {
@@ -90,6 +101,7 @@ const TEMPLATE = `
     <label><input type="checkbox" class="cv-toggle-fan-out" checked /> Show fan-out</label>
     <label><input type="checkbox" class="cv-toggle-externals" checked /> Show externals</label>
     <label><input type="checkbox" class="cv-toggle-tangles" /> Tangles</label>
+    <label class="cv-modules-label"><input type="checkbox" class="cv-toggle-modules" checked /> Module arrows</label>
     <label class="cv-cochange-label" hidden><input type="checkbox" class="cv-toggle-cochange" checked /> Show co-change</label>
     <label class="cv-color-mode-label" hidden>Colors
       <select class="cv-color-mode">
@@ -172,6 +184,8 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
   const toggleFanOut = must<HTMLInputElement>(".cv-toggle-fan-out");
   const toggleExternals = must<HTMLInputElement>(".cv-toggle-externals");
   const toggleTangles = must<HTMLInputElement>(".cv-toggle-tangles");
+  const toggleModules = must<HTMLInputElement>(".cv-toggle-modules");
+  const modulesLabel = must<HTMLElement>(".cv-modules-label");
   const toggleCoChange = must<HTMLInputElement>(".cv-toggle-cochange");
   const coChangeLabel = must<HTMLElement>(".cv-cochange-label");
   const colorMode = must<HTMLSelectElement>(".cv-color-mode");
@@ -282,6 +296,7 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
       fanOut: toggleFanOut.checked,
       externals: toggleExternals.checked,
       tangles: toggleTangles.checked,
+      modules: toggleModules.checked,
     };
   }
 
@@ -302,7 +317,14 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
     cityScene.setFocus(buildings ? locked : null, fanToggles());
     cityScene.setDistrictFocus(selectedDistrict, fanToggles());
   }
-  for (const toggle of [toggleBuildings, toggleFanIn, toggleFanOut, toggleExternals, toggleTangles]) {
+  for (const toggle of [
+    toggleBuildings,
+    toggleFanIn,
+    toggleFanOut,
+    toggleExternals,
+    toggleTangles,
+    toggleModules,
+  ]) {
     toggle.addEventListener("change", applyToggles);
   }
 
@@ -382,6 +404,14 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
     // `corpus` arrived with this feature; older artifacts fall back to the view.
     const corpus = (city as { corpus?: { name?: string } }).corpus;
     corpusName.textContent = corpus?.name ?? city.view.name ?? "city.json";
+    // Each city opens with its own default: a dense land starts bare.
+    const drawn = cityScene.districtArcs.length;
+    toggleModules.checked = moduleArrowsOnByDefault(drawn);
+    modulesLabel.title =
+      `${drawn} module arrows on the land` +
+      (toggleModules.checked
+        ? ""
+        : ` — more than ${MODULE_ARROWS_REST_LIMIT}, so they start hidden; a selected district still shows its own`);
     renderHelp(city);
     applyToggles();
     loader.hidden = true;
@@ -394,15 +424,26 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
    * scene group puts the landscape's visual center (the built mass's centroid,
    * per landscapeCenter) at the world origin, so the orbit target — and what
    * "Reset view" returns to — is (0, 0, 0).
+   *
+   * The DISTANCE is solved from the field of view, not guessed from the span:
+   * pull back until a sphere of `framingRadius` fits both the vertical and the
+   * horizontal fov. Dependency-ordered cities are much deeper than wide, and the
+   * orbit center is the (off-center) built mass — a span-based distance clipped
+   * whole rows of districts off the initial view.
    */
   function frameCity(city: CityLayout): void {
-    const span = Math.max(city.bounds.width, city.bounds.depth, 1);
+    const radius = framingRadius(city) * FRAME_MARGIN;
+    const halfVertical = (camera.fov * Math.PI) / 360;
+    const halfHorizontal = Math.atan(Math.tan(halfVertical) * camera.aspect);
+    const distance = radius / Math.sin(Math.min(halfVertical, halfHorizontal));
+    // The reference direction, normalized so only `distance` sets the framing.
+    const direction = new THREE.Vector3(-0.35, 0.65, 0.95).normalize();
     controls.target.set(0, 0, 0);
-    camera.position.set(-span * 0.35, span * 0.65, span * 0.95);
-    camera.near = span / 1000;
-    camera.far = span * 20;
+    camera.position.copy(direction.multiplyScalar(distance));
+    camera.near = distance / 1000;
+    camera.far = distance * 20;
     camera.updateProjectionMatrix();
-    sun.position.set(-span, span * 1.5, span * 0.6);
+    sun.position.set(-radius, radius * 1.5, radius * 0.6);
   }
 
   // --- replay timeline ------------------------------------------------------
@@ -844,7 +885,7 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
         : cityScene.plates.find((candidate) => candidate.id === selectedDistrict);
     if (plate !== undefined) {
       renderDistrictPanel(
-        districtDetails(cityScene.plates, cityScene.boxes, cityScene.districtArcs, plate),
+        districtDetails(cityScene.plates, cityScene.boxes, currentCity?.districtArrows ?? [], plate),
       );
       return;
     }

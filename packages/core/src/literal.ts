@@ -61,11 +61,30 @@ export type Literal =
   /** MM-9: a written object literal, its entries in written order. */
   | { readonly k: "object"; readonly entries: readonly NamedArgument[] };
 
+/** The scalar forms: what a literal TYPE's value may be too (MM-11, `TypeExpr` `literal`). */
+export type ScalarLiteral = Extract<Literal, { readonly k: "string" | "number" | "boolean" }>;
+
+export const SCALAR_LITERAL_FORMS = [
+  z.object({ k: z.literal("string"), v: z.string() }),
+  z.object({ k: z.literal("number"), v: z.string().regex(DECIMAL, "must be canonical decimal text") }),
+  z.object({ k: z.literal("boolean"), v: z.boolean() }),
+] as const;
+
+/** A scalar Literal rebuilt with its keys in canonical order (`k`, then `v`). */
+export function canonicalScalar(value: ScalarLiteral): ScalarLiteral {
+  switch (value.k) {
+    case "string":
+      return { k: "string", v: value.v };
+    case "number":
+      return { k: "number", v: value.v };
+    case "boolean":
+      return { k: "boolean", v: value.v };
+  }
+}
+
 export const Literal: z.ZodType<Literal> = z
   .discriminatedUnion("k", [
-    z.object({ k: z.literal("string"), v: z.string() }),
-    z.object({ k: z.literal("number"), v: z.string().regex(DECIMAL, "must be canonical decimal text") }),
-    z.object({ k: z.literal("boolean"), v: z.boolean() }),
+    ...SCALAR_LITERAL_FORMS,
     z.object({ k: z.literal("null") }),
     z.object({ k: z.literal("enum"), type: EntityId, name: z.string().min(1) }),
     z.object({ k: z.literal("type"), type: EntityId }),

@@ -19,7 +19,7 @@ import { WALK_OPTIONS, javaWalk } from "./definition-fixture.js";
 import { graphOf, method, pkg, prepared, toySpeller, type } from "./fixture.js";
 
 /**
- * M28c (PLAN.md §29.4): WHAT THE RULES COST, BEFORE SPENDING. An operation is
+ * M30c (PLAN.md §30.4): WHAT THE RULES COST, BEFORE SPENDING. An operation is
  * expected to answer `cyclomatic − 1` rules where the metrics pass measured it,
  * a flat figure where it did not; the estimate adds a figure per expected
  * rule, the plan says how many operations are asked, how many rules, and how

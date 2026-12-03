@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { buildCity } from "../src/city.js";
-import { pythonGraph } from "./fixture.js";
+import { itNestsDistrictsByDirectory, type DistrictTree } from "./directory-districts.js";
+import { graphOfPython, pythonGraph, pythonModel } from "./fixture.js";
 
 const PKG = "python:src%2Facme_order%2F";
 
 /**
  * The city over the Ruff-parser snapshot: districts are FILES (the module is
- * the file, a package its `__init__.py`, and no package holds its submodules),
+ * the file, a package its `__init__.py`, and no package holds its submodules)
+ * nested in their DIRECTORIES since M27e,
  * buildings are every `class` — nested, written in a function, or made by a
  * call — and what the corpus does not declare stands as unmeasured stub
  * buildings below `<builtins>`, a `<stdlib>` module or a `<site>` one, each
@@ -15,9 +17,13 @@ const PKG = "python:src%2Facme_order%2F";
 describe("the city over the python fixture", () => {
   const city = buildCity(pythonGraph());
 
-  it("makes a flat district of every file that declares a class, named by its path", () => {
+  it("makes a district of every file that declares a class, named by its path, in its directory's district", () => {
     const districts = new Map(city.districts.map((d) => [d.id, d]));
-    for (const district of city.districts) expect(district.parent, district.id).toBeUndefined();
+    // No package holds its submodules: a file's district stands in its DIRECTORY's
+    // (M27e, PLAN §28.5), the package's `__init__.py` beside its siblings.
+    expect(districts.get(`${PKG}orders%2Forder.py`)?.parent).toBe("python:src%2Facme_order%2Forders#dir");
+    expect(districts.get(`${PKG}pricing%2F__init__.py`)?.parent).toBe("python:src%2Facme_order%2Fpricing#dir");
+    expect(districts.get(`${PKG}pricing%2Frules.py`)?.parent).toBe("python:src%2Facme_order%2Fpricing#dir");
     expect(districts.get(`${PKG}orders%2Forder.py`)?.name).toBe("src/acme_order/orders/order.py");
     expect(districts.get(`${PKG}pricing%2F__init__.py`)?.name).toBe("src/acme_order/pricing/__init__.py");
     // A file that declares no class (variables, functions, imports) is no district.
@@ -67,4 +73,86 @@ describe("the city over the python fixture", () => {
     expect(arrow(`${PKG}aliases.py/Ledger`, `${PKG}orders%2Fbase.py/Auditable`)?.provenances).toEqual(["derived"]);
     expect(arrow(`${PKG}money.py/Amount`, "python:<builtins>/tuple")?.provenances).toEqual(["generated"]);
   });
+});
+
+/**
+ * M27e: the Python extractor writes directories (PLAN §28.1), and the city nests
+ * by them as it does for TypeScript (M27c, PLAN §28.4). Derived by hand from
+ * `fixtures/python/src` (`grep -c '^ *class '`, classes a call makes counted with
+ * their file): a file is a district when it declares a class, 38 of the 51
+ * walked files. Without one: bin/acme-report, conftest.py, tests/conftest.py,
+ * the four `__init__.py` of acme_order, legacy, orders and _vendor,
+ * acme_order's cycle_b.py, refunds.py, retry.py, settings.py and _speedups.pyi,
+ * and legacy/helpers.py. A directory is a district when a district lies below
+ * it: eleven of the twelve; `bin` holds only acme-report and is no district.
+ * conftest.py, at the root, holds no class; every stub district stays flat,
+ * `src/acme_order/pricing/missing.py` (a stub keyed by a path below a
+ * directory) included.
+ */
+describe("directories as nested districts (python fixture)", () => {
+  const dir = (path: string): string => `python:${path.replaceAll("/", "%2F")}#dir`;
+  const files = (directory: string, names: readonly string[]): [string, { parent: string; label: string }][] =>
+    names.map((name) => [
+      `python:${`${directory}/${name}`.replaceAll("/", "%2F").replaceAll("#", "%23")}`,
+      { parent: dir(directory), label: name },
+    ]);
+  const EXPECTED: DistrictTree = {
+    // Directories.
+    [dir("src")]: {},
+    [dir("src/acme")]: { parent: dir("src"), label: "acme" },
+    [dir("src/acme_order")]: { parent: dir("src"), label: "acme_order" },
+    [dir("src/acme_order/_vendor")]: { parent: dir("src/acme_order"), label: "_vendor" },
+    [dir("src/acme_order/legacy")]: { parent: dir("src/acme_order"), label: "legacy" },
+    [dir("src/acme_order/orders")]: { parent: dir("src/acme_order"), label: "orders" },
+    [dir("src/acme_order/pricing")]: { parent: dir("src/acme_order"), label: "pricing" },
+    [dir("src/acme_plugins")]: { parent: dir("src"), label: "acme_plugins" },
+    [dir("tests")]: {},
+    [dir("tests/integration")]: { parent: dir("tests"), label: "integration" },
+    [dir("tests/unit")]: { parent: dir("tests"), label: "unit" },
+    // Files under a directory: 1 + 1 + 17 + 1 + 5 + 2 + 4 + 1 + 4 + 1 + 1.
+    ...Object.fromEntries([
+      ...files("src", ["acme.py"]),
+      ...files("src/acme", ["__init__.py"]),
+      ...files("src/acme_order", [
+        "aliases.py",
+        "compat.py",
+        "cycle_a.py",
+        "errors.py",
+        "factory.py",
+        "flows.py",
+        "money.py",
+        "packing.py",
+        "payments.py",
+        "promo#2024.py",
+        "records.py",
+        "repository.py",
+        "services.py",
+        "shapes.py",
+        "shipping.py",
+        "two_stars.py",
+        "unicode_names.py",
+      ]),
+      ...files("src/acme_order/_vendor", ["tinyjson.py"]),
+      ...files("src/acme_order/legacy", ["bom.py", "broken.py", "latin.py", "mac.py", "report.py"]),
+      ...files("src/acme_order/orders", ["base.py", "order.py"]),
+      ...files("src/acme_order/pricing", ["__init__.py", "discounts.py", "discounts.pyi", "rules.py"]),
+      ...files("src/acme_plugins", ["stripe.py"]),
+      ...files("tests", ["queue.py", "test_orders.py", "test_queue.py", "test_tie.py"]),
+      ...files("tests/integration", ["fakes.py"]),
+      ...files("tests/unit", ["fakes.py"]),
+    ]),
+  };
+  const DIRECTORIES = Object.keys(EXPECTED).filter((id) => id.endsWith("#dir"));
+
+  it("derives 11 directory districts and 38 file districts by hand; bin and the stub missing.py stand apart", () => {
+    expect(DIRECTORIES).toHaveLength(11);
+    expect(Object.keys(EXPECTED).length - DIRECTORIES.length).toBe(38);
+    const city = buildCity(pythonGraph());
+    expect(city.districts.some((d) => d.id === dir("bin"))).toBe(false);
+    const missing = city.districts.find((d) => d.id === `${PKG}pricing%2Fmissing.py`);
+    expect(missing?.isStub).toBe(true);
+    expect(missing?.parent).toBeUndefined();
+  });
+
+  itNestsDistrictsByDirectory(pythonModel, graphOfPython, EXPECTED, DIRECTORIES);
 });

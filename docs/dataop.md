@@ -155,8 +155,17 @@ inside a nameless type.
   field of a type is a schema field, every method is attached, and an access
   to a field of the operation's own struct reads as `_`. The first comment
   lines of the output say which reading each language took.
-- **No type table.** Every language but Java has an empty table today: a
-  named type prints as a struct reference, and the header says so.
+- **No type table.** Java and TypeScript (M28) have one; every other
+  language's table is empty: a named type prints as a struct reference, a
+  primitive as `opaque`, and the header says so. TypeScript's: `string`,
+  `number`, `bigint` (a number), `boolean`; `<lib>`'s `Array`,
+  `ReadonlyArray`, `Set`, `ReadonlySet` of one argument are `array<T>`; a
+  written `void` return is no return. A literal type (MM-11) has no `.dataop`
+  form: it prints inside `opaque "…"` as the type writes it
+  (`'acquis' | 'en_cours'`).
+- **Nothing inferred.** A declaration that writes no type has no type
+  expression: it prints its `declaredType` when the checker's type names one
+  declaration, else `opaque "?"`. PLAN.md §29 plans an inferred type for it.
 - **A write that cannot be attributed** (through another instance, with no
   single parameter typed by the field's owner) is not declared; a
   `// FINDING: blind-spot:` says so.

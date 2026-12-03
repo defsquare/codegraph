@@ -46,7 +46,7 @@ import type { QuotedRecord } from "./spec.js";
 
 /**
  * Bumped with every migration appended to the adapter's ladder — never regenerated. 2: `insight_word` (M19c).
- * 3 (M28): no table moves; the number says an operation's block may hold `rules`, which a build that reads 2
+ * 3 (M30): no table moves; the number says an operation's block may hold `rules`, which a build that reads 2
  * would drop on read and export without. That build now refuses the store instead.
  */
 export const INSIGHTS_DB_VERSION = 3;
@@ -193,7 +193,7 @@ export interface GlossaryHit {
   readonly entry: GlossaryEntry;
 }
 
-/** One operation record's rules (M28d), with what a reader shows of the record. */
+/** One operation record's rules (M30d), with what a reader shows of the record. */
 export interface RulesHit {
   readonly id: string;
   readonly name: string | undefined;
@@ -275,7 +275,7 @@ export interface InsightsStore<R extends WalkRecord = InsightRecord, H extends S
   concernRows(): ConcernRow[];
   /** `stats().withoutWords` alone. */
   withoutWords(): number;
-  /** The operation records that hold a `rules` list (PLAN.md §29), in side-car order, projected without the rest of their block. */
+  /** The operation records that hold a `rules` list (PLAN.md §30), in side-car order, projected without the rest of their block. */
   ruleHits(): RulesHit[];
   /** Operation records a model wrote with no `rules` key: explained before rules were asked, or with `--no-rules`. */
   withoutRules(): number;

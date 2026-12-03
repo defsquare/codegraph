@@ -8,7 +8,7 @@
  *
  *   spec.ts         THE SEAM: `WalkSpec`, what a walk decides and the engine does not
  *   explain-spec.ts the built-in walk: Specy rules, words, blocks, templates, quote, estimate
- *   rules.ts        what is kept of an operation's rules: the line, the facts, the count (M28b)
+ *   rules.ts        what is kept of an operation's rules: the line, the facts, the count (M30b)
  *   ddd.ts          the Specy domain vocabulary, restated
  *   schema.ts       Zod blocks and records → types, validators, strict JSON Schema
  *   units.ts        what gets explained (operations, types, modules; directories when named) + template rule

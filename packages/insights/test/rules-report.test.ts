@@ -6,7 +6,7 @@ import { decodeInsights, encodeInsightsToString } from "../src/sidecar.js";
 import { sqliteInsightsStore } from "../src/store-sqlite.js";
 
 /**
- * M28d (PLAN.md §29.5): THE READER OF THE RULES, over a real store. Four
+ * M30d (PLAN.md §30.5): THE READER OF THE RULES, over a real store. Four
  * operations: two asked that hold rules, one asked that holds none, one
  * explained before rules were asked — and a templated getter and a type, which
  * no rule concerns.

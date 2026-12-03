@@ -3,13 +3,13 @@ import type { Rule, RuleEffect } from "./schema.js";
 import type { InsightsStore, RulesHit } from "./store.js";
 
 /**
- * THE READER OF THE RULES (PLAN.md §29.5): every rule explain's store holds,
+ * THE READER OF THE RULES (PLAN.md §30.5): every rule explain's store holds,
  * per operation, as `codegraph insights --rules` prints them. It reads the
  * store's projection (`ruleHits`), never a block, and says beside the list how
  * many operations were asked and how many were explained without their rules
  * — the ones a default `codegraph explain` asks again.
  *
- * `matched` HAS THREE STATES AND A READER MUST SHOW THREE (§29.7): `unmatched`
+ * `matched` HAS THREE STATES AND A READER MUST SHOW THREE (§30.7): `unmatched`
  * says the operation's facts could have held that write, raise or call and do
  * not. An extractor may have missed the site: the rule is not thereby wrong.
  */

@@ -36,7 +36,7 @@ export interface QuotedRecord {
   readonly block: AnswerBlock;
 }
 
-/** What a fully shown member is expected to answer beyond its block, for the estimate (PLAN.md §29.4). */
+/** What a fully shown member is expected to answer beyond its block, for the estimate (PLAN.md §30.4). */
 export interface Expected {
   /** The rules it is expected to list. */
   readonly rules: number;
@@ -91,7 +91,7 @@ export interface WalkSpec {
    */
   readonly fingerprint?: (pack: ContextPack) => JsonValue | undefined;
   /**
-   * What a unit is asked that NO DEPENDENT QUOTES (PLAN.md §29.2): hashed by the fingerprint and the pre-split stamp,
+   * What a unit is asked that NO DEPENDENT QUOTES (PLAN.md §30.2): hashed by the fingerprint and the pre-split stamp,
    * never by the chain, so it re-asks that unit and nothing above it. Absent, or undefined for a unit: nothing.
    */
   readonly asks?: (pack: ContextPack) => JsonValue | undefined;

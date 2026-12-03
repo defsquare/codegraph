@@ -40,6 +40,12 @@ export interface TypeTable {
    * function), which then prints `opaque "?"`.
    */
   readonly returnAlwaysWritten: boolean;
+  /**
+   * The `primitive` words a written return uses to say it returns no value
+   * (TypeScript's `void`): lowered as no return. Empty where the language
+   * writes no such type expression (Java: a `void` return carries none, MM-7).
+   */
+  readonly noValue: readonly string[];
 }
 
 const NUMBER: Scalar = "number";
@@ -78,6 +84,26 @@ export const JAVA_TYPE_TABLE: TypeTable = {
   ],
   constructorKinds: ["constructor"],
   returnAlwaysWritten: true,
+  noValue: [],
+};
+
+/**
+ * TypeScript (M28): the extractor writes `typeExpr` since contract 1.5.0. A
+ * return may go unwritten, so absence stays unknown and a written `void` is a
+ * word of its own. The standard library is the stub module `<lib>`.
+ */
+export const TS_TYPE_TABLE: TypeTable = {
+  lang: "ts",
+  primitives: { string: "string", number: NUMBER, bigint: NUMBER, boolean: "boolean" },
+  stubs: [
+    { module: "<lib>", name: "Array", as: "sequence" },
+    { module: "<lib>", name: "ReadonlyArray", as: "sequence" },
+    { module: "<lib>", name: "Set", as: "sequence" },
+    { module: "<lib>", name: "ReadonlySet", as: "sequence" },
+  ],
+  constructorKinds: ["constructor"],
+  returnAlwaysWritten: false,
+  noValue: ["void"],
 };
 
 /**
@@ -91,12 +117,13 @@ const empty = (lang: string, constructorKinds: readonly string[] = []): TypeTabl
   stubs: [],
   constructorKinds,
   returnAlwaysWritten: false,
+  noValue: [],
 });
 
 export const TYPE_TABLES: Readonly<Record<string, TypeTable>> = {
   java: JAVA_TYPE_TABLE,
   csharp: empty("csharp", ["constructor"]),
-  ts: empty("ts", ["constructor"]),
+  ts: TS_TYPE_TABLE,
   js: empty("js"),
   python: empty("python"),
   rb: empty("rb"),

@@ -3,6 +3,7 @@
 //! ```text
 //! module (file)      python:src%2Facme%2Forder.py         path relative to the root, escaped
 //! package            python:src%2Facme%2F__init__.py      a package is its __init__ file
+//! directory          python:src%2Facme#dir                where files are written (MM-10): never a package
 //! reserved           python:<builtins>                    what the interpreter binds before any file runs
 //! standard library   python:<stdlib>%2Fos.path            a module of the table, as the import writes it
 //! third party        python:<site>%2Fdjango.db.models     a module nothing here declares, as written
@@ -48,6 +49,12 @@ pub fn escape_path(path: &str) -> String {
 
 pub fn file_key(path: &str) -> Key {
     Key::module(escape_path(path))
+}
+
+/// A directory (MM-10): its root-relative path escaped as a file's, an empty
+/// symbol and `dir`, so it never meets the stub module of a path or a name.
+pub fn directory_key(path: &str) -> Key {
+    Key::module(escape_path(path)).disambiguated("dir")
 }
 
 pub fn builtins_key() -> Key {
@@ -102,6 +109,8 @@ mod tests {
             file_key("src/acme/__init__.py").render(LANG),
             "python:src%2Facme%2F__init__.py"
         );
+        assert_eq!(directory_key("src/acme").render(LANG), "python:src%2Facme#dir");
+        assert_ne!(directory_key("src/acme"), file_key("src/acme"));
         assert_eq!(builtins_key().render(LANG), "python:<builtins>");
         assert_eq!(stdlib_key("os.path").render(LANG), "python:<stdlib>%2Fos.path");
         assert_eq!(

@@ -6,7 +6,7 @@ defmodule CodegraphElixir.Extraction do
   close is dropped and counted, never written dangling and never an abort.
   """
 
-  alias CodegraphElixir.{Corpus, Deps, Ids, Otp, Progress, Scope, Stats, Trace, Walker}
+  alias CodegraphElixir.{Corpus, Deps, Directories, Ids, Otp, Progress, Scope, Stats, Trace, Walker}
   alias CodegraphElixir.Model
   alias CodegraphElixir.Model.{Edge, Entity, Key}
 
@@ -96,7 +96,10 @@ defmodule CodegraphElixir.Extraction do
         }
     }
 
-    entities = mark_owners(entities, edges) ++ stub_entities
+    # MM-10: the directories the corpus files are written in, each file their child.
+    entities =
+      Directories.add(mark_owners(entities, edges), Enum.map(corpus.files, & &1.rel)) ++ stub_entities
+
     declared = MapSet.new(entities, &Key.index(&1.key))
 
     {closed, unclosable} =

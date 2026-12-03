@@ -19,6 +19,10 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 export type FixtureLang = "java" | "csharp" | "typescript" | "elixir" | "ruby" | "python";
 export const FIXTURE_LANGS: readonly FixtureLang[] = ["java", "csharp", "typescript", "elixir", "ruby", "python"];
+/** The fixtures whose extractor writes directories (PLAN.md §28.1): TypeScript since M27a, Elixir and Python since M27e. */
+export const DIRECTORY_LANGS: readonly FixtureLang[] = ["typescript", "elixir", "python"];
+/** The fixtures whose model holds no directory: every walk on them is what it was before M27. */
+export const NO_DIRECTORY_LANGS: readonly FixtureLang[] = FIXTURE_LANGS.filter((lang) => !DIRECTORY_LANGS.includes(lang));
 
 export interface Loaded {
   readonly graph: CodeGraph;

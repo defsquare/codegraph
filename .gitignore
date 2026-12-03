@@ -84,3 +84,7 @@ website/static/city/assets/
 
 # claude plugin eval output (scores go to PLAN.md §24.8)
 plugin/evals/results/
+
+# Scratch corpora and generated model.jsonl kept beside the repo while
+# exploring a target codebase — regenerable, and large enough to matter.
+examples/

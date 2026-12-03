@@ -461,7 +461,13 @@ describe("glob separators come from the profile's lexicon, per kind", () => {
     expect(select("module:lib/acme_order/pricing/*", identityView, ex)).toContain(
       "ex:lib%2Facme_order%2Fpricing%2Fpremium.ex/AcmeOrder%2EPricing%2EPremium",
     );
-    expect(select("module:lib/*", identityView, ex)).toEqual([]);
+    // `*` stays in one segment: no file is written directly in lib/, so `lib/*` reaches
+    // the directory lib/acme_order alone (a module since M27e, PLAN §28.1, its own
+    // module), and nothing written in a file below it; `lib/**` reaches those.
+    expect(select("module:lib/*", identityView, ex)).toEqual(["ex:lib%2Facme_order#dir"]);
+    expect(select("module:lib/**", identityView, ex)).toContain(
+      "ex:lib%2Facme_order%2Fpricing%2Fpremium.ex/AcmeOrder%2EPricing%2EPremium",
+    );
   });
 });
 

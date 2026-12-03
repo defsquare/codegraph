@@ -203,9 +203,10 @@ Required: `t`, `counts`. `counts` requires `files`, `entities` and `edges`, all 
 | `function` | `params: TypeExpr[]`, `returns?: TypeExpr` | `returns` absent = no value |
 | `union` | `of: TypeExpr[]` | at least two |
 | `variable` | `name: string` | a type parameter |
+| `literal` | `value: Literal` | since 1.5.0: a literal type; the value is a `string`, `number` or `boolean` Literal |
 | `unevaluated` | `source: string` | a written type the extractor did not structure |
 
-`List<OrderLine>` on a field whose `List` is entity 5 and `OrderLine` entity 3: `"typeExpr":{"k":"named","type":5,"args":[{"k":"named","type":3}]}`.
+`List<OrderLine>` on a field whose `List` is entity 5 and `OrderLine` entity 3: `"typeExpr":{"k":"named","type":5,"args":[{"k":"named","type":3}]}`. `'acquis' | 'en_cours'`: `"typeExpr":{"k":"union","of":[{"k":"literal","value":{"k":"string","v":"acquis"}},{"k":"literal","value":{"k":"string","v":"en_cours"}}]}`.
 
 ## Trait keys
 

@@ -96,8 +96,9 @@ Honesty rules inherited and kept mechanical:
 
 Draw calls are constant in city size: one `InstancedMesh` for all buildings
 (per-instance color for stubs), one for all district plates, one ground mesh,
-and one `LineSegments` for all arrows. Everything is built once in
-`createCityScene`; the render loop is `controls.update()` + `render()`.
+one `LineSegments` for the type arcs and one for the district ground arrows.
+Everything is built once in `createCityScene`; the render loop is
+`controls.update()` + `render()`.
 
 Arrow focus (hover/click a building: its arrows brighten, the rest fade) is an
 in-place rewrite of the alpha channel of one shared RGBA vertex-color buffer —
@@ -122,9 +123,23 @@ Selection is one thing at a time, on purpose:
 - **Hover a building** → its raw metrics, and its type arrows brighten while
   the rest fade (click locks it).
 - **Click a district plate** → the plate brightens, a card shows its buildings,
-  nested districts and fan-in/fan-out totals, and its module-level arcs draw
-  from the artifact's `districtArrows` — amber into it, blue out of it, each
-  direction toggleable. Clicking the same plate (or empty ground) clears it.
+  nested districts and fan-in/fan-out totals, and its own ground arrows turn
+  amber (into it) / blue (out of it), each direction toggleable, while every
+  other arrow dims to a trace. Clicking the same plate (or empty ground)
+  clears it.
+- **Module dependencies are STATIC, painted flat on the land, visible at rest** —
+  one arrow per district pair, straight from the source plate's curb to the
+  target's, arrowhead at the target. They aggregate what the artifact's
+  `districtArrows` already aggregated (never a renderer-made sum), and they run
+  with the layout's dependency order: a district stands above what it depends
+  on, so at rest the arrows read down the landscape. Two exceptions draw
+  nothing: a pair where one district CONTAINS the other (the child stands on
+  its ancestor — there is no land between them; the card still counts it), and
+  a mutual pair slides each direction to its own side so a cycle stays legible.
+  The **Module arrows** toggle hides them at rest; a city with more than
+  `MODULE_ARROWS_REST_LIMIT` (500) drawn arrows opens with it OFF, because past
+  a few hundred the arrows cover the land (Broadleaf: 6854). Off, the land is
+  bare and a selected district shows its own arrows alone, like type arcs.
 - **A directory plate** (M27c: a district with no building of its own and
   districts below it) is drawn like a nested package: ground that holds its
   children, one thickness lower, same tint rule. Hovering it reads
@@ -135,9 +150,6 @@ Selection is one thing at a time, on purpose:
   level — no arrow starts or ends on a directory. A district under a
   directory is titled with its `label` (`order.ts`), its full path on the
   meta line; hovering any district with buildings shows its full name.
-- district arcs attach at plate-top centers and are lifted over the skyline
-  (tallest building + headroom), so a module dependency never slices through
-  the towers standing between two plates.
 - An orbit drag that happens to end on a plate is NOT a click — selection only
   changes when the pointer pressed and released in place (≤ 5 px).
 

@@ -425,7 +425,7 @@ walk plan (purpose): 77 units in 4 layers
 
 ## Directories: where a unit is written, and a level of their own
 
-A model whose files are written in directories (TypeScript since M27) holds one `directory` entity per directory, the parent of the files written in it ([model.jsonl](/docs/reference/model-jsonl/)). A walk uses them in two ways: a section every prompt shows by default, and a level asked only when named. On a model without directories neither changes a byte.
+A model whose files are written in directories (TypeScript, Python and Elixir; not Ruby, Java or C#) holds one `directory` entity per directory, the parent of the files written in it ([model.jsonl](/docs/reference/model-jsonl/)). A walk uses them in two ways: a section every prompt shows by default, and a level asked only when named. On a model without directories neither changes a byte.
 
 ```json
 {
@@ -461,7 +461,7 @@ Each directory above this unit, outermost first, with the names written directly
 
 - **Why turn it off: the running cost.** Adding, removing or renaming a file changes what its directory holds, and that directory is shown to every unit written below it: all of them are asked again, and what depends on them. Renaming a directory reaches everything below its parent.
 - **A store keeps the choice it was filled with.** Switching, either way, asks again every unit that shows the section and replaces its record; the plan's first line says so, `note: the definition changed since this store was written: these N units are asked again and their records REPLACED; --name OTHER keeps both.` Try the other choice on a store already paid for under another `name`.
-- **Upgrading.** A store filled before this version, on a TypeScript model re-extracted with it, holds answers made without the section: a default run asks nearly all of them again. `"directories": false` keeps it whole; its first run prints once `note: the definition changed since this store was written: no unit it holds is asked again (the change moves no fingerprint); --name OTHER keeps both.`
+- **Upgrading.** A store filled before this version, on a TypeScript, Python or Elixir model re-extracted with it, holds answers made without the section: a default run asks nearly all of them again. `"directories": false` keeps it whole; its first run prints once `note: the definition changed since this store was written: no unit it holds is asked again (the change moves no fingerprint); --name OTHER keeps both.`
 - **The estimate** prints `directories: shown in N prompts, ~T prompt tokens (in the totals); K of the units they ask hold a record and are asked again` before any call, when a prompt to send shows the section; `K` is what it is about to re-ask on a warm store.
 
 **The level `directory`** exists only when `levels` names it (or `--levels`). A directory with at least one module or directory unit directly below it is then a unit, asked after them and shown what was answered of each, and its imports against its sibling directories (the directory with its whole subtree, as [`analyze --level directory`](/docs/reference/cli/analyze/) folds it). Nothing depends on a directory and no directory is in a cycle, so naming the level moves no other unit's fingerprint: on a store filled without it, it plans the directories alone.

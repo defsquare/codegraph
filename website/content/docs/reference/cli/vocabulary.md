@@ -48,7 +48,7 @@ codegraph vocabulary [model.jsonl...] [--level <corpus|directory|module|type>] [
 
 A type's words are those of everything that folds into it, a module's likewise, the corpus's every kept entity's: the membership the city uses. A nested type is a scope of its own, so its members are not its outer type's. A stub never speaks, under any view: its name was chosen by another codebase. An operation's words are not stored; `--scope` counts them on demand, from the operation and everything written inside it short of a nested type.
 
-Where the extractor writes directories (TypeScript today), a directory is a scope too: the words of every name below it, its own name, its subdirectories' and every file's under it at any depth, each counted once at the weight it has in its own scope. A directory is never a module scope, so the `MODULES` column counts files (and packages, namespaces) only. On a model without directories, `--level directory` lists none and exits `0`.
+Where the extractor writes directories (TypeScript, Python and Elixir), a directory is a scope too: the words of every name below it, its own name, its subdirectories' and every file's under it at any depth, each counted once at the weight it has in its own scope. A directory is never a module scope, so the `MODULES` column counts files (and packages, namespaces) only. On a model without directories, `--level directory` lists none and exits `0`.
 
 ## Drift
 

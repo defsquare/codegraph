@@ -209,9 +209,9 @@ them is sans, so labels never compete with the code.
 
 ## NV-10 · The page on a model with directories
 
-A model whose modules are files (TypeScript today) can hold
-directory modules, flagged `isDirectory` in the artifact. The page reads the
-flag, never `kind` or a name, and counts a directory's depth on the tree (one
+A model whose extractor writes directories (TypeScript, Python and Elixir;
+not Ruby, whose modules are files too) holds directory modules, flagged
+`isDirectory` in the artifact. The page reads the flag, never `kind` or a name, and counts a directory's depth on the tree (one
 per directory on the `parent` chain), never off a path. A model without a
 directory renders as before: no control below appears.
 

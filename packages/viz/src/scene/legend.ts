@@ -146,13 +146,27 @@ export function legendModel(city: CityLayout): readonly LegendEntry[] {
     }
   }
 
+  // `districtAlgorithm` arrived with dependency-ordered districts; an older
+  // artifact simply declares its one packer.
+  const districtAlgorithm = (city.layout as { districtAlgorithm?: string }).districtAlgorithm;
   entries.push({
     swatch: null,
-    label: `layout ${city.layout.algorithm}`,
+    label: `layout ${city.layout.algorithm}${
+      districtAlgorithm === undefined ? "" : ` + ${districtAlgorithm}`
+    }`,
     detail:
       `gaps ${city.layout.buildingGap}/${city.layout.districtPadding}/` +
       `${city.layout.districtGap} (street/sidewalk/avenue)`,
   });
+  if (districtAlgorithm !== undefined) {
+    entries.push({
+      swatch: null,
+      label: "district arrows",
+      detail:
+        "module dependencies painted flat on the land ('Module arrows' toggle) — a " +
+        "district stands above what it depends on; cycles share a row",
+    });
+  }
 
   return entries;
 }

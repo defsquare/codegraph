@@ -73,8 +73,11 @@ describe("the writer: a directory names itself (contract 1.4.0)", () => {
   const out = [...encode(model)];
   const entities = records(out, "e");
 
-  it("writes schema version 1.4.0", () => {
-    expect(JSON.parse(out[0] as string).schemaVersion).toBe("1.4.0");
+  // MM-10 arrived in 1.4.0; a later, additive step keeps it (1.5.0: MM-11).
+  it("writes schema version 1.4.0 or later", () => {
+    const [major, minor] = (JSON.parse(out[0] as string).schemaVersion as string).split(".").map(Number);
+    expect(major).toBe(1);
+    expect(minor).toBeGreaterThanOrEqual(4);
   });
 
   it("interns the directory's path with a trailing slash, before the files below it", () => {

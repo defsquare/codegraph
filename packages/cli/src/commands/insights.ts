@@ -51,7 +51,7 @@ import { openStoreReader, storePathForModel, walkStoresBeside } from "../insight
  * a list of ROWS — envelope and description, never blocks — one explanation
  * whole (`--id`), the words (`--word`, `--glossary`, `--polysemy`,
  * `--concerns`: M19c's readers, `glossary.ts`), the rules the operations hold
- * (`--rules`, PLAN.md §29.5: `rules-report.ts`), what is owed (`--failures`),
+ * (`--rules`, PLAN.md §30.5: `rules-report.ts`), what is owed (`--failures`),
  * the ledger (`--runs`). stdout is the answer; `--json` makes it one kind-tagged
  * document.
  *
@@ -162,7 +162,7 @@ function summary(store: InsightsStore, path: string, options: InsightsOptions, i
   if (stats.withoutWords > 0) {
     lines.push(`  ${stats.withoutWords} explained under prompt 1, before words were asked: the next 'codegraph explain' re-explains them`);
   }
-  // Rules (PLAN.md §29.5): a line only where there is something to say, so a store that was never asked keeps its summary.
+  // Rules (PLAN.md §30.5): a line only where there is something to say, so a store that was never asked keeps its summary.
   if (held.asked > 0) lines.push(`  rules: ${held.counts.rules} held by ${held.holding} of the ${plural(held.asked, "operation")} asked`);
   if (held.withoutRules > 0) lines.push(`  ${withoutRulesPhrase(held.withoutRules, "explained")}, --no-rules keeps ${held.withoutRules === 1 ? "it" : "them"}`);
   lines.push(...openLines(ledger));

@@ -63,7 +63,7 @@ export interface DirectoriesEstimate {
   reasked: number;
 }
 
-/** What the rules cost a plan (PLAN.md §29.4): the figures are already inside the totals. */
+/** What the rules cost a plan (PLAN.md §30.4): the figures are already inside the totals. */
 export interface RulesEstimate {
   /** Operations a prompt to send asks their rules. */
   operations: number;

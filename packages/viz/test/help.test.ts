@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HELP_SEEN_KEY, helpModel } from "../src/scene/help.js";
+import { MODULE_ARROWS_REST_LIMIT } from "../src/theme.js";
 import { makeCity } from "./fixture.js";
 
 /**
@@ -29,6 +30,29 @@ describe("helpModel", () => {
     expect(text).not.toContain("Show all dependencies");
     expect(text).toContain("Show externals");
     expect(text).toContain("Reset view");
+  });
+
+  it("names the module-arrows toggle and when a city starts with it off", () => {
+    const text = helpModel(makeCity()).sections.flatMap((section) => section.paragraphs).join(" ");
+    expect(text).toContain("'Module arrows'");
+    expect(text).toContain(`more than ${MODULE_ARROWS_REST_LIMIT}`);
+    expect(text).not.toContain("always visible");
+  });
+
+  // Directory ground packs for compactness, not by dependency: the text must
+  // not claim an order the layout did not apply.
+  it("claims the dependency order only as far as the artifact's layout applies it", () => {
+    const flat = makeCity();
+    const said = (city: typeof flat): string =>
+      helpModel(city).sections.flatMap((section) => section.paragraphs).join(" ");
+    expect(said(flat)).toContain("ordered by dependency");
+    expect(said(flat)).not.toContain("directory ground");
+    const withDirectories = {
+      ...flat,
+      layout: { ...flat.layout, directoryAlgorithm: "skyline-bottom-left,least-area-width" },
+    } as typeof flat;
+    expect(said(withDirectories)).toContain("directory ground is packed for compactness");
+    expect(said(withDirectories)).not.toContain("The landscape itself is ordered");
   });
 
   // Height is whatever metric was bound (loc, fanIn, vocabulary:order…): the

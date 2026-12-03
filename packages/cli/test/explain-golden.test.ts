@@ -71,7 +71,7 @@ interface GoldenCase {
 }
 
 /**
- * THE M28a GATE (PLAN.md §29.2). Every case pinned before an operation was asked its rules now runs with `--no-rules`
+ * THE M30a GATE (PLAN.md §30.2). Every case pinned before an operation was asked its rules now runs with `--no-rules`
  * and its files were NOT regenerated: the plan, the hashes, every prompt and the side-car of explain as it was, byte
  * for byte. What explain asks by default is pinned by the `-rules` cases below, in files of their own.
  */
@@ -84,6 +84,8 @@ const CASES: readonly GoldenCase[] = [
   // The section turned off (PLAN §28.8): the prompts, plan and fingerprints of explain before directories were shown.
   { name: "typescript-no-directories", fixture: "typescript", flags: ["--no-directories", ...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
   { name: "elixir", fixture: "elixir", flags: [...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
+  // The same on Elixir, whose model holds directories since M27e (PLAN §28.8).
+  { name: "elixir-no-directories", fixture: "elixir", flags: ["--no-directories", ...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
   { name: "ruby", fixture: "ruby", flags: [...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
   // Out-of-scope dependencies: skip-scope, NOT EXPLAINED, `missingDependencies` in the hashes.
   { name: "java-scope-order", fixture: "java", flags: ["--scope", "java:com.acme.order", ...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
@@ -334,7 +336,7 @@ function apiPlan(options: ExplainOptions, models: CliPlan["models"]): ApiPlan {
     });
     let vocabulary: VocabularyArtifact | undefined;
     const speller = { words: definitionSpeller(graph), ranked: (id: string) => rankedWords((vocabulary ??= buildVocabulary(graph, { view })), id) };
-    // Rules are asked unless turned off (PLAN §29.2), as explain.ts chooses its spec.
+    // Rules are asked unless turned off (PLAN §30.2), as explain.ts chooses its spec.
     const spec: WalkSpec = options.noRules ? EXPLAIN_WALK : explainWithRules(units);
     // The section is shown unless turned off (PLAN §28.8), as explain.ts sets it.
     const env: PlanEnv = { graph, facts, units, reader, unitOf: walk.unitOf, speller, spec, ...(options.noDirectories ? {} : { directories: true as const }) };
@@ -556,7 +558,7 @@ describe.each(CASES)("explain golden: $name", (golden) => {
   }
 });
 
-// Two questions, two sets of shared files: the ones of before (untouched by M28a), and the default's.
+// Two questions, two sets of shared files: the ones of before (untouched by M30a), and the default's.
 describe.each([
   { asked: "before rules were asked (--no-rules)", rules: false, suffix: "" },
   { asked: "by default, rules asked", rules: true, suffix: "-rules" },

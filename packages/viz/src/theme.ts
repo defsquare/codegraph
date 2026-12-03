@@ -101,6 +101,39 @@ export const GROUND_THICKNESS = 0.7;
 /** Open ground kept around the outermost districts, in city units. */
 export const GROUND_MARGIN = 4;
 
+/**
+ * DISTRICT ARROWS ARE PAINTED ON THE LAND, ALWAYS. One flat arrow per
+ * dependent district pair — the model's aggregated `districtArrows`, never a
+ * renderer-made sum — pointing at what the source depends on, the same order
+ * the layout stacks: a district stands above what it depends on. These
+ * constants are presentation geometry only; the dependency itself, its count
+ * and its provenance all come from the artifact.
+ */
+/** Resting hue of a district arrow — neutral slate: "module dependency",
+ * deliberately outside the fan-in/fan-out hues a selection paints. */
+export const GROUND_ARROW_COLOR = 0x5b6b83;
+/** The arrow lies this far above the higher of its two plates: visible, but
+ * reading as painted on the ground, never as an arc. */
+export const GROUND_ARROW_LIFT = 0.06;
+export const GROUND_ARROW_HEAD_LENGTH = 2.5;
+export const GROUND_ARROW_HEAD_ANGLE = Math.PI / 7;
+/** A mutual pair (A -> B and B -> A) slides each arrow to its right by half
+ * this, so both directions of a cycle stay legible side by side. */
+export const GROUND_ARROW_PAIR_OFFSET = 1.2;
+/** A RESTING ground arrow's width as a multiple of ARROW_WIDTH: one pixel. Every
+ * district pair is on screen at once, so at full width a large corpus turns into
+ * a solid mat. Selected and tangle arrows keep the full widths. */
+export const GROUND_ARROW_REST_WIDTH = 1 / 3;
+/**
+ * Above this many drawn ground arrows, a city opens with the 'Module arrows'
+ * toggle OFF: past a few hundred, every district pair at once covers the land
+ * (Broadleaf: 6854 arrows over 854 districts) and hides the buildings it
+ * should explain. Selection still shows a district's own arrows either way.
+ */
+export const MODULE_ARROWS_REST_LIMIT = 500;
+/** Line segments per ground arrow: the shaft plus two arrowhead strokes. */
+export const GROUND_ARROW_SEGMENTS = 3;
+
 /** Samples per arrow arc; straight-line segments between them. */
 export const ARC_SEGMENTS = 24;
 /** Arrow line width in CSS pixels (fat lines — WebGL ignores linewidth). */

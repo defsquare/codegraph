@@ -322,19 +322,22 @@ consuming `footprintDemand` and `footprint`, and has **nothing here to undo**.
 Publishing a model with no coordinates is what keeps that pass replaceable —
 including trying several packers and comparing them on the same city.
 
-*(That pass now exists: `layoutCity` in `layout.ts`, CLI `--layout` — recursive
-shelf packing, readability over density, algorithm and parameters declared in
-the artefact's `layout` block. `buildCity` itself is unchanged: placement stays
-opt-in and separate. With nesting, a child district packs INSIDE its parent as
-one more rectangle among the parent's own buildings — sizing bottom-up over
-the district tree, placement top-down; a missing or cyclic `parent` demotes
-the district to a root rather than failing. Directory ground (M27c) is the
-one exception to the shelves: a plane that holds or is a district with no
-building of its own packs bottom-left on a skyline at the strip width with the
-least area within 1:2, declared as `layout.directoryAlgorithm`. Shelves lost
-ground once per directory level: 2.4 times the flat city's ground on a
-synthetic corpus four levels deep, 1.44 after. A city with no directory never
-meets that packer and keeps its bytes.)*
+*(That pass now exists: `layoutCity` in `layout.ts`, CLI `--layout` —
+readability over density, algorithms and parameters declared in the artefact's
+`layout` block. `buildCity` itself is unchanged: placement stays opt-in and
+separate. Two packers, one per meaning: BUILDINGS shelf-pack within their
+district (`algorithm: "shelf-rows"`), while sibling DISTRICTS follow the
+DEPENDENCY ORDER (`districtAlgorithm: "dependency-rows"`) — a district stands
+above every district it depends on, and a dependency cycle shares one row. With
+nesting, a child district packs INSIDE its parent, among the parent's own
+buildings — sizing bottom-up over the district tree, placement top-down; a
+missing or cyclic `parent` demotes the district to a root rather than failing.
+Directory ground (M27c) is the one exception to the rows: a district with no
+building of its own, and a ground plane whose roots include one, packs
+bottom-left on a skyline at the strip width with the least area within 1:2,
+declared as `layout.directoryAlgorithm`, and does not read in dependency order.
+Shelves lost ground once per directory level: 2.4 times the flat city's ground
+on a synthetic corpus four levels deep, 1.44 after.)*
 
 Also absent, and why:
 
@@ -405,12 +408,20 @@ it with Three.js. It does not re-derive graph facts, and respects
 ## CM-10 Open questions for the next slices
 
 1. **Layout / 2D bin packing.** *Landed*: `layoutCity` packs buildings within
-   each district, then districts within the ground plane — recursive shelf
-   packing, area-descending order for stability, a `sqrt(total area)` strip
-   target for near-square aspect, declared gaps for streets/sidewalks/avenues.
-   Still open: whether `crossDistrict` arrow weight should pull coupled
-   districts together (a force step after packing), and padding as a function
-   of district size rather than a constant.
+   each district (shelf rows, area-descending for stability, a
+   `sqrt(total area)` strip target for near-square aspect), then places the
+   districts by DEPENDENCY ORDER — `districtArrows` lifted to the sibling set,
+   cycles collapsed with Tarjan, layers laid top (most dependent) to bottom so
+   every district stands above what it depends on. Declared gaps for
+   streets/sidewalks/avenues throughout.
+   The two promises conflict on a pathological corpus, and the resolution is
+   stated in the code: a cycle keeps its one row until that row would overflow
+   the near-square target by more than `CYCLE_ROW_OVERFLOW`, past which a
+   corpus-wide tangle wraps inside its own layer rather than stretching the
+   landscape into a ribbon.
+   Still open: whether coupling weight should additionally pull coupled
+   districts together *within* a layer (a force step after packing), and
+   padding as a function of district size rather than a constant.
 2. **Colour binding.** Most likely `kind` (categorical) with provenance or
    staleness as a second channel. Needs the same "state the metric" discipline
    `bindings` already gives dimensions.

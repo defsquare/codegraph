@@ -665,7 +665,7 @@ describe("walk, and the run flags it shares with explain", () => {
     expect(usageErrorFor(["walk", "--print-definition", "--no-directories"]).message).toBe("--print-definition takes no other option (got --no-directories)");
   });
 
-  it("M28a: --no-rules is explain's alone; rules are asked unless given (PLAN §29.2)", () => {
+  it("M30a: --no-rules is explain's alone; rules are asked unless given (PLAN §30.2)", () => {
     expect(run(["explain", "a.jsonl", "--src", "."])).toMatchObject({ noRules: false });
     expect(run(["explain", "a.jsonl", "--src", ".", "--no-rules"])).toMatchObject({ noRules: true });
     expect(renderHelp(EXPLAIN_SPEC)).toContain("--no-rules");
@@ -683,7 +683,7 @@ describe("walk, and the run flags it shares with explain", () => {
     expect(invocation).toMatchObject({ kind: "run", command: "insights", options: { mode: "list", level: "directory" } });
   });
 
-  it("M28d: insights --rules is a question of its own; --kind and --unmatched narrow it and nothing else", () => {
+  it("M30d: insights --rules is a question of its own; --kind and --unmatched narrow it and nothing else", () => {
     expect(parse(["insights", "a.jsonl", "--rules"])).toMatchObject({ kind: "run", command: "insights", options: { mode: "rules", ruleKind: undefined, unmatched: false } });
     expect(parse(["insights", "a.jsonl", "--rules", "--kind", "guard", "--unmatched", "--json"])).toMatchObject({ options: { mode: "rules", ruleKind: "guard", unmatched: true, json: true } });
     expect(usageErrorFor(["insights", "a.jsonl", "--rules", "--failures"]).message).toBe("--rules and --failures ask different questions");

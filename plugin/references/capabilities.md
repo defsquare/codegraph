@@ -30,7 +30,7 @@ the model it is given (`brew install defsquare/tap/codegraph-metrics`).
 
 | | Java | C# | TypeScript | Elixir | Ruby | Python |
 |---|---|---|---|---|---|---|
-| A module is a | `package` | `namespace` | `module`, `directory` | `file` | `file` | `module` |
+| A module is a | `package` | `namespace` | `module`, `directory` | `file`, `directory` | `file` | `module`, `directory` |
 | A type is a | `class`, `interface`, `enum`, `record`, `annotation` | `class`, `interface`, `struct`, `enum`, `record`, `delegate` | `class`, `abstractClass`, `interface`, `typeAlias`, `enum` | `module`, `protocol` | `class`, `module` | `class` |
 | An operation is a | `method`, `constructor`, `lambda` | `delegate`, `method`, `constructor`, `lambda` | `function`, `method`, `constructor`, `arrowFunction` | `function`, `macro`, `callback` | `method` | `function`, `method` |
 | Kinds that may carry measures | `class`, `interface`, `enum`, `record`, `annotation`, `method`, `constructor`, `lambda` | `class`, `interface`, `struct`, `enum`, `record`, `delegate`, `method`, `constructor`, `property`, `lambda` | `module`, `namespace`, `class`, `abstractClass`, `interface`, `typeAlias`, `enum`, `function`, `method`, `constructor`, `arrowFunction` | `file`, `module`, `protocol`, `function`, `macro` | `file`, `class`, `module`, `method` | `module`, `class`, `function`, `method` |

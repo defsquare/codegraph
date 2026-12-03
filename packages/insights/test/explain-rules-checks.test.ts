@@ -19,7 +19,7 @@ import { RUN_OPTIONS, WALK_OPTIONS, javaWalk, schemaCompleter } from "./definiti
 import { prepared, toySpeller } from "./fixture.js";
 
 /**
- * M28b (PLAN.md §29.3): WHAT IS KEPT OF A RULE. The line it cites must be one
+ * M30b (PLAN.md §30.3): WHAT IS KEPT OF A RULE. The line it cites must be one
  * its own member's source showed and must hold its token, or the rule is
  * dropped and counted; each effect is marked against the member's facts
  * (`matched`: true, false, or null when no fact could say), never dropped;

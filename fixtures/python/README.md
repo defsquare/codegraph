@@ -91,12 +91,30 @@ snapshot is the model WITHOUT the trace.
 
 ## What the numbers are
 
-51 files; 376 entities (45 of them stubs): 31 attribute, 101 class, 34 function, 35 method, 74 module, 87 parameter, 14 variable.
+51 files (63 rows of the file table, 12 of them directories); 388 entities (45 of them stubs): 31 attribute, 101 class, 12 directory, 34 function, 35 method, 74 module, 87 parameter, 14 variable.
 227 edges: 27 `access` declared, 4 `access` derived, 3 `annotationUse` declared, 64 `import` declared, 44 `inheritance` declared, 3 `inheritance` derived, 5 `inheritance` generated, 36 `invocation` declared, 7 `invocation` derived, 29 `reference` declared, 5 `throws` declared.
 
 Sites: 219; resolved 188 (corpus 99, <builtins> 17, <stdlib> 27, <site> 7, missing modules 1, the language 37); unresolved 31; rate 85.8%.
 Imports: 64 (relative 24; by package root 9, by namespace package 2, implicit-relative 1; <stdlib> 18, <site> 9; missing 1; type-checking-only 1).
 Counted: ambiguous-ancestor (dropped): 2; ambiguous-root (dropped): 1; ambiguous-star (dropped): 1; computed-base (dropped): 4; computed-import (dropped): 1; raise-of-a-value (dropped): 1; rebinding-of-a-declaration (dropped): 1; spread-argument (dropped): 1; unbound-attribute (dropped): 1; unbound-dynamic (dropped): 1; unbound-name (dropped): 10; unbound-self-call (dropped): 1; unnamed-declaration (dropped): 1; untyped-receiver (dropped): 10; rebound-name: 2; flow-typed: 4; annotation-typed: 3; ancestor-attributed: 3; star-attributed: 1; alias-base: 3; dotted-site-class: 1.
+
+## The directories, counted by hand
+
+Twelve `directory` entities (MM-10, header `schemaVersion` 1.4.0), one per
+directory between the root and a walked file: `bin`, `src`, `src/acme`,
+`src/acme_order`, `src/acme_order/_vendor`, `src/acme_order/legacy`,
+`src/acme_order/orders`, `src/acme_order/pricing`, `src/acme_plugins`,
+`tests`, `tests/integration`, `tests/unit`. A directory is not a package:
+`src/acme_order` holds an `__init__.py` and `src/acme_plugins` none (a
+namespace package), and both are the same entity shape; `src` and `tests` are
+no package at all. `src/acme/__init__.py`, the package, is a child of the
+directory `src/acme`, while `src/acme.py` beside it is a child of `src`.
+`env/`, `.tox/`, `__pycache__/` and `vendor/site-packages/` hold no walked file
+and give no directory. 50 of the 51 files have a directory `parent`; the one
+at the root, `conftest.py`, has none. The stub `src/acme_order/pricing/missing.py`
+(a relative import no file answers) stays flat. Pinned by
+`the_fixture_holds_its_directories_each_the_parent_of_what_is_written_in_it`
+(`extractors/python/tests/contract.rs`).
 ## The vocabulary: `currency`, counted by hand
 
 `expected/vocabulary.json` is the words of this model's names
@@ -118,5 +136,16 @@ counted by hand from the model and pinned by the vocabulary's tests:
 weighs as an attribute; the keyword argument `currency="EUR"` and the dict key
 `"currency"` are not names. A package is its `__init__.py`, so its file's own
 word is `init` (a technical word) and the package's directory a qualifier like
-any other: `pricing` is said only as the qualifier of the four modules below
-`pricing/` — weight 4 — and the stub `pricing/missing.py` not at all.
+any other in a file's path. The directory is a module of its own (MM-10, M27e),
+whose last segment is its own word:
+
+| name | kind | role | weight |
+|---|---|---|---|
+| `src/acme_order/pricing` | directory | module | 8 |
+| `src/acme_order/pricing/__init__.py`, `…/discounts.py`, `…/discounts.pyi`, `…/rules.py` | module | qualifier | 4 × 1 |
+
+**`pricing`: weight 12, 5 occurrences, 5 carriers** — the stub
+`pricing/missing.py` not at all, the docstring `"""Pricing: …"""` and the
+import `from .pricing import discounts` in `services.py` are not names. Before
+the directories were entities `pricing` was said only as the qualifier of the
+four modules: weight 4.

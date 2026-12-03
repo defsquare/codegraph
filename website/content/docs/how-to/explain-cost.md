@@ -110,10 +110,10 @@ way to see whether the output is worth paying for on the rest of the corpus.
 
 ## Directories: what they add, and when to turn them off
 
-On a model whose files are written in directories (TypeScript since M27),
+On a model whose files are written in directories (TypeScript, Python and Elixir),
 every prompt whose unit is written under a directory shows, by default, the
 directories above it with the names written in each. A model without
-directories (Java, C#) is not touched. Each directory can also be asked as a
+directories (Ruby, Java, C#) is not touched. Each directory can also be asked as a
 unit of its own, when you name the level. Both are priced before any call:
 
 ```bash
@@ -147,8 +147,8 @@ choice it was filled with, and switching asks again every unit that shows the
 section. The estimate's `K of the units they ask hold a record` counts that
 re-ask before you pay for it.
 
-**Upgrading a store.** A store filled before this version, on a TypeScript
-model re-extracted with it, was filled without the section: its first plain
+**Upgrading a store.** A store filled before this version, on a TypeScript,
+Python or Elixir model re-extracted with it, was filled without the section: its first plain
 run asks nearly every unit again, and `K` says how many. To keep it as it is,
 run it with `--no-directories`: nothing is asked again, and the first such run
 prints, once,

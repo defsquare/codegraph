@@ -32,7 +32,7 @@ import type { UnitSet } from "./units.js";
  * dependent quotes, the completion estimate — and NOTHING is added to the
  * fingerprint, so every hash explain ever stored keeps its bytes (PLAN.md §22.1).
  *
- * TWO SPECS SINCE M28 (PLAN.md §29). `EXPLAIN_WALK` is the question as it was
+ * TWO SPECS SINCE M30 (PLAN.md §30). `EXPLAIN_WALK` is the question as it was
  * and stays what `--no-rules` asks: not a byte of its prompts, schemas or
  * hashes moves. `explainWithRules` is what explain asks BY DEFAULT: the same,
  * plus the rules of every operation it asks.
@@ -62,7 +62,7 @@ export const COMPLETION_TOKENS_PER_GLOSSARY_ENTRY = 125;
 
 /**
  * Completion tokens per rule an operation is EXPECTED to answer (`cyclomatic − 1`, one per decision), and the rules
- * expected of an operation the metrics pass did not measure (PLAN.md §29.4). Fitted on the two live runs of M28e
+ * expected of an operation the metrics pass did not measure (PLAN.md §30.4). Fitted on the two live runs of M30e
  * (gpt-5.6-luna): what the operations received over their base figure, per expected rule, was 264 on PetClinic
  * (76 operations, 60 expected, 57 answered) and 269 on a TypeScript context (34, 74, 78). The flat figure is the
  * nearest whole number to the mean `cyclomatic − 1` of the operations asked: 0.79 and 1.31 on those two corpora.
@@ -222,7 +222,7 @@ export const EXPLAIN_WALK: WalkSpec = {
 };
 
 // ---------------------------------------------------------------------------
-// The rules of an operation (PLAN.md §29)
+// The rules of an operation (PLAN.md §30)
 // ---------------------------------------------------------------------------
 
 /**

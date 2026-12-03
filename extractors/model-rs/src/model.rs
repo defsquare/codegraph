@@ -7,7 +7,8 @@ use std::sync::{Arc, OnceLock};
 
 /// A natural key `(module, symbol, disambiguator?)` — `lang` is the model's,
 /// one for every key a file holds. A module names itself: empty symbol, no
-/// disambiguator (schemas/README.md §2). Components are shared text: a key
+/// disambiguator — or, since 1.4.0, a `TModule` with one, a directory
+/// `(P, "", "dir")` (schemas/README.md §2). Components are shared text: a key
 /// cloned from another, or below it, holds its module's path once, not a copy.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Key {
@@ -31,6 +32,7 @@ impl Key {
         }
     }
 
+    /// The UNdisambiguated module of its path: the one every other record's `m` names.
     pub fn is_module(&self) -> bool {
         self.symbol.is_empty() && self.d.is_none()
     }

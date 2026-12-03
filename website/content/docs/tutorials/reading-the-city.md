@@ -114,9 +114,9 @@ without following the line. **Show fan-in** and **Show fan-out** in the header
 turn each direction off independently.
 
 Now click a **district plate** instead. The card that opens lists the district's
-buildings, its nested districts, and its fan-in and fan-out totals; the arcs are
-module-level and attach at plate-top centres, lifted over the skyline so a
-module dependency never slices through the towers standing between two plates.
+buildings, its nested districts, and its fan-in and fan-out totals. The arrows
+are module-level: flat on the land and already visible before you click, they
+turn orange or blue for the district you selected while the others dim.
 
 An orbit drag that happens to end on a plate is not a click. The selection only
 changes when the pointer went down and up in the same place.
