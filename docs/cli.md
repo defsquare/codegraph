@@ -121,6 +121,7 @@ codegraph walk     --print-definition [explain]
 codegraph insights [model.jsonl] [--store FILE] [--walk N] [--json]
                    [--id ID | --failures | --runs |
                     --word WORD | --glossary MODULE_ID | --polysemy | --concerns |
+                    --rules [--kind guard|branch|loop] [--unmatched] |
                     --level operation|type|module|directory --concept NAME
                     --min-confidence X --max-confidence X --limit N]
 
@@ -670,9 +671,10 @@ N operations, ~R expected (M measured, U assumed), ~T completion tokens (in
 the totals); K of them hold a record and are asked again`, a line absent when
 no prompt to send asks a rule (and under `--no-rules`); `--json` carries it
 as `rules` (`estimates.rules` in a plan). An operation is expected to answer
-its cyclomatic complexity less one where the metrics pass measured it, 2
-where it did not, at 110 output tokens a rule: both figures are assumptions,
-no live run has measured a rule yet, and the estimate says so.
+its cyclomatic complexity less one where the metrics pass measured it, 1
+where it did not, at 265 output tokens a rule: both figures were fitted on
+the two live runs of M28e (docs/insights.md IN-17, "Measured"), and the
+estimate says so.
 **Upgrading:** a store filled before this version asks its asked
 operations again on its first default run, and nothing above them: a type,
 a module and a directory quote an operation's description and owner, never
@@ -792,12 +794,18 @@ invocation:
 - no flag — the summary: records by level, explained vs templated, the models
   and provider, types by domain concept, what is owed, what these records cost
   (from their own usage, so it survives an import) and the run ledger's total;
+  once an operation was asked its rules, `rules: R held by K of the N
+  operations asked`, and whenever some were not, `N operations explained
+  without their rules (before rules were asked, or with --no-rules):
+  'codegraph explain' asks them again, --no-rules keeps them`;
 - `--level operation|type|module|directory`, `--concept NAME` (types: `aggregate`,
   `entity`, `valueType`, `repository`…), `--min-confidence X` /
   `--max-confidence X` (what deserves a second look), `--limit N` — a list,
   one tab-separated line per record: id, concept, confidence, the
   description's first line. Made for `cut`, `sort` and a spreadsheet;
-- `--id ID` — one explanation whole: envelope, description, block. An id that
+- `--id ID` — one explanation whole: envelope, description, block (an
+  operation's rules among it, each effect with its `matched`; `rules: not
+  asked — …` on an operation a model explained without them). An id that
   was asked for and **failed** is answered with the reason, exit `3`; an id the
   store has never heard of is a usage error;
 - `--word WORD` — every explained entity whose names spell the word (looked up
@@ -820,6 +828,23 @@ invocation:
 - `--concerns` — per module: how many distinct words its records define, and
   how many the model called `domain`, `technical` and `ambiguous` (a word two
   units judged differently counts under both), the most-worded module first;
+- `--rules` — every rule explain's operations hold (PLAN.md §29,
+  docs/insights.md IN-17), one tab-separated line each, in side-car order
+  then block order: the operation's id, `file:line`, the kind, the name, the
+  predicate, the effects, and the else arm (`else: …`, an empty cell without
+  one). Each effect reads `write total = total * 0.9`, `raise EmptyOrder
+  "empty"`, `return sum` or `call ledger.post`, then what the facts said of
+  it: `[matched]` (the operation's facts hold that write, raise or call),
+  `[unmatched]` (they could have and do not — an extractor may have missed
+  the site, the rule is not thereby wrong) or `[unchecked]` (no fact could
+  say). `--kind guard|branch|loop` keeps one kind, `--unmatched` the rules
+  with an unmatched effect in either arm: both narrow `--rules` and are a
+  usage error without it. On stderr: the count (`3 rules in 2 operations (1
+  guard, 1 branch, 1 loop); 3 operations were asked, 1 holds none.`), the
+  legend of the three marks, and a note counting the operations a model
+  explained without their rules (before rules were asked, or with
+  `--no-rules`), which a default `explain` asks again. A templated member
+  was not asked and is never counted;
 - `--failures` — the units still owed, with the reason each failed;
 - `--runs` — the ledger, oldest first: when, which models, what each run
   explained and spent.
@@ -830,21 +855,27 @@ digest; a list prints id, level, confidence and the description's first line;
 `description:` last, a list one `- item` per line, `—` for `null` or an empty
 value); `--failures` and `--runs` are as above. The records are read as stored,
 whatever answer fields the walk's definition declares today. `--concept`,
-`--word`, `--glossary`, `--polysemy` and `--concerns` ask for what only explain
-writes, and answer **none**: exit `0`, nothing on stdout, the reason on stderr
+`--word`, `--glossary`, `--polysemy`, `--concerns` and `--rules` ask for what
+only explain writes (a field a walk names `rules` is its own: `--id` and
+`--claims` read it), and answer **none**: exit `0`, nothing on stdout, the reason on stderr
 (`none: a walk's blocks carry no concept — the walk "N" answers its own fields;
 …`), and under `--json` one document
 `{"kind":"codegraph.insightsNone/1","walk":"N","asked":"--word","none":"a walk's blocks carry no words"}`.
 
 `--json` makes each answer one kind-tagged document (`codegraph.insightsSummary/1`
 — on a walk's store with `walk` right after `kind` —, `…List/1`, `…Word/1`,
-`…Glossary/1`, `…Polysemy/1`, `…Concerns/1`, `…Failures/1`, `…Runs/1`,
+`…Glossary/1`, `…Polysemy/1`, `…Concerns/1`, `…Rules/1`, `…Failures/1`, `…Runs/1`,
 `codegraph.insightsNone/1`; `--id --json` is the record exactly as the side-car
 carries it).
 A record a model explained under prompt 1 defines no words, so the word
 answers cannot see it: they say on stderr how many such records there are,
 the summary counts them, `--id` says so on the record, and `--glossary` on
-such a module says why it has none. The next `explain` re-explains them. The command writes nothing: the store is opened as a
+such a module says why it has none. The next `explain` re-explains them.
+`--rules --json` holds `operations` (each with its `rules` as stored, filtered
+as asked), `counts` over what is listed (`operations`, `rules`, `byKind`,
+`effects` by `matched`, `unmatched`, `unchecked`) and, whatever the filter,
+`asked`, `holding` and `withoutRules`; the summary's JSON carries `rules: {
+rules, operations, asked, withoutRules }`. The command writes nothing: the store is opened as a
 reader, a missing one is a usage error rather than a file that appears, and one
 written by a newer codegraph — or a SQLite file that is not an insights store —
 is named and left alone. One an older build wrote is refused and left alone too:

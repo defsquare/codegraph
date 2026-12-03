@@ -63,12 +63,13 @@ codegraph explain app.jsonl --src ~/src/app/src/main/java --dry-run
 
 ```text
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~78146 prompt tokens
-  type          17 units     17 calls ~31000 prompt tokens
+  operation     57 units     48 calls ~104953 prompt tokens
+  type          17 units     17 calls ~31003 prompt tokens
   module         3 units      3 calls ~4990 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~114136 prompt tokens in, ~52415 completion tokens out
+  total: 68 calls, ~140946 prompt tokens in, ~54800 completion tokens out
 ```
 
 `llm` is a unit that would be sent to the model, `template` one described
@@ -196,6 +197,24 @@ step 4; `emits`, the events it raises and their kind (`internal`, `external`,
 reason a violation is refused; `usesSpi`, the ports it needs (a clock, a
 ledger, a store). Together, that is the operation described as a domain
 expert would.
+
+It also holds its **rules**: one per `if`, `switch` clause, loop and early
+exit the operation holds itself, each with the predicate that decides it, the
+inputs it reads, what happens when it holds and what happens otherwise, and
+the line that decides it. `--rules` lists them across the store:
+
+```bash
+codegraph insights app.jsonl --rules               # every rule: operation, line, kind, name, predicate, effects
+codegraph insights app.jsonl --rules --kind guard  # the refusals alone
+codegraph insights app.jsonl --rules --unmatched   # the rules to read against the source first
+```
+
+A rule whose line the operation's source does not hold was dropped before it
+was stored. Each effect is then marked against the code model: `[matched]`,
+the operation's facts hold that write, raise or call; `[unmatched]`, they
+could have and do not; `[unchecked]`, no fact could say. `[unmatched]` is a
+reason to open the file, not a verdict: an extractor may have missed the
+site. A rule stays the model's reading, like every other field of a record.
 
 Two fields to respect on every record. **`confidence`** is the model's own
 estimate, and the prompt tells it to lower it when the code does not let it

@@ -12,6 +12,7 @@ import {
   type Origin,
   type RecordKey,
   type RecordUsage,
+  type Rule,
   type StoreHeader,
   type WalkRecord,
   type WordConcern,
@@ -181,6 +182,16 @@ export interface GlossaryHit {
   readonly entry: GlossaryEntry;
 }
 
+/** One operation record's rules (M28d), with what a reader shows of the record. */
+export interface RulesHit {
+  readonly id: string;
+  readonly name: string | undefined;
+  readonly file: string | undefined;
+  readonly model: string | undefined;
+  /** As stored, in block order; empty when the operation was asked and holds none. */
+  readonly rules: readonly Rule[];
+}
+
 /** A word and a concern some record gave it, with that record's module (its natural key's). */
 export interface ConcernRow {
   readonly lang: string | undefined;
@@ -253,6 +264,10 @@ export interface InsightsStore<R extends WalkRecord = InsightRecord, H extends S
   concernRows(): ConcernRow[];
   /** `stats().withoutWords` alone. */
   withoutWords(): number;
+  /** The operation records that hold a `rules` list (PLAN.md §29), in side-car order, projected without the rest of their block. */
+  ruleHits(): RulesHit[];
+  /** Operation records a model wrote with no `rules` key: explained before rules were asked, or with `--no-rules`. */
+  withoutRules(): number;
   /** The ledger, oldest first. */
   runs(): RunRow[];
   exported(): ExportStamp | undefined;

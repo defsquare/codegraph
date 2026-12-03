@@ -395,6 +395,16 @@ claude plugin tag plugin --push                            # at a release: codeg
 #   below its directory; --no-directories or `false` in a definition turns it off; a model without directories
 #   keeps every byte). The level `directory` is opt-in: asked after its files and subdirectories, named or not
 #   walked at all
+./bin/codegraph explain model.jsonl --src DIR [--no-rules] --estimate
+#   RULES (PLAN §29, docs/insights.md IN-17), explain only, ON by default: each asked operation also answers the
+#   rules it holds itself (guard | branch | loop: predicate, inputs, effects, else arm, line), its source shown
+#   numbered. Checked on receipt: a rule on a line its own source did not show is dropped; each effect gets
+#   `matched` true | false | null from the facts, never from the model. `rules` absent = not asked, [] = none found.
+#   The plan's `rules:` line prices them (265 output tokens per expected rule, fitted on two live runs) and counts the operations a store explained
+#   before is asked again; --no-rules (a --walk file: answer.rules false) keeps every byte of before
+./bin/codegraph insights model.jsonl --rules [--kind guard|branch|loop] [--unmatched] [--json]
+#   every rule of explain's store, one line each, effects marked [matched] / [unmatched] / [unchecked]; the summary
+#   and --id say which operations were explained without their rules
 ./bin/codegraph explain model.jsonl --src DIR --exclude 'file:**/generated/**' --instructions @context.md
 #   explain customized (also --include, --levels, --closure, --walk FILE); --scope a,b = --include id:a --include id:b
 ./bin/codegraph insights model.jsonl --walk N [--id ID]    # a walk's store (or --store FILE: whichever walk its header names)

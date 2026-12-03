@@ -108,6 +108,7 @@ Every block carries a `name` — the ubiquitous-language name the model proposes
 | `usesSpi` | `{name, capability}[]` — external capabilities the operation needs, as SPIs |
 | `domainTerms` | string[] |
 | `words` | `WordEntry[]`, from prompt 2 — the words of its name and its parameters' |
+| `rules` | `Rule[]`, optional — the [rules](/docs/reference/cli/explain/#rules) the operation holds. Absent: not asked (a templated member, a record from before, `--no-rules`); `[]`: asked, none found |
 | `confidence` | number |
 
 ### `TypeBlock`
@@ -168,6 +169,23 @@ A module is shown what its types said of the words they spell, heaviest first, c
 | `word`, `concern`, `sense`, `meaning` | as in `WordEntry`, at the module's altitude |
 | `polysemous` | boolean — its types disagree on the word; a reader counts it only when `senses` holds two senses, case and spacing aside |
 | `senses` | `{in, sense}[]` — the disagreeing types and their senses, when they do |
+
+### `Rule`
+
+One conditional construct an operation holds itself, as the model read it ([what is asked, and what is checked](/docs/reference/cli/explain/#rules)).
+
+| Field | Type |
+|---|---|
+| `name` | string — the rule as the business would say it |
+| `kind` | `guard` \| `branch` \| `loop` |
+| `when` | string — the predicate, in domain words |
+| `inputs` | `{name, role}[]` — `role` one of `parameter`, `field`, `local`, `result`, `constant` |
+| `effects` | `RuleEffect[]` — what happens when the predicate holds |
+| `otherwise` | `RuleEffect[]` — the else arm; empty without one |
+| `token` | string — a name or literal on the deciding line |
+| `at` | `{file, line}` — that line; checked against the operation's own source before the rule is stored |
+
+A `RuleEffect` is `{kind, target, value, matched}`: `kind` one of `write`, `raise`, `return`, `call`, `emit`; `target` and `value` in the code's own names (`value` may be `null`); `matched` is `true`, `false` or `null`, written by codegraph from the operation's facts and never by the model.
 
 ## Vocabularies
 

@@ -8,7 +8,7 @@ Explain every operation, type and module with an LLM, bottom-up, into a side-car
 ## Synopsis
 
 ```
-codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--no-directories] [--max-scc N] [--terms N] [--scope IDS] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--roots SEL|entries|sources] [--max-depth N] [--via <facts|candidates|dispatch>] [--boundaries FILE] [--insights FILE] [--instructions TEXT|@FILE] [--walk FILE] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
+codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--no-directories] [--max-scc N] [--terms N] [--no-rules] [--scope IDS] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--roots SEL|entries|sources] [--max-depth N] [--via <facts|candidates|dispatch>] [--boundaries FILE] [--insights FILE] [--instructions TEXT|@FILE] [--walk FILE] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
 ```
 
 ## Arguments
@@ -34,6 +34,7 @@ codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|op
 | `--no-directories` | Do not show each prompt the directories above its unit (`context.directories: false`). Shown by default: adding or renaming a file then asks again every unit written below its directory. See [directories](#directories). | shown |
 | `--max-scc N` | Members of a dependency cycle explained in one call; larger cycles are chunked. | `12` |
 | `--terms N` | Words a module's glossary reconciles: the heaviest N its types define. | `60` |
+| `--no-rules` | Do not ask an operation the rules it holds (`answer.rules: false`): the question as it was before rules were asked. Asked by default: each branch, loop and guard as a predicate over its inputs with its effects. A store explained before then asks its operations again, and nothing above them. [Rules](#rules). | — |
 | `--scope IDS` | Comma-separated module or type ids: explain only units inside them (dependencies outside are reused when already explained, never called). | — |
 | `--include SEL` | Ask only the units whose member — itself, its nearest type or its nearest module — matches this [selector term](/docs/reference/walk-definition/#selectors): id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM], and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. Repeatable: several are any of them. The walk is still built over the whole model. | — |
 | `--exclude SEL` | Never ask a unit whose member (itself, its nearest type or module) matches this term; wins over --include. Repeatable. | — |
@@ -45,7 +46,7 @@ codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|op
 | `--boundaries FILE` | The [boundaries file](/docs/reference/boundaries/) (or an M23 stack table) the `entry`, `outbound` and `rule` terms read, in `--include`, `--exclude`, `--roots` and the definition's selectors. A term without it is refused; a file no selector reads is said and not applied. Its rules enter the walk's digest when a selector reads them. | — |
 | `--insights FILE` | The insights store whose type concepts the boundaries file's [`concepts` rules](/docs/reference/boundaries/#concepts-rules-over-insights) read, opened read-only; only with `--boundaries`, and read only when the file holds a `concepts` rule. With none, a selector naming a `concepts` rule is refused, and `entry` and `outbound` match the other rules alone. | `<model>.insights.db` beside the first model |
 | `--instructions TEXT\|@FILE` | Instructions added to every unit's system message, after the task (a definition's prompt.instructions); @FILE reads them from a file. Every unit asked under them is asked again when they change. | — |
-| `--walk FILE` | A codegraph.walk/1 file customizing explain: select, exclude, roots, reach, levels, closure, context, prompt.instructions and prompt.entities (never prompt.task, answer, trivial, another name or version: explain's answer is the Specy blocks). A flag replaces the file's key. `codegraph walk --print-definition explain` prints one. | — |
+| `--walk FILE` | A codegraph.walk/1 file customizing explain: select, exclude, roots, reach, levels, closure, context, prompt.instructions, prompt.entities and answer.rules: false (never prompt.task, another answer key, trivial, another name or version: explain's answer is the Specy blocks). A flag replaces the file's key. `codegraph walk --print-definition explain` prints one. | — |
 | `--framework <spring>` | Add a framework's stereotypes and entry points to the facts shown. | — |
 | `--internal-only` | Drop stub (external) entities and every edge touching one. | — |
 | `--declared-only` | Keep only `declared` facts; drop derived and dynamic-candidate edges. | — |
@@ -69,6 +70,7 @@ codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|op
 
 - **What is asked.** `--include`, `--exclude`, `--levels` and `--closure` select units as a walk does ([what a selection means for the walk](/docs/reference/walk-definition/#what-a-selection-means-for-the-walk)). `--scope a,b` is `--include id:a --include id:b`: a unit is explained when its member, its nearest type or its nearest module is one of the ids — a sub-package is not reached through its parent, so a sub-tree is `--include 'module:com.acme.order**'`. `--scope` keeps its own check that every id exists. Trivial members stay templated whatever the selection. `--roots` with `--max-depth` asks only what lies near the roots, and the dry run and the estimate price each depth ([reach](/docs/reference/walk-definition/#reach-what-lies-near-the-roots)); `--boundaries FILE` gives the `entry`, `outbound` and `rule` terms their file. None of it enters explain's header: a customized explain's digest is over its instructions, and `--no-directories` when given.
 - **What every prompt adds.** `--instructions TEXT` (or `@FILE`) is appended to every system message under `## Instructions`.
+- **Rules.** Each operation asked is also asked the rules it holds, unless `--no-rules`: [below](#rules).
 - **Directories.** The section *Where this is written*, shown unless `--no-directories`, and the level `directory`, asked only when named: [below](#directories).
 - **A file.** `--walk FILE` reads a [walk definition](/docs/reference/walk-definition/#customizing-explain-with-a-file) restricted to the selection, the context, `prompt.instructions` and `prompt.entities`; a task or answer fields are refused. A flag replaces the file's key.
 - **Neither retries.** `--retry-failed` takes its scope from the failure records, so it is refused with `--scope` or any selection flag.
@@ -88,17 +90,56 @@ On a model whose files are written in directories (TypeScript since M27), explai
 ```console
 $ codegraph explain fixtures/typescript/expected/model.jsonl --src fixtures/typescript/src --levels operation,type,module,directory --dry-run
 explain plan: 107 units in 11 layers
-  operation     51 units     48 calls ~84003 prompt tokens
+  operation     51 units     48 calls ~110572 prompt tokens
   type          23 units     23 calls ~40562 prompt tokens
   module        25 units     25 calls ~43555 prompt tokens
   directory      8 units      8 calls ~13450 prompt tokens
   statuses: llm 104, template 3, reuse 0, skip-scope 0, skip-budget 0
   directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
+  rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~3445 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
-  total: 104 calls, ~181570 prompt tokens in, ~78045 completion tokens out
+  total: 104 calls, ~208139 prompt tokens in, ~81490 completion tokens out
 ```
 
 The cache line and the per-unit lines are trimmed; the last unit asked is `ts:packages#dir`. The definition keys are in [Walk definitions](/docs/reference/walk-definition/#directories-where-a-unit-is-written-and-a-level-of-their-own).
+
+## Rules
+
+By default every operation that is asked is also asked the **rules** it holds itself: one item of `rules` per conditional construct of its own source — an `if`, a conditional expression, a `switch` clause, a loop, an early exit — and never those of the operations it calls. The operation's source is then shown with its file line numbers, so a rule can cite its line.
+
+| Field | What it holds |
+|---|---|
+| `name` | the rule as the business would say it |
+| `kind` | `guard` (rejects or exits early), `branch` (chooses between outcomes), `loop` (repeats per element or while a condition holds) |
+| `when` | the predicate, in domain words |
+| `inputs` | every name the predicate reads, each with its `role`: `parameter`, `field`, `local`, `result`, `constant` |
+| `effects` | what happens when the predicate holds: `write`, `raise`, `return`, `call`, `emit`, each with a `target` and a `value` |
+| `otherwise` | the effects of the else arm; empty without one |
+| `token`, `at` | a name or literal on the line that decides the rule, and that line (`file`, `line`) |
+
+A guard is also a precondition: it is given under `preconditions` with its violation reason, and under `rules` with its line and its effect.
+
+**Checked on receipt.** A rule is the model's reading, never a fact of the code model, so codegraph checks what it can before storing it:
+
+- a rule whose `at` is not a line of that operation's own shown source, or whose line does not hold `token`, is **dropped**; the record's metadata counts it (`checks.field.rules.lost`);
+- each effect then carries **`matched`**, written by codegraph from the operation's facts and never asked of the model: `true` when they hold it (a `write` to a field the operation writes, a `raise` of a type it throws, a `call` to a callee it invokes); `false` when the language's extractor writes such sites and none matches; `null` when no fact could say (a local, a parameter, a call into an external type, a `return`, an `emit`). Nothing is dropped on `false`: an extractor may have missed the site;
+- where the model holds the control construct each call and throw is written under (the TypeScript extractor), the metadata also counts those constructs and the kept rules that sit on one (`rules.under.constructs`, `rules.under.matched`).
+
+The checks prove the line and the name. They do not prove that the effect happens under that condition.
+
+**In a record**, `rules` absent means *not asked* — a templated member, a record from before, a `--no-rules` run — and an empty list means *asked, and none found*. [`insights --rules`](/docs/reference/cli/insights/#rules) lists them.
+
+**What they cost.** The plan and the estimate print one line, absent when no prompt to send asks a rule:
+
+```text
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+```
+
+An operation is expected to answer its cyclomatic complexity less one where the [metrics pass](/docs/reference/metrics-pass/) measured it, 1 where it did not, at 265 output tokens a rule. Both figures were fitted on two live runs (`openai/gpt-5.6-luna`: Spring PetClinic, and one bounded context of a TypeScript back office), where the operations asked answered 57 rules for 60 expected and 78 for 74, and the refitted estimate of their output lands within 5% of what was received. Another model writes rules of another length: read the figure as that model's. `--json` carries the line as `rules` (`estimates.rules` in a plan).
+
+**`--no-rules`** asks the question as it was: the plan, every fingerprint, every prompt and every response schema of before. A `--walk` file says the same with `"answer": { "rules": false }`, and the store's header records it.
+
+**Upgrading.** A store filled before rules were asked asks its asked operations again on its first default run — the `rules:` line counts them, *K of them hold a record and are asked again* — and nothing above them: a type, a module and a directory quote an operation's description and owner, never its rules. To keep such a store as it is, run it with `--no-rules`.
 
 ## Exit codes
 
@@ -114,12 +155,13 @@ A `401`, `402` or `403` is about the account, not the unit: the run **aborts** �
 $ codegraph explain fixtures/java/expected/model.jsonl --src fixtures/java/src --dry-run
 cache: fixtures/java/expected/model.db
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~78146 prompt tokens
-  type          17 units     17 calls ~31000 prompt tokens
+  operation     57 units     48 calls ~104953 prompt tokens
+  type          17 units     17 calls ~31003 prompt tokens
   module         3 units      3 calls ~4990 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~114136 prompt tokens in, ~52415 completion tokens out
+  total: 68 calls, ~140946 prompt tokens in, ~54800 completion tokens out
 ```
 
 Trimmed after the plan summary; one line per unit follows. `--dry-run` needs no API key and no binary; its `models:` line shows the default the resolved provider would run (`sonnet` when `auto` lands on an installed Claude Code).

@@ -1,4 +1,5 @@
 import { basename } from "node:path";
+import { RULE_KINDS } from "@codegraph/insights";
 import { SCOPE_LEVELS, TERM_CLASSES, WEIGHT_KEYS } from "@codegraph/vocabulary";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,6 +12,7 @@ import {
   defaultModelPath,
   EXPORT_SPEC,
   flagSyntax,
+  INSIGHTS_SPEC,
   optionSummary,
   parseInvocation,
   PROFILES_SPEC,
@@ -679,6 +681,17 @@ describe("walk, and the run flags it shares with explain", () => {
   it("M27d: insights --level directory lists a directory's records", () => {
     const invocation = parse(["insights", "a.jsonl", "--level", "directory"]);
     expect(invocation).toMatchObject({ kind: "run", command: "insights", options: { mode: "list", level: "directory" } });
+  });
+
+  it("M28d: insights --rules is a question of its own; --kind and --unmatched narrow it and nothing else", () => {
+    expect(parse(["insights", "a.jsonl", "--rules"])).toMatchObject({ kind: "run", command: "insights", options: { mode: "rules", ruleKind: undefined, unmatched: false } });
+    expect(parse(["insights", "a.jsonl", "--rules", "--kind", "guard", "--unmatched", "--json"])).toMatchObject({ options: { mode: "rules", ruleKind: "guard", unmatched: true, json: true } });
+    expect(usageErrorFor(["insights", "a.jsonl", "--rules", "--failures"]).message).toBe("--rules and --failures ask different questions");
+    expect(usageErrorFor(["insights", "a.jsonl", "--kind", "guard"]).message).toBe("--kind narrows --rules");
+    expect(usageErrorFor(["insights", "a.jsonl", "--kind", "loop", "--unmatched", "--level", "operation"]).message).toBe("--kind and --unmatched narrow --rules");
+    expect(usageErrorFor(["insights", "a.jsonl", "--rules", "--claims"]).message).toBe("--claims and --rules ask different questions");
+    // The kinds are the package's, never a copy.
+    expect(INSIGHTS_SPEC.options.find((option) => option.name === "kind")?.choices).toBe(RULE_KINDS);
   });
 
   it("--print-definition reads no model: none is defaulted, and only `explain` may follow it", () => {

@@ -199,6 +199,7 @@ describe("codegraph insights --walk N: a walk's store, in the walk's words", () 
       [["--glossary", MODULE], "--glossary", "words", "glossaries"],
       [["--polysemy"], "--polysemy", "words", "words"],
       [["--concerns"], "--concerns", "words", "words"],
+      [["--rules"], "--rules", "rules of explain's", "rules"],
     ];
     for (const [argv, flag, what, explains] of cases) {
       const text = insights("--walk", "risk", ...argv);

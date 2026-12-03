@@ -726,7 +726,7 @@ describe("explain asks an operation its rules (PLAN.md §29)", () => {
     expect(await explainCommand(options(["--out", OUT]), captureIo(), third.seam)).toBe(EXIT.OK);
     expect(third.client.calls).toHaveLength(0);
   });
-  it("--estimate prices the expected rules and says the figure is assumed; --no-rules prints the estimate of before", async () => {
+  it("--estimate prices the expected rules and says where the figure was fitted; --no-rules prints the estimate of before", async () => {
     const estimate = async (args: string[]) => {
       const io = captureIo();
       expect(await explainCommand(options(["--out", OUT, "--estimate", ...args]), io, seamWith({ OPENROUTER_API_KEY: KEY }).seam)).toBe(EXIT.OK);
@@ -742,7 +742,9 @@ describe("explain asks an operation its rules (PLAN.md §29)", () => {
     expect(ruled.rules.completionTokens).toBe(ruled.rules.expected * COMPLETION_TOKENS_PER_RULE);
     expect(ruled.completionTokens - plain.completionTokens).toBe(ruled.rules.completionTokens);
     expect(ruled.assumptions.completionTokens).toContain(`${COMPLETION_TOKENS_PER_RULE} per rule`);
-    expect(ruled.assumptions.completionTokens).toContain("assumed");
+    // M28e: the figure is no longer an assumption, and the sentence says what it rests on.
+    expect(ruled.assumptions.completionTokens).toContain("fitted on two live runs");
+    expect(ruled.assumptions.completionTokens).not.toContain("no live run");
     expect("rules" in plain).toBe(false);
     expect(plain.assumptions.completionTokens).not.toContain("per rule");
     const text = await estimate([]);
@@ -770,6 +772,68 @@ describe("explain asks an operation its rules (PLAN.md §29)", () => {
     const same = JSON.parse(await planned(["--json", "--no-rules"]));
     expect(same.estimates.calls).toBe(0);
     expect("rules" in same.estimates).toBe(false);
+  });
+
+  it("M28d: what a run stored is what `insights --rules` reads — the rule kept with its marks, the rule on an unshown line gone", async () => {
+    const ENSURE = "java:com.acme.order/StockGuard.ensure(int)";
+    // A model that reads `ensure` right once, invents a call, and cites a line the prompt never showed.
+    const respond = (request: LlmRequest): unknown => {
+      const block = answer(request) as { rules?: unknown[] };
+      if (!request.user.startsWith(`# Unit: operation ${ENSURE}`)) return block;
+      const source = /Source \((\S+):(\d+)-\d+\)/u.exec(request.user);
+      if (source === null) throw new Error("the prompt shows no source");
+      const file = source[1] ?? "";
+      const line = request.user.split("\n").map((text) => /^\s*(\d+) \| .*quantity < 0/u.exec(text)?.[1]).find((found) => found !== undefined);
+      const rule = (name: string, at: number, effects: unknown[]) => ({ name, kind: "guard", when: "the quantity is negative", inputs: [{ name: "quantity", role: "parameter" }], effects, otherwise: [], token: "quantity", at: { file, line: at } });
+      return {
+        ...block,
+        rules: [
+          rule("A negative quantity is refused", Number(line), [{ kind: "raise", target: "EmptyBasketException", value: '"negative quantity"' }, { kind: "call", target: "phantom", value: null }]),
+          rule("A rule of nowhere", 9999, [{ kind: "return", target: "result", value: "0" }]),
+        ],
+      };
+    };
+    const machine = seamWith({ OPENROUTER_API_KEY: KEY });
+    const seam: ExplainSeam = { ...machine.seam, clientFor: () => fakeLlmClient({ respond, usage: () => ({ promptTokens: 100, completionTokens: 20 }) }) };
+    expect(await explainCommand(options(["--out", OUT]), captureIo(), seam)).toBe(EXIT.OK);
+
+    // The side-car the run exported, in a store on disk: what `insights` opens.
+    const dir = mkdtempSync(join(tmpdir(), "explain-rules-"));
+    try {
+      const model = join(dir, "model.jsonl");
+      const store = sqliteInsightsStore(loadSqlite().open(join(dir, "model.insights.db")));
+      store.importFile(decodeInsights(machine.disk.get(OUT)!));
+      store.close();
+      const insights = async (...argv: string[]) => {
+        const io = captureIo();
+        expect(await run(["insights", model, ...argv], io)).toBe(EXIT.OK);
+        return { out: io.stdout(), err: io.stderr() };
+      };
+      const asked = decodeInsights(machine.disk.get(OUT)!).records.filter((record) => record.level === "operation" && record.origin === "llm").length;
+      const { out, err } = await insights("--rules");
+      const file = "com/acme/order/StockGuard.java";
+      expect(out).toBe(
+        `${ENSURE}\t${file}:12\tguard\tA negative quantity is refused\tthe quantity is negative\traise EmptyBasketException "negative quantity" [matched]; call phantom [unmatched]\t\n`,
+      );
+      expect(err).toContain(`1 rule in 1 operation (1 guard); ${asked} operations were asked, ${asked - 1} hold none.`);
+      expect(err).not.toContain("explained without");
+      expect(await insights("--rules", "--unmatched")).toMatchObject({ out });
+      const doc = JSON.parse((await insights("--rules", "--json")).out);
+      expect(doc).toMatchObject({
+        kind: "codegraph.insightsRules/1",
+        counts: { operations: 1, rules: 1, byKind: { guard: 1, branch: 0, loop: 0 }, effects: { matched: 1, unmatched: 1, unchecked: 0 } },
+        asked,
+        holding: 1,
+        withoutRules: 0,
+      });
+      expect(doc.operations).toHaveLength(1);
+      expect(doc.operations[0]).toMatchObject({ id: ENSURE, file });
+      // The summary counts them, and says of the dropped rule nothing: the record's metadata does.
+      expect((await insights()).out).toContain(`  rules: 1 held by 1 of the ${asked} operations asked`);
+      expect((await insights("--id", ENSURE, "--json")).out).toContain('"checks.field.rules.lost":"1"');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

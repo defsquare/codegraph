@@ -20,11 +20,13 @@ import {
   LAYERINGS,
   LEVELS as WALK_LEVELS,
   ROOTS_KEYWORDS,
+  RULE_KINDS,
   WALK_NAME_PATTERN,
   type Closure,
   type Direction,
   type Layering,
   type RootsSpec,
+  type RuleKind,
 } from "@codegraph/insights";
 import { METRIC_PREFIXES, SCALES, metricNames } from "@codegraph/city";
 import { SCOPE_LEVELS, TERM_CLASSES, WEIGHT_KEYS, type ScopeLevel, type TermClass, type WeightKey } from "@codegraph/vocabulary";
@@ -1118,8 +1120,8 @@ export const EXPLAIN_SPEC: CommandSpec = {
       name: "walk",
       type: "string",
       describe:
-        "A codegraph.walk/1 file customizing explain: select, exclude, roots, reach, levels, closure, context, prompt.instructions " +
-        "and prompt.entities (never prompt.task, answer, trivial, another name or version: explain's answer is the " +
+        "A codegraph.walk/1 file customizing explain: select, exclude, roots, reach, levels, closure, context, prompt.instructions, " +
+        "prompt.entities and answer.rules: false (never prompt.task, another answer key, trivial, another name or version: explain's answer is the " +
         "Specy blocks). A flag replaces the file's key. `codegraph walk --print-definition explain` prints one.",
       placeholder: "FILE",
     },
@@ -1228,7 +1230,9 @@ export type InsightLevel = (typeof INSIGHT_LEVELS)[number];
  */
 export const INSIGHTS_SPEC: CommandSpec = {
   name: "insights",
-  summary: "Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the words and their glossary, the run ledger; --claims, every walk's answers as claims.",
+  summary:
+    "Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the rules the operations hold, " +
+    "the words and their glossary, the run ledger; --claims, every walk's answers as claims.",
   positional: {
     name: "model.jsonl",
     describe: "The model whose insights store (<model>.insights.db, beside it) to read. The model itself is not opened.",
@@ -1320,6 +1324,25 @@ export const INSIGHTS_SPEC: CommandSpec = {
       name: "concerns",
       type: "boolean",
       describe: "Per module: how many distinct words its records define, and how many the model judged domain, technical, ambiguous.",
+    },
+    {
+      name: "rules",
+      type: "boolean",
+      describe:
+        "List every rule explain's operations hold, one line each: the operation, the line that decides it, its kind, its name, its predicate, " +
+        "its effects and its else arm — each effect marked [matched] (the operation's facts hold that write, raise or call), [unmatched] " +
+        "(they could have and do not) or [unchecked] (no fact could say). A rule is a judgement, never a fact.",
+    },
+    {
+      name: "kind",
+      type: "string",
+      describe: "With --rules: keep the rules of one kind.",
+      choices: RULE_KINDS,
+    },
+    {
+      name: "unmatched",
+      type: "boolean",
+      describe: "With --rules: keep the rules one of whose effects, in either arm, the facts could have held and do not — what to read first.",
     },
     {
       name: "failures",
@@ -2101,7 +2124,7 @@ export interface BoundariesOptions extends CacheOptions {
 }
 
 /** What `insights` prints: exactly one of these, decided by the flags. */
-export type InsightsMode = "summary" | "list" | "one" | "word" | "glossary" | "polysemy" | "concerns" | "failures" | "runs" | "claims";
+export type InsightsMode = "summary" | "list" | "one" | "word" | "glossary" | "polysemy" | "concerns" | "rules" | "failures" | "runs" | "claims";
 
 export interface InsightsOptions {
   /** The model path the store sits beside; never opened. */
@@ -2124,6 +2147,10 @@ export interface InsightsOptions {
   readonly minConfidence: number | undefined;
   readonly maxConfidence: number | undefined;
   readonly limit: number | undefined;
+  /** `--kind K`, with `--rules` only. */
+  readonly ruleKind: RuleKind | undefined;
+  /** `--unmatched`, with `--rules` only. */
+  readonly unmatched: boolean;
   readonly json: boolean;
 }
 
@@ -2888,6 +2915,7 @@ export function parseInvocation(argv: readonly string[]): Invocation {
         ["glossary", glossary === undefined ? undefined : "--glossary"],
         ["polysemy", flagOf(values, "polysemy") ? "--polysemy" : undefined],
         ["concerns", flagOf(values, "concerns") ? "--concerns" : undefined],
+        ["rules", flagOf(values, "rules") ? "--rules" : undefined],
         ["failures", flagOf(values, "failures") ? "--failures" : undefined],
         ["runs", flagOf(values, "runs") ? "--runs" : undefined],
         ["list", filters[0] === undefined ? undefined : `--${filters[0]}`],
@@ -2907,8 +2935,12 @@ export function parseInvocation(argv: readonly string[]): Invocation {
         throw new UsageError(
           `${asked.map(([, flag]) => flag).join(" and ")} ask different questions`,
           "Pass one of: --id ID (one explanation), a list filter (--level, --concept, --min/--max-confidence), --word WORD, " +
-            "--glossary MODULE_ID, --polysemy, --concerns, --failures, --runs — or none, for the summary.",
+            "--glossary MODULE_ID, --polysemy, --concerns, --rules, --failures, --runs — or none, for the summary.",
         );
+      }
+      const narrowing = [stringOf(values, "kind") === undefined ? undefined : "--kind", flagOf(values, "unmatched") ? "--unmatched" : undefined].filter((flag) => flag !== undefined);
+      if (narrowing.length > 0 && !flagOf(values, "rules")) {
+        throw new UsageError(`${narrowing.join(" and ")} narrow${narrowing.length === 1 ? "s" : ""} --rules`, "Pass --rules with it: 'codegraph insights --rules --kind guard', 'codegraph insights --rules --unmatched'.");
       }
       if (word?.trim() === "") throw new UsageError("--word needs a word", "A word as 'codegraph vocabulary' lists it, e.g. --word order.");
       const walk = stringOf(values, "walk");
@@ -2936,6 +2968,8 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           minConfidence: confidenceOf(values, "min-confidence"),
           maxConfidence: confidenceOf(values, "max-confidence"),
           limit: integerOf(values, "limit"),
+          ruleKind: stringOf(values, "kind") as RuleKind | undefined,
+          unmatched: flagOf(values, "unmatched"),
           json: flagOf(values, "json"),
         },
       };

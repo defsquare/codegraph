@@ -38,6 +38,7 @@
 export * from "./spec.js";
 export * from "./explain-spec.js";
 export * from "./rules.js";
+export * from "./rules-report.js";
 export * from "./ddd.js";
 export * from "./schema.js";
 export * from "./units.js";

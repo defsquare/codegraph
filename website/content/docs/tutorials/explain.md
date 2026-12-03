@@ -67,15 +67,16 @@ codegraph explain order.jsonl --src "$SRC" --dry-run
 
 ```text
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~78146 prompt tokens
-  type          17 units     17 calls ~31000 prompt tokens
+  operation     57 units     48 calls ~104953 prompt tokens
+  type          17 units     17 calls ~31003 prompt tokens
   module         3 units      3 calls ~4990 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~114136 prompt tokens in, ~52415 completion tokens out
+  total: 68 calls, ~140946 prompt tokens in, ~54800 completion tokens out
 
-llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~1461tok
-llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) calls=1 ~1468tok
+llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2161tok
+llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) calls=1 ~2201tok
 template    L0 operation java:com.acme.order.legacy/List.<init>(java.lang.String,com.acme.order.legacy.List)
 template    L0 operation java:com.acme.order.legacy/List.head()
 llm         L0 operation java:com.acme.order.legacy/List.length() calls=1 ~1422tok
@@ -121,16 +122,17 @@ codegraph explain order.jsonl --src "$SRC" --estimate --price-in 0.10 --price-ou
 explain estimate: order.jsonl
   units: 77 (operation 57, type 17, module 3) in 8 layers
   calls: 68 (template 9, reuse 0, skipped 0)
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
 
   level        calls   input tokens  output tokens
-  operation       48         78 146         30 120
-  type            17         31 000         15 470
+  operation       48        104 953         32 505
+  type            17         31 003         15 470
   module           3          4 990          6 825
-  total           68        114 136         52 415
+  total           68        140 946         54 800
 
-  cost at $0.1/M in, $0.6/M out: $0.0429
-  input ≈ rendered prompts at 4 characters per token; output ≈ measured on a live run: operation 470, type 530, module 530 tokens per block asked for, plus 120 per word and 125 per glossary entry asked to define (gpt-5.6-luna, reasoning included).
+  cost at $0.1/M in, $0.6/M out: $0.0470
+  input ≈ rendered prompts at 4 characters per token; output ≈ measured on a live run: operation 470, type 530, module 530 tokens per block asked for, plus 120 per word and 125 per glossary entry asked to define (gpt-5.6-luna, reasoning included); plus 265 per rule an operation is expected to answer (its cyclomatic complexity less one where measured, 1 where not), fitted on two live runs (gpt-5.6-luna; a Java application, a TypeScript bounded context).
   not included: repair re-asks, rate-limit retries. Records already in the side-car are reused, not re-sent.
 ```
 

@@ -10040,8 +10040,9 @@ under that condition. What passes is still a claim (§25.8).
 estimate adds a figure per expected rule: `cyclomatic − 1` where an
 operation's `cyclomatic` is measured (the metrics pass, §18), a flat mean
 where it is not. `Prompt.asked` gains the count, beside `words` and
-`glossary`. Both figures are assumptions until the live run of M28e fits
-them, and `--estimate` says so.
+`glossary`. Both figures were assumptions (110 a rule, 2 where unmeasured)
+until the live runs of M28e fitted them (265, and 1: §29.10), and
+`--estimate` says which.
 
 ### 29.5 The readers
 
@@ -10172,6 +10173,72 @@ them, and `--estimate` says so.
   TypeScript, 48 operations, 13 rules, 1 430 on 74 275 — the fixtures hold
   few decisions, a real codebase will weigh more. **Moved:** line 1 of the
   two default goldens' plans; the `--no-rules` cases, untouched.
+- **M28d — the readers and the docs** (2026-12-03). Two readers on the store
+  port, explain's alone as the words are: `ruleHits()` (the operation records
+  holding a `rules` list, projected with `block -> '$.rules'`, never the
+  block) and `withoutRules()` (operations a model wrote with no key; a
+  template is not counted). Not in `stats()`: the summary's `stats` object
+  keeps its keys. `rules-report.ts`: `rulesReport(store, { kind, unmatched })`
+  and `effectMark`, the three states named once (`matched`, `unmatched`,
+  `unchecked`). `codegraph insights --rules [--kind K] [--unmatched]`: one
+  tab-separated line per rule, seven cells, the else arm last and empty
+  without one; the count, the legend and the not-asked note on stderr;
+  `codegraph.insightsRules/1` under `--json`. `--kind` and `--unmatched`
+  without `--rules` are a usage error. The summary gains `rules: R held by K
+  of the N operations asked` and the count of operations explained without
+  their rules, each only where it has something to say, and `rules: {…}` in
+  its JSON; `--id` says `rules: not asked` on such an operation. A walk's
+  store answers none. **Verified:** over a hand-built store (text, JSON,
+  filters, the three states, not a byte written) and end to end — a
+  fake-client `explain` run that answers one right rule, one invented call
+  and one rule on a line never shown, then `insights --rules` over what it
+  stored: the rule listed with `[matched]` and `[unmatched]`, the other gone,
+  `checks.field.rules.lost` 1. **Docs:** `docs/insights.md` IN-17 (the whole
+  phase), `docs/cli.md`, `CLAUDE.md`, the website's `explain` and `insights`
+  reference pages, the side-car reference (`rules`, `Rule`), the
+  walk-definition page (`answer.rules`), the discover page of step 5, and
+  the four pages that quote the Java plan, restated from the command (the
+  website had not been told of M28a–M28c). The `discover-5-meaning` skill
+  reads the guards and the unmatched rules, and offers `--no-rules` to a
+  store filled before. `capabilities.md` is generated from the profiles,
+  which did not move: nothing to regenerate. The `--walk` option's help said
+  a file never holds `answer`; it now names `answer.rules: false`.
+  **Known limit, stated in IN-17:** the store's version did not move, so a
+  build older than M28 opens a store that holds rules, drops the key on
+  read (its block schema does not know it) and exports a side-car without
+  them. Read off the code, not run. To bump the version or not is the
+  owner's decision, with the same question IN-16 left for directories.
+- **M28e — the two live runs** (2026-12-03, asked by the owner). OpenRouter,
+  `openai/gpt-5.6-luna`, no call failed. PetClinic, re-extracted (0.5.0,
+  metrics): 106 calls, 293 905 + 106 725 tokens, $0.1509; 76 operations
+  asked, 60 rules expected, 57 answered, 4 dropped, 53 kept (19 guard, 31
+  branch, 3 loop); effects matched 15 true, 8 false, 54 null; no `under`.
+  One context of the back office (tests and builders excluded): 78 calls,
+  213 517 + 93 709 tokens, $0.1316; 34 operations, 74 expected, 78 answered,
+  1 dropped, 77 kept (18, 53, 6), one operation holding 19, not cut;
+  matched 70, 4, 17; 23 constructs with a site under them in 9 operations,
+  23 kept rules on one. **Fitted:** the base figure stands (operations with
+  no rule: 37 270 estimated for 37 896, 11 470 for 11 529); what the others
+  received over it is 264 and 269 tokens per EXPECTED rule, so
+  `COMPLETION_TOKENS_PER_RULE` 110 → 265; `RULES_PER_UNMEASURED_OPERATION`
+  2 → 1 (mean `cyclomatic − 1` of the operations asked: 0.79, and 1.31 over
+  the whole back office less its tests). The refitted estimate of the
+  operations' output: 78 020 for 76 880, 44 950 for 43 112. **Read by the
+  builder, 20 rules of each**, drawn by hash: predicate 20 and 20, effects
+  20 and 20, line 19 and 20 (two nested `if`s told as one rule, on the
+  `return`). The twelve `unmatched` effects are no wrong rule: eight raises
+  delegated to `Assert.*` or `orElseThrow` (no `throw` in the operation),
+  four `??` initializers read as writes. A guard and its precondition name
+  the same reason in all 37 cases. **Per provider:** OpenRouter's strict
+  schema took the nested lists on 184 calls; one call through Claude Code
+  answered three rules on the three deciding lines; Cloudflare not called
+  (no account configured). **Against before:** PetClinic's October run, the
+  same 106 calls without rules on that month's prompts, was 228 177 + 96 356
+  tokens, $0.1343. **Moved:** the two constants, the estimate's sentence,
+  and every page that quotes a fixture's plan. The owner accepted the
+  builder's reading (2026-12-03). **Owed:** the Cloudflare call. The runs, the sheets and
+  the October store are kept outside the repository (the back office is
+  private source).
 
 ## 30. Milestones
 
@@ -10258,8 +10325,8 @@ them, and `--estimate` says so.
 | M28a | Rules — the answer and the fingerprint | built on `worktree-explain-walk` (§29.10 as built): `rules` on explain's operation block (`kind`, `when`, `inputs`, `effects`, `otherwise`, a line), hashed outside the chain; with `--no-rules` every golden plan, prompt and schema byte-identical (the side-car header gains its `walk` line), by default a pre-M28 store re-asks its asked operations and nothing above them |
 | M28b | Rules — the checks | built on `worktree-explain-walk` (§29.10 as built): the line shown of the member and holding its token, else dropped; `matched` restated on each effect from the write, throw and call facts; the `under` count where the model writes it |
 | M28c | Rules — the estimate | built on `worktree-explain-walk` (§29.10 as built): a figure per expected rule, from `cyclomatic` where measured, both figures assumed until M28e; the plan line that tells a store what it is asked again |
-| M28d | Rules — the readers and the docs | planned: `insights --rules`, the side-car identity, IN-17, the CLI and website pages, the skill |
-| M28e | Rules — two live runs | planned: PetClinic and one bounded context of the back office, 20 rules of each read against their source by the owner; the token figures fitted |
+| M28d | Rules — the readers and the docs | built on `worktree-explain-walk` (§29.10 as built): `insights --rules [--kind K] [--unmatched]`, the summary's and `--id`'s not-asked count, the three marks, IN-17, the CLI and website pages, the skill |
+| M28e | Rules — two live runs | run on `worktree-explain-walk` (§29.10 as built): PetClinic and one bounded context of the back office, no call failed; the per-rule figure fitted (110 → 265, unmeasured 2 → 1); 20 rules of each read by the builder and accepted by the owner (predicate and effects 40 of 40, line 39). Owed: the Cloudflare call |
 
 ## 31. Decisions made in this plan (deltas vs. the design doc)
 

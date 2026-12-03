@@ -18,6 +18,8 @@ import {
   type InsightsEof,
   type InsightsHeader,
   type RecordKey,
+  type Rule,
+  type RuleEffect,
   type WordConcern,
   type WordEntry,
 } from "@codegraph/insights";
@@ -382,5 +384,128 @@ describe("codegraph insights: the words of the names, as the model judged them (
     expect(words("--id", "java:com.acme.legacy/Old").out).toMatch(/words: not defined — explained under prompt 1, before words were asked; the next 'codegraph explain' re-explains it/u);
     expect(insights("--id", `${ORDER}.getId()`).out).toMatch(/words: none — templated, no model judged it/u);
     expect(words("--id", ORDER).out).not.toMatch(/words: (not defined|none)/u);
+  });
+});
+
+describe("codegraph insights --rules: what the operations decide (PLAN.md §29.5)", () => {
+  const effect = (kind: RuleEffect["kind"], target: string, matched: boolean | null, value: string | null = null): RuleEffect => ({ kind, target, value, matched });
+  const rule = (name: string, kind: Rule["kind"], line: number, effects: RuleEffect[], otherwise: RuleEffect[] = []): Rule => ({
+    name, kind, when: `${name}: when`, inputs: [{ name: "x", role: "parameter" }], effects, otherwise, token: "x", at: { file: "src/Order.java", line },
+  });
+  const PLACE = `${ORDER}.place()`;
+  const SETTLE = `${ORDER}.settle()`;
+  const IDLE = `${ORDER}.idle()`;
+  const OLD = `${ORDER}.old()`;
+  const GUARD = rule("An empty order is refused", "guard", 12, [effect("raise", "EmptyOrder", true, '"empty"')]);
+  const DISCOUNT = rule("Loyal customers get a discount", "branch", 20, [effect("write", "total", true, "total * 0.9")], [effect("write", "this.count", false, "0")]);
+  const EACH = rule("Every line is billed", "loop", 31, [effect("call", "ledger.post", null), effect("return", "result", null, "sum")]);
+  const ruled = (id: string, rules: Rule[] | undefined, origin: "llm" | "template" = "llm"): InsightRecord => {
+    const base = operation(id, origin);
+    return { ...base, name: id.slice(id.lastIndexOf(".") + 1), file: "src/Order.java", block: { ...base.block, ...(rules === undefined ? {} : { rules }) } } as InsightRecord;
+  };
+  const STORED = [ruled(PLACE, [GUARD, DISCOUNT]), ruled(SETTLE, [EACH]), ruled(IDLE, []), ruled(OLD, undefined), ruled(`${ORDER}.getId()`, undefined, "template"), type(ORDER, "aggregate", 0.9)];
+
+  let rulesDir: string;
+  let rulesModel: string;
+  let rulesDb: string;
+  beforeAll(() => {
+    rulesDir = mkdtempSync(join(tmpdir(), "insights-rules-"));
+    rulesModel = join(rulesDir, "model.jsonl");
+    rulesDb = join(rulesDir, "model.insights.db");
+    writeFileSync(rulesModel, "not a model\n");
+    const store = sqliteInsightsStore(loadSqlite().open(rulesDb));
+    store.importFile(decodeInsights(encodeInsightsToString(HEADER, STORED, { ...eof(STORED.length), counts: { records: STORED.length, llm: 5, template: 1, reused: 0, failed: 0 } }, [])));
+    store.close();
+  });
+  afterAll(() => rmSync(rulesDir, { recursive: true, force: true }));
+
+  const rules = (...argv: string[]) => {
+    const io = captureIo();
+    const code = runSync(["insights", rulesModel, ...argv], io);
+    return { code, out: io.stdout(), err: io.stderr() };
+  };
+
+  it("lists every rule, one tab-separated line each: operation, line, kind, name, predicate, effects with what the facts said, the else arm", () => {
+    const { code, out, err } = rules("--rules");
+    expect(code).toBe(EXIT.OK);
+    // The last cell is the else arm, empty without one: every line holds seven.
+    expect(out.replace(/\n$/u, "").split("\n")).toEqual([
+      `${PLACE}\tsrc/Order.java:12\tguard\tAn empty order is refused\tAn empty order is refused: when\traise EmptyOrder "empty" [matched]\t`,
+      `${PLACE}\tsrc/Order.java:20\tbranch\tLoyal customers get a discount\tLoyal customers get a discount: when\twrite total = total * 0.9 [matched]\telse: write this.count = 0 [unmatched]`,
+      `${SETTLE}\tsrc/Order.java:31\tloop\tEvery line is billed\tEvery line is billed: when\tcall ledger.post [unchecked]; return sum [unchecked]\t`,
+    ]);
+    // The three states, said once where a pipe does not read them — and what the store was not asked.
+    expect(err).toContain("3 rules in 2 operations (1 guard, 1 branch, 1 loop); 3 operations were asked, 1 holds none.");
+    expect(err).toContain("[matched]: the operation's facts hold that write, raise or call");
+    expect(err).toContain("[unmatched]: they could have and do not — an extractor may have missed the site, the rule is not thereby wrong");
+    expect(err).toContain("[unchecked]: no fact could say");
+    expect(err).toContain("note: 1 operation was explained without its rules (before rules were asked, or with --no-rules): 'codegraph explain' asks it again.");
+  });
+
+  it("--kind keeps one kind, --unmatched the rules the facts contradict; a question that matches nothing says so", () => {
+    expect(rules("--rules", "--kind", "loop").out.trimEnd().split("\n").map((line) => line.split("\t")[3])).toEqual(["Every line is billed"]);
+    expect(rules("--rules", "--unmatched").out.trimEnd().split("\n").map((line) => line.split("\t")[3])).toEqual(["Loyal customers get a discount"]);
+    const nothing = rules("--rules", "--unmatched", "--kind", "guard");
+    expect(nothing.code).toBe(EXIT.OK);
+    expect(nothing.out).toBe("");
+    expect(nothing.err).toContain("no rule matches.");
+  });
+
+  it("--json is one kind-tagged document: the operations with their rules as stored, the counts, what was asked and what was not", () => {
+    const { code, out, err } = rules("--rules", "--json");
+    expect(code).toBe(EXIT.OK);
+    expect(err).toBe("");
+    expect(JSON.parse(out)).toEqual({
+      kind: "codegraph.insightsRules/1",
+      operations: [
+        { id: PLACE, name: "place()", file: "src/Order.java", rules: [GUARD, DISCOUNT] },
+        { id: SETTLE, name: "settle()", file: "src/Order.java", rules: [EACH] },
+      ],
+      counts: { operations: 2, rules: 3, byKind: { guard: 1, branch: 1, loop: 1 }, effects: { matched: 2, unmatched: 1, unchecked: 2 } },
+      asked: 3,
+      holding: 2,
+      withoutRules: 1,
+    });
+    expect(JSON.parse(rules("--rules", "--kind", "guard", "--json").out).counts.rules).toBe(1);
+  });
+
+  it("the summary says how many rules the store holds, and how many operations a default explain asks again", () => {
+    const { out } = rules();
+    expect(out).toContain("  rules: 3 held by 2 of the 3 operations asked");
+    expect(out).toContain("  1 operation explained without its rules (before rules were asked, or with --no-rules): 'codegraph explain' asks it again, --no-rules keeps it");
+    expect(JSON.parse(rules("--json").out).rules).toEqual({ rules: 3, operations: 2, asked: 3, withoutRules: 1 });
+    // A store explained before the phase holds none and owes them all: the first store of this file.
+    const before = insights();
+    expect(before.out).not.toContain("  rules:");
+    expect(before.out).toContain("  1 operation explained without its rules");
+    expect(JSON.parse(insights("--json").out).rules).toEqual({ rules: 0, operations: 0, asked: 0, withoutRules: 1 });
+  });
+
+  it("--id shows an operation's rules with the rest of its block, and says of one explained without them that it was not asked", () => {
+    const place = rules("--id", PLACE).out;
+    expect(place).toContain('"name": "An empty order is refused"');
+    expect(place).toContain('"matched": true');
+    expect(place).not.toMatch(/rules: not asked/u);
+    expect(rules("--id", OLD).out).toMatch(/rules: not asked — explained before rules were asked, or with --no-rules; 'codegraph explain' asks it again/u);
+    // A template was not asked and is owed nothing; an operation asked that holds none says nothing either.
+    expect(rules("--id", `${ORDER}.getId()`).out).not.toMatch(/rules: not asked/u);
+    expect(rules("--id", IDLE).out).not.toMatch(/rules: not asked/u);
+    expect(rules("--id", ORDER).out).not.toMatch(/rules:/u);
+  });
+
+  it("one question per invocation; --kind and --unmatched narrow --rules and nothing else", () => {
+    expect(rules("--rules", "--id", PLACE).code).toBe(EXIT.USAGE);
+    expect(rules("--rules", "--level", "operation").code).toBe(EXIT.USAGE);
+    expect(rules("--kind", "guard").code).toBe(EXIT.USAGE);
+    expect(rules("--unmatched").code).toBe(EXIT.USAGE);
+    expect(rules("--rules", "--kind", "computation").code).toBe(EXIT.USAGE);
+  });
+
+  it("reads the store and nothing else: not a byte changes, not a file appears", () => {
+    const before = readFileSync(rulesDb);
+    rules("--rules");
+    rules("--rules", "--unmatched", "--json");
+    expect(readFileSync(rulesDb).equals(before)).toBe(true);
+    expect(readdirSync(rulesDir).sort()).toEqual(["model.insights.db", "model.jsonl"]);
   });
 });

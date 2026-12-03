@@ -3,14 +3,14 @@ title: "insights"
 weight: 9
 ---
 
-Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the words and their glossary, the run ledger; --claims, every walk's answers as claims.
+Query what `explain` — or a walk, --walk N — has written: a summary, a list, one explanation, the rules the operations hold, the words and their glossary, the run ledger; --claims, every walk's answers as claims.
 
 `insights` opens one store and nothing else: not the model (its path only says *which* store), not the side-car, no provider. It writes nothing — the store is opened as a reader, a missing one is a usage error rather than a file that appears, and one a newer codegraph wrote, or a SQLite file that is not a store, is named and left alone. One question per invocation.
 
 ## Synopsis
 
 ```
-codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <operation|type|module|directory>] [--concept NAME] [--min-confidence X] [--max-confidence X] [--limit N] [--word WORD] [--glossary MODULE_ID] [--polysemy] [--concerns] [--failures] [--runs] [--claims] [--json]
+codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <operation|type|module|directory>] [--concept NAME] [--min-confidence X] [--max-confidence X] [--limit N] [--word WORD] [--glossary MODULE_ID] [--polysemy] [--concerns] [--rules] [--kind <guard|branch|loop>] [--unmatched] [--failures] [--runs] [--claims] [--json]
 ```
 
 ## Arguments
@@ -35,6 +35,9 @@ codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <o
 | `--glossary MODULE_ID` | Print a module's glossary whole: each word its types spell, with the concern, sense and meaning the module reconciled from them, and the types' own senses where they disagree. | — |
 | `--polysemy` | List the words a module flagged as meaning different things to its types, and the words two modules' glossaries define differently: every module's entry, side by side, the most senses first. | — |
 | `--concerns` | Per module: how many distinct words its records define, and how many the model judged domain, technical, ambiguous. | — |
+| `--rules` | List every rule explain's operations hold, one line each: the operation, the line that decides it, its kind, its name, its predicate, its effects and its else arm — each effect marked [matched] (the operation's facts hold that write, raise or call), [unmatched] (they could have and do not) or [unchecked] (no fact could say). A rule is a judgement, never a fact. [Rules](#rules). | — |
+| `--kind <guard\|branch\|loop>` | With --rules: keep the rules of one kind. | — |
+| `--unmatched` | With --rules: keep the rules one of whose effects, in either arm, the facts could have held and do not — what to read first. | — |
 | `--failures` | List the units still owed an explanation, with the reason each one failed. | — |
 | `--runs` | Print the run ledger, oldest first: when, which models, what each run explained and spent. | — |
 | `--claims` | Print every walk's answers beside the model as CLAIMS (every `<model>.N.walk.db`; not explain's store): per entity, each declared field with its walk, the walk's version and definition digest, the model that answered and the confidence, and what a checked field (anchor, entity) lost. With `--id`, one entity's; `--json` is a `codegraph.claims/1` document. A claim is a judgement, never a fact. | — |
@@ -56,7 +59,7 @@ A refused store is named, with both walks, and left untouched; the exit code is 
 
 A walk's records are read as they are stored, whatever answer fields its definition declares today — the reader holds no definition. The summary names the walk, its version and the first twelve characters of its definition digest; a list prints `id`, level, confidence and the description's first line (there is no concept column); `--id` prints the block field by field, in stored order — `answer:` first, `description:` last, a list one `- item` per line, and `—` for `null`, `""`, `[]` and `{}`; `--failures` and `--runs` read as on explain's store, in the walk's words.
 
-`--concept`, `--word`, `--glossary`, `--polysemy` and `--concerns` ask for what only explain writes. On a walk's store they answer **none**: exit `0`, nothing on stdout, the reason on stderr — and under `--json` one document of kind `codegraph.insightsNone/1` — rather than an empty list a reader could take for "no such concept".
+`--concept`, `--word`, `--glossary`, `--polysemy`, `--concerns` and `--rules` ask for what only explain writes (a walk's own field named `rules` is read with `--id` and `--claims`). On a walk's store they answer **none**: exit `0`, nothing on stdout, the reason on stderr — and under `--json` one document of kind `codegraph.insightsNone/1` — rather than an empty list a reader could take for "no such concept".
 
 ```console
 $ codegraph insights model.jsonl --walk risk-review --concept aggregate
@@ -72,6 +75,42 @@ $ codegraph insights fixtures/java/expected/model.jsonl --walk audit
 codegraph: no store of the walk "audit" at fixtures/java/expected/model.audit.walk.db
 'codegraph walk <model.jsonl> --name audit' (or a --walk FILE naming it) creates it. Pass --store FILE if it is elsewhere.
 ```
+
+## Rules
+
+`--rules` lists the [rules](/docs/reference/cli/explain/#rules) explain asked of each operation, from explain's store. One tab-separated line per rule, in side-car order then in the order the operation holds them: the operation's id, `file:line`, the kind, the name, the predicate, the effects, and the else arm (`else: …`, an empty cell without one). An answer's tab or newline is written as a space, so a line is always seven cells.
+
+```console
+$ codegraph insights model.jsonl --rules
+java:com.acme.order/Order.place()	src/Order.java:12	guard	An empty order is refused	the order has no line	raise EmptyOrder "empty" [matched]	
+java:com.acme.order/Order.place()	src/Order.java:20	branch	Loyal customers get a discount	the customer is loyal	write total = total * 0.9 [matched]	else: write this.count = 0 [unmatched]
+java:com.acme.order/Order.settle()	src/Order.java:31	loop	Every line is billed	for each line of the order	call ledger.post [unchecked]; return sum [unchecked]	
+3 rules in 2 operations (1 guard, 1 branch, 1 loop); 3 operations were asked, 1 holds none.
+  [matched]: the operation's facts hold that write, raise or call
+  [unmatched]: they could have and do not — an extractor may have missed the site, the rule is not thereby wrong
+  [unchecked]: no fact could say (a return, an emit, a language whose extractor writes no such edge, a call into unresolved code)
+note: 1 operation was explained without its rules (before rules were asked, or with --no-rules): 'codegraph explain' asks it again.
+```
+
+The rules are on stdout; the count, the legend and the note are on stderr, where a pipe does not read them.
+
+| Mark | The effect's `matched` | Meaning |
+|---|---|---|
+| `[matched]` | `true` | the operation's facts hold it: a write to that field, a throw of that type, a call to that callee |
+| `[unmatched]` | `false` | the language's extractor writes such sites and none matches |
+| `[unchecked]` | `null` | no fact could say: a `return`, an `emit`, a local or a parameter, a call into an external type, a language whose extractor writes no such edge |
+
+`[unmatched]` is a reason to read the source, not a verdict: an extractor may have missed the site. `--unmatched` keeps the rules with one such effect, in either arm; `--kind` keeps one kind; the two combine. A question that matches nothing prints nothing and says `no rule matches.` on stderr.
+
+Three states of an operation, kept apart:
+
+- **asked, with rules** — listed;
+- **asked, none found** — its record holds `rules: []`; counted in *N operations were asked, K hold none*;
+- **not asked** — its record holds no `rules` key: a templated member (never counted: no model judged it), or an operation a model explained before rules were asked or with `--no-rules`. The note, the summary (`N operations explained without their rules …`) and `--id` on such a record (`rules: not asked — …`) say so: a default `codegraph explain` asks them again.
+
+The summary adds `rules: R held by K of the N operations asked` once an operation was asked. `--id` on an operation prints its rules with the rest of its block, each effect with its `matched`.
+
+`--rules --json` is one `codegraph.insightsRules/1` document: `operations` (each `id`, `name`, `file`, `model` and its `rules` as stored, filtered as asked), `counts` over what is listed (`operations`, `rules`, `byKind`, `effects` by `matched`, `unmatched`, `unchecked`), and — whatever the filter — `asked`, `holding` (the asked operations with at least one rule) and `withoutRules`. The summary's JSON carries `rules: { rules, operations, asked, withoutRules }`.
 
 ## Claims
 
@@ -95,7 +134,7 @@ java:com.acme.order/Order (type class)
 
 ## JSON output
 
-`--json` makes each answer one kind-tagged document: `codegraph.insightsSummary/1` (on a walk's store with `walk` right after `kind`), `…List/1`, `…Word/1`, `…Glossary/1`, `…Polysemy/1`, `…Concerns/1`, `…Failures/1`, `…Runs/1`, `codegraph.claims/1` (`--claims`), and `codegraph.insightsNone/1` for a question a walk's store cannot answer. `--id --json` is the record exactly as the side-car carries it.
+`--json` makes each answer one kind-tagged document: `codegraph.insightsSummary/1` (on a walk's store with `walk` right after `kind`), `…List/1`, `…Word/1`, `…Glossary/1`, `…Polysemy/1`, `…Concerns/1`, `…Rules/1`, `…Failures/1`, `…Runs/1`, `codegraph.claims/1` (`--claims`), and `codegraph.insightsNone/1` for a question a walk's store cannot answer. `--id --json` is the record exactly as the side-car carries it.
 
 ## Exit codes
 

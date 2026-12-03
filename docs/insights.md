@@ -1977,3 +1977,312 @@ half of what it will cost.
 - A measured completion figure for a directory block, at both prices: the one
   live run above asked two.
 - A directory's glossary: its files' glossaries are not shown it yet.
+
+## IN-17 · Rules: what an operation decides (M28)
+
+Explain asked an operation for its `preconditions` (the guards that reject,
+each with a reason), its `postconditions` and the invariants it enforces
+(IN-3). A condition that does not reject had no place in the answer: a
+discount applied above a threshold, a `switch` that picks a tariff, a loop
+that accumulates a total. Since M28 (PLAN.md §29) every operation explain asks
+is also asked its **rules**: one item per conditional construct it holds
+itself, as a predicate over the inputs it reads and the effects it has.
+
+**A rule is a claim with a line, and each of its effects says whether a fact
+of the model holds it.** The predicate is the language model's reading: the
+code model holds no data flow (MM-9 says where a site is written, not what
+was checked before it). The line is checked on receipt, as IN-10 checks an
+anchor. A write, a raise and a call are also facts of the code model, so the
+engine restates on each effect whether one matches. Nothing of it enters
+`model.jsonl`.
+
+Ruled by the owner (§29.8): rules are **on by default**, `--no-rules` asks
+the question as it was; a guard is in `rules` **and** in `preconditions`; the
+shipped walk `plugin/walks/rules.json` (IN-12) is kept, the cheaper purchase
+behind entry points, in its own store.
+
+### The answer
+
+    rules: [{
+      name,                       // the rule as the business would say it
+      kind:    guard | branch | loop,
+      when,                       // the predicate, in domain words
+      inputs:  [{ name, role: parameter | field | local | result | constant }],
+      effects: [{ kind: write | raise | return | call | emit, target, value }],
+      otherwise: [ …effects ],    // the else arm; [] when there is none
+      token, at: { file, line }   // a name or literal on the deciding line, and that line
+    }]
+
+- The three vocabularies are closed and live in `ddd.ts` with the one-line
+  definitions the prompt hands the model, as the concepts do.
+- One item per construct of the operation's OWN source: an `if`, a
+  conditional expression, a `switch` clause, a loop, an early exit. The rules
+  of its callees are their own answers.
+- A `write` targets something that exists before the construct: a field, a
+  parameter, a local declared earlier. `value` is an expression in the code's
+  own names, `null` when the kind has none.
+- **Two schemas, as for `words`.** The ANSWER schema requires `rules`
+  (`RULES_ANSWER_BLOCKS`); the RECORD schema takes it as optional. In a
+  record, **absent means not asked** — a templated member (IN-7: no branch,
+  no throw, nothing to ask), a record from before, a `--no-rules` run — and
+  `[]` means asked, none found. Every reader keeps the two apart.
+  `PROMPT_VERSION` stays `"2"`.
+- `matched` exists on the record's effect only. The model is never asked for
+  it and the response schema does not carry it.
+
+### One seam, two specs
+
+`EXPLAIN_WALK` is untouched: it is what `--no-rules` asks, byte for byte.
+`explainWithRules(units)` is the default and differs from it in six members
+of the `WalkSpec` (IN-9):
+
+| Member | What it adds |
+|---|---|
+| `system` | the `## Rules` section, closing the operation's system message; no other level's moves |
+| `answer` | `RULES_ANSWER_BLOCKS`: the operation's answer requires `rules` |
+| `numbered` | the operation's source is shown with its file line numbers, so a rule can cite one |
+| `keep` | explain's own `keep`, then `keepRules` (below) |
+| `asks` | `RULES_ASKED` (`{ rules: "1" }`) on every operation that is asked, and on nothing templated |
+| `expects` | what an operation is expected to answer, for the estimate (below) |
+
+`--no-rules` on `explain`, or `"answer": { "rules": false }` in a file handed
+to `explain --walk`, selects the first; the header's `walk` digest records it
+(`answer: { rules: false }`), as it records `directories: false` (IN-16). The
+key is refused in a walk of one's own: a walk declares its own fields.
+
+### What moves, and what a store pays
+
+`asks` is a fingerprint input that stays **outside the chain**, as the words
+are (IN-5): it is hashed in the fingerprint and in the pre-split stamp, and
+left out of `chainOf`. A caller quotes a callee's description and owner,
+never its rules. Turning rules on therefore re-asks the asked operations and
+nothing above them: every type, module and directory plans `reuse`.
+
+Counted on the golden fixtures:
+
+| Fixture | Units | Asked operations, fingerprint moved | Templated, kept | Types, modules, kept | Chains moved |
+|---|---:|---:|---:|---:|---:|
+| Java | 77 | 48 | 9 | 20 | 0 |
+| TypeScript | 99 | 48 | 3 | 48 | 0 |
+
+With `--no-rules` nothing moves but one line, the side-car's header: the
+eight golden cases of before run with `--no-rules` against their committed
+plans, hashes, prompts, system messages and response schemas. What explain
+asks by default is pinned by two cases of their own, `java-rules` and
+`typescript-rules`.
+
+What a prompt gains is not small: the section and the numbered source take
+the Java fixture's operation prompts from about 78 100 to about 105 000
+tokens (48 calls). The estimate and the `[y/N]` stand before any call, so a
+store is never asked again unseen.
+
+### Checked on receipt
+
+`keepRules` (`rules.ts`) runs after explain's own `keep`, on operations only.
+
+1. **The line.** `checkBlock` (IN-10) is handed the member's OWN slice as all
+   that was shown. A rule whose `at` is not a line of it, or whose line does
+   not hold `token`, is dropped, and the record's metadata counts it
+   (`checks.field.rules`, `checks.field.rules.lost`). In a cycle's prompt a
+   line of another member fails: the prompt showed it, this member's slice
+   did not. A member not shown in full, or whose source is missing, loses
+   every rule.
+2. **The facts.** Each kept effect, in both arms, is restated with `matched`:
+
+   | Effect | `true` | `false` | `null` |
+   |---|---|---|---|
+   | `write` | a write (or read-write) access of the operation names the field | the facts name the field and hold no write to it, or the target is written as the object's own state (`this.x`, `self.x`, `@x`) and no access matches | a bare name no fact knows (a local, a parameter); a language whose profile holds no `access` edge |
+   | `raise` | a type the operation throws has that simple name | the profile licenses `throws` and none matches | the profile does not |
+   | `call` | a callee of that name, a stub's `member`, or a constructed type through the call's target type | the profile licenses `invocation`, every external call names its member, and none matches | the profile does not, or the operation holds a call into a stub that names no member |
+   | `return`, `emit` | — | — | always |
+
+   `false` is said only where the member's language **profile licenses the
+   edge kind**: an extractor that never writes `throws` cannot contradict a
+   `raise`. Names are compared as written: the last name of a target, a
+   callee before its `(`. Nothing is dropped on `false`: an extractor may
+   have missed the site.
+3. **`under`, where the model writes it** (the TypeScript extractor, MM-9).
+   `MemberPack.constructs` holds the anchors of the conditional constructs
+   (`if`, `conditional`, `and`, `or`, `nullish`, `switch`, the loops; `try`,
+   `catch` and `finally` decide nothing) that the operation's `invocation`
+   and `throws` edges are written under. It is never rendered and never
+   hashed. The metadata counts them and the kept rules that sit on one:
+   `rules.under.constructs`, `rules.under.matched`. A count, not a filter: a
+   branch that holds only an assignment has no site and no `under`.
+
+**What the checks prove**: the line was shown and holds the name, and a
+write, raise or call of that name exists somewhere in the operation. They do
+not prove that the effect happens under that condition. What passes is still
+a claim.
+
+### What they cost, before spending
+
+`COMPLETION_TOKENS_PER_BLOCK.operation` was fitted without rules.
+`WalkSpec.expects(member)` says what a fully shown member is expected to
+answer: `cyclomatic − 1` where the metrics pass measured it (§18), a flat
+`RULES_PER_UNMEASURED_OPERATION` (1) where it did not. `Prompt.asked.rules`
+is their sum; `estimateCompletionTokens` adds `COMPLETION_TOKENS_PER_RULE`
+(265) each. **Both constants were fitted on two live runs** (below,
+"Measured"), one model's, and the estimate's last line says so.
+
+The plan holds `estimates.rules` exactly when a prompt to send asks a rule,
+built as `estimates.directories` is (IN-16), and prints one line:
+
+    rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+
+The last count is what tells a store explained before what its first default
+run costs. On the fixtures the rules weigh little (Java 2 385 output tokens
+of 54 800, TypeScript 3 445 of 76 290): they hold few decisions. On the two
+live runs they were a fifth and nearly half of the operations' output.
+
+### The readers
+
+The store answers two questions without reading a block whole (`store.ts`,
+explain's store only, as the words are):
+
+- `ruleHits()`: the operation records that hold a `rules` list, in side-car
+  order, each with its id, name, file, model and its rules as stored;
+- `withoutRules()`: the operation records a model wrote with no `rules` key.
+  A template is not counted: it was not asked and is owed nothing.
+
+`rulesReport(store, { kind?, unmatched? })` (`rules-report.ts`) is what
+`codegraph insights --rules [--kind K] [--unmatched]` prints: the operations
+with a rule the filter keeps, counts over what is listed (by kind, and the
+effects of both arms by mark), and, whatever the filter, `asked`, `holding`
+and `withoutRules`.
+
+**Three marks, never two.** `matched: true | false | null` is printed
+`[matched]`, `[unmatched]`, `[unchecked]`, and the legend is written once on
+stderr with each list. A reader that folded `null` into `false` would call
+every `return` a contradiction; one that hid `false` would hide the rules
+most worth reading. `--unmatched` keeps exactly those: a reading list, not a
+verdict.
+
+**Three states of an operation, never two**: asked with rules (listed);
+asked, none found (counted: *N operations were asked, K hold none*); not
+asked (counted apart: *N operations explained without their rules … 'codegraph
+explain' asks them again*, in the summary, in the note under a list, and as
+`rules: not asked — …` on the record under `--id`). The summary prints its
+rules lines only where there is something to say, so a store that was never
+asked gains one line, and a store with no operation a model wrote, none.
+
+On a walk's store `--rules` answers **none**, as `--word` does: a field a
+walk names `rules` (the shipped `rules` walk) is its own, read by `--id` and
+`--claims`.
+
+Not built: the navigator's panel, and any reader that joins a rule to the
+`under` construct it sits on. The count is in the metadata; the join is not.
+
+### Compatibility, counted
+
+- **A store filled before M28** opens as before. Its operations hold no
+  `rules` key: the summary says how many, and its first default run asks
+  those operations again and nothing above them (the table above).
+  `--no-rules` keeps it as it is, at no call.
+- **The side-car** carries `rules` inside the operation block. `decode →
+  import → export` stays the identity: the property generates rules with all
+  three values of `matched` (`store.test.ts`).
+- **Known limit: the store's version did not move.** `rules` is a key of the
+  block, read with `json_type(block, '$.rules')`, not a column, so no
+  migration was needed. The cost: a build older than M28 does not refuse a
+  store that holds rules. Its record schema does not know the key and drops
+  it on read, so its `insights --id` shows the operation without its rules
+  and a side-car it exports from that store carries none. The store's own
+  bytes are not rewritten by a read. This is read off the code (the block
+  schemas are not strict), not run against an older build. Whether to bump
+  the store version, as for IN-16's directory level, is the owner's decision.
+- **`RULES_ASKED` is `1`.** A change to what a rule asks bumps it, and then
+  re-asks the asked operations and nothing else.
+
+### Measured: the two live runs of M28e
+
+Two runs on 2026-12-03, OpenRouter, `openai/gpt-5.6-luna`, four calls at a
+time, no call failed. **Spring PetClinic** (Java, re-extracted with the
+0.5.0 extractor and the metrics pass): 106 calls, 76 of them operations.
+**One bounded context of a TypeScript back office** (its tests and builders
+excluded, `--closure containers`): 78 calls, 34 of them operations. One more
+call through `--provider claude-code` answered three rules for one PetClinic
+operation, on the three lines that decide. The Cloudflare adapter was not
+called: no account was configured.
+
+| | PetClinic | back office context |
+|---|---|---|
+| operations asked | 76 | 34 |
+| rules expected (`cyclomatic − 1`) | 60 | 74 |
+| rules answered | 57 | 78 |
+| dropped on receipt (line not shown, or token not on it) | 4 | 1 |
+| kept | 53 in 23 operations | 77 in 17 operations |
+| guard / branch / loop | 19 / 31 / 3 | 18 / 53 / 6 |
+| most rules in one operation | 5 | 19, not cut |
+| effects `matched` true / false / null | 15 / 8 / 54 | 70 / 4 / 17 |
+| constructs with a site under them, kept rules on one | none written (Java) | 23, 23 (9 operations) |
+| run: prompt + completion tokens, cost | 293 905 + 106 725, $0.1509 | 213 517 + 93 709, $0.1316 |
+
+**The count holds.** An operation answers about one rule per decision the
+metrics pass counted: 57 for 60, 78 for 74.
+
+**The per-rule figure was 110 and is 265.** On the operations that answered
+no rule, the base figure (470 a block, 120 a word) predicted 37 270 and
+11 470 tokens and they received 37 896 and 11 529: the base stands, and
+what the others received over it is the rules'. Per expected rule: 264 on
+PetClinic, 269 on the back office. Refitted, the estimate of the operations'
+output is 78 020 for 76 880 received and 44 950 for 43 112. The flat figure
+for an unmeasured operation was 2 and is 1: the mean `cyclomatic − 1` of the
+operations asked is 0.79 on PetClinic and 1.31 on the whole back office less
+its tests (1 758 operations).
+
+**Against the run of before.** PetClinic's October store asked the same 106
+calls without rules, on that month's prompts: 228 177 + 96 356 tokens,
+$0.1343. An operation's prompt went from 1 913 to 2 759 tokens on average
+(the numbered source, the rules' task and schema, and every prompt change
+since), its answer from 830 to 1 012.
+
+**Read against the source**, 20 rules of each run, drawn by the hash of the
+operation's id and the rule's index so that nobody chose them:
+
+| | PetClinic | back office context |
+|---|---|---|
+| predicate right | 20 | 20 |
+| effects right | 20 | 20 |
+| line right | 19 | 20 |
+
+The one wrong line: two nested `if`s told as one rule, placed on the
+`return` they guard instead of the line that decides.
+
+**What `[unmatched]` was.** Twelve effects, none of them a wrong rule. On
+PetClinic, eight raises: `Assert.notNull(…)`, `Assert.state(…)` and
+`orElseThrow(() -> new …)` refuse the call, and the operation holds no
+`throw` statement for a fact to record; the four raises written as `throw`
+are matched. On the back office, four writes: `a ?? b` in an object
+literal, read as a write to the property, which no assignment makes. And
+one `[matched]` that proves less than it reads: a write to a local that
+shares a field's name is matched by the field's write elsewhere in the
+operation (the check reads the name, not the scope).
+
+**A guard told twice** did not drift: 37 guards in 20 operations, each with
+a precondition that names the same reason. One precondition states the
+violating condition where the required one was asked.
+
+**Not fitted, seen.** Prompts are sent at 1.15 times the estimate for
+operations, 1.3 for types and 1.5 to 1.7 for modules (four characters a
+token undercounts). Type and module answers on the back office came back
+at 0.76 and 0.70 of their estimate. Neither figure was moved here.
+
+### Left open
+
+- **A live call through the Cloudflare adapter.** The reading of the two
+  sheets of 20 rules above is the builder's, accepted by the owner on
+  2026-12-03.
+- **A raise the operation delegates**, `Assert.notNull` or `orElseThrow`:
+  unmatched today, on every one of the eight seen. Matching it would need
+  a fact the model does not hold (which callee refuses).
+- **A header that says rules were asked.** A plain header means *asked* since
+  M28 and *not asked* before it; the record tells them apart, the header does
+  not.
+- **`under` on `accesses` edges**: "this field is written under this `if`" as
+  a fact. A contract change (MM-9 covers `invocation` and `throws`), and the
+  stronger route.
+- **The roll-up**: a type's prompt quoting its operations' rules, to ask for
+  its state machine from them. It would put rules in the chain.
+- **The behaviour page and `.dataop`**: neither reads explain's store, and a
+  guard read by a language model is not what the lowering states (§26).

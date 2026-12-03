@@ -87,7 +87,11 @@ directories (TypeScript), prompts show where each unit is written unless
 When the estimate's `directories:` line says that most of the units it asks
 hold a record (a store filled before codegraph showed directories), add
 `--no-directories` to every `explain` command below, and tell the user that
-it keeps what was paid for.
+it keeps what was paid for. Likewise for the rules each operation is asked:
+when the estimate's `rules:` line says that most of its operations hold a
+record and are asked again (a store filled before codegraph asked rules),
+say what asking them costs and that `--no-rules` on every `explain` command
+keeps the store as it is, and let the person choose.
 
 ```bash
 codegraph insights "$MODEL" > "$WS/reports/$ROOT.insights.txt"
@@ -125,12 +129,18 @@ codegraph insights "$MODEL" --max-confidence 0.6 > "$WS/reports/$ROOT.insights-r
 codegraph insights "$MODEL" --concept unknown > "$WS/reports/$ROOT.insights-unknown.txt"
 codegraph insights "$MODEL" --polysemy > "$WS/reports/$ROOT.insights-polysemy.txt"
 codegraph insights "$MODEL" --concerns > "$WS/reports/$ROOT.insights-concerns.txt"
+codegraph insights "$MODEL" --rules --kind guard > "$WS/reports/$ROOT.insights-guards.txt" 2> "$WS/reports/$ROOT.insights-guards.log"
+codegraph insights "$MODEL" --rules --unmatched > "$WS/reports/$ROOT.insights-rules-review.txt" 2> "$WS/reports/$ROOT.insights-rules-review.log"
 codegraph insights "$MODEL" --glossary 'java:com.acme.order' > "$WS/reports/$ROOT.insights-glossary-1.txt"
 codegraph insights "$MODEL" --id 'java:com.acme.order/Order' > "$WS/reports/$ROOT.insights-type-1.txt"
 ```
 
 `--glossary` takes a module id from `--level module`, `--id` a type id; one
-file per id you read. A module's `ubiquitousLanguage` is in its `--id`. The
+file per id you read. A module's `ubiquitousLanguage` is in its `--id`.
+`--rules` lists what the operations decide, one line per rule with its
+source line; its `.log` holds the count, the meaning of the three marks and
+how many operations were explained without their rules. An operation's
+`--id` shows its rules with the rest. The
 words of the names, free, with a store or without:
 
 ```bash
@@ -201,6 +211,11 @@ The page's rules, and only those. Define each term once (`words.md`).
 - **Three readings that agree** are a classification to defend; a
   disagreement is a finding, and usually a smell.
 - **A polysemous word** is a boundary to look at.
+- **A guard** (`insights-guards.txt`) is a business refusal with its line: the
+  hotspot types' guards are the rules to show first. A rule is a reading, not
+  a fact; `[unmatched]` (`insights-rules-review.txt`) means the code model
+  holds no such write, raise or call in that operation, so read that line
+  before repeating the rule. Never call it wrong on the mark alone.
 
 Say what this language does not give (`capabilities.md`) before the person
 finds out.

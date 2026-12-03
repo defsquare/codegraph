@@ -13,6 +13,7 @@ import {
   type Level,
   type RecordKey,
   type RecordUsage,
+  type Rule,
   type StoreHeader,
   type WalkRecord,
   type WalkRecordsHeader,
@@ -38,6 +39,7 @@ import {
   type OpenRun,
   type RunEnd,
   type RunHandle,
+  type RulesHit,
   type RunRow,
   type RunStart,
   type StoreOpenOptions,
@@ -556,6 +558,20 @@ export function sqliteInsightsStore(
   const selectWithoutWords = db.prepare("SELECT count(*) AS n FROM insight WHERE origin = 'llm' AND block -> '$.words' IS NULL");
   const withoutWords = (): number => (explains ? Number(selectWithoutWords.get()?.["n"] ?? 0) : 0);
 
+  // Explain's alone, as the words are: a walk's block declares its own fields, and a `rules` among them is not these.
+  const selectRules = db.prepare("SELECT id, name, file, model, block -> '$.rules' AS rules FROM insight WHERE level = ? AND json_type(block, '$.rules') = 'array'");
+  const ruleHits = (): RulesHit[] => {
+    if (!explains) return [];
+    const hits: RulesHit[] = [];
+    for (const row of selectRules.iterate(LEVEL_RANK.operation)) {
+      hits.push({ id: row["id"] as string, name: text(row, "name"), file: text(row, "file"), model: text(row, "model"), rules: JSON.parse(row["rules"] as string) as Rule[] });
+    }
+    return hits.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  };
+  // A template was not asked (no model judged it): only an operation a model wrote is owed its rules.
+  const selectWithoutRules = db.prepare("SELECT count(*) AS n FROM insight WHERE level = ? AND origin = 'llm' AND block -> '$.rules' IS NULL");
+  const withoutRules = (): number => (explains ? Number(selectWithoutRules.get(LEVEL_RANK.operation)?.["n"] ?? 0) : 0);
+
   const HIT_SQL =
     "SELECT w.entry AS entry, i.id AS id, i.level AS level, i.kind AS kind, i.name AS name, i.model AS model, i.key_lang, i.key_module, i.key_symbol, i.key_disambiguator FROM insight_word w JOIN insight i ON i.id = w.id";
   const hitsOfWord = db.prepare(`${HIT_SQL} WHERE w.word = ? ORDER BY w.rowid`);
@@ -648,6 +664,8 @@ export function sqliteInsightsStore(
     glossaryEntries,
     concernRows,
     withoutWords,
+    ruleHits,
+    withoutRules,
     runs,
 
     fingerprints() {

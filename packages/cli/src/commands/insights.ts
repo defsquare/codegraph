@@ -7,6 +7,8 @@ import {
   sqliteStoreReader,
   concernsReport,
   polysemyReport,
+  effectMark,
+  rulesReport,
   typesDisagree,
   walkStorePathFor,
   wordReport,
@@ -20,6 +22,8 @@ import {
   type ClaimsDocument,
   type InsightStats,
   type InsightsStore,
+  type Rule,
+  type RuleEffect,
   type RunRow,
   type StoreHeader,
   type WalkRecord,
@@ -46,7 +50,8 @@ import { openStoreReader, storePathForModel, walkStoresBeside } from "../insight
  * ONE QUESTION PER INVOCATION, each with its own shape: the summary (no flag),
  * a list of ROWS — envelope and description, never blocks — one explanation
  * whole (`--id`), the words (`--word`, `--glossary`, `--polysemy`,
- * `--concerns`: M19c's readers, `glossary.ts`), what is owed (`--failures`),
+ * `--concerns`: M19c's readers, `glossary.ts`), the rules the operations hold
+ * (`--rules`, PLAN.md §29.5: `rules-report.ts`), what is owed (`--failures`),
  * the ledger (`--runs`). stdout is the answer; `--json` makes it one kind-tagged
  * document.
  *
@@ -92,6 +97,8 @@ function explainAnswer(store: InsightsStore, path: string, options: InsightsOpti
       return polysemy(store, options, io);
     case "concerns":
       return concerns(store, options, io);
+    case "rules":
+      return rules(store, options, io);
     case "failures":
       return failures(store, options, io);
     case "runs":
@@ -117,6 +124,8 @@ function walkAnswer(store: InsightsStore<WalkRecord, WalkRecordsHeader>, walk: s
       return none(walk, "--polysemy", options, io);
     case "concerns":
       return none(walk, "--concerns", options, io);
+    case "rules":
+      return none(walk, "--rules", options, io);
     case "failures":
       return failures(store, options, io);
     case "runs":
@@ -133,8 +142,10 @@ function summary(store: InsightsStore, path: string, options: InsightsOptions, i
   const stats = store.stats();
   const header = store.header();
   const ledger = store.runs();
+  const held = rulesReport(store);
   if (options.json) {
-    outLine(io, JSON.stringify({ kind: "codegraph.insightsSummary/1", store: path, header: header ?? null, stats, runs: ledger }));
+    const ruled = { rules: held.counts.rules, operations: held.holding, asked: held.asked, withoutRules: held.withoutRules };
+    outLine(io, JSON.stringify({ kind: "codegraph.insightsSummary/1", store: path, header: header ?? null, stats, rules: ruled, runs: ledger }));
     return EXIT.OK;
   }
   const lines = [`insights: ${path}`];
@@ -151,6 +162,9 @@ function summary(store: InsightsStore, path: string, options: InsightsOptions, i
   if (stats.withoutWords > 0) {
     lines.push(`  ${stats.withoutWords} explained under prompt 1, before words were asked: the next 'codegraph explain' re-explains them`);
   }
+  // Rules (PLAN.md §29.5): a line only where there is something to say, so a store that was never asked keeps its summary.
+  if (held.asked > 0) lines.push(`  rules: ${held.counts.rules} held by ${held.holding} of the ${plural(held.asked, "operation")} asked`);
+  if (held.withoutRules > 0) lines.push(`  ${withoutRulesPhrase(held.withoutRules, "explained")}, --no-rules keeps ${held.withoutRules === 1 ? "it" : "them"}`);
   lines.push(...openLines(ledger));
   outLine(io, lines.join("\n"));
   return EXIT.OK;
@@ -268,6 +282,10 @@ const ABSENT_WORDS = {
   templated: "  words: none — templated, no model judged it",
 } as const;
 
+/** An operation a model explained with no `rules` key: not asked, which is not "none found". */
+const RULES_NOT_ASKED = "  rules: not asked — explained before rules were asked, or with --no-rules; 'codegraph explain' asks it again";
+const rulesNotAsked = (record: InsightRecord): boolean => record.level === "operation" && record.origin === "llm" && record.block.rules === undefined;
+
 function recordText(record: InsightRecord): string {
   const { description, confidence, ...rest } = record.block;
   const concept = typeConcept(record);
@@ -278,6 +296,7 @@ function recordText(record: InsightRecord): string {
     `  ${[`${record.level} (${record.kind})`, concept, `confidence ${confidence.toFixed(2)}`].filter((part) => part !== undefined).join(" · ")}`,
     `  ${[record.file, record.origin, record.model, usage].filter((part) => part !== undefined).join(" · ")}`,
     ...(absence === undefined ? [] : [ABSENT_WORDS[absence]]),
+    ...(rulesNotAsked(record) ? [RULES_NOT_ASKED] : []),
     "",
     description,
     "",
@@ -362,12 +381,63 @@ const NONE = {
   "--glossary": ["words", "glossaries"],
   "--polysemy": ["words", "words"],
   "--concerns": ["words", "words"],
+  // A walk may declare a field it names `rules`: those are its own, read with --id and --claims.
+  "--rules": ["rules of explain's", "rules"],
 } as const;
 
 function none(walk: string, asked: keyof typeof NONE, options: InsightsOptions, io: IoSink): ExitCode {
   const [what, explains] = NONE[asked];
   if (options.json) outLine(io, JSON.stringify({ kind: "codegraph.insightsNone/1", walk, asked, none: `a walk's blocks carry no ${what}` }));
   else errLine(io, `none: a walk's blocks carry no ${what} — the walk "${walk}" answers its own fields; explain's ${explains} are read by 'codegraph insights ${asked} …' without --walk.`);
+  return EXIT.OK;
+}
+
+const withoutRulesPhrase = (count: number, verb: string): string =>
+  `${plural(count, "operation")} ${verb} without ${count === 1 ? "its" : "their"} rules (before rules were asked, or with --no-rules): 'codegraph explain' asks ${count === 1 ? "it" : "them"} again`;
+
+/** `write total = total * 0.9`, `raise EmptyOrder "empty"`, `return sum`, `call ledger.post` — then what the facts said of it. */
+function effectText(effect: RuleEffect): string {
+  const said =
+    effect.kind === "write"
+      ? `${effect.target}${effect.value === null ? "" : ` = ${effect.value}`}`
+      : effect.kind === "return" && effect.target === "result" && effect.value !== null
+        ? effect.value
+        : `${effect.target}${effect.value === null ? "" : ` ${effect.value}`}`;
+  return `${effect.kind} ${said} [${effectMark(effect)}]`;
+}
+
+/** A cell is one line: an answer's tab or newline would break the row a pipe reads. */
+const cell = (text: string): string => text.replace(/\s+/gu, " ");
+
+/** Tab-separated: operation, file:line, kind, name, predicate, effects, the else arm (empty without one). */
+function ruleLine(id: string, rule: Rule): string {
+  const arm = (effects: readonly RuleEffect[]): string => effects.map(effectText).join("; ");
+  return [id, `${rule.at.file}:${rule.at.line}`, rule.kind, rule.name, rule.when, arm(rule.effects), rule.otherwise.length === 0 ? "" : `else: ${arm(rule.otherwise)}`].map(cell).join("\t");
+}
+
+/** The legend, once, on stderr: `unmatched` is a reason to read the source, not a verdict. */
+const MARKS = [
+  "  [matched]: the operation's facts hold that write, raise or call",
+  "  [unmatched]: they could have and do not — an extractor may have missed the site, the rule is not thereby wrong",
+  "  [unchecked]: no fact could say (a return, an emit, a language whose extractor writes no such edge, a call into unresolved code)",
+];
+
+function rules(store: InsightsStore, options: InsightsOptions, io: IoSink): ExitCode {
+  const report = rulesReport(store, { ...(options.ruleKind === undefined ? {} : { kind: options.ruleKind }), ...(options.unmatched ? { unmatched: true } : {}) });
+  if (options.json) {
+    outLine(io, JSON.stringify({ kind: "codegraph.insightsRules/1", ...report }));
+    return EXIT.OK;
+  }
+  const { counts } = report;
+  if (counts.rules === 0) errLine(io, report.asked === 0 ? "no rule: no operation of this store was asked its rules." : "no rule matches.");
+  else {
+    outLine(io, report.operations.flatMap((operation) => operation.rules.map((rule) => ruleLine(operation.id, rule))).join("\n"));
+    const kinds = Object.entries(counts.byKind).filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`).join(", ");
+    const none = report.asked - report.holding;
+    errLine(io, `${plural(counts.rules, "rule")} in ${plural(counts.operations, "operation")} (${kinds}); ${plural(report.asked, "operation")} ${report.asked === 1 ? "was" : "were"} asked, ${none} hold${none === 1 ? "s" : ""} none.`);
+    errLine(io, MARKS.join("\n"));
+  }
+  if (report.withoutRules > 0) errLine(io, `note: ${withoutRulesPhrase(report.withoutRules, report.withoutRules === 1 ? "was explained" : "were explained")}.`);
   return EXIT.OK;
 }
 

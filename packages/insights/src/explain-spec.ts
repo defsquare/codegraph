@@ -61,12 +61,14 @@ export const COMPLETION_TOKENS_PER_WORD = 120;
 export const COMPLETION_TOKENS_PER_GLOSSARY_ENTRY = 125;
 
 /**
- * Completion tokens per rule an operation is expected to answer, and the rules expected of an operation the metrics
- * pass did not measure (PLAN.md §29.4). BOTH ARE ASSUMPTIONS: no live run has measured a rule yet (M28e fits them),
- * and the estimate says so. A measured operation is expected to answer `cyclomatic − 1` rules: one per decision.
+ * Completion tokens per rule an operation is EXPECTED to answer (`cyclomatic − 1`, one per decision), and the rules
+ * expected of an operation the metrics pass did not measure (PLAN.md §29.4). Fitted on the two live runs of M28e
+ * (gpt-5.6-luna): what the operations received over their base figure, per expected rule, was 264 on PetClinic
+ * (76 operations, 60 expected, 57 answered) and 269 on a TypeScript context (34, 74, 78). The flat figure is the
+ * nearest whole number to the mean `cyclomatic − 1` of the operations asked: 0.79 and 1.31 on those two corpora.
  */
-export const COMPLETION_TOKENS_PER_RULE = 110;
-export const RULES_PER_UNMEASURED_OPERATION = 2;
+export const COMPLETION_TOKENS_PER_RULE = 265;
+export const RULES_PER_UNMEASURED_OPERATION = 1;
 
 export function estimateCompletionTokens(level: Level, blocks: number, asked: Prompt["asked"] = { words: 0, glossary: 0 }): number {
   return (
