@@ -82,7 +82,7 @@ CityModel {
   diagnostics: CityDiagnostics
 }
 
-District { id, name, kind, isStub, parent?, buildings: EntityId[], footprintDemand }
+District { id, name, kind, isStub, parent?, label?, buildings: EntityId[], footprintDemand }
 Building { id, name, kind, isStub, district,
             height, footprint: { width, depth },
             source?: { file, span? },   // the anchor, for source links (M10a)
@@ -95,6 +95,19 @@ Two later additions to the shape (details in CM-8's nesting note):
 - **`District.parent`** — the nearest ancestor module that is itself a district,
   when the model declares module containment. Absent for roots and for models
   without containment.
+- **Directory districts and `District.label`** (M27c, PLAN §28.4) — a
+  directory module (the analyzer's `isDirectoryModule`: its one `definedIn`
+  row ends with `/`) is a district when at least one district lies below it,
+  and holds districts, never a building: `buildings` is empty and
+  `footprintDemand` is 0. A file district's `parent` is the nearest directory
+  district above it, a directory's the directory above. `label` is the path
+  below that directory (`order.ts`, `src`; the analyzer's
+  `labelUnderDirectory`), present only when it differs from `name`. A
+  directory with nothing below it in the view is no district, and neither is
+  one the view excludes. No arrow starts or ends on a directory:
+  `districtArrows` come from the module fold, where a directory is no node,
+  and the city adds no directory-level arrow. A model without directories
+  builds byte-identically to before.
 - **`Building.role` and `CityModel.roles`** (M10d) — the ARCHITECTURAL ROLE a
   framework profile assigns a type (`service`, `repository`, `controller`,
   `configuration`, `component`, METAMODEL §9.1), plus the legend block naming
@@ -299,8 +312,10 @@ The transform itself is a small fraction of that; loading dominates.
 answers "how big is each thing", not "where does it stand". The handoff to the
 layout pass is one number per district:
 
-> `District.footprintDemand` — the total base area its buildings occupy, in
+> `District.footprintDemand` — the total base area its OWN buildings occupy, in
 > city units². A district must be at least this big before packing and padding.
+> A directory district's is 0: its ground is what its children need, plus one
+> sidewalk (`districtPadding`) per side per level.
 
 A layout pass therefore adds `position` to buildings and `bounds` to districts,
 consuming `footprintDemand` and `footprint`, and has **nothing here to undo**.
@@ -313,7 +328,13 @@ the artefact's `layout` block. `buildCity` itself is unchanged: placement stays
 opt-in and separate. With nesting, a child district packs INSIDE its parent as
 one more rectangle among the parent's own buildings — sizing bottom-up over
 the district tree, placement top-down; a missing or cyclic `parent` demotes
-the district to a root rather than failing.)*
+the district to a root rather than failing. Directory ground (M27c) is the
+one exception to the shelves: a plane that holds or is a district with no
+building of its own packs bottom-left on a skyline at the strip width with the
+least area within 1:2, declared as `layout.directoryAlgorithm`. Shelves lost
+ground once per directory level: 2.4 times the flat city's ground on a
+synthetic corpus four levels deep, 1.44 after. A city with no directory never
+meets that packer and keeps its bytes.)*
 
 Also absent, and why:
 
@@ -330,7 +351,11 @@ Also absent, and why:
   namespace prefix (`com`, `org.apache`) is never invented, and stub packages
   stay flat. `District.parent` is that chain projected onto the city — the
   nearest ancestor that is also a district — and the layout packs children
-  inside their parent (see CM-10.1).
+  inside their parent (see CM-10.1). The same holds for a file in its
+  directory (M27): the TypeScript extractor writes the `parent`, so the city
+  nests `packages/order/src/order.ts` inside `packages/order/src`; where the
+  model writes no `parent` (a file at the root, a stub, an ambient module),
+  the district stays flat.
 - **Geometry.** No meshes, no vertices, no units in metres. `units: "city"`
   says the numbers are ratios within a range and nothing else.
 

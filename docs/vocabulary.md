@@ -298,19 +298,36 @@ of distinct entities carrying the word, plus:
 - `parent`: the nearest scope up the containment chain the model writes,
   else the root.
 
+**A directory is a scope of its own level** (M27c, PLAN.md §28.4), where the
+extractor writes directories (TypeScript today): the words of every name
+below it — its own, its subdirectories', and every file module's under it at
+any depth with everything the file holds — each entity counted once.
+Directories are read on `parent` and `isDirectoryModule` (`fold.ts`), never
+off a path. A file's scope has its directory's as `parent`, a directory the
+directory above, else the root. **An entity counts in a directory's scope
+with the role and weight it has in its own module scope: a directory scope is
+a sum over its subtree, not a new weighting. The directory's own name counts
+in its own scope (and in every directory above) at a module's weight, its
+path's earlier segments as qualifier.** A directory is no module scope.
+
 Per term, across scopes: `modules` and `types` (how many scopes of each level
 speak it) and `exclusive` (the one module scope whose table has it, when
-exactly one does) — the overlap and the drift inputs. A class is decided per
+exactly one does) — the overlap and the drift inputs. A directory is counted
+in neither: `modules` and `exclusive` count files, packages and namespaces as
+they did before directories were entities, and no `directories` count was
+added, since nothing (the command's table, the page's spread column, the
+drift) would read one. A class is decided per
 language (Go reserves `type`, Java does not), so a word is interned once per
 class it takes; an entity's language is its model's, read from the union,
-never from its id. A kept entity no module contains counts at the root alone
+never from its id. A kept entity no module and no directory contains counts at the root alone
 and is listed (`diagnostics.unplaced`); a language core has no lexicon for is
 split by the universal rules alone and listed (`diagnostics.withoutLexicon`).
 
 **An operation's scope** is computed on demand, never stored (`--scope ID`,
 `operationScope`): the operation and every kept entity written inside it,
 lambdas and their parameters included, short of a nested type or module,
-which are scopes of their own. It is counted exactly as a stored scope is,
+which are scopes of their own; its `parent` is its type or its module, never
+a directory, which no operation is written in directly. It is counted exactly as a stored scope is,
 under the same options, and indexed by the artifact's terms; an artifact
 built under other options is refused rather than answered with rows that are
 not its count's. Operation scopes stay out of the artifact because the
@@ -328,8 +345,8 @@ counted.
 "@codegraph/vocabulary"`: a header (the view descriptor, `corpus {name,
 roots}` by the city's and navigator's rule, `langs`, `weights`, `classes`,
 `technical: {words, sha256}`), `terms[]` interned and sorted by text in
-code-unit order then class, `scopes[]` (the corpus first, then modules, then
-types, each level in id order: `level`, `id`, `name`, `kind`, `parent` scope
+code-unit order then class, `scopes[]` (the corpus first, then directories,
+then modules, then types, each level in id order: `level`, `id`, `name`, `kind`, `parent` scope
 index, the counts of VO-6, `terms: [termIndex, weight, occurrences,
 carriers][]` by weight descending then term) and `diagnostics`. Rows are
 array indexes, not ids: a term is its position in `terms`, a parent its
@@ -339,8 +356,12 @@ The field-by-field reference is the website's *vocabulary.json* page.
 
 Properties, tested on the six fixtures and on generated corpora: **closure**
 (every scope id is a kept entity of its level, every index is in range, the
-counts add up), **conservation** (every kept entity is in exactly one module
-scope or in `unplaced`) and **order-independence** (the same bytes whatever
+counts add up), **the directory sum** (a directory scope minus the scopes
+directly below it — each directory and module whose nearest directory scope
+up the parents is it — leaves, row by row, a share of its own that is never
+negative; on the TypeScript fixture and on generated trees that share is the
+directory's own name alone), **conservation** (every kept entity is in
+exactly one module scope, in one directory's own share, or in `unplaced`) and **order-independence** (the same bytes whatever
 order entities arrive in). The JSON is compact by default; `pretty` writes
 one term and one scope per line, the form of the committed snapshots, so a
 diff reads word by word. `fixtures/<lang>/expected/vocabulary.json` for the
@@ -353,7 +374,8 @@ README and pinned by a test:
 |---|---|---:|---:|---:|---|
 | `java` | `order` | 40 | 12 | 12 | the package `com.acme.order` (8), three classes (3 × 8), five parameters and a local (6 × 1), two sub-packages as qualifier (2 × 1); the two `orders` parameters are another word — nothing stems |
 | `csharp` | `order` | 42 | 14 | 14 | the namespace, three classes, six parameters, a local, three sub-namespaces as qualifier; `IPriceable` makes `priceable` (9) and no word `i` |
-| `typescript` | `legacy` | 11 | 4 | 4 | the package `legacy-lib` (8) and three file modules whose directories qualify them (3 × 1): `packages` weighs 21 over 21 modules, not 168 |
+| `typescript` | `legacy` | 27 | 6 | 6 | the package `legacy-lib` (8), the directories `legacy` and `packages/order/src/legacy` (2 × 8), and three file modules whose directories qualify them (3 × 1): `packages` weighs 36 over 29 carriers, not 232 |
+| `typescript`, directory `legacy` | `acme` | 18 | 4 | 4 | the scope of the directory `legacy` (12 entities): its two files, `acme.ts` and `acme-report.ts` (2 × 8), and the namespace `Acme` each declares (2 × 1, `other`) |
 | `elixir` | `pricing` | 28 | 9 | 9 | a file module (8), a `defmodule` (8), a struct field (4), a function (3), a parameter (1), two files and two modules as qualifier (4 × 1): a module's dots and a file's slashes both qualify |
 | `ruby` | `pricing` | 8 | 5 | 5 | a field `@pricing` (4) and four qualifiers: no entity is named `Pricing` itself |
 
@@ -372,11 +394,12 @@ over the analyzer; the flags are in `docs/cli.md` and `--help`. The reports:
   header states the view, the weights and the technical list (its size, the
   first 12 hex of its digest, and the file it came from), since a count
   without them is not a fact.
-- **`--level module|type`:** one block per scope, its top N (10 by default)
+- **`--level directory|module|type`:** one block per scope, its top N (10 by default)
   and its `distinct` column, sorted by `distinct` descending, ties by id —
   the cognitive-load report.
-- **`--scope ID`:** a stored module or type, else an operation counted on
-  demand. An unknown id, a stub, or a member that is no operation is a usage
+- **`--scope ID`:** a stored directory, module or type, else an operation
+  counted on demand. On a model without directories `--level directory`
+  lists none and exits 0, as a level with no scope does. An unknown id, a stub, or a member that is no operation is a usage
   error that says what the id is.
 - **`--class`**, **`--top`**, **`--weights KEY=N,…`** (laid over the
   defaults; an unknown or repeated key, or a weight below 0, is a usage
@@ -388,7 +411,7 @@ over the analyzer; the flags are in `docs/cli.md` and `--help`. The reports:
 
 A flag the report would not read is refused, never dropped: `--class` with
 `--drift`, `--level` or `--drift` with `--scope`, `--svg` with `--level
-module|type` or `--drift` are usage errors. Exit codes are the CLI's: `0`, `1`
+directory|module|type` or `--drift` are usage errors. Exit codes are the CLI's: `0`, `1`
 internal, `2` usage, `3` findings — a load that was not clean, or a business
 term no scope says (VO-9); a model's judgement never sets it (VO-14).
 

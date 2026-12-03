@@ -8,7 +8,7 @@ import {
 } from "../src/scene/details.js";
 import { districtArcs } from "../src/scene/districtArrows.js";
 import { districtPlates } from "../src/scene/districts.js";
-import { makeCity, makeOldCity } from "./fixture.js";
+import { makeCity, makeDirectoryCity, makeOldCity } from "./fixture.js";
 
 /**
  * The click panel's data — pure, DOM-free, so the arithmetic the old tooltip
@@ -44,6 +44,43 @@ describe("districtDetails", () => {
     if (deep === undefined) return;
     const details = districtDetails(plates, boxes, arcs, { ...deep, isStub: true });
     expect(details.meta).toBe("module (stub) — in java:com.acme.order");
+  });
+});
+
+describe("districtDetails of a directory (M27c)", () => {
+  const city = makeDirectoryCity();
+  const plates = districtPlates(city);
+  const boxes = buildingBoxes(city);
+  const arcs = districtArcs(city, plates, boxes);
+  const plate = (id: string) => {
+    const found = plates.find((candidate) => candidate.id === id);
+    if (found === undefined) throw new Error(`no plate ${id}`);
+    return found;
+  };
+
+  it("says what it is, its full path and what lies below; no fan, since no arrow touches a directory", () => {
+    const details = districtDetails(plates, boxes, arcs, plate("dir:src/sub"));
+    expect(details.id).toBe("dir:src/sub");
+    expect(details.title).toBe("sub");
+    expect(details.meta).toBe("directory — src/sub");
+    expect(details.rows).toEqual([
+      { label: "nested districts", value: "1" },
+      { label: "districts below", value: "1" },
+      { label: "buildings below", value: "1" },
+      { label: "dependencies", value: "none drawn at directory level" },
+    ]);
+  });
+
+  it("a file district under a directory: its label as title, its full path in the meta line", () => {
+    const details = districtDetails(plates, boxes, arcs, plate("file:src/a.ts"));
+    expect(details.title).toBe("a.ts");
+    expect(details.meta).toBe("module — src/a.ts");
+    expect(details.rows).toEqual([
+      { label: "buildings", value: "1" },
+      { label: "nested districts", value: "0" },
+      { label: "fan-in", value: "0 modules / 0 deps" },
+      { label: "fan-out", value: "1 modules / 1 deps" },
+    ]);
   });
 });
 

@@ -125,6 +125,16 @@ Selection is one thing at a time, on purpose:
   nested districts and fan-in/fan-out totals, and its module-level arcs draw
   from the artifact's `districtArrows` — amber into it, blue out of it, each
   direction toggleable. Clicking the same plate (or empty ground) clears it.
+- **A directory plate** (M27c: a district with no building of its own and
+  districts below it) is drawn like a nested package: ground that holds its
+  children, one thickness lower, same tint rule. Hovering it reads
+  `directory packages/order/src — 15 districts, 18 buildings below` (the kind
+  verbatim from the artifact, the full name, counts at any depth); its card
+  is titled with its `label` (`src`), states the kind and full path, its
+  nested and below counts, and that no dependency is drawn at directory
+  level — no arrow starts or ends on a directory. A district under a
+  directory is titled with its `label` (`order.ts`), its full path on the
+  meta line; hovering any district with buildings shows its full name.
 - district arcs attach at plate-top centers and are lifted over the skyline
   (tallest building + headroom), so a module dependency never slices through
   the towers standing between two plates.

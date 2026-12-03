@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { readModelFileSync, type Edge, type Entity, type Model } from "@codegraph/core";
-import { buildGraph, loadModels, type CodeGraph } from "@codegraph/analyzer";
+import { buildGraph, isDirectoryModule, loadModels, type CodeGraph } from "@codegraph/analyzer";
 
 /**
  * The committed M2 snapshot: real Spoon output over `fixtures/java/src`. A city
@@ -32,8 +32,33 @@ const TYPESCRIPT_FIXTURE = fileURLToPath(
 );
 
 export function typescriptGraph(): CodeGraph {
-  const model = readModelFileSync(TYPESCRIPT_FIXTURE);
+  return graphOfTypescript(typescriptModel());
+}
+
+export function typescriptModel(): Model {
+  return readModelFileSync(TYPESCRIPT_FIXTURE);
+}
+
+export function graphOfTypescript(model: Model): CodeGraph {
   return buildGraph(loadModels(model, { sources: ["fixtures/typescript"] }).union);
+}
+
+/**
+ * The model as it was before M27a: every directory module removed, and a file
+ * that stood in one loses `parent` and `TChildOf` (the analyzer's
+ * `directory-readers.test.ts` strips the same way).
+ */
+export function stripDirectories(model: Model): Model {
+  const removed = new Set(model.entities.filter(isDirectoryModule).map((entity) => entity.id));
+  const entities = model.entities
+    .filter((entity) => !removed.has(entity.id))
+    .map((entity) => {
+      const parent = (entity as { parent?: string }).parent;
+      if (parent === undefined || !removed.has(parent)) return entity;
+      const { parent: _dropped, ...rest } = entity as Entity & { parent?: string };
+      return { ...rest, traits: entity.traits.filter((trait) => trait !== "TChildOf") } as Entity;
+    });
+  return { ...model, entities };
 }
 
 /** The committed M15 snapshot: real parser-as-library output over `fixtures/elixir/src`. */
@@ -112,6 +137,32 @@ export function pkg(id: string, isStub = false, parent?: string): Entity {
     ...(parent === undefined ? {} : { parent }),
     definedIn: isStub ? [] : ["T.java"],
   } as Entity;
+}
+
+/** A directory module as M27a writes one: its one `definedIn` row ends with `/`. */
+export function directory(id: string, path: string, parent?: string, isStub = false): Entity {
+  return {
+    id,
+    kind: "directory",
+    traits: ["TNamed", "TModule", "TWithChildren", ...(parent === undefined ? [] : ["TChildOf"])],
+    name: path.slice(0, -1),
+    isStub,
+    definedIn: [path],
+    ...(parent === undefined ? {} : { parent }),
+  } as unknown as Entity;
+}
+
+/** A file module, the module of every TypeScript file; `parent` is its directory. */
+export function file(id: string, path: string, parent?: string): Entity {
+  return {
+    id,
+    kind: "module",
+    traits: ["TNamed", "TModule", "TWithChildren", ...(parent === undefined ? [] : ["TChildOf"])],
+    name: path,
+    isStub: false,
+    definedIn: [path],
+    ...(parent === undefined ? {} : { parent }),
+  } as unknown as Entity;
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { NavigatorModel, NavNode } from "@codegraph/navigator";
+import { deepestDirectory, directoryDepth, directoryFolder, hasDirectories } from "./directories.js";
 
 /**
  * DISPLAY aggregation for the graph tab — presentation only, like the package
@@ -7,13 +8,22 @@ import type { NavigatorModel, NavNode } from "@codegraph/navigator";
  * them per node pair. No graph fact is derived: fan-in comes from the
  * artifact's `metrics`, provenance from each row, cycles from `reports`.
  *
- * Two modes, the audit-tools arch_viz pair:
- *   types    every type-category node with at least one visible link, hung
- *            under its module (the compound cluster);
- *   modules  rows rolled up to the nearest owning module of each endpoint —
- *            intra-module rows are cohesion and never drawn.
+ * Two modes, the audit-tools arch_viz pair, and a third for a model with
+ * directories (M27):
+ *   types        every type-category node with at least one visible link, hung
+ *                under its module (the compound cluster);
+ *   modules      rows rolled up to the nearest owning module of each endpoint —
+ *                intra-module rows are cohesion and never drawn;
+ *   directories  the modules rollup carried one step further, to each module's
+ *                directory at the chosen depth (`directories.ts`) — rows inside
+ *                one directory are never drawn, as inside one module.
  */
-export type GraphMode = "modules" | "types";
+export type GraphMode = "modules" | "types" | "directories";
+
+/** The modes a model can draw: directories only when it has one. */
+export function graphModes(model: NavigatorModel): readonly GraphMode[] {
+  return hasDirectories(model) ? ["modules", "types", "directories"] : ["modules", "types"];
+}
 
 export interface GraphFilter {
   readonly mode: GraphMode;
@@ -23,6 +33,12 @@ export interface GraphFilter {
   readonly minFanIn: number;
   /** Most nodes one drawing renders; the rest are cut by fan-in rank. */
   readonly cap?: number;
+  /**
+   * Directories mode: the depth a file is shown at, counted on the tree (1 =
+   * the directories under the root). Past the deepest directory, every file
+   * is in its own directory. Ignored by the other modes.
+   */
+  readonly depth?: number;
 }
 
 export interface GraphDisplayNode {
@@ -176,6 +192,22 @@ export function graphDisplay(model: NavigatorModel, filter: GraphFilter): GraphD
     return resolved;
   };
 
+  // Directories mode: the drawn node of an endpoint, and the depth it is drawn at.
+  const depth = Math.min(Math.max(1, filter.depth ?? 1), Math.max(1, deepestDirectory(model)));
+  const directoryOf = filter.mode === "directories" ? directoryFolder(model, depth) : undefined;
+  /**
+   * The fan-in a node is sized and ranked by. A directory's metric measures
+   * its whole subtree against its peers at ITS depth; it is this drawing's
+   * grain only for a directory at the drawn depth. Anything else drawn here (a
+   * directory shown for the files it holds directly, a root file, a stub)
+   * carries a metric of another grain, so it is drawn at the floor size.
+   */
+  const fanInOf = (node: number): number => {
+    const entry = model.nodes[node];
+    if (filter.mode !== "directories") return entry?.metrics?.fanIn ?? 0;
+    return directoryDepth(model, node) === depth ? (entry?.metrics?.fanIn ?? 0) : 0;
+  };
+
   const endpointOk = (node: number): boolean => {
     const entry = model.nodes[node];
     if (entry === undefined) return false;
@@ -188,9 +220,9 @@ export function graphDisplay(model: NavigatorModel, filter: GraphFilter): GraphD
   for (const dep of model.deps) {
     let from: number | undefined;
     let to: number | undefined;
-    if (filter.mode === "modules") {
-      from = owningModule(dep.from);
-      to = owningModule(dep.to);
+    if (filter.mode === "modules" || directoryOf !== undefined) {
+      from = directoryOf === undefined ? owningModule(dep.from) : directoryOf(dep.from);
+      to = directoryOf === undefined ? owningModule(dep.to) : directoryOf(dep.to);
       if (from === undefined || to === undefined || from === to) continue;
       if (filter.hideExternals && (model.nodes[from]?.isStub || model.nodes[to]?.isStub)) continue;
     } else {
@@ -216,8 +248,8 @@ export function graphDisplay(model: NavigatorModel, filter: GraphFilter): GraphD
   }
 
   const ranked = [...touched].sort((a, b) => {
-    const fa = model.nodes[a]?.metrics?.fanIn ?? 0;
-    const fb = model.nodes[b]?.metrics?.fanIn ?? 0;
+    const fa = fanInOf(a);
+    const fb = fanInOf(b);
     return fb - fa || compareStrings(model.nodes[a]?.name ?? "", model.nodes[b]?.name ?? "") || a - b;
   });
   const totalNodes = ranked.length;
@@ -230,7 +262,7 @@ export function graphDisplay(model: NavigatorModel, filter: GraphFilter): GraphD
     if (entry === undefined) continue;
     const module = filter.mode === "types" ? owningModule(node) : undefined;
     const hueSource =
-      filter.mode === "modules"
+      filter.mode !== "types"
         ? entry.name
         : module === undefined
           ? entry.name
@@ -239,7 +271,7 @@ export function graphDisplay(model: NavigatorModel, filter: GraphFilter): GraphD
       node,
       label: entry.name,
       stub: entry.isStub,
-      fanIn: entry.metrics?.fanIn ?? 0,
+      fanIn: fanInOf(node),
       module,
       hue: hueOf(hueKeyOf(hueSource, scheme)),
     });

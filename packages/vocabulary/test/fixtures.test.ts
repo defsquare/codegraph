@@ -69,8 +69,8 @@ describe("the hand counts of the fixtures' READMEs", () => {
     ["java", "order", 40, 12, 12],
     ["csharp", "order", 42, 14, 14],
     ["csharp", "priceable", 9, 2, 2],
-    ["typescript", "legacy", 11, 4, 4],
-    ["typescript", "packages", 22, 22, 22],
+    ["typescript", "legacy", 27, 6, 6],
+    ["typescript", "packages", 36, 29, 29],
     ["elixir", "pricing", 28, 9, 9],
     ["ruby", "pricing", 8, 5, 5],
     ["python", "currency", 13, 4, 4],
@@ -81,6 +81,15 @@ describe("the hand counts of the fixtures' READMEs", () => {
     const artifact = buildVocabulary(graphOf(fixture));
     const term = artifact.terms.findIndex((entry) => entry.text === word && entry.class === "domain");
     expect(artifact.scopes[0]?.terms.find(([index]) => index === term)?.slice(1)).toEqual([weight, occurrences, carriers]);
+  });
+
+  // A directory scope: every name below `legacy/`, each counted once at its own role's weight.
+  it("typescript: the directory legacy holds 12 entities, and acme weighs 18 over 4 occurrences, 4 carriers", () => {
+    const artifact = buildVocabulary(graphOf("typescript"));
+    const legacy = artifact.scopes.find((scope) => scope.level === "directory" && scope.name === "legacy");
+    expect(legacy?.entities).toBe(12);
+    const term = artifact.terms.findIndex((entry) => entry.text === "acme" && entry.class === "domain");
+    expect(legacy?.terms.find(([index]) => index === term)?.slice(1)).toEqual([18, 4, 4]);
   });
 
   it("csharp: the interface marker is no word", () => {

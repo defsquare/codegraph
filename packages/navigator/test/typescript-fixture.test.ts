@@ -8,11 +8,16 @@ function model(): NavigatorModel {
 }
 
 describe("navigator over the typescript fixture", () => {
-  it("roots every file as a module named by its path, and hoists a namespace's types to their file", () => {
+  it("nests every file, a module named by its path, under its directories, and hoists a namespace's types to their file", () => {
     const built = model();
     const order = built.nodes.find((node) => node.name === "packages/order/src/order.ts");
     expect(order).toBeDefined();
-    expect(order?.parent).toBeUndefined();
+    // MM-10: a file is written in a directory, a module itself; the chain ends at the one directly under the root.
+    const chain: string[] = [];
+    for (let at = order?.parent; at !== undefined; at = built.nodes[at]?.parent) chain.push(built.nodes[at]?.name ?? "?");
+    expect(chain).toEqual(["packages/order/src", "packages/order", "packages"]);
+    // Whatever stands at the root is a module: a directory, a stub, an ambient module. No corpus file in this fixture.
+    for (const root of built.nodes.filter((node) => node.parent === undefined)) expect(root.category, root.name).toBe("module");
     // A `namespace` is a child entity, not a module: the tree shows its types under the FILE.
     const registry = built.nodes.find((node) => node.name === "Registry" && node.category === "type");
     expect(built.nodes[registry?.parent ?? -1]?.name).toBe("legacy/acme.ts");

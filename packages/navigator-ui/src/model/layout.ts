@@ -73,9 +73,9 @@ export function graphLayoutBudget(mode: GraphMode, nodes: number): LayoutBudget 
     animate: false,
     randomize: true,
   } as const;
-  // Modules are the big discs (26-80px); types are half that, and nest inside
-  // module compounds, so they need proportionally less room.
-  return mode === "modules"
+  // Modules and directories are the big discs (26-80px); types are half that,
+  // and nest inside module compounds, so they need proportionally less room.
+  return mode !== "types"
     ? { ...common, nodeSeparation: 110, nodeRepulsion: 200_000, gravity: 0.1, idealEdgeLength: 260 }
     : {
         ...common,

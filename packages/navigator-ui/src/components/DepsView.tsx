@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import type { DepRole, NavigatorModel } from "@codegraph/navigator";
 import type { ModelIndexes } from "../model/indexes.js";
-import { ancestorsOf } from "../model/indexes.js";
+import { directoryDepth, pathText } from "../model/directories.js";
 import { DEP_PAGE_SIZE, depPage, depsForSelection, type DepGroup, type MemberGroup } from "../model/grouping.js";
 import { InsightPanel } from "./InsightPanel.js";
 
@@ -40,9 +40,7 @@ const ROLE_LABEL: Readonly<Record<DepRole, string>> = {
 };
 
 function nodePath(model: NavigatorModel, node: number): string {
-  return ancestorsOf(model, node)
-    .map((ancestor) => model.nodes[ancestor]?.name ?? "?")
-    .join(" › ");
+  return pathText(model, node);
 }
 
 function anchorText(model: NavigatorModel, anchor: readonly [number, number, number]): string {
@@ -231,6 +229,7 @@ export function DepsView({ ix, selection, onNavigate }: DepsViewProps) {
   // member would offer one group holding everything.
   const showByMember = deps.outgoingByMember.some((group) => group.member !== undefined);
   const ownLabel = node.category === "module" ? "The module itself" : "The type itself";
+  if (node.isDirectory === true) return <DirectoryView ix={ix} selection={selection} />;
 
   return (
     <main className="deps-view">
@@ -329,6 +328,57 @@ export function DepsView({ ix, selection, onNavigate }: DepsViewProps) {
           ))}
         </div>
       )}
+    </main>
+  );
+}
+
+/**
+ * A DIRECTORY owns no dependency row: every row is owned by a type or a module
+ * written in a file below it. The panel does not gather those rows (it never
+ * aggregates a module's types either); it says so, shows the directory's own
+ * numbers with what they count, and leaves the rows to the files and to the
+ * Graph tab's directories mode.
+ */
+function DirectoryView({ ix, selection }: { ix: ModelIndexes; selection: number }) {
+  const node = ix.model.nodes[selection];
+  if (node === undefined) return null;
+  const depth = directoryDepth(ix.model, selection);
+  let directories = 0;
+  let files = 0;
+  for (const child of node.children) {
+    if (ix.model.nodes[child]?.isDirectory === true) directories += 1;
+    else if (ix.model.nodes[child]?.category === "module") files += 1;
+  }
+  const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  return (
+    <main className="deps-view">
+      <header className="deps-head">
+        <p className="deps-path">{nodePath(ix.model, selection)}</p>
+        <h2>
+          {node.name}
+          <span className="kind-badge">{node.kind}</span>
+        </h2>
+        <div className="deps-facts">
+          {node.metrics !== undefined && (
+            <span>
+              fan-in <strong>{node.metrics.fanIn}</strong> · fan-out <strong>{node.metrics.fanOut}</strong>
+              <span className="facts-note">
+                {" "}
+                of the files below it, against its peers at depth {depth ?? "?"}, over imports
+              </span>
+            </span>
+          )}
+          <span>
+            holds {count(files, "file", "files")} and {count(directories, "directory", "directories")} directly
+          </span>
+        </div>
+        {node.id !== undefined && <InsightPanel id={node.id} />}
+      </header>
+      <p className="fan-none directory-note">
+        A directory owns no dependency row: each row belongs to a type or a file below it. Expand it in
+        the tree and pick a file to see its rows, or open the Graph tab&apos;s <strong>Directories</strong> mode
+        to see what the files below it depend on, folded at a depth.
+      </p>
     </main>
   );
 }

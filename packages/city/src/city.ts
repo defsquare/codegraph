@@ -7,6 +7,8 @@ import {
   deriveFrameworkWiring,
   foldGraph,
   identityView,
+  isDirectoryModule,
+  labelUnderDirectory,
   sortIds,
   type CodeGraph,
   type CouplingRow,
@@ -51,9 +53,10 @@ import { resolveScale, round, scaleValue, type Domain, type Range, type ScaleNam
  *  - `inferred` on an arrow is true when any folded base edge is not
  *    `declared`; the renderer must keep those visually distinct from facts.
  *  - Containment comes from the model's own `parent` chain (the analyzer's
- *    fold), never from splitting a name or an id (CLAUDE.md invariant 7). That
- *    is also why districts are FLAT: the Java extractor's packages carry no
- *    parent package, so a `com.acme.order` / `com.acme.order.legacy` nesting
+ *    fold), never from splitting a name or an id (CLAUDE.md invariant 7).
+ *    Districts nest exactly where the model declares it — a Java package in
+ *    its parent package, a file in its directory (M27) — and are flat where
+ *    the model has no `parent`: a nesting read off `com.acme.order.legacy`
  *    would be an inference from a name, not a fact from the model.
  */
 
@@ -216,16 +219,29 @@ export interface District {
   /**
    * The nearest ancestor module that is itself a district of this city, when
    * the MODEL declares module containment (`TChildOf` on the module — e.g. the
-   * Java extractor emits package nesting walked on Spoon's structure). Absent
-   * for a root district and for models without module containment; never
-   * derived from the id or the name.
+   * Java extractor emits package nesting walked on Spoon's structure; a
+   * TypeScript file's `parent` is its directory, M27). Absent for a root
+   * district and for models without module containment; never derived from
+   * the id or the name.
    */
   readonly parent?: EntityId;
-  /** Sorted; every building whose type folds into this module. */
+  /**
+   * M27c: what the district shows for a module written under a directory, its
+   * path relative to that directory (the analyzer's `labelUnderDirectory`):
+   * `order.ts` in `packages/order/src`, `src` in `packages/order`. Absent where
+   * it would equal `name` and everywhere else, where the district shows `name`.
+   */
+  readonly label?: string;
+  /**
+   * Sorted; every building whose type folds into this module. EMPTY for a
+   * directory district (M27c): a directory holds districts, never code.
+   */
   readonly buildings: readonly EntityId[];
   /**
-   * Total base area its buildings occupy, in city units². The layout pass's
-   * input: a district must be at least this big before packing and padding.
+   * Total base area its OWN buildings occupy, in city units² — 0 for a
+   * directory district, whose ground is what its children need (the layout
+   * pass packs them). A district must be at least this big before packing and
+   * padding.
    */
   readonly footprintDemand: number;
 }
@@ -475,7 +491,7 @@ export function buildCity(graph: CodeGraph, options: CityOptions = {}): CityMode
   });
 
   const byId = new Map(buildings.map((building) => [building.id, building] as const));
-  const districts = collectDistricts(graph, folder, buildings);
+  const districts = collectDistricts(graph, folder, buildings, view);
 
   // Arrows: type-level dependencies, roof to roof. A self-dependency is a
   // method calling a sibling of its own class — real, and not an arrow.
@@ -802,14 +818,18 @@ function groupMembers(
 }
 
 /**
- * Districts are exactly the modules the placed buildings stand in. A module
- * with no building in this view gets no district: empty ground nobody stands on
- * is not part of the city, and drawing it would claim a module the view excluded.
+ * Districts are the modules the placed buildings stand in, plus every DIRECTORY
+ * module (PLAN §28.4, `isDirectoryModule`) that has such a district below it on
+ * the model's `parent` chain: a district that holds districts and no building.
+ * A module with nothing below it in this view gets no district: empty ground
+ * nobody stands on is not part of the city, and drawing it would claim a module
+ * the view excluded. A directory the view excludes is no district either.
  */
 function collectDistricts(
   graph: CodeGraph,
   folder: ReturnType<typeof createFolder>,
   buildings: readonly Building[],
+  view: View,
 ): readonly District[] {
   const grouped = new Map<EntityId, Building[]>();
   for (const building of buildings) {
@@ -819,26 +839,57 @@ function collectDistricts(
   }
 
   const districtIds = new Set(grouped.keys());
-  return sortIds([...grouped.keys()]).map((id) => {
+  for (const id of grouped.keys()) {
+    for (const directory of directoriesAbove(graph, folder, id, view)) districtIds.add(directory);
+  }
+  return sortIds([...districtIds]).map((id) => {
     const entity = graph.entity(id);
     const members = grouped.get(id) ?? [];
     const demand = members.reduce(
       (total, building) => total + building.footprint.width * building.footprint.depth,
       0,
     );
+    const name = (entity as { name?: string } | undefined)?.name;
     const parent = parentDistrictOf(graph, folder, id, districtIds);
+    const label = labelUnderDirectory(graph, id);
     const identity = identityOf(id);
     return {
       id,
-      name: (entity as { name?: string } | undefined)?.name,
+      name,
       kind: entity?.kind ?? "module",
       isStub: graph.isStub(id),
       ...(identity === undefined ? {} : { identity }),
       ...(parent === undefined ? {} : { parent }),
+      ...(label === undefined || label === name ? {} : { label }),
       buildings: sortIds(members.map((building) => building.id)),
       footprintDemand: round(demand),
     };
   });
+}
+
+/**
+ * Every directory module STRICTLY above a module on the model's `parent` chain
+ * that the view keeps. The chain is walked whole (a directory may sit above a
+ * module that is no district); a malformed parent cycle ends it.
+ */
+function directoriesAbove(
+  graph: CodeGraph,
+  folder: ReturnType<typeof createFolder>,
+  id: EntityId,
+  view: View,
+): readonly EntityId[] {
+  const found: EntityId[] = [];
+  const seen = new Set<EntityId>([id]);
+  let cursor = graph.parentOf(id);
+  while (cursor !== undefined) {
+    const module = folder.containingModule(cursor);
+    if (module === undefined || seen.has(module)) break;
+    seen.add(module);
+    const entity = graph.entity(module);
+    if (entity !== undefined && isDirectoryModule(entity) && view.entity(entity, graph)) found.push(module);
+    cursor = graph.parentOf(module);
+  }
+  return found;
 }
 
 /**

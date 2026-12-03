@@ -3,7 +3,7 @@ import { compareIds, entityName, folderFor, identityView, type CodeGraph } from 
 import type { VocabularyOptions } from "./aggregate.js";
 import type { ScopeLevel, VocabularyArtifact, VocabularyScope } from "./artifact.js";
 import { DEFAULT_TECHNICAL, TERM_CLASSES, type TermClass } from "./classify.js";
-import { Interner, keptEntities, readerFor, technicalDigest } from "./reading.js";
+import { Interner, directoriesOf, keptEntities, readerFor, technicalDigest } from "./reading.js";
 import { DEFAULT_WEIGHTS, WEIGHT_KEYS, type Role } from "./weight.js";
 
 /**
@@ -42,7 +42,7 @@ export interface Carrier {
 }
 
 export interface CarriersQuery {
-  /** A stored scope's id: a module or a type. Absent for the corpus. */
+  /** A stored scope's id: a directory, a module or a type. Absent for the corpus. */
   readonly scope?: string;
   readonly term: string;
   /** Needed only where the scope speaks the text as two terms: two languages class it apart. */
@@ -97,6 +97,8 @@ interface Speaker {
   /** Indexes into the artifact's scopes; -1 when no stored scope of that level holds it. */
   readonly module: number;
   readonly type: number;
+  /** The directory scopes it is written under, nearest first. */
+  readonly directories: readonly number[];
   readonly words: ReadonlyMap<number, readonly [weight: number, occurrences: number]>;
 }
 
@@ -120,17 +122,20 @@ export function vocabularyCarriers(
     throw new Error("vocabularyCarriers: the artifact was built under other options — its rows are not this count's");
   }
 
+  const directories = new Map<EntityId, number>();
   const modules = new Map<EntityId, number>();
   const types = new Map<EntityId, number>();
   artifact.scopes.forEach((scope, i) => {
     if (scope.id === undefined) return;
-    if (scope.level === "module") modules.set(scope.id, i);
+    if (scope.level === "directory") directories.set(scope.id, i);
+    else if (scope.level === "module") modules.set(scope.id, i);
     else if (scope.level === "type") types.set(scope.id, i);
   });
 
   const terms = new Interner(artifact.terms);
   const read = readerFor(graph, terms, weights, options.technical ?? DEFAULT_TECHNICAL);
   const folder = folderFor(graph);
+  const directoriesAbove = directoriesOf(graph);
   const speakers: Speaker[] = [];
   for (const entity of keptEntities(graph, view)) {
     const reading = read(entity);
@@ -152,6 +157,7 @@ export function vocabularyCarriers(
       },
       module,
       type,
+      directories: directoriesAbove(entity.id).flatMap((id) => directories.get(id) ?? []),
       words: reading.words,
     });
   }
@@ -159,7 +165,7 @@ export function vocabularyCarriers(
     throw new Error("vocabularyCarriers: the model speaks words the artifact does not hold — it was built from another model");
   }
 
-  const scopeIndex = new Map<string, number>([...modules, ...types]);
+  const scopeIndex = new Map<string, number>([...directories, ...modules, ...types]);
   return {
     answer(query) {
       const limit = query.limit ?? CARRIERS_LIMIT;
@@ -197,7 +203,7 @@ export function vocabularyCarriers(
       const [term, weight, occurrences, total] = row;
       const found: { readonly id: EntityId; readonly carrier: Carrier }[] = [];
       for (const speaker of speakers) {
-        if (at !== 0 && speaker.module !== at && speaker.type !== at) continue;
+        if (at !== 0 && speaker.module !== at && speaker.type !== at && !speaker.directories.includes(at)) continue;
         const said = speaker.words.get(term);
         if (said !== undefined) found.push({ id: speaker.id, carrier: { ...speaker.carrier, weight: said[0], occurrences: said[1] } });
       }

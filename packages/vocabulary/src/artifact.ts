@@ -4,8 +4,8 @@ import type { Role, Weights } from "./weight.js";
 
 /**
  * THE VOCABULARY ARTIFACT (PLAN.md §20.1): the words of a corpus's names,
- * counted per scope — the corpus, each module, each type — as the fold places
- * every entity. A third model beside the city's and the navigator's, derived
+ * counted per scope — the corpus, each directory, each module, each type — as
+ * the fold places every entity. A third model beside the city's and the navigator's, derived
  * from the first and never written back into it.
  *
  * Indexes, not ids, address its rows: a term is its position in `terms`, a
@@ -16,7 +16,8 @@ import type { Role, Weights } from "./weight.js";
 export const VOCABULARY_ARTEFACT_KIND = "codegraph.vocabulary/1";
 export const VOCABULARY_GENERATOR = "@codegraph/vocabulary";
 
-export const SCOPE_LEVELS = ["corpus", "module", "type"] as const;
+/** `directory` (M27c): a directory module, the words of every name below it. Written only for a model that has directories. */
+export const SCOPE_LEVELS = ["corpus", "directory", "module", "type"] as const;
 export type ScopeLevel = (typeof SCOPE_LEVELS)[number];
 
 /** `[term, weight, occurrences, carriers]`: `term` indexes `terms`; carriers are distinct entities. */
@@ -26,7 +27,7 @@ export interface VocabularyTerm {
   readonly text: string;
   /** Decided per language: one word two languages class apart is two terms. */
   readonly class: TermClass;
-  /** How many module scopes, and how many type scopes, speak it. */
+  /** How many module scopes, and how many type scopes, speak it. A directory is no module scope: never counted here. */
   readonly modules: number;
   readonly types: number;
   /** The one module scope that speaks it, when exactly one does. */
@@ -100,7 +101,7 @@ export interface VocabularyArtifact {
   readonly technical: { readonly words: number; readonly sha256: string };
   /** Sorted by text, then class. */
   readonly terms: readonly VocabularyTerm[];
-  /** The corpus first, then modules, then types, each level in id order. */
+  /** The corpus first, then directories, then modules, then types, each level in id order. */
   readonly scopes: readonly VocabularyScope[];
   readonly diagnostics: VocabularyDiagnostics;
 }

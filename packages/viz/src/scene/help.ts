@@ -32,7 +32,8 @@ export function helpModel(city: CityLayout | null): HelpModel {
           "of its height metric; nothing is decorative.",
         "A washed-out building is a stub: an external type the model only " +
           "glimpsed through its uses. Nested plates are nested modules, " +
-          "exactly as the model declares them.",
+          "exactly as the model declares them; a plate with no building of " +
+          "its own is a directory, ground holding the files written in it.",
       ],
     },
     {

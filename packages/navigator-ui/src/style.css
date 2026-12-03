@@ -1288,6 +1288,14 @@ button.twisty:hover {
   font-size: 13px;
 }
 
+/* What a report's numbers count, when a level's grain needs saying. */
+.report-caption {
+  margin: -6px 0 14px;
+  max-width: 72ch;
+  font-size: 12px;
+  color: var(--paper-dim);
+}
+
 .report-empty {
   display: grid;
   place-items: center;

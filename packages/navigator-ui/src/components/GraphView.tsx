@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core } from "cytoscape";
 import fcose from "cytoscape-fcose";
 import type { ModelIndexes } from "../model/indexes.js";
-import { ancestorsOf } from "../model/indexes.js";
+import { deepestDirectory, defaultDirectoryDepth, directoryDepth, pathText } from "../model/directories.js";
 import {
   DEFAULT_GRAPH_CAP,
   graphDisplay,
+  graphModes,
   type GraphDisplay,
   type GraphMode,
 } from "../model/graph.js";
@@ -16,7 +17,8 @@ cytoscape.use(fcose);
 /**
  * The dependency graph tab — the audit-tools arch_viz, re-homed. Cytoscape +
  * fcose; two modes (modules rolled up / types clustered inside their module
- * compounds); node size ∝ fan-in; labels appear by zoom tier so the far view
+ * compounds), and a third, directories at a chosen depth, for a model that
+ * has them; node size ∝ fan-in; labels appear by zoom tier so the far view
  * stays a shape, not a word cloud.
  *
  * COLOR IS SEMANTIC here exactly as everywhere else in this app. The tab adds
@@ -50,8 +52,14 @@ export interface GraphViewProps {
   readonly onReveal: (node: number) => void;
 }
 
+const MODE_LABEL: Readonly<Record<GraphMode, string>> = {
+  modules: "Modules",
+  types: "Types",
+  directories: "Directories",
+};
+
 function nodeSize(fanIn: number, mode: GraphMode): number {
-  return mode === "modules"
+  return mode !== "types"
     ? Math.max(26, Math.min(80, 26 + Math.sqrt(fanIn) * 12))
     : Math.max(10, Math.min(46, 10 + Math.sqrt(fanIn) * 7));
 }
@@ -61,7 +69,15 @@ function edgeWidth(count: number): number {
 }
 
 export function GraphView({ ix, hideExternals, active, selection, onSelect, onReveal }: GraphViewProps) {
-  const [mode, setMode] = useState<GraphMode>("modules");
+  const [chosenMode, setMode] = useState<GraphMode>("modules");
+  /** Directories mode: undefined until the reader picks one — then the model's default holds. */
+  const [chosenDepth, setDepth] = useState<number | undefined>(undefined);
+  const modes = useMemo(() => graphModes(ix.model), [ix.model]);
+  // A mode the loaded model cannot draw (the next job's model has no directory) falls back.
+  const mode: GraphMode = modes.includes(chosenMode) ? chosenMode : "modules";
+  const deepest = useMemo(() => deepestDirectory(ix.model), [ix.model]);
+  const openingDepth = useMemo(() => defaultDirectoryDepth(ix.model), [ix.model]);
+  const depth = Math.min(chosenDepth ?? openingDepth, Math.max(1, deepest));
   const [minFanIn, setMinFanIn] = useState(0);
   /** How much of the ranked node set this drawing takes — the cost knob. */
   const [cap, setCap] = useState<number>(DEFAULT_GRAPH_CAP);
@@ -76,8 +92,8 @@ export function GraphView({ ix, hideExternals, active, selection, onSelect, onRe
   const frame = useRef<number | undefined>(undefined);
 
   const display: GraphDisplay = useMemo(
-    () => graphDisplay(ix.model, { mode, hideExternals, minFanIn, cap }),
-    [ix.model, mode, hideExternals, minFanIn, cap],
+    () => graphDisplay(ix.model, { mode, hideExternals, minFanIn, cap, depth }),
+    [ix.model, mode, hideExternals, minFanIn, cap, depth],
   );
 
   /**
@@ -89,7 +105,7 @@ export function GraphView({ ix, hideExternals, active, selection, onSelect, onRe
   const refreshLabels = useCallback((cy: Core, currentMode: GraphMode, force: boolean) => {
     const small = (cy.scratch("nodeCount") as number) <= 60;
     const zoom = cy.zoom();
-    const [t1, t2] = currentMode === "modules" ? [1.6, 4] : [2.3, 6];
+    const [t1, t2] = currentMode !== "types" ? [1.6, 4] : [2.3, 6];
     const tier1 = small || zoom >= fitZoom.current * t1;
     const tier2 = small || zoom >= fitZoom.current * t2;
     const state = `${tier1}/${tier2}`;
@@ -304,7 +320,9 @@ export function GraphView({ ix, hideExternals, active, selection, onSelect, onRe
       if (reduced) cy.fit(neighborhood, 120);
       else cy.animate({ fit: { eles: neighborhood, padding: 120 }, duration: 300 });
     }
-  }, [selection, display]);
+    // `laying` re-runs this once the deferred draw lands: a selection made
+    // before the drawing existed (in the tree, before a mode or depth change) is focused too.
+  }, [selection, display, laying]);
 
   // Tap wiring: node → app selection; background → clear.
   useEffect(() => {
@@ -353,32 +371,44 @@ export function GraphView({ ix, hideExternals, active, selection, onSelect, onRe
   }, [matches, display]);
 
   const selected = selection === undefined ? undefined : ix.model.nodes[selection];
-  const selectedPath =
-    selection === undefined
-      ? ""
-      : ancestorsOf(ix.model, selection)
-          .map((ancestor) => ix.model.nodes[ancestor]?.name ?? "?")
-          .join(" › ");
+  const selectedPath = selection === undefined ? "" : pathText(ix.model, selection);
+  const selectedDepth = selection === undefined ? undefined : directoryDepth(ix.model, selection);
 
   return (
     <div className="graph-view">
       <div className="graph-toolbar">
         <div className="seg" role="group" aria-label="Graph mode">
-          <button
-            type="button"
-            className={mode === "modules" ? "seg-on" : undefined}
-            onClick={() => setMode("modules")}
-          >
-            Modules
-          </button>
-          <button
-            type="button"
-            className={mode === "types" ? "seg-on" : undefined}
-            onClick={() => setMode("types")}
-          >
-            Types
-          </button>
+          {modes.map((candidate) => (
+            <button
+              key={candidate}
+              type="button"
+              className={mode === candidate ? "seg-on" : undefined}
+              onClick={() => setMode(candidate)}
+            >
+              {MODE_LABEL[candidate]}
+            </button>
+          ))}
         </div>
+        {mode === "directories" && (
+          <label
+            className="graph-size"
+            title={
+              "Depth on the directory tree, 1 = the directories under the root. A file written higher up is drawn " +
+              "in its own directory; a module under no directory (a file at the root, a stub) stands for itself. " +
+              "A link sums the dependency rows between what lies below its two nodes. A node is sized by fan-in " +
+              "only when it is a directory at this depth, the grain its metric is measured at."
+            }
+          >
+            depth
+            <select value={depth} onChange={(event) => setDepth(Number(event.target.value))}>
+              {Array.from({ length: deepest }, (_, index) => index + 1).map((level) => (
+                <option key={level} value={level}>
+                  {level === deepest ? `${level} · each file's own directory` : level}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {mode === "types" && (
           <label className="graph-slider">
             fan-in ≥ <b>{minFanIn}</b>
@@ -442,7 +472,14 @@ export function GraphView({ ix, hideExternals, active, selection, onSelect, onRe
         <span><i className="lg-line lg-dashed" /> inference</span>
         <span><i className="lg-line lg-in" /> incoming</span>
         <span><i className="lg-line lg-out" /> outgoing</span>
-        <span><i className="lg-dot" /> fill = module</span>
+        {mode === "directories" ? (
+          <>
+            <span><i className="lg-dot" /> node = directory at depth {depth}</span>
+            <span>link = rows between nodes, none inside one</span>
+          </>
+        ) : (
+          <span><i className="lg-dot" /> fill = module</span>
+        )}
       </div>
       {selected !== undefined && selection !== undefined && (
         <aside className="graph-details">
@@ -456,6 +493,9 @@ export function GraphView({ ix, hideExternals, active, selection, onSelect, onRe
               <span className="metric-out">fan-out {selected.metrics.fanOut}</span>
               <span>I = {selected.metrics.instability.toFixed(2)}</span>
             </div>
+          )}
+          {selectedDepth !== undefined && (
+            <div className="graph-details-path">of the files below it, against its peers at depth {selectedDepth}</div>
           )}
           <button type="button" className="graph-details-reveal" onClick={() => onReveal(selection)}>
             Reveal in tree

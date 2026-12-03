@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { getProfile, type Entity, type EntityId } from "@codegraph/core";
-import { compareIds, entityName, type CodeGraph, type View } from "@codegraph/analyzer";
+import { compareIds, entityName, folderFor, isDirectoryModule, type CodeGraph, type View } from "@codegraph/analyzer";
 import { TERM_CLASSES, createClassifier, type Classify, type TermClass } from "./classify.js";
 import { splitIdentifier } from "./split.js";
 import { roleOf, structuralSlots, type Role, type Weights } from "./weight.js";
@@ -76,6 +76,32 @@ export function readerFor(
       words.set(term, row);
     });
     return { said: "words", role, numeric: split.numeric, words };
+  };
+}
+
+/**
+ * The directories an entity is written under (PLAN.md §28.4): every directory
+ * module on the containment chain from its module up, the module itself when
+ * it is one, nearest first. Read on `parent` alone, never off a path; memoized
+ * per module, so a whole model is O(V). A malformed parent cycle ends the walk.
+ */
+export function directoriesOf(graph: CodeGraph): (id: EntityId) => readonly EntityId[] {
+  const folder = folderFor(graph);
+  const memo = new Map<EntityId, readonly EntityId[]>();
+  return (id) => {
+    const module = folder.containingModule(id);
+    if (module === undefined) return [];
+    const known = memo.get(module);
+    if (known !== undefined) return known;
+    const chain: EntityId[] = [];
+    const seen = new Set<EntityId>();
+    for (let cursor: EntityId | undefined = module; cursor !== undefined && !seen.has(cursor); cursor = graph.parentOf(cursor)) {
+      seen.add(cursor);
+      const entity = graph.entity(cursor);
+      if (entity !== undefined && isDirectoryModule(entity)) chain.push(cursor);
+    }
+    memo.set(module, chain);
+    return chain;
   };
 }
 

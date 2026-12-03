@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
-import type { NodeCategory } from "@codegraph/navigator";
 import type { ModelIndexes } from "../model/indexes.js";
-import { ancestorsOf } from "../model/indexes.js";
+import { couplingLevels, couplingRows, type CouplingLevel, type CouplingRow } from "../model/coupling.js";
 
 /**
  * The coupling report: every node the artifact carries metrics for, ranked.
@@ -25,41 +24,25 @@ type SortKey = "fanIn" | "fanOut" | "instability" | "name";
 /** Rows shown at once — search narrows, the cap keeps the DOM honest. */
 const ROW_CAP = 500;
 
-interface Row {
-  readonly node: number;
-  readonly name: string;
-  readonly stub: boolean;
-  readonly path: string;
-  readonly fanIn: number;
-  readonly fanOut: number;
-  readonly instability: number;
-}
+const LEVEL_LABEL: Readonly<Record<CouplingLevel, string>> = {
+  module: "Modules",
+  type: "Types",
+  directory: "Directories",
+};
 
 export function CouplingView({ ix, hideExternals, onReveal }: CouplingViewProps) {
-  const [category, setCategory] = useState<Extract<NodeCategory, "module" | "type">>("type");
+  const [chosen, setCategory] = useState<CouplingLevel>("type");
   const [sortKey, setSortKey] = useState<SortKey>("fanIn");
   const [descending, setDescending] = useState(true);
   const [query, setQuery] = useState("");
+  const levels = couplingLevels(ix.model);
+  // A level the loaded model does not have (the next job's model) falls back to types.
+  const category: CouplingLevel = levels.includes(chosen) ? chosen : "type";
 
-  const rows: readonly Row[] = useMemo(() => {
-    const out: Row[] = [];
-    for (const [index, node] of ix.model.nodes.entries()) {
-      if (node.category !== category || node.metrics === undefined) continue;
-      if (hideExternals && node.isStub) continue;
-      out.push({
-        node: index,
-        name: node.name,
-        stub: node.isStub,
-        path: ancestorsOf(ix.model, index)
-          .map((ancestor) => ix.model.nodes[ancestor]?.name ?? "?")
-          .join(" › "),
-        fanIn: node.metrics.fanIn,
-        fanOut: node.metrics.fanOut,
-        instability: node.metrics.instability,
-      });
-    }
-    return out;
-  }, [ix.model, category, hideExternals]);
+  const rows: readonly CouplingRow[] = useMemo(
+    () => couplingRows(ix.model, category, hideExternals),
+    [ix.model, category, hideExternals],
+  );
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -97,34 +80,37 @@ export function CouplingView({ ix, hideExternals, onReveal }: CouplingViewProps)
     <main className="report-view">
       <div className="report-toolbar">
         <div className="seg" role="group" aria-label="Coupling level">
-          <button
-            type="button"
-            className={category === "module" ? "seg-on" : undefined}
-            onClick={() => setCategory("module")}
-          >
-            Modules
-          </button>
-          <button
-            type="button"
-            className={category === "type" ? "seg-on" : undefined}
-            onClick={() => setCategory("type")}
-          >
-            Types
-          </button>
+          {levels.map((level) => (
+            <button
+              key={level}
+              type="button"
+              className={category === level ? "seg-on" : undefined}
+              onClick={() => setCategory(level)}
+            >
+              {LEVEL_LABEL[level]}
+            </button>
+          ))}
         </div>
         <input
           type="search"
           className="graph-search"
-          placeholder={`Filter ${category === "module" ? "modules" : "types"}…`}
+          placeholder={`Filter ${LEVEL_LABEL[category].toLowerCase()}…`}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         <span className="report-summary">
           {shown.length > ROW_CAP
             ? `top ${ROW_CAP} of ${shown.length.toLocaleString()} — filter to narrow`
-            : `${shown.length.toLocaleString()} ${category === "module" ? "modules" : "types"}`}
+            : `${shown.length.toLocaleString()} ${LEVEL_LABEL[category].toLowerCase()}`}
         </span>
       </div>
+      {category === "directory" && (
+        <p className="report-caption">
+          A directory&apos;s fan-in and fan-out count what imports, or is imported by, everything below
+          it, against its peers at its own depth on the tree. Numbers of another grain than a
+          module&apos;s, so directories are ranked apart.
+        </p>
+      )}
       <table className="coupling-table">
         <thead>
           <tr>

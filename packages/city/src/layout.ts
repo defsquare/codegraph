@@ -26,6 +26,15 @@ import { round } from "./scale.js";
  *  - NEAR-SQUARE. Each shelf strip targets a width of sqrt(total padded
  *    area), so districts and the city settle close to 1:1 aspect — the shape a
  *    camera frames — rather than one long ribbon.
+ *  - DIRECTORY GROUND HUGS WHAT IT HOLDS (M27c). Ground that holds a
+ *    directory district, or is one, holds districts of very different sizes
+ *    and nothing else; shelves there leave a band beside every tall plate,
+ *    and the loss compounds once per directory level (2.4x the flat city's
+ *    ground on a synthetic corpus four levels deep). That ground is packed
+ *    bottom-left on a skyline instead, at the strip width that gives the
+ *    least area within a 1:2 aspect (`packTightest`). Buildings stand on
+ *    shelves everywhere, and a city with no directory never meets this
+ *    packer: it lays out byte-identically to before.
  *  - OPEN GROUND IS A PARAMETER, AND DECLARED. Streets between buildings,
  *    sidewalks inside a district border, avenues between districts. The
  *    artefact's `layout` block names the algorithm and every parameter, the
@@ -41,6 +50,8 @@ import { round } from "./scale.js";
 
 export const LAYOUT_ALGORITHM = "shelf-rows";
 export const LAYOUT_ORDER = "area-desc,id-asc";
+/** The packer of ground that holds or is a directory district (M27c). */
+export const DIRECTORY_LAYOUT_ALGORITHM = "skyline-bottom-left,least-area-width";
 
 export interface Position {
   readonly x: number;
@@ -71,6 +82,12 @@ export interface ResolvedLayout {
   readonly buildingGap: number;
   readonly districtPadding: number;
   readonly districtGap: number;
+  /**
+   * Present only when the city holds a district with no building of its own
+   * (a directory): the packer of the ground that holds or is one. Absent, every
+   * plane is packed by `algorithm`.
+   */
+  readonly directoryAlgorithm?: typeof DIRECTORY_LAYOUT_ALGORITHM;
 }
 
 export interface PlacedBuilding extends Building {
@@ -115,7 +132,12 @@ const DEFAULTS: ResolvedLayout = {
  * failing — a malformed artifact still gets an honest, drawable answer.
  */
 export function layoutCity(city: CityModel, options: LayoutOptions = {}): CityLayout {
-  const layout = resolveLayout(options);
+  const resolved = resolveLayout(options);
+  // A district with no building of its own holds districts alone: a directory.
+  const holdsDistrictsOnly = (district: District): boolean => district.buildings.length === 0;
+  const layout: ResolvedLayout = city.districts.some(holdsDistrictsOnly)
+    ? { ...resolved, directoryAlgorithm: DIRECTORY_LAYOUT_ALGORITHM }
+    : resolved;
   const byId = new Map(city.buildings.map((building) => [building.id, building] as const));
   const districtById = new Map(city.districts.map((district) => [district.id, district] as const));
 
@@ -147,7 +169,10 @@ export function layoutCity(city: CityModel, options: LayoutOptions = {}): CityLa
         ? []
         : [{ id, width: building.footprint.width, depth: building.footprint.depth }];
     });
-    const packed = packShelves([...buildingRects, ...childRects], layout.buildingGap);
+    const items = [...buildingRects, ...childRects];
+    const packed = holdsDistrictsOnly(district)
+      ? packTightest(items, layout.buildingGap)
+      : packShelves(items, layout.buildingGap);
     inner.set(district.id, packed);
     const size = {
       width: packed.width + 2 * layout.districtPadding,
@@ -157,7 +182,9 @@ export function layoutCity(city: CityModel, options: LayoutOptions = {}): CityLa
     return size;
   };
   const rootRects = roots.map((district) => ({ id: district.id, ...measure(district) }));
-  const cityPacked = packShelves(rootRects, layout.districtGap);
+  const cityPacked = roots.some(holdsDistrictsOnly)
+    ? packTightest(rootRects, layout.districtGap)
+    : packShelves(rootRects, layout.districtGap);
 
   // Top-down: absolute corners for every district and building.
   const boundsById = new Map<EntityId, Bounds>();
@@ -284,4 +311,94 @@ function packShelves(items: readonly PackItem[], gap: number): PackedPlane {
     rowDepth = Math.max(rowDepth, item.depth);
   }
   return { placements, width, depth: sorted.length === 0 ? 0 : y + rowDepth };
+}
+
+/** Big first, the shelves' order: area descending, id ascending on ties. */
+function bigFirst(items: readonly PackItem[]): PackItem[] {
+  return [...items].sort((a, b) => b.width * b.depth - a.width * a.depth || (a.id < b.id ? -1 : 1));
+}
+
+/** The strip widths `packTightest` tries, as multiples of sqrt(total padded area). */
+const STRIP_FACTORS = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2] as const;
+const MAX_ASPECT = 2;
+
+/**
+ * The ground of a directory (M27c): `packSkyline` at each strip width of
+ * STRIP_FACTORS (never narrower than the widest item), keeping the least area
+ * among the packings within a 1:MAX_ASPECT aspect (the least area overall when
+ * none is), the narrowest strip on ties. Deterministic: the widths, the order
+ * and the placement rule are fixed.
+ */
+function packTightest(items: readonly PackItem[], gap: number): PackedPlane {
+  const sorted = bigFirst(items);
+  const widest = sorted.reduce((max, item) => Math.max(max, item.width), 0);
+  const base = Math.sqrt(sorted.reduce((area, item) => area + (item.width + gap) * (item.depth + gap), 0));
+  let best: { plane: PackedPlane; area: number; square: boolean } | undefined;
+  for (const factor of STRIP_FACTORS) {
+    const plane = packSkyline(sorted, gap, Math.max(widest, base * factor));
+    const area = plane.width * plane.depth;
+    const aspect = plane.depth === 0 ? 1 : plane.width / plane.depth;
+    const square = aspect >= 1 / MAX_ASPECT - 1e-9 && aspect <= MAX_ASPECT + 1e-9;
+    if (best === undefined || (square && !best.square) || (square === best.square && area < best.area - 1e-9)) {
+      best = { plane, area, square };
+    }
+  }
+  return best?.plane ?? { placements: new Map(), width: 0, depth: 0 };
+}
+
+/**
+ * Skyline bottom-left in a strip `width` wide, items in the order given. Each
+ * item, grown by `gap` on its far sides, goes where its near edge sits lowest
+ * on the skyline (leftmost on ties), so a small plate fills the band beside a
+ * tall one instead of opening a row of its own. Grown rectangles never
+ * overlap, so any two items keep at least `gap` of open ground between them.
+ */
+function packSkyline(sorted: readonly PackItem[], gap: number, width: number): PackedPlane {
+  const strip = width + gap;
+  // The skyline: contiguous segments, left to right, each at the height it has filled.
+  let skyline: { x: number; y: number; w: number }[] = [{ x: 0, y: 0, w: strip }];
+  const placements = new Map<string, Position>();
+  let right = 0;
+  let bottom = 0;
+  for (const item of sorted) {
+    const w = item.width + gap;
+    const d = item.depth + gap;
+    let best: Position | undefined;
+    for (let start = 0; start < skyline.length; start += 1) {
+      const x = (skyline[start] as { x: number }).x;
+      if (x > 0 && x + w > strip + 1e-9) break;
+      let y = 0;
+      let reach = x;
+      for (let index = start; index < skyline.length && reach < x + w - 1e-9; index += 1) {
+        const segment = skyline[index] as { x: number; y: number; w: number };
+        y = Math.max(y, segment.y);
+        reach = segment.x + segment.w;
+      }
+      if (best === undefined || y < best.y - 1e-9) best = { x, y };
+    }
+    const at = best ?? { x: 0, y: 0 };
+    placements.set(item.id, at);
+    const end = at.x + w;
+    const next: { x: number; y: number; w: number }[] = [];
+    for (const segment of skyline) {
+      const segmentEnd = segment.x + segment.w;
+      if (segmentEnd <= at.x + 1e-9 || segment.x >= end - 1e-9) {
+        next.push(segment);
+        continue;
+      }
+      if (segment.x < at.x) next.push({ x: segment.x, y: segment.y, w: at.x - segment.x });
+      if (segmentEnd > end) next.push({ x: end, y: segment.y, w: segmentEnd - end });
+    }
+    next.push({ x: at.x, y: at.y + d, w });
+    next.sort((a, b) => a.x - b.x);
+    skyline = [];
+    for (const segment of next) {
+      const last = skyline[skyline.length - 1];
+      if (last !== undefined && Math.abs(last.y - segment.y) < 1e-9) last.w = segment.x + segment.w - last.x;
+      else skyline.push({ ...segment });
+    }
+    right = Math.max(right, end - gap);
+    bottom = Math.max(bottom, at.y + d - gap);
+  }
+  return { placements, width: right, depth: sorted.length === 0 ? 0 : bottom };
 }
