@@ -285,6 +285,9 @@ const walkFileArb = fc
       });
   });
 
+/** Each property opens one SQLite store per generated case: the 5 s default is a limit for one case, not for a hundred on a loaded runner. */
+const PROPERTY_TIMEOUT_MS = 60_000;
+
 describe("decode → import → export is the identity, for any walk's side-car (PLAN.md §22.4)", () => {
   it("over generated definitions and blocks, every level they walk, failures included, through the SQLite adapter", () => {
     fc.assert(
@@ -302,7 +305,7 @@ describe("decode → import → export is the identity, for any walk's side-car 
       }),
       { numRuns: 120 },
     );
-  });
+  }, PROPERTY_TIMEOUT_MS);
 
   it("the store quotes a record read back exactly as the walk quotes the record (its label, its description)", () => {
     const labelled = walkFileArb.filter(({ compiled }) => LEVELS.some((level) => (compiled.definition.answer.fields[level] ?? []).some((f) => f.type.kind !== "list" && f.type.kind !== "string[]")));
@@ -326,7 +329,7 @@ describe("decode → import → export is the identity, for any walk's side-car 
       }),
       { numRuns: 80 },
     );
-  });
+  }, PROPERTY_TIMEOUT_MS);
 
   it("explain's quote reads only what it declares: its projection quotes as the whole record, from SQL as from memory", () => {
     const blockOf = {
@@ -361,7 +364,7 @@ describe("decode → import → export is the identity, for any walk's side-car 
       }),
       { numRuns: 100 },
     );
-  });
+  }, PROPERTY_TIMEOUT_MS);
 });
 
 // ---------------------------------------------------------------------------
