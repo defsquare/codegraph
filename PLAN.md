@@ -2736,7 +2736,7 @@ under one command-line contract (§13.5, schemas/README.md §8) exactly so
 this could be true: the app needs to know nothing about them but that
 contract and the file extensions they claim.
 
-Locked decisions, each with its reason (the delta table in §29 repeats them):
+Locked decisions, each with its reason (the delta table in §30 repeats them):
 
 - **Tauri is the shell, not a runtime.** Window, native menu, folder dialog,
   drag-and-drop, sidecar lifecycle, bundling, signing and notarization. No
@@ -3642,7 +3642,7 @@ file without one of them lying, so they do not share one:
 | will not open | degrade to the `.jsonl`, silently | a usage error naming the file; never overwritten |
 | committed / shared | never | never — the JSONL export is what is committed, diffed and handed to Specy |
 
-Locked decisions, each with its reason (the delta table in §29 repeats them):
+Locked decisions, each with its reason (the delta table in §30 repeats them):
 
 - **The db is the working copy; the JSONL becomes its deterministic export.**
   `<model>.insights.jsonl` keeps its format, its byte-determinism and its
@@ -9449,7 +9449,475 @@ state its condition needs are what a test scenario is written from; Specy's
 synthesis writes the data. That phase starts from `behaviour.json` and adds
 nothing to the model.
 
-## 28. Milestones
+## 28. Phase 25 — Directories: where a file is written (M27)
+
+> Decisions taken by the owner on 2026-12-02, after the back office of §27 was
+> read as 2,057 flat modules: (1) every directory between the model root and a
+> corpus file is an entity, the ones that hold no file directly included,
+> because a directory's name says something about everything below it
+> (`domain`); (2) its key is its path plus a disambiguator; (3) its path is
+> entered in the file table and is its one `definedIn` entry. Asked in the
+> same message: a module's functions as operation units. §27.5 built that the
+> same day, and this phase adds no unit rule. Started 2026-12-02 on
+> `docs/m27-directory-entities`: M27a to M27d are built (§28.9), M27d's live
+> run is made and read; M27e is owed.
+
+In TypeScript, Python, Ruby and Elixir the module is the file (§14, §16, §19,
+§23). Nothing in a model says that two files share a directory. On the back
+office, 1,934 files gave 2,057 modules and none has a `parent`: the seven
+files of one bounded context are seven siblings of every other file. The path
+is in each key, so a person can read it. No query, fold, district or unit can
+use it. Java and C# do not have the gap: a `package` and a `namespace` are
+modules over several files, and they nest already.
+
+**The rule of the phase: a directory is where a file is written, and that is
+containment (invariant 5).** It is read off the file system, never off a name.
+§11.3 refused a hierarchy inferred from a dotted name, and that refusal
+stands; the M22 decision "no parent link between modules" stands for a Python
+package and its submodules. Neither covers a directory (§28.5).
+
+### 28.1 What the model gains (MM-10)
+
+A kind `directory` in the four profiles: `TNamed`, `TModule`, `TWithChildren`
+required, `TChildOf` optional. No `TSourceAnchor`: a directory has no line.
+
+| Fact | Value |
+|---|---|
+| which directories | every one between the model root and a non-stub corpus file, whether or not it holds a file directly; none for the root itself |
+| `parent` | the directory above; absent directly under the root |
+| the file's module | the file kind (`module` in TypeScript and Python, `file` in Ruby and Elixir) gains an optional `TChildOf`: its `parent` is its directory. A file at the root has none |
+| what stays flat | stub modules, ambient `declare module` blocks, every module outside the root |
+| `name` | the path from the model root (`src/domain`), as a file module's name is |
+| key | `(lang, <path>, "", "dir")`, rendered `ts:src%2Fdomain#dir` |
+| file table | one row per directory, its path ending with `/` (`src/domain/`); it is the directory's single `definedIn` entry |
+
+```
+{"t":"f","i":3,"path":"src/domain/"}
+{"t":"e","i":7,"k":0,"tr":[0,1,2,3],"m":7,"s":"src%2Fdomain","d":"dir","name":"src/domain","isStub":false,"parent":4,"definedIn":[3]}
+```
+
+Each choice, and who made it:
+
+| Choice | Reason |
+|---|---|
+| a `TModule`, not a new trait (design) | the contract knows one thing that holds files and names itself. It is the shape Java's nested packages already have, so every consumer has met a module inside a module |
+| the disambiguator `dir` (owner, ruling 2) | a stub module is keyed by its import specifier as written: an unresolved `import "assets"` is the module `assets`. A directory `assets` keyed by its bare path would be the same key |
+| the path in the file table (owner, ruling 3) | `definedIn` is "the files this module is written in" and stays non-empty for everything the corpus holds; an empty one keeps meaning "external" (METAMODEL §3.3) |
+| the trailing `/` (design, open to the owner) | the table must tell a directory from a file with no extension (`Makefile`, `bin/codegraph`), and a reader that opens every row must be able to skip one |
+| no key of a file moves (design) | a file keeps `(lang, <its path>, …)` and gains only a `parent`. Insights stores are keyed by these ids and were paid for |
+
+**What the contract restates (1.4.0).** Today `jsonl.ts` takes, for "the module
+of path P", the entity whose symbol is empty and which has NO disambiguator,
+so that a nameless function at the top of a file, `(P, "", "12:3")`, is never
+mistaken for the module. A directory has that same shape. The rule becomes: a
+record whose `m` is its own `i` is a module, whatever its `d`; any other
+record's `m` names the undisambiguated module of its path. A directory
+therefore holds no keyed entity. Its children are modules, by `parent`. The
+`f` record's description says a row may name a directory. `model.db` gains no
+table and no column.
+
+### 28.2 What must not move
+
+- **Every key written before.** Surrogates and file indexes do move (canonical
+  order puts `src%2Fdomain#dir` before the files below it), so the snapshot is
+  regenerated and its diff is unreadable. The gate compares the two snapshots
+  DECODED: same keys, same records but for `parent` and `TChildOf` on a file
+  module, same edges.
+- **The units.** A directory is not a module unit. Every explain golden plan
+  stays byte-identical, and a store filled before this phase plans zero calls
+  after it.
+- **The module fold.** The nearest self-or-ancestor `TModule` of anything in a
+  file is still the file. `deps`, `coupling` and `cycles` are byte-identical
+  without the new option.
+- **What reads files.** The metrics pass, the history join and
+  `fileDependencies` all go through anchors, never through the file table
+  (read in `extractors/metrics/src/main.rs`, `history.rs` and
+  `packages/analyzer/src/evolution.ts`). A directory has no anchor, so none of
+  them opens one. A test pins it, because the property is an accident of how
+  they were written.
+
+### 28.3 A directory module, defined once
+
+A module is a **directory module** when its `definedIn` names a directory row.
+One function in `fold.ts`, its twin in `fold-sql.ts`; nothing asks a kind its
+name. The first idea, "a module all of whose children are modules", is wrong:
+a C# `namespace A { namespace B { … } }` can make `A` one, and `A` is a module
+unit today, in a store someone paid for.
+
+What reads the definition: `buildDomainFacts` (no `ModuleFact`), `dataop` (no
+empty module), every report that lists modules, `import`'s count of files
+(directory rows counted apart), and the views.
+
+**A third fold level, `directory`** (`--level directory [--depth N]` on `deps`,
+`coupling` and `cycles`, and a third mode of the Graph tab). An entity folds
+to the directory of its file. With `--depth N` it folds to the ancestor N
+segments below the root, and a file written higher up folds to its own
+directory. A file at the root folds to its own module; a stub folds to its
+stub module, as today. This is the answer to the question the phase started
+from: one bounded context as one node, with what it depends on.
+
+### 28.4 The views, explain and walk
+
+- **Navigator.** `build.ts` already nests a module under its nearest ancestor
+  module, so the tree nests as soon as the extractor writes the parents. Owed:
+  a directory row labelled by its last segment, and its fan-in and fan-out
+  read at the `directory` level.
+- **City.** A district is a module with a building; `parentDistrictOf` skips
+  an ancestor that has none. A directory module becomes a district that holds
+  districts. The nested layout exists (Java). §11.3's "modules are flat
+  districts" is restated: flat where the model has no `parent`.
+- **Vocabulary.** `qualified: { directory: "/" }` in the lexicon, and
+  `directory` is not a `fileKinds` (no extension to drop). A directory is a
+  scope: the words of every name below it.
+- **Explain and walk**, two options, both priced by `--estimate`. As
+  planned, both were off by default; the owner ruled on 2026-12-03, after the
+  live run, that the first is on by default (§28.8, §28.9):
+  1. `context.directories`: the prompt of a unit shows each directory above
+     it, with the names it holds directly. It enters the fingerprint only
+     where a unit stands under a directory, so a store of a model without
+     directories keeps its bytes; a store of a model with them is asked again
+     once (§28.9). `--no-directories`, or `false` in a definition, turns it
+     off.
+  2. a level `directory`: asked after its files and its subdirectories, shown
+     their answers. `--levels` names it; `explain` does not ask it unless told.
+
+### 28.5 The three other extractors
+
+Same kind, same rule. Two things differ.
+
+**A Python directory is not a package.** `acme/` is a directory entity whether
+or not it holds an `__init__.py`. `acme/__init__.py` stays what M22 made it:
+the package, a file module, now a child of `acme/` like its siblings. Nothing
+links it to `acme/order.py`.
+
+**Three writers hold the rule of §28.1**: `extractors/model-rs` (Python and
+Ruby), Elixir's `model/key.ex`, and the metrics pass's reader (`model.rs`),
+which must rewrite a disambiguated module byte for byte.
+
+Java and C# get no directory. Neither has a file entity to hang under one.
+
+### 28.6 Milestone split — five steps, each with its verification
+
+| Step | What | Verification |
+|---|---|---|
+| M27a | The contract and the TypeScript extractor: MM-10 in core, `schemas/`, `docs/model-metamodel.md`; the `directory` kind and the file kind's `TChildOf` in the profile; the emission; the profile note "the module is the file" restated. With it, because the goldens cannot hold otherwise: the definition (§28.3), and `buildDomainFacts` and `dataop` skipping a directory module | red first: core round-trips a module with a disambiguator beside a stub of the same path. The fixture's directories hand-counted. The decoded-snapshot gate of §28.2. The property suite. Every explain golden plan |
+| M27b | The analyzer: the `directory` fold level with its SQL twin, `import`'s counts | the fold property (`fold-sql` equals `fold` on every fixture, at every depth). Every report byte-identical without `--level directory`. `model.dataop` byte-identical. On the back office: the bounded contexts as nodes, read against the source tree |
+| M27c | The views: navigator rows, city districts, the Graph tab's third mode, the vocabulary scope | screenshots of the fixture and of the back office at user-facing camera angles. `navigator.json` and `city.json` of the Java fixture byte-identical |
+| M27d | Explain and walk: `context.directories`, the `directory` level | on a model without directories, and with `--no-directories` and the level unnamed on any model, plans and fingerprints byte-identical. The estimate prints the added units and tokens before any call. One live run on the back office, read by the owner |
+| M27e | Python, Ruby, Elixir: the shared writer, Elixir's key, the three profiles, the metrics reader | each extractor's suite and snapshot, the decoded-snapshot gate per language, `test.sh --metrics` (a re-run is the identity) |
+
+M27a's golden gate is measured on `main` after §27: M26c rewrote the module
+loop of `buildDomainFacts` and the TypeScript explain golden.
+
+### 28.7 Hazards, each with the test that pins it
+
+| Hazard | Test |
+|---|---|
+| a directory and a stub share a path (`assets`) | core: both round-trip, each `m` is its own `i`, an entity of neither is misfiled |
+| a nameless top-level function taken for a module under the restated rule | core: `(P, "", "12:3")` keeps `m` = the file's module |
+| a directory becomes a paid unit by accident | every explain golden plan; a pre-M27 store plans zero calls |
+| a reader opens a directory row as a file | the metrics pass and `--history` over a model with directories: same bytes out for every directory record, no read attempted |
+| SQL that counts modules now counts directories (`plugin/queries/`, the discovery skills) | the oracle tests that hold each query equal to its report; `capabilities.md` regenerated |
+| `--src src` and `--src .` give different directory sets | by design: the root is not an entity and a key is a path from the root, as a file's is. Stated in `docs/typescript-extractor.md` |
+| a corpus with 10,000 directories | counted on the largest TypeScript corpus at hand; one entity and one `f` row each, no edge |
+
+### 28.8 Deferred, explicitly
+
+- **A package as an entity.** A directory that holds a `package.json`, a
+  `mix.exs` or a gemspec is more than a directory. That is a fact of another
+  file format, and a phase of its own.
+- **Rules over directories** ("`domain` imports nothing from
+  `infrastructure`"). The `directory` fold gives the edges; a boundaries file
+  could hold the rule.
+- **The root as an entity**, and a model with several roots.
+- **Java and C#.** They wait for a file entity, which no phase plans.
+- ~~**`context.directories` by default.**~~ Decided by the owner on
+  2026-12-03, on the live run of M27d: it is the default (§28.9).
+
+### 28.9 As built
+
+- **M27a — the contract, the TypeScript extractor, the definition.** Built
+  2026-12-02.
+  - *Core.* The encoder takes for a module an entity whose symbol is empty
+    and which either has no disambiguator or carries `TModule`; a module
+    without a disambiguator is decided as before, so every earlier model
+    encodes to its own bytes. The decoder needed no change: it already read
+    `m === i` as a module, so a 1.3.0 reader reads a 1.4.0 file. `dbVersion`
+    stays 7. The contract adds one sentence: a reader that opens every row of
+    the file table skips those ending with `/`.
+  - *Extractor.* `addDirectories`, a pass after every file is visited, over
+    corpus file paths alone. On the fixture: 8 directories, hand-counted, 3 of
+    them holding no file directly; the decoded gate gives 217 entities before,
+    225 after, 193 identical, 24 file modules differing by `TChildOf` and
+    `parent` alone, 159 edges of 159 identical. The built bundle reproduces
+    the snapshot. The metrics pass needed no change (a test pins it).
+  - *Analyzer.* `isDirectoryModule` (`fold.ts`) and `directoryModuleIds`
+    (`fold-sql.ts`), held equal. Read by `buildDomainFacts`, by the fold (a
+    directory is no node at either level) and by `dataop`. The property
+    "stripping the directories changes nothing" holds on a synthetic model
+    and on the fixture for the domain facts, both folds, `deps`, `coupling`,
+    `cycles`, the store's round trip, the `.dataop` text and the explain plan.
+    The 49 explain golden tests pass with no golden rewritten.
+  - *On the back office* (`--src src`): 698 files, 66 directories, 696 file
+    modules with a parent and 2 at the root; `validate` conforms; the explain
+    plan holds 697 module units and no directory; no directory in `coupling`.
+  - *What moved, and was meant to.* The navigator tree nests (the fixture's
+    roots go from 28 to 6). The vocabulary counts a directory's last segment
+    at a module's weight: `legacy` weighs 27 where it weighed 11, recounted by
+    hand in the fixture's README. `city.json` is byte-identical.
+
+- **M27b — the `directory` fold level, the counts.** Built 2026-12-02.
+  - *The level, as decided while building (design, open to the owner).* A
+    directory is never a member, at any level; at this one it is a container,
+    and a node only when something folds into it, so a directory that holds
+    nothing at the chosen depth is no isolated node and `members` counts files
+    and code. The container of an entity: its module M, then the nearest
+    directory at or above M, else M itself (a file at the root, a stub, an
+    ambient module, a Java package: on a model with no directory the level
+    equals `module`). A directory's depth is counted on the `parent` chain,
+    never read off a path. `depth` is an integer >= 1 and belongs to this
+    level alone: anything else is a `RangeError` in the analyzer and a usage
+    error (exit 2) on the command line.
+  - *`deps` is the import layer*, as at module level (`import edges only,
+    directory -> directory`); `coupling` and `cycles` fold every edge kind. An
+    edge between two files of one directory is a self-loop, kept and flagged
+    as at type level.
+  - *The twin.* `resolveDirectoryContainers` in `fold-sql.ts`: fixpoints over
+    temp tables, after the module containers. Equal to `foldGraph` on every
+    fixture, at every depth from 1 to one past the deepest and with none,
+    under `all`, `internalOnly` and `declaredOnly`, and for the import layer.
+    The store gains no table and no column. "The two earlier levels issue the
+    SQL they issued" holds by construction and by their unchanged tests, not
+    by a test of its own.
+  - *Properties.* Refinement (a node at depth N+1 maps to one node at depth
+    N). Conservation between `module` and `directory` (folded edges, dropped
+    edges, the unfoldable set, the sum of members) on every fixture and on
+    generated trees; it does not hold for a model that hangs a non-module
+    under a directory, nor under a custom view that drops a file and keeps its
+    directory, and the tests say so. A directory on a malformed parent cycle
+    has no depth: it is its own container without `depth`, and what lies under
+    it is unfoldable with one.
+  - *The fixture, hand-counted*: 8 directories, the deepest at 4; four modules
+    outside every directory (three stubs, one ambient). Nodes: 9 with no
+    depth, 6 at depth 1, 7 at depths 2 and 3, 9 from depth 4 on.
+  - *The command line.* `--level directory [--depth N]` on `analyze` and
+    `export`; the header gains a `depth:` line and the JSON a `depth` key only
+    when one is given. The reports that refuse `--level` refuse `--depth`.
+    Forty-eight outputs of `analyze` and `export` captured before the change
+    are byte-identical after it; no golden and no other fixture moved, and the
+    `.dataop` snapshot holds.
+  - *The counts.* `import` and `plugin/queries/summary.sql` count the rows of
+    the file table that end with `/` apart (24 files and 8 directories on the
+    fixture, where M27a said 32 files); the `directories` count is written
+    only when there is one. Three shipped queries climbed `parent` past a file
+    into its directory and charged a file's functions to `packages`:
+    `branching-by-type`, `chains`, `residue`. They stop at the file now, by
+    the definition of §28.3 written as a CTE; the four queries built on
+    `chains` follow. The 21 queries and every cookbook recipe give the same
+    rows on a model and on its directory-free twin (a test), and unchanged
+    rows on the six other fixtures.
+  - *What reads files* (§28.2), read in the code: the metrics pass and
+    `--history` open the files of anchors alone (`main.rs`, `history.rs`),
+    `fileDependencies` and `fileMeasures` likewise, and explain reads source
+    through anchors, never through `definedIn`. Tests pin the TypeScript side.
+  - *On the back office.* At depth 1, the five directories of the source
+    tree, the file at the root and the ambient modules. At depth 2, 32 nodes:
+    the six directories of the domain are six nodes, and among them each of
+    the other five imports the shared kernel and nothing else. 0.46 s, the
+    module fold's time.
+
+- **M27c — the views.** Built 2026-12-02 and 03.
+  - *Shared, in the analyzer* (`directories.ts`). `labelUnderDirectory`: a
+    module's path relative to the directory above it (`order.ts`, `src`), cut
+    from the file table's paths, never from an id or a name.
+    `directoryCoupling`: a directory is measured WITH ITS WHOLE SUBTREE against
+    its peers, which is the import-layer fold at the directory's own depth; one
+    fold per depth, none on a model without a directory. `directoriesAbove`.
+  - *Navigator* (`navigator.json`). A directory row carries `isDirectory`, the
+    one thing a renderer reads to tell a directory; a module under a directory
+    carries `label`; `name` and `id` do not move. A directory's `metrics` are
+    `directoryCoupling`'s row. Directories sort before files. A third cycle
+    report, `directory` (imports, each file's own directory), written only for
+    a model that has directories.
+  - *City* (`city.json`). A directory is a district when a district that
+    holds buildings lies below it; it has no building and no arrow starts or
+    ends on it. The shelf packer wasted the ground once districts nested: on
+    the back office the same 861 buildings stood on 2.49 times the flat city's
+    ground. A plane that is a building-less district, or the root when it
+    holds one, is packed bottom-left on a skyline, over 13 strip widths, the
+    least area within a 1:2 aspect kept; the artifact names it
+    (`layout.directoryAlgorithm`, only when the city has a directory). After:
+    1.20 times on the back office, 1.26 on the fixture, 1.44 on a synthetic
+    model of 51 directories, whose test bounds the ground by the flat city's
+    plus the sidewalk rings nesting must cost. Every other plane keeps the
+    shelves. §11.3's "modules are flat districts" now reads: flat where the
+    model has no `parent`.
+  - *Vocabulary* (`vocabulary.json`). A directory is a scope of its own level,
+    `directory`: every name below it, itself included, each entity at the
+    weight of its own role. A file's scope has its directory's as `parent`. A
+    term's `modules` and `exclusive` count no directory, which undoes what
+    M27a moved by accident; the corpus counts did not move (`legacy` 27,
+    `packages` 36). One directory count made by hand: `acme` in `legacy`
+    weighs 18 over 4 occurrences. `vocabulary --level directory`.
+  - *The page.* Navigate: the tree is the directory tree, a `D` row shows its
+    label, and the presentation fold that groups Java roots by their dotted
+    names leaves a model with directories alone. Graph: a third mode,
+    Directories, with a depth control, offered only when the model has one;
+    its links aggregate every dependency row as the Modules mode does, so a
+    node can show more links than its fan-out over imports. Cycles and
+    Coupling: a Directories level, ranked apart from modules. Vocabulary: a
+    selected directory shows its scope. `/glossary.json` and `/carriers.json`
+    answer a directory scope.
+  - *Byte identity.* `navigator.json`, `city.json` (laid out) and the
+    vocabulary report of java, csharp, elixir, ruby, python and unicode: 18
+    files compared with those built before this step, 18 equal.
+  - *Seen.* Screenshots of the fixture and of the back office, read: the tree
+    under its five top directories, the Graph at depth 2 (52 nodes, 333
+    links, externals shown), 66 directories ranked in Coupling, a tangle of 25
+    directories under one top directory in Cycles, the city before and after
+    the packer.
+
+- **M27d — explain and walk.** Built 2026-12-03. The live run on
+  the back office is made and read (the two last items).
+  - *As first built, both options were off unless named, and nothing moved
+    without them* (the default of the first changed after the live run: last
+    item but one). 170 outputs captured before the step (plan, estimate, text
+    and JSON, of explain and of two walks, on the seven fixtures, and both
+    printed definitions) were byte-identical after it. A test pins the units, the
+    order, the steps, the fingerprints and the prompts of six fixtures, and
+    the digests of five definitions, against values taken before the change.
+  - *`context.directories`* (as first built `--directories`, or the key in a
+    definition; explain accepts both). A prompt gains one section, `## Where this is
+    written`: each directory above the unit, outermost first, with the names
+    written directly in it, directories first, cut at 40 and the rest
+    counted. A unit under no directory has no section and no fingerprint
+    input, so on a model without directories the option changes no prompt and
+    no hash. The section is an engine input of the fingerprint, as a down
+    walk's `reaching` is. Under explain the run is a customized one: the
+    header's `walk.digest` carries the option, so a later run without it says
+    the definition changed before it asks anything.
+    **The cost it has**: a directory's listing is in every
+    prompt written below it, so adding or renaming one file asks again every
+    unit under that file's directory, and what depends on those units; and a
+    store filled with the option must keep being run with it.
+  - *The level `directory`*, named with `--levels` or `levels`. `Level` has a
+    fourth value, appended: a store encodes a level as its index, so every
+    row keeps its meaning. A directory is a unit when a module unit or a
+    directory unit stands directly below it. It depends on those and on
+    nothing else, and nothing depends on it: no directory is in a cycle,
+    naming the level changes no other unit's fingerprint, and a store filled
+    without it plans zero calls at the three other levels. Its prompt shows
+    what is written in it by what was answered of each, and what its subtree
+    imports (the import-layer fold at its own depth) as facts, never as an
+    order. Under explain it answers the module's block, glossary empty; a
+    generic walk has `prompt.task.directory` and `answer.fields.directory`,
+    refused in a file that does not name the level; a `--levels` flag that
+    leaves the level out drops them with it, so it still narrows a file.
+  - *What keeps its bytes when the level is not named*: `ByLevel<T>`, a
+    record by level whose `directory` key is present exactly when the walk
+    walks it (the plan's `byLevel`, the selection's counts, a store's
+    stats); a definition's canonical form, which writes the directory's task
+    and fields only for a walk that names the level; a walk's answer digest,
+    which hashes the directory block only when it declares a field, so a
+    walk that later names the level keeps its store.
+  - *The estimate* prints, before any call: a `directory` row; and with
+    `--directories`, how many prompts show the section, their tokens, and how
+    many of the units they ask hold a record and are asked again.
+  - *The retry.* `--retry-failed` refuses `--levels`, so it collects
+    directory units when the store holds a directory record or failure, and
+    only then.
+  - *The page.* A directory selected in Navigate shows its record: the route
+    and the panel read no level. Nothing was changed there; a test says so.
+  - *Decided while building (design, open to the owner).* The block of a
+    directory under explain is the module's. What a directory imports is
+    shown, not ordered. A unit under no directory is left alone by
+    `--directories`. `--roots sources` makes the top directories roots, and
+    those below come through `--closure containers`, as modules do. The cap
+    of 40 names. The store's version is not raised (below).
+  - *On the back office, with no call made*: 66 directory units over 4,039
+    others; a cold explain of everything is 3,996 calls and 17.7 M input
+    tokens, the level adds 66 calls and 0.29 M, `--directories` adds 1.08 M
+    over 3,986 prompts. One domain context alone, both options on: 36 calls.
+    Two prompts were rendered and read: a domain context lists its seven
+    files and imports the shared kernel and nothing else of the domain.
+
+  - *The live run* (2026-12-03, asked by the owner): explain on one domain
+    context of the back office, both options on, `--closure containers`,
+    OpenRouter, `openai/gpt-5.6-luna`. 113 calls, none failed, 156 records
+    (43 templated), $0.15. The same command again plans 0 calls; without
+    `--directories` it says first that the definition changed and that the
+    113 units are asked again. The page's route serves both directory
+    records.
+
+    | level | calls | input, estimated | input, sent | output, estimated | output, received |
+    |---|---|---|---|---|---|
+    | operation | 62 | 127,746 | 137,022 | 42,100 | 46,589 |
+    | type | 37 | 71,698 | 89,490 | 51,890 | 36,362 |
+    | module | 12 | 22,998 | 36,875 | 25,115 | 18,095 |
+    | directory | 2 | 3,531 | 4,833 | 1,300 | 2,576 |
+    | total | 113 | 225,973 | 268,220 | 120,405 | 103,622 |
+
+    The context's directory names the bounded context, its API, its
+    repository port and the shared kernel it relies on, at confidence 0.96.
+    The directory above it, asked with five of its six directories
+    unexplained, says so and claims nothing more (0.90). Read in the answers:
+    both list `vitest` among what they depend on (an import of the test
+    files, item 11 below); a directory's block came back at 1,275 and 1,301
+    tokens, twice the 650 the estimate gives it. What the run does not
+    show: whether the section changed any answer. Nothing was run without
+    it to compare.
+
+  - *The default, ruled by the owner on reading the live run (2026-12-03):
+    `context.directories` is on.* The level stays named. What that restates:
+    - the flag is `--no-directories`; `--directories` is no option any more.
+      In a definition, `false` is the key the canonical form writes and
+      `true` the default spelled, so every definition written before keeps
+      its digest. A plain explain shows the section and writes no `walk`
+      key; explain with the section off is the customized one.
+    - the estimate's `directories` line and key are present exactly when a
+      prompt to send shows the section: a model without directories and a
+      store already filled print what they printed.
+    - the gate: of the 170 outputs, 12 moved, all of the TypeScript fixture
+      (the one model with directories); the six other fixtures and both
+      printed definitions keep their bytes. With `--no-directories` the
+      TypeScript outputs are the earlier ones but for a walk's digest. The
+      TypeScript explain goldens were regenerated; a case
+      `typescript-no-directories` keeps the earlier ones.
+    - **what an upgrade costs**: a store of a model that holds directories,
+      filled before this version, is asked again on its first run for every
+      unit under a directory. The estimate counts them before any call;
+      `--no-directories` keeps the store. The store of the live run, filled
+      with the section, plans 0 calls under the default.
+    - not compared: no run without the section was made on the same scope,
+      so what the section adds to an answer is not measured.
+
+**Owed.** (1) The measure of what the section adds to an answer (the same
+scope, with `--no-directories`, into another file). (2) The completion
+figure of a directory is still the borrowed one (530 under explain, 620 in a
+walk): two blocks measured, both near 1,290, too few to restate it. `insights`
+names "types, modules" on its models line for a store that holds
+directories. (3) A directory reconciles no glossary under explain. (4) The
+store's version is not raised: raising it would refuse every existing store
+to `insights` and `serve` until an explain migrates it. So a build from
+before this step does not refuse a store that holds directory records, it
+fails on them. (5) Under explain, `--no-directories` on a model with no
+directory still writes the header's `walk` key, though no prompt differs.
+(6) Three places walk "the directories above a module": the analyzer's
+`directoriesAbove`, the vocabulary's `directoriesOf`, the city's own; the
+last two should read the first. (7) A file that holds no type has no building
+and so no district, and a directory that holds only such files is no district
+either: the rule the city already had, more visible on a functional codebase.
+(8) A building's tooltip prints its id escaped (`packages%2Forder…`), and the
+page logs one 404, both from before this phase. (9) The website's generated
+profiles page; `pnpm -r build` stops on the website's Hugo step, as before
+this phase. (10) No Rust test pins that `--history` opens no directory row:
+the property is read in the code. (11) An ambient `declare module` block is
+no stub, so `--internal-only` keeps it among the directories (`vitest` on the
+back office); that is M13's rule, seen again here. (12) Tests with a 5 s
+limit time out when the machine is loaded (`scale.test.ts`, the end-to-end
+`explain` and `walk` runs): every suite passes run alone.
+
+## 29. Milestones
 
 | # | Milestone | Definition of done |
 |---|---|---|
@@ -9526,8 +9994,13 @@ nothing to the model.
 | M26c | Behaviour — operations no type holds | built, uncommitted: a module's functions and classified entries as walk units (IN-15) and as `.dataop` operations (docs/dataop.md §2.1) |
 | M26d | Behaviour — handlers wired by value | built, uncommitted: `inbound.registrations` and `inbound.declarations` (BD-13), layers `registration` and `declaration`, `plugin/references/boundaries/hono.json` |
 | M26e | Behaviour — document, page, skill | built, uncommitted: `@codegraph/behaviour`, `codegraph behaviour`, `plugin/skills/behaviour`, `plugin/walks/rules.json`; the walk's live run, its claims in the page, the website pages and an eval owed |
+| M27a | Directories — the contract and the TypeScript extractor | built on `docs/m27-directory-entities` (§28.9 as built): MM-10, a module may carry a disambiguator, an `f` row may name a directory (contract 1.4.0); the `directory` kind and the file module's `parent`; a directory module defined by its `definedIn` row, not a unit, not a `.dataop` module; every earlier key and edge unchanged, compared on decoded snapshots |
+| M27b | Directories — the analyzer | built on `docs/m27-directory-entities` (§28.9 as built): `--level directory [--depth N]` on `deps`, `coupling`, `cycles`, in `fold.ts` and `fold-sql.ts`; every report byte-identical without it |
+| M27c | Directories — the views | built on `docs/m27-directory-entities` (§28.9 as built): navigator rows, nested city districts, the Graph tab's third mode, a vocabulary scope per directory |
+| M27d | Directories — explain and walk | built on `docs/m27-directory-entities` (§28.9 as built), its live run made and read (2026-12-03); `context.directories` on by default since, the level opt-in, both priced: `context.directories` in a prompt, a `directory` level asked after its files; fingerprints byte-identical on a model without directories |
+| M27e | Directories — Python, Ruby, Elixir | planned: the same kind and rule through `extractors/model-rs`, Elixir's key and the metrics pass's reader; a Python directory is not a package |
 
-## 29. Decisions made in this plan (deltas vs. the design doc)
+## 30. Decisions made in this plan (deltas vs. the design doc)
 
 | Topic | Decision | Rationale |
 |---|---|---|
@@ -9664,3 +10137,7 @@ nothing to the model.
 | Where a claim lives (M24) | a walk's store and side-car, with checked `anchor` and `entity` fields; one reader unions the walks | no new store to migrate; the engine already prices, hashes and retries a walk |
 | Breadth-first (M24) | first as selection (`roots`, `reach`), order unchanged; then as an order (`direction: "down"`, layering `nearest`) | selection keeps every fingerprint; the order turned over is another walk and says so |
 | Down-walk fingerprint (M24) | over the quoted dependents' fingerprints; `direction` hashed only when `down` | never stale, and every stored fingerprint keeps its bytes |
+| Directories (M27) | where the module is the file, every directory between the model root and a corpus file is a `directory` module and the file's module is its child; none for the root | owner ruling: a directory's name says something about everything below it. A path is where a file is written (invariant 5), not a name: §11.3 and the M22 row refused a hierarchy inferred from a dotted name, and still do |
+| Directory key (M27) | the path plus the disambiguator `dir`; a record whose `m` is its own `i` is a module whatever its `d` | owner ruling: a stub is keyed by its import specifier, so a bare path can be a stub's key (`assets`). No key written before moves, and the insights stores are keyed by them |
+| Directory in the file table (M27) | one `f` row per directory, ending with `/`, the directory's single `definedIn` entry | owner ruling for the row: `definedIn` stays non-empty for what the corpus holds, and empty keeps meaning external. The trailing `/` tells a directory from a file with no extension |
+| Directory module (M27) | defined by its `definedIn` row, never by its kind's name nor by "all its children are modules"; not a unit, not a report row, unless asked | a C# outer namespace can have only modules for children and is a module unit today; and a directory that became a unit by accident would be an accidental charge |

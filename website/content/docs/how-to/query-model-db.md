@@ -126,16 +126,18 @@ SELECT x.id            AS ref,
 The corpus at a glance:
 
 ```sql
-SELECT (SELECT value FROM meta WHERE key = 'lang')     AS lang,
-       (SELECT count(*) FROM entity)                   AS entities,
-       (SELECT count(*) FROM entity WHERE is_stub = 1) AS stubs,
-       (SELECT count(*) FROM edge)                     AS edges,
-       (SELECT count(*) FROM file)                     AS files;
+SELECT (SELECT value FROM meta WHERE key = 'lang')                  AS lang,
+       (SELECT count(*) FROM entity)                                AS entities,
+       (SELECT count(*) FROM entity WHERE is_stub = 1)              AS stubs,
+       (SELECT count(*) FROM edge)                                  AS edges,
+       -- a row of the file table that ends with '/' is a directory
+       (SELECT count(*) FROM file WHERE substr(path, -1) <> '/')    AS files,
+       (SELECT count(*) FROM file WHERE substr(path, -1) = '/')     AS directories;
 ```
 
-| lang | entities | stubs | edges | files |
-|---|---|---|---|---|
-| java | 179 | 27 | 190 | 16 |
+| lang | entities | stubs | edges | files | directories |
+|---|---|---|---|---|---|
+| java | 179 | 27 | 190 | 16 | 0 |
 
 Fan-in — what everything depends on. `edge_to` is an *index* over the stored
 outgoing facts, so this is a `GROUP BY` and it can never disagree with the

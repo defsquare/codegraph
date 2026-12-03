@@ -3,14 +3,14 @@ title: "vocabulary"
 weight: 16
 ---
 
-Report the words the model's names are made of, per corpus, module or type; or drift against a glossary.
+Report the words the model's names are made of, per corpus, directory, module or type; or drift against a glossary.
 
 Every `TNamed` entity's name is split into words (`OrderLineRepository` → `order`, `line`, `repository`), each word classed `domain`, `technical`, `keyword` or `short` and weighted by the role of what carries it: a type's or a module's name weighs 8, an attribute's 4, an operation's 3, a parameter's or a local's 1. The words of a qualified name before its last separator (`com.acme` of `com.acme.order`) weigh 1 whatever carries them. Only names are read, never source. The splitting rules per language are the lexicons [`profiles`](/docs/reference/cli/profiles/) prints.
 
 ## Synopsis
 
 ```
-codegraph vocabulary [model.jsonl...] [--level <corpus|module|type>] [--scope ID] [--top N]
+codegraph vocabulary [model.jsonl...] [--level <corpus|directory|module|type>] [--scope ID] [--top N]
                      [--class <domain|technical|keyword|short|all>] [--weights KEY=N,…]
                      [--technical FILE] [--drift FILE] [--drift-insights [--insights FILE]]
                      [--out FILE] [--svg FILE] [--json] [--internal-only] [--declared-only]
@@ -27,9 +27,9 @@ codegraph vocabulary [model.jsonl...] [--level <corpus|module|type>] [--scope ID
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--level <corpus\|module\|type>` | The corpus's words, or one block per module or type, ranked by distinct terms (the cognitive-load report). | `corpus` |
-| `--scope ID` | Report one scope: a module or type by its entity id, or an operation, counted on demand. | — |
-| `--top N` | Show the N heaviest words: 40 by default, 10 per block under `--level module\|type`. | — |
+| `--level <corpus\|directory\|module\|type>` | The corpus's words, or one block per directory, module or type, ranked by distinct terms (the cognitive-load report). A directory's words are every name below it. | `corpus` |
+| `--scope ID` | Report one scope: a directory, module or type by its entity id, or an operation, counted on demand. | — |
+| `--top N` | Show the N heaviest words: 40 by default, 10 per block under `--level directory\|module\|type`. | — |
 | `--class <domain\|technical\|keyword\|short\|all>` | Which words to show. | `domain` |
 | `--weights KEY=N,…` | Override weights, e.g. `type=6,qualifier=0`. Keys: `module`, `type`, `operation`, `attribute`, `parameter`, `local`, `other`, `qualifier`. | — |
 | `--technical FILE` | Replace the shared technical words with this file's, one word per line; each language's own still apply. | — |
@@ -47,6 +47,8 @@ codegraph vocabulary [model.jsonl...] [--level <corpus|module|type>] [--scope ID
 ## Scopes
 
 A type's words are those of everything that folds into it, a module's likewise, the corpus's every kept entity's: the membership the city uses. A nested type is a scope of its own, so its members are not its outer type's. A stub never speaks, under any view: its name was chosen by another codebase. An operation's words are not stored; `--scope` counts them on demand, from the operation and everything written inside it short of a nested type.
+
+Where the extractor writes directories (TypeScript today), a directory is a scope too: the words of every name below it, its own name, its subdirectories' and every file's under it at any depth, each counted once at the weight it has in its own scope. A directory is never a module scope, so the `MODULES` column counts files (and packages, namespaces) only. On a model without directories, `--level directory` lists none and exits `0`.
 
 ## Drift
 
@@ -77,7 +79,7 @@ One word across the whole city is the city metric `vocabulary:<word>`: `codegrap
 
 `0` ok · `1` internal error (a bug) · `2` usage error · `3` findings.
 
-`3` when the load was not clean, or with `--drift` when a business term is said by no scope of the level. A model's judgement never makes a finding. An unknown `--scope` id, an unknown `--weights` key or a `--technical` line that is not one word is a usage error, and so is `--svg` with `--level module|type` or `--drift`: a cloud is one scope's. With `--drift-insights`, a missing store, or one an older codegraph wrote that no `explain` has migrated yet, is a usage error, and so is `--insights` without it.
+`3` when the load was not clean, or with `--drift` when a business term is said by no scope of the level. A model's judgement never makes a finding. An unknown `--scope` id, an unknown `--weights` key or a `--technical` line that is not one word is a usage error, and so is `--svg` with `--level directory|module|type` or `--drift`: a cloud is one scope's. With `--drift-insights`, a missing store, or one an older codegraph wrote that no `explain` has migrated yet, is a usage error, and so is `--insights` without it.
 
 ## Example
 

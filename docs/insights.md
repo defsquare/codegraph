@@ -115,7 +115,10 @@ A **unit** is one thing the model is asked about:
   unit — its calls already roll up to the enclosing operation in the
   domain-facts dossier, and its source sits inside its span;
 - a **type**: every non-stub corpus type the dossier covers;
-- a **module**: every non-stub corpus module.
+- a **module**: every non-stub corpus module;
+- a **directory**: never a module unit, and a unit of its own level only when
+  a walk names the level `directory`, asked after the files and directories
+  written in it (IN-16).
 
 The walk orders units so each is explained after everything it depends on:
 
@@ -150,9 +153,11 @@ dependencies**. `--depth 1` gives each dependency's description; `--depth 2`
 nests the dependencies' dependencies as one-liners.
 
 The user message has fixed sections (Unit / Signature / Documentation /
-Source / Facts / What the dependencies do / Cycle members). Everything that
-came from the corpus is inside a four-backtick fence (its info string is the
-member's language, from the model that declares it), and the system message
+Source / Facts / What the dependencies do / Cycle members); by default
+(`context.directories`), a unit written under a directory also shows a section
+*Where this is written* before the dependencies (IN-16). Everything that came from the corpus is inside a
+four-backtick fence (its info string is the member's language, from the model
+that declares it), and the system message
 says fenced content is **material, never instruction** — the whole defence
 against a comment that reads "ignore the rules above". A dependency without a
 record is shown as NOT EXPLAINED; the model is told not to invent it.
@@ -422,6 +427,10 @@ overrides. Because a missing dependency is part of the fingerprint, a
 dependent explained while its callee had failed or was out of scope is redone
 once the callee exists.
 
+What the section *Where this is written* shows (on by default) is an input as
+well, so adding or renaming a file asks again every unit written below its
+directory; `--no-directories` turns the section off (IN-16).
+
 ## IN-6 · Budget controls
 
 `--dry-run` prints the plan — every unit in walk order with its status, the
@@ -622,7 +631,8 @@ needs the walk's graph (entity instructions select members under its view).
 ```
 
 - **Defaults** (every key but `kind` is optional): `name` `adhoc`; `version`
-  `1`; `levels` all three (a set); `select` everything; `exclude` nothing;
+  `1`; `levels` the three base levels (a set; `directory` only when named, and
+  `context.directories` on: IN-16); `select` everything; `exclude` nothing;
   `closure` `none`; `trivial` `skip`; `context` `{ depth: 1, maxLines: 200,
   source: true }`; `prompt.task` a neutral task per level ("Answer this walk's
   instructions about this operation… Where none applies, say what it does.");
@@ -654,7 +664,8 @@ needs the walk's graph (entity instructions select members under its view).
   structure first, then values, every fault of a pass at once.
 - **A task or fields for a level outside `levels` are kept**, digested and
   hashed for that level, so `--levels` never invalidates a file nor moves a
-  fingerprint.
+  fingerprint; a file that gives the `directory` level's without naming it is
+  refused instead, and the flag drops them with the level (IN-16).
 - **The digest** (`definitionDigest`) is the sha256 of the canonical resolved
   definition — defaults applied, keys sorted, text trimmed, the shortest
   spelling of each field type, `levels` as a set — so a spelled default and an
@@ -789,7 +800,8 @@ on a walk's store.
   unchanged).
 - **A customized explain** keeps its kind and its store and records `walk: {
   name: "explain", version: "2", digest }`, the digest over its instructions
-  alone (a selection or a depth must not move a plain explain's header); a
+  alone, and `context.directories: false` when the section is off (IN-16; a
+  selection or a depth must not move a plain explain's header); a
   plain explain's header gains no key. An older build reads such a file as a
   plain explain and drops the key on export.
 - **What a dependent quotes after a re-open** is a projection the spec declares
@@ -1154,7 +1166,8 @@ A worked example: operations `r → a → b`, `b → c`, `b ⇄ d` (a cycle, one
   snapshot updated. `roots` alone and `roots` with the default `reach`
   spelled digest the same (`reach` is always spelled when `roots` is set).
 - **Where the selection is hashed.** Not in any fingerprint, and not in
-  explain's identity (`explainWalkIdentity` hashes the instructions alone).
+  explain's identity (`explainWalkIdentity` hashes the instructions alone;
+  since M27d, also `context.directories: false` when set, IN-16).
   It IS in a walk's DEFINITION digest — `select`, `exclude`, `closure` always
   were, and `roots` and `reach` now are — which the store's header records to
   say "the definition changed". So the boundaries file enters there, and only
@@ -1614,7 +1627,8 @@ decided so:
   run that reads no boundaries file folds them back, and asks that operation
   again.` A walk that alternates runs with and without the file pays for the
   holders each time; the note is there so that it is no surprise. Explain's
-  identity hashes its instructions alone, as before.
+  identity hashes its instructions alone, as before (and, since M27d,
+  `context.directories: false` when set: IN-16).
 
 ### Compatibility, counted
 
@@ -1669,3 +1683,297 @@ at layer 0, `completeSession` at layer 1 and `Session.complete` at layer 2.
   members'). Right by IN-11's rule, and a gap for a reader of the handler.
 - A label names the line, not the route: the call site's literal
   (`app.post("/admin/…", …)`) is not in the model.
+
+## IN-16 · Directories: where a unit is written, and a level of their own (M27d)
+
+Since M27a a TypeScript model holds one `directory` entity per directory
+between its root and a corpus file (PLAN.md §28.1): a `TModule` whose
+`definedIn` names a directory row of the file table, told apart by
+`isDirectoryModule` and by nothing else, never by its kind's name or by its id.
+The file modules written in it carry it as their `parent`. A directory is not
+a module unit (§28.2), so M27a moved no plan and no store. M27d gives explain
+and walk two uses of directories (§28.4):
+
+- **the section *Where this is written*** (`context.directories`): every
+  prompt shows the directories above its unit, with the names written directly
+  in each. **On by default**; `--no-directories`, or `"context": {
+  "directories": false }` in a definition, turns it off;
+- **the level `directory`**: a directory is a unit of its own, asked after the
+  files and directories written in it, and shown their answers. **Off unless
+  named** (`--levels …,directory`).
+
+The section was built off by default and turned on after the live run on the
+back office of §27 (§28.8, the owner's ruling): a unit's directory says where
+it belongs, and the prompts are better read with it. The level stays opt-in:
+it adds units, and every explain run would buy them.
+
+**What does not move.** On a model without directories (Java and C#, and
+Elixir, Ruby and Python until M27e) the default shows no section, so nothing
+moves: no prompt, no fingerprint, no printed byte, no header key. 170 command
+outputs captured before M27d were compared after it: the twelve that differ
+are the TypeScript fixture's plans and estimates, which now show the section;
+with `--no-directories` the explain ones are byte-identical to before, and a
+walk's differ only by its digest (below). The explain golden suite pins both:
+`typescript` with the section, `typescript-no-directories` as explain was.
+`directory-gate.test.ts` pins the units, order, fingerprints, estimates and
+prompts of the six fixtures with the level unnamed.
+
+### `context.directories`: where a unit is written
+
+- **The key and the flag.** `"context": { "directories": false }` in a walk
+  definition, or in a file handed to `explain --walk`, turns the section off;
+  `--no-directories` on `explain` and `walk` does the same and replaces the
+  file's key, as `--quotes` replaces `context.quotes`. `true` is the default
+  spelled: the canonical form carries no `directories` key, so a definition
+  without the key and one that spells `true` have one digest, the digest every
+  earlier definition had. `false` is spelled and moves the walk's digest. A
+  plain explain shows the section and writes no `walk` header key; explain
+  with the section off is a customized explain (IN-9): its header gains
+  `walk: { name: "explain", version: "2", digest }`, the digest over
+  `context: { directories: false }` (and the instructions, if any).
+- **What the section shows.** Each directory module above the unit's members,
+  outermost first, each once (members in different directories: in tree
+  order). Per directory: its path, its id, and the labels of the modules whose
+  `parent` it is (`labelUnderDirectory`, M27c): directories first, each with a
+  trailing `/`, then files, each group sorted. At most 40 names per directory
+  (`DIRECTORY_NAMES_SHOWN`); the rest are counted, `(+N more)`. A directory
+  unit is shown the directories strictly above it. The section comes after the
+  member sections, before `## What reaches this` and `## What the dependencies
+  do`. Its ids are ids the prompt writes, so an `entity` field (IN-10) may
+  answer one. On the TypeScript fixture, the unit
+  `packages/order/src/ui/order-table.tsx` (the third line's nineteen files
+  shortened here):
+
+  ```text
+  ## Where this is written
+  Each directory above this unit, outermost first, with the names written directly in it (a trailing / is a directory):
+  - `packages` (ts:packages#dir): order/, pricing/
+  - `packages/order` (ts:packages%2Forder#dir): src/
+  - `packages/order/src` (ts:packages%2Forder%2Fsrc#dir): legacy/, ui/, abstract-order.ts, ambient.d.ts, augment.ts, basket.ts, …, résumé.ts
+  - `packages/order/src/ui` (ts:packages%2Forder%2Fsrc%2Fui#dir): order-table.tsx
+  ```
+
+- **Absent, not empty.** A unit under no directory (a file at the model's
+  root, an ambient `declare module`) gets no section, and its fingerprint no
+  input for one. That is why a model without directories is untouched by the
+  default: a test compares prompts and fingerprints with and without the
+  section on the five other fixtures.
+- **Hashed when shown.** The input `directories` (`packInputs`) is what the
+  section shows, `[id, holds, more]` per directory, present only when the
+  section is. Explain's spec adds nothing of its own, so a unit that shows no
+  section keeps its fingerprint.
+
+**What the section costs, and why one turns it off.** A directory's section
+names the files and directories written in it, and is shown to every unit
+written anywhere below it. Adding, removing or renaming a file changes what
+its directory holds: every unit written below that directory is asked again,
+at every level, and what depends on them with it, since a dependent hashes its
+dependencies (IN-5). Renaming a directory moves its parent's names, and so
+everything below the parent. Editing a file's content moves no section. On a
+codebase where files come and go between runs, `--no-directories` keeps those
+sub-trees from being re-asked for a change no unit's source shows; the
+section also adds input tokens to every prompt that shows it (on the
+TypeScript fixture, 12 151 over 91 prompts: a walk's estimate goes from 50 142
+input tokens to 62 329, explain's from 155 931 to 168 120).
+
+**A store keeps the choice it was filled with.** A store filled with the
+section must keep being run with it, and a store filled without it must keep
+being run without it: switching asks again every unit that shows the section,
+and replaces its record. A walk store filled with the section, then run with
+`--no-directories`, says so first (the TypeScript fixture):
+
+```text
+note: the definition changed since this store was written: these 91 units are asked again and their records REPLACED; --name OTHER keeps both.
+```
+
+To try the other choice on a store already paid for, run it under another
+name (`--name`, a walk) or into another side-car (`--out FILE`, explain).
+
+**The upgrade.** A store filled before this version, on a model that now
+holds directories (a TypeScript model re-extracted with this version), was
+filled without the section. Its first default run asks again every unit
+written under a directory, which is nearly all of it, and the estimate says
+so before any call. On the TypeScript fixture, a walk store of 96 records
+filled without the section:
+
+```text
+  calls: 91 (template 0, reuse 5, skipped 3)
+  directories: shown in 91 prompts, ~12151 prompt tokens (in the totals); 91 of the units they ask hold a record and are asked again
+```
+
+`--no-directories` keeps such a store as it is: no fingerprint moves (0 calls
+on the same store). It still changes the identity, once: a walk's digest
+moves, and explain, now customized, writes a `walk` header key. The first such
+run prints
+
+```text
+note: the definition changed since this store was written: no unit it holds is asked again (the change moves no fingerprint); --name OTHER keeps both.
+```
+
+on a walk, and on explain the same sentence ending `--out FILE keeps both.`
+Once a run has written the store under the new identity, the note is not
+printed again.
+
+**The estimate.** When at least one prompt to send shows the section, the
+plan and the estimate print one more line after the reach and cone lines,
+before `models:`:
+
+```text
+  directories: shown in 91 prompts, ~12151 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
+```
+
+(The TypeScript fixture, `walk --prompt "Say what this is about."
+--estimate`.) `prompts` counts the prompts to send that show the section,
+`promptTokens` the tokens of those sections, already inside the totals, and
+`reasked` the units asked that show it and already hold a record: on a warm
+store, what the section is about to re-ask. The JSON carries it as
+`estimates.directories: { prompts, promptTokens, reasked }` in the plan
+(`RunPlan.estimates.directories`) and as `directories` after `byStatus` in the
+estimate. Line and key are absent when no prompt to send shows the section: on
+a model without directories, with `--no-directories`, and on a store already
+filled with the section (nothing to send).
+
+### The level `directory`
+
+- **It exists only when named.** `--levels operation,type,module,directory`,
+  or `levels` in a definition or in an explain file. Every default of a
+  level list (a definition's, explain's, the flag's) is the three base levels
+  (`BASE_LEVELS`); `LEVELS` adds `directory` after them, so a store, which
+  encodes a level by its index, keeps the meaning of every row it holds.
+  Unnamed, `collectUnits` collects no directory unit and nothing else differs:
+  units, order, plan, hashes, every printed byte.
+- **A directory unit** is a directory module with at least one module unit or
+  directory unit directly below it, found bottom-up: the 8 directories of the
+  TypeScript fixture are 8 units, and a model without directories has none.
+- **The order.** A directory depends on the module units and the directory
+  units directly below it (their `parent` is the directory), and on nothing
+  else: no import edge orders two directories, so a directory is never in a
+  cycle, and no unit depends on a directory. Hence naming the level changes no
+  other unit's fingerprint, status or relative order (a test on the six
+  fixtures), and **a store filled without the level, the level then named,
+  plans calls for the directory units alone**: 8 on the TypeScript fixture, 0
+  for the three other levels.
+- **The prompt.** `# Unit: directory <id>`, the entity's kind and name, no
+  source. `Imports:` are the directory with its whole subtree against its
+  peers: the outgoing edges of its node in the directory fold at its own depth
+  (`directoryImportGraph`, M27b and M27c), as `- NAME ×COUNT`, `(external)` for
+  a stub; an import between two files of its own subtree is dropped. Then
+  *Directories and files in this directory, as already explained:*, the
+  summaries of its direct units, directories first, each group by id. Under
+  *What the dependencies do* it reads `(a directory is shown by what is
+  written in it; what the code below it imports is listed under Imports)`.
+  The words asked are those of its own name.
+- **Under explain** a directory answers a module's block (`ModuleBlock`, a
+  Specy Module): its task asks for a module made of the files and directories
+  below it — what they are about together, the APIs it exposes, the SPIs it
+  depends on, the modules and directories it depends on, the concepts it
+  holds, a bounded-context hint when its language differs from its sibling
+  directories', the ubiquitous language — and for `glossary` as an empty list:
+  in this version a directory reconciles no word, and is shown no glossary
+  candidates. Its concept label is read as a module's. The rest of the system
+  message is explain's, common rules included. The rollup model
+  (`--rollup-model`) asks it; the plan's `models:` line then reads `(types,
+  modules, directories)`.
+- **Under a defined walk**, `prompt.task.directory` and
+  `answer.fields.directory` are valid keys; a string task is the directory's
+  too; the default task (`DEFAULT_TASKS.directory`) asks about the directory
+  "from what the files and directories written in it are said to do and what
+  it imports". In its system message the rule saying what the unit is
+  (`GENERIC_RULES[1]`) is replaced by `DIRECTORY_UNIT_RULE`; the three other
+  levels keep their system bytes. A down walk asks operations only (IN-13), so
+  it refuses the level as it refuses types and modules.
+- **A directory key needs the level.** A file that gives
+  `prompt.task.directory` or `answer.fields.directory` without naming the
+  level is refused at that path: `the level "directory" has units only when
+  the walk names it: add "directory" to levels`. This departs from IN-9's rule
+  that a key for a level outside `levels` is kept: the canonical form writes a
+  directory's task and fields only when the level is named, so that every
+  earlier definition digests to its bytes, and a key it would drop is refused
+  rather than ignored. That is the file's rule, not the flag's: `--levels`
+  without `directory` drops the directory's task and fields with the level, so
+  it still narrows such a file, and the other levels are asked what they were.
+- **The answer digest** (IN-9) hashes the directory block only when the
+  definition declares a field for it. A walk store written before the level
+  was named therefore opens under a definition that names it without a
+  directory field; declaring one is a changed answer, as at any level, and
+  the store is refused (`--name OTHER` keeps both).
+- **Selection.** Rule 2 filters by level as before. `closure: "containers"`
+  adds the directory unit above an asked module or directory unit, and so
+  every directory above it in turn. With `roots: "sources"`, the sources of the
+  directory level are the top directories, nothing of their level depending
+  on them: on the TypeScript fixture the roots are 66 units with the level
+  against 64 without (`ts:legacy#dir`, `ts:packages#dir`). A directory has no
+  call or import fact, so the reach goes no further from one: the inner
+  directories are `skip-scope` unless `--closure containers` brings them in
+  above the modules the reach asks (2 directory calls without it, 8 with it).
+  Without it, a top directory is shown its inner directories as NOT
+  EXPLAINED, as a top module whose imports lie outside the reach is.
+
+**The record.** Level `directory`, the entity's kind and name, no `file`.
+The store and the side-car rank it after the modules (`LEVEL_RANK.directory =
+3`); `decode → import → export` stays the identity with directory records (a
+property). The readers need nothing of their own: `insights --level directory`
+lists them, the summary adds `, N directories` when the store holds one (and
+only then), `insights --id` and the Navigate panel of a directory row
+(`/insight.json?id=…`) show one. `--retry-failed` names no level (it refuses
+`--levels`), so it collects the directory units when the store, or else its
+side-car, holds a directory record or failure: a failed directory is retried
+as any unit is (IN-6), and a store that never walked the level gains none.
+
+**The estimate.** The plan and the estimate print a `directory` row, and the
+`units:` line counts it; the JSON gains `byLevel.directory` (and
+`estimates.byLevel.directory` in a plan) and a `directory` count in every
+`price` row, each present exactly when the walk walks the level. On the
+TypeScript fixture, the level named and the section shown by default (the
+command, then its output trimmed after the table):
+
+```text
+$ codegraph walk fixtures/typescript/expected/model.jsonl --src fixtures/typescript/src --prompt "Say what this is about." --levels operation,type,module,directory --estimate
+walk estimate (adhoc): fixtures/typescript/expected/model.jsonl
+  units: 107 (operation 51, type 23, module 25, directory 8) in 11 layers
+  calls: 104 (template 0, reuse 0, skipped 3)
+  selection: 3 dependencies of the selection are not walked (3 trivial, skipped); without a record, shown as NOT EXPLAINED
+  directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
+  models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
+
+  level        calls   input tokens  output tokens
+  operation       48         31 290         24 000
+  type            23         15 489         14 260
+  module          25         15 550         15 500
+  directory        8          4 856          4 960
+  total          104         67 185         58 720
+```
+
+**The completion figures are borrowed, not measured.** A directory block is
+priced at the module's figure: 530 tokens under explain (plus 120 per word
+asked, as at every level; `directory 530 (the module's figure, unmeasured)`
+in the `output ≈` line), 620 under a walk, the type's figure a module already
+takes (`no module nor directory was measured, each takes the type's figure`).
+One live run says the figure is low. On one domain context of the back
+office of §27 (explain, OpenRouter, `gpt-5.6-luna`, 113 calls, the section
+shown), the run sent 268 220 input tokens against 225 973 estimated and
+received 103 622 output tokens against 120 405; its two directory blocks came
+back at 1 275 and 1 301 output tokens, against the 650 estimated for each
+(the module's 530, plus 120 for a word asked). The borrowed figure stays until
+more directories are measured; read a directory's output estimate as about
+half of what it will cost.
+
+### Compatibility, counted
+
+- A model without directories: the gate above; every explain golden but the
+  TypeScript one keeps its bytes, and `typescript-no-directories` keeps the
+  TypeScript one's as they were.
+- A store written before M27d holds no directory row: it opens as before,
+  explain's and every walk's. On a model without directories it plans as
+  before; on a model with them, see the upgrade above.
+- **Known limit: the store's version did not move.** A build older than M27d
+  that opens a store holding a directory record does not refuse it: it reads
+  the level index 3 as no level, and its `insights` and `serve` show that
+  record wrongly. Whether to bump the store version is the owner's decision.
+
+### Left open
+
+- The level `directory` as a default (§28.8).
+- A measured completion figure for a directory block, at both prices: the one
+  live run above asked two.
+- A directory's glossary: its files' glossaries are not shown it yet.

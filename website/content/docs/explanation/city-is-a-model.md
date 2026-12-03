@@ -195,7 +195,11 @@ under `com.acme.order` would have split a *name*, which is the inference the
 identity rule forbids. It landed only once the extractor emitted package
 containment walked structurally over Spoon's package tree — a package's parent is
 the nearest ancestor package that itself holds corpus types, so a pure namespace
-prefix like `com` or `org.apache` is never invented.
+prefix like `com` or `org.apache` is never invented. A file nests in its
+directory the same way, because the extractor writes that `parent` from the file
+system: a directory is a district that holds districts and no building, labelled
+by its path below the directory above it (`src`), and no arrow starts or ends on
+it. Where the model writes no `parent`, districts stay flat.
 
 **Colour** is still reserved. The raw metrics on each building are what a colour
 channel will bind to, and adding a colour field before the renderer had to make
@@ -279,7 +283,9 @@ Selection is one thing at a time, on purpose. Hovering a building shows its raw
 metrics and brightens its arrows; clicking locks it. Clicking a district plate
 brightens it and draws its module-level arcs from the artifact's own
 district arrows — amber into it, blue out of it — with a card showing its
-buildings, nested districts and fan-in/fan-out totals. Those totals are sums over
+buildings, nested districts and fan-in/fan-out totals. A directory plate says
+instead what it is: its kind, its full path, and how many districts and
+buildings lie below it. Those totals are sums over
 city data, not graph facts re-derived in the browser. District arcs attach at
 plate-top centres and are lifted over the skyline, so a module dependency never
 slices through the towers standing between two plates. And an orbit drag that

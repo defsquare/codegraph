@@ -53,6 +53,8 @@ See [City metrics](/docs/reference/city-metrics/).
 
 ## `districts[]` — `District`
 
+A district is a module that a building stands in, or a **directory** (a module written as a path ending with `/` in the file table, TypeScript today) with at least one district below it. A directory district holds districts and no building, and no arrow of `districtArrows` starts or ends on it: there are no directory-level arrows. A directory with nothing below it in the view is no district. A model without directories gives the same bytes as before they existed.
+
 | Field | Type | Meaning |
 |---|---|---|
 | `id` | EntityId | the module's rendered id |
@@ -60,9 +62,10 @@ See [City metrics](/docs/reference/city-metrics/).
 | `kind` | string | the entity kind, verbatim from the model |
 | `isStub` | boolean | |
 | `identity` | `{lang, module, symbol, disambiguator?}` | `symbol` is empty exactly when the element IS the module |
-| `parent` | EntityId | the nearest ancestor module that is itself a district, when the model declares module containment; never derived from the id or the name |
-| `buildings` | EntityId[] | sorted; every building whose type folds into this module |
-| `footprintDemand` | number | total base area its buildings occupy, in city units² |
+| `parent` | EntityId | the nearest ancestor module that is itself a district, when the model declares module containment (a Java package in its parent package, a file in its directory); never derived from the id or the name |
+| `label` | string | under a directory only: the path below the nearest directory district above (`order.ts`, `src`); absent where it would equal `name` |
+| `buildings` | EntityId[] | sorted; every building whose type folds into this module; empty for a directory district |
+| `footprintDemand` | number | total base area its own buildings occupy, in city units²; 0 for a directory district |
 | `bounds` | `{x, y, width, depth}` | after `--layout` |
 
 ## `buildings[]` — `Building`
@@ -120,6 +123,7 @@ Buildings reference their district and districts list their buildings: both dire
 | `buildingGap` | `2` | street kept open between two buildings of one district |
 | `districtPadding` | `3` | sidewalk between a district's border and its outermost buildings |
 | `districtGap` | `6` | avenue kept open between two districts |
+| `directoryAlgorithm` | `"skyline-bottom-left,least-area-width"` | present only when a district holds no building of its own (a directory): the ground that holds or is a directory packs its districts bottom-left on a skyline, at the strip width giving the least area within a 1:2 aspect. Buildings stay on shelves; a city with no directory lays out as before |
 
 ## `replay` — `CityReplay`
 

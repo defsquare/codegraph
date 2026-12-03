@@ -39,7 +39,7 @@ global options:
 | [`export`](/docs/reference/cli/export/) | Write the folded graph as DOT, JSON, CSV or PlantUML. |
 | [`city`](/docs/reference/cli/city/) | Write the code city: modules as districts, types as buildings. |
 | [`navigator`](/docs/reference/cli/navigator/) | Explore the model: a searchable tree with per-node dependency detail. |
-| [`vocabulary`](/docs/reference/cli/vocabulary/) | Report the words the model's names are made of, per corpus, module or type; or drift against a glossary. |
+| [`vocabulary`](/docs/reference/cli/vocabulary/) | Report the words the model's names are made of, per corpus, directory, module or type; or drift against a glossary. |
 | [`serve`](/docs/reference/cli/serve/) | Serve the navigator with the code city as a tab, over this model. |
 | [`domain-facts`](/docs/reference/cli/domain-facts/) | Write per-type domain dossiers: joined facts for domain extraction. |
 | [`explain`](/docs/reference/cli/explain/) | Explain every operation, type and module with an LLM, bottom-up, into a side-car. |
@@ -64,7 +64,7 @@ global options:
 | `coupling` | afferent and efferent coupling (Ca/Ce) and instability, per module or type |
 | `wiring` | framework injection points and their corpus candidates (`--framework spring`); an inference, labelled as one |
 
-`export --format` takes one of `dot`, `json`, `csv`, `plantuml`. In DOT and PlantUML a solid edge means every folded base edge is `declared` and a dashed one contains an inference; stub nodes are dashed and grey (`<<stub>>` in PlantUML). At `--level module` the PlantUML element is `package`, at `--level type` it is `class`.
+`export --format` takes one of `dot`, `json`, `csv`, `plantuml`. In DOT and PlantUML a solid edge means every folded base edge is `declared` and a dashed one contains an inference; stub nodes are dashed and grey (`<<stub>>` in PlantUML). At `--level module` the PlantUML element is `package`, at `--level type` it is `class`, at `--level directory` it is `package` with the stereotype `<<directory>>`.
 
 `history --report` takes one of `summary`, `hotspots`, `authors`, `coupling`, `hidden`, `deadweight`. The last two join a model (`--model`).
 

@@ -19,7 +19,7 @@ Field names are those of `NavigatorModel` in `packages/navigator/src/model.ts`.
 | `corpus` | `{name, roots}` | |
 | `files` | string[] | interned anchor paths |
 | `nodes` | `NavNode[]` | preorder over the tree: a parent always precedes its children |
-| `roots` | number[] | tree roots, sorted (category, name, id) |
+| `roots` | number[] | tree roots, sorted (category, directory first, name, id) |
 | `deps` | `DepRow[]` | sorted by (from, to, role, member, toMember, anchor) |
 | `reports` | `{cycles: NavCycleReport[]}` | precomputed graph facts; absent only in artifacts written before the section existed |
 | `diagnostics` | `{selfDeps, droppedDeps}` | |
@@ -28,16 +28,20 @@ Field names are those of `NavigatorModel` in `packages/navigator/src/model.ts`.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `name` | string | display name; an unnamed invocable (a constructor) shows its signature |
+| `name` | string | display name; an unnamed invocable (a constructor) shows its signature; a module's whole path for a file or a directory |
+| `label` | string | on a module written under a directory: its path relative to the nearest directory above it (`order.ts`, `src`); absent when it would equal `name`, and everywhere else |
+| `isDirectory` | `true` | on a directory module (its `definedIn` names a file-table row ending with `/`), absent on every other node; read this, never `kind` |
 | `kind` | string | the entity kind, verbatim from the model |
 | `category` | `"module"` \| `"type"` \| `"operation"` \| `"attribute"` | from traits (`TModule`/`TType`/`TInvocable`/`TStructural`), never from `kind` |
 | `isStub` | boolean | |
 | `parent` | number | tree parent index; absent for a root |
-| `children` | number[] | preorder-consistent, sorted (category, name, id); empty, never absent |
+| `children` | number[] | preorder-consistent, sorted (category, directory first, name, id); empty, never absent |
 | `signature` | string | |
 | `declaredType` | number | the declared type of an attribute or operation, resolved to a node index |
 | `anchor` | `[file, start, end]` | `file` is an index into `files`, lines 1-based inclusive |
 | `metrics` | `{fanIn, fanOut, instability}` | present on types and modules that have a coupling row under the view; `instability` is `Ce / (Ca + Ce)` in [0,1], 0 by definition when `Ca + Ce = 0` |
+
+A type's `metrics` come from the type-level fold, a module's from the import graph. A directory's come from the import layer folded to the `directory` level at the directory's own depth: it is measured with its whole subtree against the directories at that depth or shallower and the modules outside every directory, and it has no `metrics` when nothing folds into it under the view. A directory is never the `from` or `to` of a dependency row: it carries no edge.
 
 ## `deps[]` — `DepRow`
 
@@ -63,9 +67,11 @@ The metamodel has no `typeDeclaration` edge kind — parameter, return, local-va
 
 The analyzer's cycle report re-addressed to node indexes. The renderer displays which dependency to attack and what cutting it costs; it never runs Tarjan itself.
 
+One report per level, in the order `module`, `type`, then `directory`. The `directory` report is written only when the view keeps at least one directory module, so the artifact of a model without directories is unchanged.
+
 | Field | Type | Meaning |
 |---|---|---|
-| `level` | `"module"` \| `"type"` | the analyzer's fold: `module` over imports, `type` over every edge kind |
+| `level` | `"module"` \| `"type"` \| `"directory"` | the analyzer's fold: `module` over imports, `type` over every edge kind, `directory` over imports folded to each file's own directory |
 | `components` | `NavCycleComponent[]` | sorted by first member |
 | `tangle` | `NavTangleSummary` | |
 

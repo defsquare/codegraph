@@ -35,16 +35,16 @@ share. Task-oriented walkthroughs live in the [README](../README.md).
 codegraph validate model.jsonl [--json]
 
 codegraph analyze  [model.jsonl] [--report deps|cycles|coupling|wiring]   # default: deps
-                   [--level module|type] [--internal-only] [--declared-only]
-                   [--json] [--top N]
+                   [--level module|type|directory [--depth N]]
+                   [--internal-only] [--declared-only] [--json] [--top N]
 codegraph analyze  [model.jsonl] --report flow --from ID|entries [--boundaries FILE]
                    [--via facts|candidates|dispatch] [--max-depth N] [--exclude SEL]…
                    [--show-accessors] [--json | --format mermaid]
                    # the ordered call tree behind an entry point (docs/boundaries.md BD-12)
 
 codegraph export   model.jsonl --format dot|json|csv|plantuml
-                   [--level module|type] [--internal-only] [--declared-only]
-                   [--out FILE]
+                   [--level module|type|directory [--depth N]]
+                   [--internal-only] [--declared-only] [--out FILE]
 
 codegraph import   model.jsonl [--out FILE] [--at SHA [--time T]] [--json]
                    # build the SQLite analysis store (model.db) beside a model;
@@ -76,7 +76,7 @@ codegraph city     [model.jsonl] [--layout] [--out FILE]
 codegraph navigator [model.jsonl] [--out FILE]
                    [--name STR] [--internal-only] [--declared-only]
 
-codegraph vocabulary [model.jsonl] [--level corpus|module|type] [--scope ID]
+codegraph vocabulary [model.jsonl] [--level corpus|directory|module|type] [--scope ID]
                    [--top N] [--class domain|technical|keyword|short|all]
                    [--weights KEY=N,…] [--technical FILE] [--drift FILE]
                    [--drift-insights [--insights FILE]]
@@ -104,7 +104,7 @@ codegraph explain  [model.jsonl] [--src DIR] [--out FILE] [--dry-run]
                    [--max-calls N] [--max-tokens N] [--scope IDS]
                    [--include SEL]... [--exclude SEL]... [--levels LEVELS]
                    [--closure none|dependencies|containers|all]
-                   [--instructions TEXT|@FILE] [--walk FILE]
+                   [--instructions TEXT|@FILE] [--walk FILE] [--no-directories]
                    [--concurrency N]
                    [--max-lines N] [--max-scc N] [--terms N] [--force] [--retry-failed]
                    [--export | --import FILE] [--yes] [--json]
@@ -121,7 +121,7 @@ codegraph walk     --print-definition [explain]
 codegraph insights [model.jsonl] [--store FILE] [--walk N] [--json]
                    [--id ID | --failures | --runs |
                     --word WORD | --glossary MODULE_ID | --polysemy | --concerns |
-                    --level operation|type|module --concept NAME
+                    --level operation|type|module|directory --concept NAME
                     --min-confidence X --max-confidence X --limit N]
 
 codegraph scm      [repo] [--since DATE] [--out FILE] [--json]
@@ -153,7 +153,8 @@ redeclaration. Exit `3` means the model has findings. This is the conformance
 gate an extractor must pass; the same check runs in the property suite and CI.
 
 ### `analyze`
-Reports over the loaded graph, folded to `--level module` (default) or `type`:
+Reports over the loaded graph, folded to `--level module` (default), `type` or
+`directory` (below):
 
 | `--report` | What it answers |
 |---|---|
@@ -161,7 +162,86 @@ Reports over the loaded graph, folded to `--level module` (default) or `type`:
 | `cycles` | strongly connected components, each with its Structure101-style tangle score and the minimum feedback set — the cheapest cut that leaves the graph acyclic; exit `3` when any exist |
 | `coupling` | afferent/efferent coupling (Ca/Ce), instability, per module or type |
 | `wiring` | framework injection points and their corpus candidates, from the Spring profile; an inference, labelled as one |
-| `flow` | the ORDERED call tree behind `--from ID` (an invocable, nameless included) or every classified entry (`--from entries`, needs `--boundaries`): calls, raises and — with `--boundaries FILE` — exits in anchor order, each invocable expanded once (later: a ref). `--via` as reach, every inferred step marked; `--max-depth N` cuts the unbounded tree; `--exclude SEL` (repeatable) keeps a flow out of what a selector matches, counted; getters with nothing beneath are hidden and counted unless `--show-accessors`; `--json`, or `--format mermaid` for one flow as a sequence diagram. Reads the base graph: `--level`, `--internal-only`, `--declared-only`, `--top` are refused. docs/boundaries.md BD-12 |
+| `flow` | the ORDERED call tree behind `--from ID` (an invocable, nameless included) or every classified entry (`--from entries`, needs `--boundaries`): calls, raises and — with `--boundaries FILE` — exits in anchor order, each invocable expanded once (later: a ref). `--via` as reach, every inferred step marked; `--max-depth N` cuts the unbounded tree; `--exclude SEL` (repeatable) keeps a flow out of what a selector matches, counted; getters with nothing beneath are hidden and counted unless `--show-accessors`; `--json`, or `--format mermaid` for one flow as a sequence diagram. Reads the base graph: `--level`, `--depth`, `--internal-only`, `--declared-only`, `--top` are refused. docs/boundaries.md BD-12 |
+
+#### The directory level
+
+`--level directory` folds every entity to the directory its file is written
+in (PLAN §28.3). A directory is a module whose `definedIn` names a directory
+row of the file table; the extractor writes one for every directory between
+the model root and a corpus file. `--depth N` folds to the ancestor directory
+N segments below the root instead, and a file written higher up than that
+folds to its own directory. A file at the root folds to its own module and a
+stub folds to its stub module, as at module level.
+
+| `--report` | What it folds at `--level directory` |
+|---|---|
+| `deps` | the import edges alone (`layer: import edges only, directory -> directory`). A directory is a coarser module, and at module level `deps` is the import graph |
+| `coupling`, `cycles` | every edge kind, as at the other levels |
+| `wiring` | the base graph, whatever the level, as before |
+
+An import between two files of one directory becomes a self-loop. `deps`
+prints it with `(self)` and `--json` sets `selfLoop: true`, as at type level;
+`coupling` leaves self-loops out of Ca and Ce; `cycles` lists them under
+"self-dependencies after folding", never as a cycle.
+
+The header states `level:  directory`, and `depth:  N` on the next line when
+`--depth` is given (`"depth": N` in `--json`). Without `--depth` that line and
+that key are absent, so every report at `--level module` or `type` keeps its
+bytes. `--depth` is a usage error (exit `2`) when its value is not a whole
+number >= 1, when `--level directory` is not given, and with the reports that
+read the base graph (`entrypoints`, `outbound`, `reach`, `flow`), as `--level`
+is.
+
+On the TypeScript fixture (extracted with `--src fixtures/typescript/src`),
+`--depth 1` gives the two top directories, `legacy` and `packages`, beside
+the three stub modules and the ambient `declare module "legacy-lib"` block,
+which is under no directory:
+
+```console
+$ codegraph analyze fixtures/typescript/expected/model.jsonl --report deps --level directory --depth 1 --no-cache
+cache: not used — disabled by --no-cache. Reading the model.
+fold(directory): 22 base edges aggregated into 4; 0 dropped (an endpoint has no directory container in this view); 0 entities unplaceable.
+codegraph analyze — deps
+models: fixtures/typescript/expected/model.jsonl
+level:  directory
+depth:  1 (segments below the model root)
+view:   all (nothing filtered — stubs and inferred edges included)
+layer:  import edges only, directory -> directory
+
+nodes: 6
+edges: 4 aggregated dependencies, ranked by weight descending (base edges aggregated), ties by (from, to)
+
+nodes
+  ts:<lib>               module     members=14  external (stub)
+  ts:<unresolved>        module     members=2  external (stub)
+  ts:@megacorp%2Fledger  module     members=1  external (stub)
+  ts:legacy#dir          directory  members=11
+  ts:legacy-lib          module     members=7
+  ts:packages#dir        directory  members=182
+
+dependencies
+  legend: '->' a declared fact · '~>' carries a derived or dynamic-candidate inference
+  ts:packages#dir -> ts:packages#dir        weight=19  kinds=import  provenance=declared  (self)
+  ts:legacy#dir   -> ts:legacy#dir          weight=1  kinds=import  provenance=declared  (self)
+  ts:packages#dir -> ts:@megacorp%2Fledger  weight=1  kinds=import  provenance=declared
+  ts:packages#dir -> ts:legacy-lib          weight=1  kinds=import  provenance=declared
+```
+
+Without `--depth` the same report has nine nodes: the five directories that
+hold a file directly (`legacy`, `packages/order/src`, `packages/order/src/legacy`,
+`packages/order/src/ui`, `packages/pricing/src`) and the same four modules. A
+directory that holds no file at the chosen depth is not a node.
+
+Two limits:
+
+- Only the TypeScript extractor writes directories today. Java and C# models
+  have packages and namespaces, which nest already, and no directory: there
+  `--level directory` gives the module fold's nodes and edges.
+- The root is not an entity, and a directory's key is its path from the root.
+  A model extracted with `--src src` and one extracted with `--src .` hold
+  different directories: in the second, `src` is one, and every depth counts
+  one more segment.
 
 ### `export`
 The folded graph as `dot`, `json`, `csv` or `plantuml`. Every rendering keeps
@@ -170,6 +250,11 @@ every folded base edge is `declared`, a dashed one contains an inference; stub
 nodes are dashed and grey (`<<stub>>` in PlantUML). At `--level module` the
 PlantUML element is `package`; at `type` it is `class` — the element follows
 what the node *is*, and the title carries level and view.
+`--level directory [--depth N]` is as for `analyze`; the exported graph is the
+whole fold, every edge kind, the one `coupling` and `cycles` read. A directory
+is a PlantUML `package` with the stereotype `<<directory>>`, and the depth is
+stated where the level is: the PlantUML title, the DOT comment, and the CSV
+`level` cell (`directory (depth 1)`).
 
 ### `import`
 Builds `model.db`, the SQLite analysis store, beside a `model.jsonl`. The store
@@ -361,9 +446,10 @@ entity's name split into words, classed `domain`, `technical`, `keyword` or
 `short`, and weighted by the role of what carries it. A type's or module's
 name weighs 8, an attribute's 4, an operation's 3, a parameter's or local's
 1, and the qualifier of a qualified name (`com.acme` of `com.acme.order`) 1.
-No flag prints the corpus's 40 heaviest domain words; `--level module|type`
-one block per scope, ranked by distinct terms (the cognitive-load report);
-`--scope ID` one module or type, or an operation counted on demand.
+No flag prints the corpus's 40 heaviest domain words; `--level
+directory|module|type` one block per scope, ranked by distinct terms (the
+cognitive-load report), a directory's words being every name below it;
+`--scope ID` one directory, module or type, or an operation counted on demand.
 `--weights` and `--technical FILE` change the scheme, and the header says
 which one counted. `--drift FILE` compares with a glossary, one business term
 per line: the terms no scope of `--level` says (exit `3`), the ones it says
@@ -530,14 +616,36 @@ none|dependencies|containers|all` choose the units asked; `--scope a,b` is
 nearest type or its nearest module is one of the ids, so a sub-package is not
 reached through its parent (`--include 'module:com.acme.order**'` is the
 sub-tree) — and keeps its own check that each id exists. `--instructions
-TEXT|@FILE` appends a paragraph to every system message. `--walk FILE` reads a
+TEXT|@FILE` appends a paragraph to every system message. `--levels` names
+`operation`, `type`, `module` and `directory`; unless given it is the first
+three, and a directory is a unit only when the level is named: asked after the
+files and directories written in it, it answers a module's block with an empty
+glossary. By default every prompt whose unit is written under a directory
+shows the directories above it, with the names written directly in each
+(`context.directories`); the plan and the estimate then print `directories:
+shown in N prompts, ~T prompt tokens (in the totals); K of the units they ask
+hold a record and are asked again`, a line absent when no prompt to send shows
+the section (a model without directories, Java's or C#'s, moves not a byte).
+`--no-directories` turns the section off: adding, removing or renaming a file
+asks again every unit written below its directory, and what depends on them,
+which a codebase whose files move may not want to pay. A store keeps the
+choice it was filled with, either way: switching asks again every unit that
+shows the section. **Upgrading:** a store filled before this version, on a
+model that now holds directories (a TypeScript model re-extracted), is asked
+again for nearly every unit on its first default run (`K of the units they
+ask hold a record`); `--no-directories` keeps it whole, at the cost of one
+`note: the definition changed since this store was written: no unit it holds
+is asked again (the change moves no fingerprint); --out FILE keeps both.`
+(insights.md IN-16). `--walk FILE` reads a
 `codegraph.walk/1` file that may set `select`, `exclude`, `levels`, `closure`,
 `context`, `prompt.instructions` and `prompt.entities` (instructions for the
 members a selector selects), and is refused for `prompt.task`, `answer`,
 `trivial`, another name or version; a flag replaces the file's key. Trivial
 members stay templated whatever the selection. A customized run keeps kind
 `codegraph.insights/1` and `<model>.insights.db`; its header gains `walk: {
-name: "explain", version: "2", digest }` (the digest over the instructions),
+name: "explain", version: "2", digest }` (the digest over the instructions,
+and `context: { directories: false }` under `--no-directories`; a plain
+explain, the section shown, writes no `walk` key),
 and a unit no instruction reaches keeps its fingerprint. When the store already
 holds records and the customization changed, the plan's first line (stderr
 under `--json`, and before the confirmation's question) says how many units are
@@ -545,7 +653,9 @@ asked again and their records replaced. The plan and the estimate print what a
 selection leaves unwalked (`selection: N dependencies of the selection are not
 walked (…); without a record, shown as NOT EXPLAINED`) and what the next `--closure` would add.
 `--retry-failed` meets neither `--scope` nor a selection flag. Explain's JSON
-kinds and their keys are unchanged.
+kinds and their keys are unchanged, but for `directories` after `byStatus` in
+the estimate when a prompt to send shows the section, and the `directory`
+keys of a walk that names the level.
 
 ### `walk`
 Asks a question of the user's of every selected unit, bottom-up, on the engine
@@ -566,7 +676,9 @@ task). `walk --print-definition` prints it with every key spelled, and
 `id:ID`, `kind:K`, `trait:T`, `lang:L`, `name:GLOB`, `module:GLOB`,
 `file:GLOB`, `edge:KIND[>TERM]`, `edge-in:KIND[<TERM]` — and a unit is asked
 when its member, its nearest type or its nearest module matches an include and
-none matches an exclude. `--levels` and `--closure` are as for `explain`; a
+none matches an exclude. `--levels`, `--no-directories` (`context.directories: false`; on a walk
+store the first such run prints the notice below with `--name OTHER keeps
+both`) and `--closure` are as for `explain`; a
 definition's `trivial` is `skip` by default, so trivial members are not asked
 (and are shown NOT EXPLAINED to their dependents) unless it says `ask`. The
 walk is built over the whole model whatever the selection. `--name N`,
@@ -610,13 +722,15 @@ and their records REPLACED; --name OTHER keeps both.` — declined, nothing is
 written. `--json` prints `codegraph.walkPlan/1` (`kind, walk, models, depth,
 estimates, steps[, price]`), `codegraph.walkEstimate/1` (`kind, walk, models,
 depth, units, layers, calls, promptTokens, completionTokens, byLevel,
-byStatus[, priceIn, priceOut, cost], assumptions[, price]`) or
+byStatus[, directories][, priceIn, priceOut, cost], assumptions[, price]`) or
 `codegraph.walkSummary/1` (`kind, walk, out, counts, usage, failures[,
 aborted]`); `walk` is `{ name, version, digest }`, `price` the selection's
 price per level. The output-token figure is measured, per block asked for:
 operation 500, type 620 — the means of one live run (Spring PetClinic, `sonnet`
-through Claude Code, a walk declaring no field); a module, never measured,
-takes the type's figure, and a declared field adds nothing to the estimate,
+through Claude Code, a walk declaring no field); a module and a directory,
+never measured, take the type's figure (the one live run that asked
+directories, under explain, got about twice the 650 estimated per block:
+insights.md IN-16), and a declared field adds nothing to the estimate,
 though it adds to the answer. The estimate's `output ≈` line and
 `assumptions.completionTokens` say so. Exit codes are explain's: `3` when a unit failed or the load was not
 clean, `2` for every refusal. Reference: [insights.md](insights.md) IN-9.
@@ -635,7 +749,7 @@ invocation:
 - no flag — the summary: records by level, explained vs templated, the models
   and provider, types by domain concept, what is owed, what these records cost
   (from their own usage, so it survives an import) and the run ledger's total;
-- `--level operation|type|module`, `--concept NAME` (types: `aggregate`,
+- `--level operation|type|module|directory`, `--concept NAME` (types: `aggregate`,
   `entity`, `valueType`, `repository`…), `--min-confidence X` /
   `--max-confidence X` (what deserves a second look), `--limit N` — a list,
   one tab-separated line per record: id, concept, confidence, the
