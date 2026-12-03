@@ -21,6 +21,23 @@ export interface HelpModel {
 /** Where the shell remembers that the help was shown once. */
 export const HELP_SEEN_KEY = "codegraph.help.seen";
 
+/** What the landscape's order means, as far as this artifact's layout applied it. */
+function dependencyOrderParagraph(city: CityLayout | null): string {
+  const order =
+    city?.layout.directoryAlgorithm === undefined
+      ? "The landscape itself is ordered by dependency: a district stands " +
+        "above every district it depends on, and mutually dependent " +
+        "districts (a cycle) share a row side by side."
+      : "This city has directories, and directory ground is packed for " +
+        "compactness: where a district stands says nothing there. Only " +
+        "districts nested together inside a module follow the dependency order.";
+  return (
+    `${order} The flat arrows painted on the land carry the dependencies — one ` +
+    "arrow per district pair, aggregating every underlying dependency, " +
+    "pointing at what the source depends on. They are always visible."
+  );
+}
+
 export function helpModel(city: CityLayout | null): HelpModel {
   const sections: HelpSection[] = [
     {
@@ -39,12 +56,7 @@ export function helpModel(city: CityLayout | null): HelpModel {
     {
       heading: "Dependencies",
       paragraphs: [
-        "The landscape itself is ordered by dependency: a district stands " +
-          "above every district it depends on, and mutually dependent " +
-          "districts (a cycle) share a row side by side. The flat arrows " +
-          "painted on the land state that order — one arrow per district " +
-          "pair, aggregating every underlying dependency, pointing at what " +
-          "the source depends on. They are always visible.",
+        dependencyOrderParagraph(city),
         "Type-level arrows rest hidden until you ask for them: click a " +
           "building or a district to see exactly its fan-in (who depends on " +
           "it) and fan-out (what it depends on), direction by hue.",

@@ -31,6 +31,22 @@ describe("helpModel", () => {
     expect(text).toContain("Reset view");
   });
 
+  // Directory ground packs for compactness, not by dependency: the text must
+  // not claim an order the layout did not apply.
+  it("claims the dependency order only as far as the artifact's layout applies it", () => {
+    const flat = makeCity();
+    const said = (city: typeof flat): string =>
+      helpModel(city).sections.flatMap((section) => section.paragraphs).join(" ");
+    expect(said(flat)).toContain("ordered by dependency");
+    expect(said(flat)).not.toContain("directory ground");
+    const withDirectories = {
+      ...flat,
+      layout: { ...flat.layout, directoryAlgorithm: "skyline-bottom-left,least-area-width" },
+    } as typeof flat;
+    expect(said(withDirectories)).toContain("directory ground is packed for compactness");
+    expect(said(withDirectories)).not.toContain("The landscape itself is ordered");
+  });
+
   // Height is whatever metric was bound (loc, fanIn, vocabulary:order…): the
   // prose defers to the legend instead of naming one.
   it("claims no metric of its own for a building's size", () => {
