@@ -18,7 +18,7 @@ import { planRun, type RunPlan } from "../src/plan.js";
 import { FENCE, renderPrompts } from "../src/prompt.js";
 import { memoryBook } from "../src/records.js";
 import { CLOSURES, TRIVIAL_POLICIES, resolveSelection } from "../src/selection.js";
-import { LEVELS, type Level } from "../src/schema.js";
+import { LEVELS, type BaseLevel, type Level } from "../src/schema.js";
 import {
   WALK_OPTIONS,
   definitionWithFields,
@@ -110,16 +110,17 @@ const definitionArb: fc.Arbitrary<WalkDefinitionJson> = fc.record(
 // ---------------------------------------------------------------------------
 
 describe("the field grammar: a generated valid block round-trips its compiled schema", () => {
-  it("parses to itself, through JSON, at every level", () => {
+  it("parses to itself, through JSON, at every level, the directory included", () => {
     const case_ = fieldsJsonArb.chain((fields) => {
-      const definition = parseWalkDefinition(definitionWithFields(fields));
+      const json = definitionWithFields(fields) as { answer: { fields: Record<string, unknown> } };
+      const definition = parseWalkDefinition({ ...json, levels: [...LEVELS], answer: { fields: { ...json.answer.fields, directory: fields } } });
       const compiled = compileDefinition(definition);
       const level = fc.constantFrom(...LEVELS);
       return level.chain((l) =>
         fc
           .record({
             answer: fc.string({ maxLength: 8 }),
-            ...Object.fromEntries(definition.answer.fields[l].map((f) => [f.name, valueArb(f.type)])),
+            ...Object.fromEntries((definition.answer.fields[l] ?? []).map((f) => [f.name, valueArb(f.type)])),
             description: fc.string({ maxLength: 8 }),
             confidence: fc.double({ min: 0, max: 1, noNaN: true }).map((x) => x + 0),
           })
@@ -170,8 +171,8 @@ interface Canonical {
   closure: string;
   trivial: string;
   context: { depth: number; maxLines: number; source: boolean };
-  prompt: { task: Record<Level, string>; instructions: string; entities: { select: unknown; instructions: string }[] };
-  answer: { label?: string; fields: Record<Level, Record<string, unknown>> };
+  prompt: { task: Partial<Record<Level, string>> & Record<BaseLevel, string>; instructions: string; entities: { select: unknown; instructions: string }[] };
+  answer: { label?: string; fields: Partial<Record<Level, Record<string, unknown>>> & Record<BaseLevel, Record<string, unknown>> };
 }
 
 /** A file's JSON, loosely: the keys `respell` rewrites, each optional. */
@@ -182,13 +183,14 @@ interface Loose {
   answer?: { [key: string]: unknown; fields?: Record<string, Record<string, unknown>> };
 }
 
-/** The same definition in other words: levels reordered, a string task per level, every field type in another spelling, text padded. */
+/** The same definition in other words: levels reordered, a string task per level it names, every field type in another spelling, text padded. */
 function respell(json: WalkDefinitionJson, next: () => number): unknown {
   const out = structuredClone(json) as Loose;
+  const named = out.levels?.includes("directory") === true;
   if (out.levels !== undefined) out.levels = [...out.levels].reverse();
   const prompt = out.prompt;
   if (prompt !== undefined) {
-    if (typeof prompt.task === "string") prompt.task = { operation: ` ${prompt.task}`, type: `${prompt.task}\n`, module: prompt.task };
+    if (typeof prompt.task === "string") prompt.task = { operation: ` ${prompt.task}`, type: `${prompt.task}\n`, module: prompt.task, ...(named ? { directory: prompt.task } : {}) };
     if (typeof prompt.instructions === "string") prompt.instructions = `\n${prompt.instructions}  `;
   }
   // A checked type outside a list is nullable whatever it says (PLAN.md §25.4): its default spelling is `nullable: true`.
@@ -215,7 +217,14 @@ const first = <T>(list: readonly T[]): T => list[0] as T;
 const EDITS: readonly (readonly [string, (d: Canonical) => void])[] = [
   ["name", (d) => void (d.name = `${d.name}x`)],
   ["version", (d) => void (d.version = `${d.version}x`)],
-  ["levels", (d) => void (d.levels = d.levels.length > 1 ? d.levels.slice(1) : LEVELS.filter((l) => l !== d.levels[0]))],
+  // A directory's task and fields are written exactly when the level is named, so they leave with it.
+  ["levels", (d) => {
+    d.levels = d.levels.length > 1 ? d.levels.slice(1) : LEVELS.filter((l) => l !== d.levels[0]);
+    if (!d.levels.includes("directory")) {
+      delete d.prompt.task.directory;
+      delete d.answer.fields.directory;
+    }
+  }],
   ["select", (d) => void ("select" in d ? delete d.select : (d.select = { kind: "method" }))],
   ["exclude", (d) => void ("exclude" in d ? delete d.exclude : (d.exclude = { kind: "method" }))],
   ["closure", (d) => void (d.closure = CLOSURES[(CLOSURES.indexOf(d.closure as (typeof CLOSURES)[number]) + 1) % CLOSURES.length] as string)],

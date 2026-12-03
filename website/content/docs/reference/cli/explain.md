@@ -8,7 +8,7 @@ Explain every operation, type and module with an LLM, bottom-up, into a side-car
 ## Synopsis
 
 ```
-codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--max-scc N] [--terms N] [--scope IDS] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--roots SEL|entries|sources] [--max-depth N] [--via <facts|candidates|dispatch>] [--boundaries FILE] [--insights FILE] [--instructions TEXT|@FILE] [--walk FILE] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
+codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--no-directories] [--max-scc N] [--terms N] [--scope IDS] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--roots SEL|entries|sources] [--max-depth N] [--via <facts|candidates|dispatch>] [--boundaries FILE] [--insights FILE] [--instructions TEXT|@FILE] [--walk FILE] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
 ```
 
 ## Arguments
@@ -31,14 +31,15 @@ codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|op
 | `--max-calls N` | Stop planning model calls after this many; what runs is a dependency-consistent prefix. | — |
 | `--concurrency N` | Model calls in flight at once. | `4` |
 | `--max-lines N` | Source lines shown per unit before the middle is elided. | `200` |
+| `--no-directories` | Do not show each prompt the directories above its unit (`context.directories: false`). Shown by default: adding or renaming a file then asks again every unit written below its directory. See [directories](#directories). | shown |
 | `--max-scc N` | Members of a dependency cycle explained in one call; larger cycles are chunked. | `12` |
 | `--terms N` | Words a module's glossary reconciles: the heaviest N its types define. | `60` |
 | `--scope IDS` | Comma-separated module or type ids: explain only units inside them (dependencies outside are reused when already explained, never called). | — |
 | `--include SEL` | Ask only the units whose member — itself, its nearest type or its nearest module — matches this [selector term](/docs/reference/walk-definition/#selectors): id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM], and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. Repeatable: several are any of them. The walk is still built over the whole model. | — |
 | `--exclude SEL` | Never ask a unit whose member (itself, its nearest type or module) matches this term; wins over --include. Repeatable. | — |
-| `--levels LEVELS` | Comma-separated levels to ask: operation, type, module (all three unless given). | — |
+| `--levels LEVELS` | Comma-separated levels to ask: operation, type, module, directory. Unless given, the first three: a directory is asked only when named. | `operation,type,module` |
 | `--closure <none\|dependencies\|containers\|all>` | Also ask what the selection leans on: dependencies (every unit it depends on, so each asked prompt sees its callees answered), containers (the type and module above it), all (both). none unless given. | — |
-| `--roots SEL\|entries\|sources` | Ask only the units within `--max-depth` breadth-first steps of these roots: a selector term (rule 1, as `--include`), `entries` (the `entry` term: the classified entry points, with `--boundaries`) or `sources` (the units nothing of their level depends on). Replaces the `--walk` file's `roots`. Types and modules come in through `--closure containers`. See [reach](/docs/reference/walk-definition/#reach-what-lies-near-the-roots). | none |
+| `--roots SEL\|entries\|sources` | Ask only the units within `--max-depth` breadth-first steps of these roots: a selector term (rule 1, as `--include`), `entries` (the `entry` term: the classified entry points, with `--boundaries`) or `sources` (the units nothing of their level depends on). Replaces the `--walk` file's `roots`. Types, modules and directories come in through `--closure containers`. See [reach](/docs/reference/walk-definition/#reach-what-lies-near-the-roots). | none |
 | `--max-depth N` | With `--roots`: at most N steps from a root (0: the roots alone). Replaces the file's `reach.maxDepth`. | the whole reach |
 | `--via <facts\|candidates\|dispatch>` | With `--roots`: the inferences a step may take, each adding to the one before. Replaces the file's `reach.via`. | `facts` |
 | `--boundaries FILE` | The [boundaries file](/docs/reference/boundaries/) (or an M23 stack table) the `entry`, `outbound` and `rule` terms read, in `--include`, `--exclude`, `--roots` and the definition's selectors. A term without it is refused; a file no selector reads is said and not applied. Its rules enter the walk's digest when a selector reads them. | — |
@@ -66,12 +67,38 @@ codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|op
 
 `explain` runs on the engine [`walk`](/docs/reference/cli/walk/) runs on, with its own question — the Specy domain blocks — its own store and its own JSON kinds. Four kinds of flag narrow or extend it without changing that question:
 
-- **What is asked.** `--include`, `--exclude`, `--levels` and `--closure` select units as a walk does ([what a selection means for the walk](/docs/reference/walk-definition/#what-a-selection-means-for-the-walk)). `--scope a,b` is `--include id:a --include id:b`: a unit is explained when its member, its nearest type or its nearest module is one of the ids — a sub-package is not reached through its parent, so a sub-tree is `--include 'module:com.acme.order**'`. `--scope` keeps its own check that every id exists. Trivial members stay templated whatever the selection. `--roots` with `--max-depth` asks only what lies near the roots, and the dry run and the estimate price each depth ([reach](/docs/reference/walk-definition/#reach-what-lies-near-the-roots)); `--boundaries FILE` gives the `entry`, `outbound` and `rule` terms their file. None of it enters explain's header: a customized explain's digest is over its instructions alone.
+- **What is asked.** `--include`, `--exclude`, `--levels` and `--closure` select units as a walk does ([what a selection means for the walk](/docs/reference/walk-definition/#what-a-selection-means-for-the-walk)). `--scope a,b` is `--include id:a --include id:b`: a unit is explained when its member, its nearest type or its nearest module is one of the ids — a sub-package is not reached through its parent, so a sub-tree is `--include 'module:com.acme.order**'`. `--scope` keeps its own check that every id exists. Trivial members stay templated whatever the selection. `--roots` with `--max-depth` asks only what lies near the roots, and the dry run and the estimate price each depth ([reach](/docs/reference/walk-definition/#reach-what-lies-near-the-roots)); `--boundaries FILE` gives the `entry`, `outbound` and `rule` terms their file. None of it enters explain's header: a customized explain's digest is over its instructions, and `--no-directories` when given.
 - **What every prompt adds.** `--instructions TEXT` (or `@FILE`) is appended to every system message under `## Instructions`.
+- **Directories.** The section *Where this is written*, shown unless `--no-directories`, and the level `directory`, asked only when named: [below](#directories).
 - **A file.** `--walk FILE` reads a [walk definition](/docs/reference/walk-definition/#customizing-explain-with-a-file) restricted to the selection, the context, `prompt.instructions` and `prompt.entities`; a task or answer fields are refused. A flag replaces the file's key.
 - **Neither retries.** `--retry-failed` takes its scope from the failure records, so it is refused with `--scope` or any selection flag.
 
-A customized explain keeps `codegraph.insights/1` and `<model>.insights.db`; the header records `walk: { name: "explain", version: "2", digest }`, and a unit no instruction reaches keeps its fingerprint, so its record is reused. When the instructions change, the plan's first line says how many records the run replaces, before anything is spent. With none of these flags, `explain` plans, prompts and records exactly the bytes it did before they existed.
+A customized explain keeps `codegraph.insights/1` and `<model>.insights.db`; the header records `walk: { name: "explain", version: "2", digest }`, and a unit no instruction reaches keeps its fingerprint, so its record is reused. When the instructions change, the plan's first line says how many records the run replaces, before anything is spent. With none of these flags, `explain` plans, prompts and records exactly the bytes it did before they existed, but for the section *Where this is written* on a model with directories ([below](#directories)).
+
+## Directories
+
+On a model whose files are written in directories (TypeScript since M27), explain uses them in two ways. On a model without directories (Java, C#; Elixir, Ruby and Python until they gain them) neither changes a byte.
+
+- **The section *Where this is written*, on by default.** Every prompt whose unit is written under a directory shows each directory above it, outermost first, with up to 40 of the names written directly in it. The plan and the estimate print what it adds, `directories: shown in N prompts, ~T prompt tokens (in the totals); K of the units they ask hold a record and are asked again`, and the JSON carries `directories: { prompts, promptTokens, reasked }`; both are absent when no prompt to send shows the section.
+- **`--no-directories` turns it off** (`"context": { "directories": false }` in a `--walk` file). The reason to: what the section shows is part of each unit's fingerprint, so adding, removing or renaming a file asks again every unit written below its directory, and what depends on them. Explain with the section off is a customized explain: its header records `walk`, with the option in its digest.
+- **A store keeps the choice it was filled with.** Run a store filled with the section with it, and one filled without it with `--no-directories`: switching asks again every unit that shows the section.
+- **Upgrading.** A store filled before this version, on a TypeScript model re-extracted with it, was filled without the section: its first plain run asks again nearly every unit, and the estimate says so (`K of the units they ask hold a record and are asked again`) before any call. `--no-directories` keeps it whole: no fingerprint moves, and the first such run prints once `note: the definition changed since this store was written: no unit it holds is asked again (the change moves no fingerprint); --out FILE keeps both.`
+- **The level `directory`, off unless named.** `--levels operation,type,module,directory` asks each directory after the files and directories written in it, shown their explanations and the directory's imports against its sibling directories. A directory answers a module's block, with an empty glossary. Nothing depends on a directory, so naming the level re-asks nothing a store already holds: on a warm store it plans the directories alone. The estimate prices a directory block at the module's 530 output tokens plus its words, a borrowed figure: on the one live run that asked directories, two blocks came back at about twice the 650 estimated.
+
+```console
+$ codegraph explain fixtures/typescript/expected/model.jsonl --src fixtures/typescript/src --levels operation,type,module,directory --dry-run
+explain plan: 107 units in 11 layers
+  operation     51 units     48 calls ~84003 prompt tokens
+  type          23 units     23 calls ~40562 prompt tokens
+  module        25 units     25 calls ~43555 prompt tokens
+  directory      8 units      8 calls ~13450 prompt tokens
+  statuses: llm 104, template 3, reuse 0, skip-scope 0, skip-budget 0
+  directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
+  models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
+  total: 104 calls, ~181570 prompt tokens in, ~78045 completion tokens out
+```
+
+The cache line and the per-unit lines are trimmed; the last unit asked is `ts:packages#dir`. The definition keys are in [Walk definitions](/docs/reference/walk-definition/#directories-where-a-unit-is-written-and-a-level-of-their-own).
 
 ## Exit codes
 

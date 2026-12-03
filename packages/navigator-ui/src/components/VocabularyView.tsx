@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import type { TermClass } from "@codegraph/vocabulary";
 import { CLOUD_DEFAULTS, MONOSPACE_LINE, layoutCloud, monospaceMeasure, type Measure } from "@codegraph/vocabulary/cloud";
 import type { ModelIndexes } from "../model/indexes.js";
+import { displayName } from "../model/directories.js";
 import { carrierNode, cloudWords, indexVocabulary, scopeChain, scopeForNode, wordRows, type WordRow } from "../model/words.js";
 import { createGlossaryLoader, typesDisagree, type Glossary } from "../glossary.js";
 import { TERM_CLASSES, createCarriersLoader, loadVocabulary, type Carriers, type VocabularyLoad } from "../vocabulary.js";
 
 /**
  * The Vocabulary tab (PLAN.md §20.2): the words the selected scope's names
- * are made of — the corpus until a module or a type is selected, then that
- * scope; a member shows its type — as a cloud and as a table, and for one
- * word, the names that carry it.
+ * are made of — the corpus until a directory, a module or a type is selected,
+ * then that scope (a directory's: every name below it); a member shows its
+ * type — as a cloud and as a table, and for one word, the names that carry it.
  *
  * MEANING CONTROLS APPEARANCE, as on the CLI's `--svg`: a word's size is its
  * weight, on the square root; its colour is its class and nothing else —
@@ -151,6 +152,7 @@ export function VocabularyView({ ix, selection, onSelect, onReveal }: Vocabulary
             const link = artifact.scopes[index];
             if (link === undefined) return null;
             const node = link.id === undefined ? undefined : ix.nodeById.get(link.id);
+            const entry = node === undefined ? undefined : ix.model.nodes[node];
             const last = position === chain.length - 1;
             return (
               <span key={index} className="scope-link">
@@ -162,7 +164,8 @@ export function VocabularyView({ ix, selection, onSelect, onReveal }: Vocabulary
                   title={link.level === "corpus" ? "The whole corpus: clears the selection" : `Select ${link.level} ${link.name}`}
                   onClick={() => onSelect(node)}
                 >
-                  <span className="scope-level">{link.level}</span> {link.name}
+                  {/* Under a directory, the link reads as its tree row does: `order.ts`, not the whole path again. */}
+                  <span className="scope-level">{link.level}</span> {entry === undefined ? link.name : displayName(entry)}
                 </button>
               </span>
             );

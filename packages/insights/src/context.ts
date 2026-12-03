@@ -1,8 +1,11 @@
 import type { EntityId, Literal, NamedArgument } from "@codegraph/core";
 import {
+  directoriesAbove,
   entityName,
   folderFor,
   hasTrait,
+  isDirectoryModule,
+  labelUnderDirectory,
   type AnnotationFact,
   type CodeGraph,
   type DomainFacts,
@@ -16,7 +19,7 @@ import type { RecordSource, RecordSummary } from "./records.js";
 import type { Level, WordEntry } from "./schema.js";
 import type { SourceReader, SourceSlice } from "./source.js";
 import type { WalkSpec } from "./spec.js";
-import type { UnitSet } from "./units.js";
+import type { DirectoryUnit, UnitSet } from "./units.js";
 
 /**
  * THE CONTEXT PACK: everything one prompt is built from, as data. Source
@@ -45,6 +48,10 @@ import type { UnitSet } from "./units.js";
  * no splitter. A module is also shown what its types said of the words they
  * spell, heaviest first, cut at `terms`: read like a summary, when the prompt
  * renders, and never hashed. A spec without words collects none.
+ *
+ * WHERE A UNIT IS WRITTEN (M27d, `context.directories`): each directory above
+ * its members with the names written directly in it. Absent, never empty: a
+ * unit under no directory has no key, so no section and no fingerprint input.
  */
 
 /** What a unit's names spell, injected: `@codegraph/vocabulary` through the CLI, a toy in tests. */
@@ -188,6 +195,19 @@ export interface QuotedPack {
   readonly fingerprints: readonly (readonly [EntityId, string | null])[];
 }
 
+/** How many names a directory shows of what is written directly in it; the rest are counted. */
+export const DIRECTORY_NAMES_SHOWN = 40;
+
+/** A directory above a unit, as its prompt shows it: the names written directly in it, cut at `DIRECTORY_NAMES_SHOWN`. */
+export interface DirectoryAbove {
+  readonly id: EntityId;
+  readonly name: string;
+  /** Labels under it (`labelUnderDirectory`): directories first, a trailing `/`, then files; each group sorted. */
+  readonly holds: readonly string[];
+  /** How many names the cut left out. */
+  readonly more: number;
+}
+
 export interface ContextPack {
   readonly unit: Unit;
   /** The walk this pack is built for: its prompt and its hashes are the spec's to complete. */
@@ -208,6 +228,8 @@ export interface ContextPack {
   readonly reaching?: ReachingPack;
   /** A quoting walk's: what the other walk answered. Absent when the walk quotes none. */
   readonly quoted?: QuotedPack;
+  /** `context.directories`: the directories above the unit, outermost first. Absent without the option, or above no directory. */
+  readonly directories?: readonly DirectoryAbove[];
 }
 
 export interface ContextEnv {
@@ -228,6 +250,8 @@ export interface ContextEnv {
   readonly down?: DownOrder;
   /** The walk a prompt quotes, read only. */
   readonly quotes?: QuotedWalk;
+  /** `context.directories` (M27d): a prompt shows where its unit is written. Absent: it does not. */
+  readonly directories?: true;
 }
 
 /** Each id's model `lang`, first declaration first — as `buildGraph` reads a union. One pass per graph. */
@@ -554,6 +578,40 @@ function modulePack(env: ContextEnv, module: ModuleFact): MemberPack {
   };
 }
 
+/** A directory unit (M27d): no source; its parts are what is written directly in it, its imports its subtree's. */
+function directoryPack(env: ContextEnv, directory: DirectoryUnit): MemberPack {
+  const parts = [...directory.directories, ...directory.modules].flatMap((id) => {
+    const unit = env.unitOf.get(id);
+    return unit === undefined ? [] : summariesOf(env, unit, 1, new Set()).filter((s) => s.id === id);
+  });
+  return {
+    id: directory.id,
+    level: "directory",
+    lang: langOf(env.graph, directory.id),
+    kind: directory.kind,
+    name: directory.name ?? directory.id,
+    signature: undefined,
+    containingType: undefined,
+    containingModule: undefined,
+    comments: commentsOf(env.graph, directory.id),
+    annotations: [],
+    metrics: undefined,
+    entryPoint: false,
+    stereotype: undefined,
+    source: undefined,
+    calls: [],
+    accesses: [],
+    throws: [],
+    fields: [],
+    supertypes: [],
+    injectionPoints: [],
+    parts,
+    imports: directory.imports.map((i) => ({ name: i.name ?? i.to, count: i.count, external: i.external })),
+    names: namesOf(env, [directory.id]),
+    glossary: [],
+  };
+}
+
 function memberPack(env: ContextEnv, id: EntityId): MemberPack {
   const op = env.units.operations.get(id);
   if (op !== undefined) return operationPack(env, id, op.fact, op.typeId === undefined ? undefined : env.units.types.get(op.typeId));
@@ -561,6 +619,8 @@ function memberPack(env: ContextEnv, id: EntityId): MemberPack {
   if (type !== undefined) return typePack(env, type);
   const module = env.units.modules.get(id);
   if (module !== undefined) return modulePack(env, module);
+  const directory = env.units.directories.get(id);
+  if (directory !== undefined) return directoryPack(env, directory);
   throw new Error(`insights: ${id} is not a unit member`);
 }
 
@@ -603,6 +663,7 @@ export function contextPackFor(unit: Unit, env: ContextEnv): ContextPack {
   const reaching = down === undefined ? undefined : reachingOf(env, down, unit);
   // Down, the callees are quoted under the dependencies (above); up, the section lists them beside the unit.
   const quoted = env.quotes === undefined ? undefined : quotedOf(env, env.quotes, unit, down === undefined ? dependencies : [], down === undefined ? [] : dependencies);
+  const directories = env.directories === true ? directoriesOf(env.graph, unit.members) : [];
   return {
     unit,
     spec: env.spec,
@@ -617,6 +678,63 @@ export function contextPackFor(unit: Unit, env: ContextEnv): ContextPack {
     words: members.map((m) => ({ names: m.names, glossary: m.glossary.map((g) => g.word) })),
     ...(reaching === undefined ? {} : { reaching }),
     ...(quoted === undefined ? {} : { quoted }),
+    ...(directories.length === 0 ? {} : { directories }),
+  };
+}
+
+/** Its path from the top: the directories at or above a directory, outermost first. */
+function pathFromTop(graph: CodeGraph, directory: EntityId): readonly EntityId[] {
+  return [...directoriesAbove(graph, directory)].reverse();
+}
+
+const byChain = (a: readonly string[], b: readonly string[]): number => {
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) if (a[i] !== b[i]) return (a[i] as string) < (b[i] as string) ? -1 : 1;
+  return a.length - b.length;
+};
+
+/**
+ * The directories above the members, each once, in tree order (outermost first along each path): a directory member's
+ * strictly above it, any other's at or above its module. Never read off an id or a path.
+ */
+function directoriesOf(graph: CodeGraph, members: readonly EntityId[]): DirectoryAbove[] {
+  const ids = new Set<EntityId>();
+  for (const member of members) for (const id of directoriesAbove(graph, member)) if (id !== member) ids.add(id);
+  return [...ids]
+    .map((id) => ({ id, chain: pathFromTop(graph, id) }))
+    .sort((a, b) => byChain(a.chain, b.chain))
+    .map(({ id }) => directoryAbove(graph, id));
+}
+
+/** Each directory as a prompt shows it, built once per graph: a directory sits above every unit written below it. */
+const SHOWN_DIRECTORIES = new WeakMap<CodeGraph, Map<EntityId, DirectoryAbove>>();
+
+function directoryAbove(graph: CodeGraph, id: EntityId): DirectoryAbove {
+  let shown = SHOWN_DIRECTORIES.get(graph);
+  if (shown === undefined) SHOWN_DIRECTORIES.set(graph, (shown = new Map()));
+  let found = shown.get(id);
+  if (found === undefined) shown.set(id, (found = shownDirectory(graph, id)));
+  return found;
+}
+
+/** The labels of the modules whose `parent` it is, cut at `DIRECTORY_NAMES_SHOWN`. */
+function shownDirectory(graph: CodeGraph, id: EntityId): DirectoryAbove {
+  const directories: string[] = [];
+  const files: string[] = [];
+  for (const child of graph.childrenOf(id)) {
+    const entity = graph.entity(child);
+    if (entity === undefined || !hasTrait(entity, "TModule")) continue;
+    const label = labelUnderDirectory(graph, child) ?? entityName(entity) ?? child;
+    if (isDirectoryModule(entity)) directories.push(`${label}/`);
+    else files.push(label);
+  }
+  const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+  const names = [...directories.sort(byCodeUnits), ...files.sort(byCodeUnits)];
+  const entity = graph.entity(id);
+  return {
+    id,
+    name: (entity === undefined ? undefined : entityName(entity)) ?? id,
+    holds: names.slice(0, DIRECTORY_NAMES_SHOWN),
+    more: Math.max(0, names.length - DIRECTORY_NAMES_SHOWN),
   };
 }
 
@@ -651,13 +769,16 @@ function quotedOf(env: ContextEnv, quotes: QuotedWalk, unit: Unit, listed: reado
 
 /**
  * What a pack adds to its unit's hashes beyond the engine's inputs: a down walk's listed dependents (by id and
- * signature) and whether it is a hub — the dependents it quotes are hashed as its dependencies — and a quoting walk's
- * quoted fingerprints. Nothing for an up walk that quotes none, so its hashes keep their bytes.
+ * signature) and whether it is a hub — the dependents it quotes are hashed as its dependencies — a quoting walk's
+ * quoted fingerprints, and the directories a pack shows (M27d). Nothing for an up walk that quotes none and shows no
+ * directory, so its hashes keep their bytes.
  */
-export function packInputs(pack: ContextPack): { readonly reaching?: JsonValue; readonly quotes?: JsonValue } {
-  const { reaching, quoted } = pack;
+export function packInputs(pack: ContextPack): { readonly reaching?: JsonValue; readonly quotes?: JsonValue; readonly directories?: JsonValue } {
+  const { reaching, quoted, directories } = pack;
   return {
     ...(reaching === undefined ? {} : { reaching: { also: reaching.also.map((d) => [d.id, d.signature ?? null]), hub: reaching.hub !== undefined } }),
     ...(quoted === undefined ? {} : { quotes: { walk: quoted.walk, records: quoted.fingerprints.map(([id, fingerprint]) => [id, fingerprint]) } }),
+    // What the section shows; absent with no section, so every other pack hashes as before.
+    ...(directories === undefined ? {} : { directories: directories.map((d) => [d.id, [...d.holds], d.more]) }),
   };
 }

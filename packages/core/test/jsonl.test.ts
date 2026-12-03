@@ -536,6 +536,81 @@ describe("an entity attached straight to its module", () => {
   });
 });
 
+describe("a module with a disambiguator — a directory (MM-10)", () => {
+  /**
+   * PLAN §28.7: a directory and a stub share the path `assets` (an unresolved
+   * `import "assets"`), and a nameless top-level function of a file below it
+   * has the same empty-symbol, disambiguated shape as the directory. Each module
+   * names itself; the function's module stays its file.
+   */
+  const model = parseModel({
+    schemaVersion: SCHEMA_VERSION,
+    lang: "ts",
+    extractor: { name: "test", version: "0" },
+    root: "/corpus",
+    entities: [
+      { id: "ts:assets", kind: "module", traits: ["TNamed", "TModule", "TWithChildren"], name: "assets", definedIn: [], isStub: true },
+      {
+        id: "ts:assets#dir",
+        kind: "directory",
+        traits: ["TNamed", "TModule", "TWithChildren"],
+        name: "assets",
+        definedIn: ["assets/"],
+        isStub: false,
+      },
+      {
+        id: "ts:assets%2Flogo.ts",
+        kind: "module",
+        traits: ["TNamed", "TModule", "TWithChildren", "TChildOf"],
+        name: "assets/logo.ts",
+        definedIn: ["assets/logo.ts"],
+        isStub: false,
+        parent: "ts:assets#dir",
+      },
+      {
+        id: "ts:assets%2Flogo.ts#12:3",
+        kind: "arrowFunction",
+        traits: ["TChildOf", "TSourceAnchor"],
+        parent: "ts:assets%2Flogo.ts",
+        anchor: { file: "assets/logo.ts", span: [12, 14] },
+      },
+    ],
+    edges: [],
+  });
+  const entities = (): Record<string, unknown>[] =>
+    lines(model)
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((record) => record["t"] === "e");
+
+  it("round-trips the stub, the directory, the file and the nameless function", () => {
+    expect(decodeModel(lines(model))).toEqual(model);
+  });
+
+  it("writes each of the three modules pointing at itself", () => {
+    const [stub, directory, file] = entities();
+    expect(stub).toMatchObject({ i: 0, m: 0, s: "assets" });
+    expect(directory).toMatchObject({ i: 1, m: 1, s: "assets", d: "dir" });
+    expect(file).toMatchObject({ i: 2, m: 2, s: "assets%2Flogo.ts", parent: 1 });
+  });
+
+  it("files the nameless function under its file, never under a module of its own", () => {
+    expect(entities()[3]).toMatchObject({ i: 3, m: 2, s: "", d: "12:3" });
+  });
+
+  it("writes a directory with no stub beside it", () => {
+    const alone = { ...model, entities: model.entities.filter((entity) => entity.id !== "ts:assets") };
+    expect(decodeModel(lines(alone))).toEqual(alone);
+  });
+
+  it("refuses a keyed entity whose path only a directory holds", () => {
+    const keyed = {
+      ...model,
+      entities: [...model.entities.filter((entity) => entity.id !== "ts:assets"), { id: "ts:assets/x", kind: "variable", traits: [] }],
+    };
+    expect(() => encodeModelToString(keyed)).toThrow(/declares no module entity/);
+  });
+});
+
 describe("extension keys", () => {
   it("carries a key no trait contributes through the round trip", () => {
     const model = parseModel({

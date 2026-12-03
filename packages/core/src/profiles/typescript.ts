@@ -11,7 +11,9 @@ import { ECMASCRIPT_LEXICON } from "./ecmascript.js";
  *
  * The module is the file, always: `TModule.definedIn` holds exactly one path,
  * a script file's globals are children of the file (invariant 5), and a
- * merged declaration is one entity per declaring file. Every invocable that
+ * merged declaration is one entity per declaring file. The directories that
+ * hold the files are `directory` modules, parents of what is written in them
+ * (MM-10, PLAN.md §28). Every invocable that
  * holds parameters or locals declares TWithChildren (the M6 executable-
  * containment decision), and every type and invocable may carry TMetrics.
  */
@@ -21,9 +23,12 @@ export const typescriptProfile: Profile = {
   kinds: {
     // A module body is executable code: top-level statements invoke, access
     // and declare locals FROM the module, so the markers are licensed here.
+    // TChildOf: a corpus file's parent is its directory (MM-10); a file at
+    // the model root, a stub and an ambient `declare module` have none.
     module: {
       required: ["TNamed", "TModule", "TWithChildren"],
       optional: [
+        "TChildOf",
         "TSourceAnchor",
         "TComment",
         "TMetrics",
@@ -31,6 +36,14 @@ export const typescriptProfile: Profile = {
         "TWithAccesses",
         "TWithLocalVariables",
       ],
+    },
+
+    // Where a file is written (MM-10): a module holding files and directories,
+    // keyed by its path with the disambiguator `dir`. No line, so no anchor and
+    // no measure; its one `definedIn` is a file-table row ending in `/`.
+    directory: {
+      required: ["TNamed", "TModule", "TWithChildren"],
+      optional: ["TChildOf"],
     },
 
     // `namespace X { }` — an internal module: N per file, a child of the file
@@ -223,7 +236,7 @@ export const typescriptProfile: Profile = {
     "This is the only profile that populates `Entity.space` (METAMODEL.md §1.4). Type-space only (`space: [\"type\"]`): `interface`, `typeAlias`, a `const enum` (its members are inlined at emit, leaving no runtime entity), and a `namespace` that declares only types. Both spaces (`[\"type\", \"value\"]`): `class`, `abstractClass`, a plain `enum`, and a `namespace` that declares at least one value. Value-space only (`[\"value\"]`): `module`, `function`, `arrowFunction`, `constructor`, `variable`, `parameter`. A `method` or `property` is `[\"type\"]` when written in an `interface` body — it exists only for the checker, and an access to it is a dependency on the interface's SHAPE — and `[\"value\"]` when written in a class or an object literal.",
     "A dependency whose target is type-space only is ERASED at runtime: it exists for the type checker and leaves nothing in the emitted JavaScript. Runtime, bundling and deployment analyses should therefore filter edges whose `to` resolves to a `space: [\"type\"]` entity; architectural coupling and design analyses should keep them, since the design dependency is real. Because the distinction is per-analysis, the model always stores both and never pre-filters.",
     "`import type { X }` and inline `type` specifiers produce ordinary `import` edges; they are erased at runtime and are recognized by the space of their target, not by a separate edge kind.",
-    "The module is the file: `TModule.definedIn` always has exactly one entry, and every entity's module is the file it is written in — a script file's global declarations included (containment is where a thing is written, CLAUDE.md invariant 5; there is no `<global>` module). A `namespace` block is a child entity of its file or enclosing namespace, never a module. An ambient `declare module \"pkg\"` block in a corpus `.d.ts` IS a module entity, keyed by the quoted name, with `isStub: false` — the corpus declares it, and an import of `pkg` resolves to it.",
+    "The module is the file: `TModule.definedIn` always has exactly one entry, and every entity's module is the file it is written in — a script file's global declarations included (containment is where a thing is written, CLAUDE.md invariant 5; there is no `<global>` module). A `namespace` block is a child entity of its file or enclosing namespace, never a module. An ambient `declare module \"pkg\"` block in a corpus `.d.ts` IS a module entity, keyed by the quoted name, with `isStub: false` — the corpus declares it, and an import of `pkg` resolves to it. The file is written in a directory (MM-10, contract 1.4.0): every directory between the model root and a non-stub corpus file, whether or not it holds a file directly, is a `directory` module keyed by its path with the disambiguator `dir` (`ts:src%2Fdomain#dir`), named by its path from the root (`src/domain`), `definedIn` its one file-table row, the path ending with `/` (`src/domain/`), and the `parent` of the file modules and directories written directly in it. The root itself is none, so a file or directory directly under it has no `parent`, and the directory set depends on the root (`--src src` and `--src .` differ). Read off the file system, never off a name. A directory holds no keyed entity: what is written in a file keeps the file as its module. Stub modules and ambient `declare module` blocks stay flat: no directory, no `parent`.",
     "Key components are percent-encoded: the file path that names a module is made of `/`, which `renderId` reserves, so every path segment and every non-identifier name entering a key encodes exactly `/` as `%2F`, `#` as `%23`, `%` as `%25` and — in names only, where `.` separates nesting — `.` as `%2E`. Identifiers contain none of the four and are written as-is, so the encoding is injective and reversible; the module entity's `name` is the unescaped path. A `#private` member is therefore `Foo.%23secret`, and a string-literal member `\"a.b\"` is `Foo.a%2Eb`.",
     "Declaration merging yields one entity PER DECLARING FILE (the module is the file): `interface Order` in two files is two entities, and two declarations in one file are one entity anchored at the first. An edge to a merged symbol targets the declaration that owns the referenced member; an edge to the merged container itself targets its first declaration in canonical file order — a deterministic choice, not a claim that the others do not exist. A module augmentation of an external type (`declare module \"express\" { interface Request { user: User } }`) makes its members declared entities parented by the stub type.",
     "Structural (non-nominal) typing: a class conforms to an interface without any `implements` clause. `interfaceImplementation` therefore carries provenance `declared` only for an explicit `implements`; conformance computed by shape comparison is `derived`, is never computed by the extractor, and must never be merged with the declared edges. Any analysis wanting facts filters on `declared`.",
@@ -254,5 +267,6 @@ export const typescriptProfile: Profile = {
   ],
 
   // The module is the file: its name is a path whose extension is not a word.
-  lexicon: { ...ECMASCRIPT_LEXICON, fileKinds: ["module"], qualified: { module: "/" } },
+  // A directory's name is a path too, with no extension to drop.
+  lexicon: { ...ECMASCRIPT_LEXICON, fileKinds: ["module"], qualified: { module: "/", directory: "/" } },
 };

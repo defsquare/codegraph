@@ -479,6 +479,60 @@ same 57 handlers. Of 372 throw edges outside tests, 305 carry arguments,
 288 a string first, 143 distinct; 366 carry `under`, 362 with an `if`
 innermost.
 
+## MM-10 A directory is a module with a disambiguator
+
+Status: **accepted 2026-12-02, core and the TypeScript extractor shipped in
+M27a** (PLAN.md §28.1, contract 1.4.0).
+
+Where the module is the file (TypeScript, Python, Ruby, Elixir), nothing in a
+model said that two files share a directory: on a 1,934-file back office,
+2,057 modules and no `parent`. The path is in each key, where a person can
+read it and no query can use it.
+
+- **The entity.** A kind `directory`: `TNamed`, `TModule`, `TWithChildren`
+  required, `TChildOf` optional. No `TSourceAnchor` (a directory has no line),
+  no `TMetrics`, no `space`. One per directory between the model root and a
+  non-stub corpus file, whether or not it holds a file directly; none for the
+  root. Read off the file system, never off a name.
+- **The key.** `(lang, <path>, "", "dir")`, rendered `ts:src%2Fdomain#dir`. The
+  disambiguator keeps it apart from a stub module keyed by the same text (an
+  unresolved `import "assets"` is the module `assets`). Its `name` is the path
+  from the root (`src/domain`), as a file module's is.
+- **Containment.** Its `parent` is the directory above, absent directly under
+  the root. The file kind gains an optional `TChildOf`: a corpus file's
+  `parent` is its directory. Stub modules, ambient `declare module` blocks and
+  files at the root stay flat. No key of a file moves.
+- **The file table.** The directory's path, ending with `/` (`src/domain/`), is
+  one `f` row and its single `definedIn` entry. `definedIn` stays non-empty for
+  everything the corpus holds; an empty one still means "external". The `/`
+  tells a directory from a file with no extension (`Makefile`), and no anchor
+  names such a row.
+
+```
+{"t":"f","i":3,"path":"src/domain/"}
+{"t":"e","i":7,"k":0,"tr":[0,1,2,3],"m":7,"s":"src%2Fdomain","d":"dir","name":"src/domain","isStub":false,"parent":4,"definedIn":[3]}
+```
+
+### The encoding
+
+- The rule restated: a record whose `m` is its own `i` is a module, **whatever
+  its `d`**; any other record's `m` names the **undisambiguated** module of its
+  path. A directory therefore holds no keyed entity; its children are modules,
+  linked by `parent`.
+- The encoder decides "is a module" as: empty symbol, and either no
+  disambiguator or `TModule` among the traits (`packages/core/src/jsonl.ts`,
+  step 3). A nameless function written at the top of a file, `(P, "", "12:3")`,
+  has the shape and no `TModule`: its `m` stays its file's. The decoder needed
+  no change: it always read `m === i` as "a module", keeping `d`.
+- Version: 1.3.0 → **1.4.0**, additive. A reader accepts any version, so a 1.3.0
+  to 1.0.0 file decodes unchanged. An OLDER reader decodes a 1.4.0 file
+  correctly (its decoder had the rule above); an older ENCODER cannot write a
+  directory back (it files it under the stub of its path, or refuses it when
+  there is none). A reader that opens every file-table row as a file must skip
+  the rows ending with `/`.
+- `model.db` gains no table and no column, and `dbVersion` stays 7: the store
+  copies `m`, `s`, `d` and the file table as the wire writes them.
+
 ## Task list (metamodel track)
 
 - [x] METAMODEL.md: restate identity as the natural key (MM-1, §1.1), extend the

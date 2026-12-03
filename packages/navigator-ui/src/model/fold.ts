@@ -19,6 +19,14 @@ import type { NavigatorModel } from "@codegraph/navigator";
  * Folded ids share the tree's number space: a real node keeps its index, group
  * `g` is `nodes.length + g` — so the expansion set, scroll targets and the
  * virtualized walk stay plain numbers.
+ *
+ * DIRECTORIES ARE NEVER FOLDED (M27). A model with directory nodes already
+ * nests its files under them, so the tree is the directory tree as the model
+ * declares it: a directory stays a root, and so does a corpus module at the
+ * root (a file, an ambient block), whose name is a path where a dot starts an
+ * extension (`index.ts` and `index.d.ts` are no package `index`). Only the
+ * externals of such a model are still folded by their dotted names, and they
+ * come after the corpus's own tree.
  */
 export interface FoldGroup {
   /** Segments relative to the parent row, joined — the row's display label. */
@@ -30,7 +38,7 @@ export interface FoldGroup {
 }
 
 export interface PackageFold {
-  /** Folded ids replacing `model.roots`: grouped modules first, the rest verbatim. */
+  /** Folded ids replacing `model.roots`: grouped modules first, the rest verbatim (reversed in a model with directories). */
   readonly roots: readonly number[];
   readonly groups: readonly FoldGroup[];
   /** Display label for a real module shown under a folded prefix (relative name). */
@@ -65,10 +73,11 @@ export function foldPackages(model: NavigatorModel): PackageFold {
 
   const trie = newTrieNode();
   const others: number[] = [];
+  const directories = model.nodes.some((node) => node.isDirectory === true);
   for (const root of model.roots) {
     const node = model.nodes[root];
     if (node === undefined) continue;
-    if (node.category !== "module") {
+    if (node.category !== "module" || node.isDirectory === true || (directories && !node.isStub)) {
       others.push(root);
       continue;
     }
@@ -149,7 +158,8 @@ export function foldPackages(model: NavigatorModel): PackageFold {
   // child's name (`com.acme.order` › `com.acme.order.adapter`); fold that
   // repetition out of the label too — the containment itself stands untouched.
   for (const [index, node] of model.nodes.entries()) {
-    if (node.category !== "module" || node.parent === undefined) continue;
+    // The artifact's own label (a path under a directory) is never second-guessed.
+    if (node.category !== "module" || node.parent === undefined || node.label !== undefined) continue;
     const parent = model.nodes[node.parent];
     if (parent?.category !== "module") continue;
     const prefix = `${parent.name}.`;
@@ -158,5 +168,7 @@ export function foldPackages(model: NavigatorModel): PackageFold {
     }
   }
 
-  return { roots: [...roots, ...others], groups, labels, extraChildren, parentOf };
+  // A model with directories leads with its own tree, in the builder's order
+  // (directories first); its folded externals follow. Otherwise groups lead.
+  return { roots: directories ? [...others, ...roots] : [...roots, ...others], groups, labels, extraChildren, parentOf };
 }

@@ -1,6 +1,6 @@
 import type { EntityId } from "@codegraph/core";
 import type { Shown } from "./checks.js";
-import type { AccessSummary, CallFact, ContextPack, DependencySummary, MemberPack, QuotedPack, ReachingPack } from "./context.js";
+import type { AccessSummary, CallFact, ContextPack, DependencySummary, DirectoryAbove, MemberPack, QuotedPack, ReachingPack } from "./context.js";
 import { responseSchemaName } from "./schema.js";
 import type { SourceSlice } from "./source.js";
 import type { WalkSpec } from "./spec.js";
@@ -95,8 +95,9 @@ function accessTarget(a: AccessSummary): string {
   return `${stubName(a.field, a.ownerType)}.${a.member}`;
 }
 
-/** What a member's parts are called: as before for a type and for a module of types only; M26 names a module's operations. */
+/** What a member's parts are called: as before for a type and for a module of types only; M26 names a module's operations, M27d a directory's. */
 function partsHeading(member: MemberPack): string {
+  if (member.level === "directory") return "Directories and files in this directory, as already explained:";
   if (member.level !== "module") return "Members, as already explained:";
   return member.parts.some((part) => part.level === "operation") ? "Types and functions in this module, as already explained:" : "Types in this module, as already explained:";
 }
@@ -181,12 +182,30 @@ function userPrompt(pack: ContextPack, full: readonly MemberPack[], signaturesOn
     for (const member of signaturesOnly) lines.push(...memberSection(member, false, pack.spec));
     lines.push("");
   }
+  if (pack.directories !== undefined) lines.push(...directoriesSection(pack.directories), "");
   if (pack.reaching !== undefined) lines.push(...reachingSection(pack.reaching), "");
   lines.push("## What the dependencies do");
-  lines.push(pack.dependencies.length === 0 ? "(no dependencies inside the corpus)" : summaryLines(pack.dependencies, "").join("\n"));
+  // A directory is ordered by what is written in it alone: its imports are facts, so "no dependencies" would contradict them.
+  const none = pack.level === "directory" ? NO_DIRECTORY_DEPENDENCIES : "(no dependencies inside the corpus)";
+  lines.push(pack.dependencies.length === 0 ? none : summaryLines(pack.dependencies, "").join("\n"));
   lines.push("");
   if (pack.quoted !== undefined) lines.push(...quotedSection(pack.quoted), "");
   return lines.join("\n");
+}
+
+/** What a directory unit's prompt says where another level's says it has no dependency in the corpus (M27d). */
+export const NO_DIRECTORY_DEPENDENCIES = "(a directory is shown by what is written in it; what the code below it imports is listed under Imports)";
+
+/** The heading a prompt shows the directories above its unit under (`context.directories`, M27d). */
+export const DIRECTORIES_HEADING = "## Where this is written";
+
+/** Each directory above the unit, outermost first, with what is written directly in it; names unfenced, as a summary line's. */
+export function directoriesSection(directories: readonly DirectoryAbove[]): string[] {
+  return [
+    DIRECTORIES_HEADING,
+    "Each directory above this unit, outermost first, with the names written directly in it (a trailing / is a directory):",
+    ...directories.map((d) => `- \`${d.name}\` (${d.id}): ${d.holds.join(", ")}${d.more === 0 ? "" : ` (+${d.more} more)`}`),
+  ];
 }
 
 /** The heading a down walk's prompt shows what reaches its unit under. */
@@ -246,6 +265,7 @@ export function shownBy(pack: ContextPack, prompt: Pick<Prompt, "memberIds">): S
     for (const listed of pack.reaching.also) ids.add(listed.id);
   }
   if (pack.quoted !== undefined) idsOf([...pack.quoted.members, ...pack.quoted.callees], ids);
+  for (const directory of pack.directories ?? []) ids.add(directory.id);
   return { level: pack.level, slices, ids };
 }
 

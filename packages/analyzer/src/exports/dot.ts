@@ -1,5 +1,5 @@
 import type { EntityId } from "@codegraph/core";
-import type { FoldedEdge, FoldedGraph, FoldedNode } from "../fold.js";
+import { foldLevelLabel, type FoldedEdge, type FoldedGraph, type FoldedNode } from "../fold.js";
 import { sortIds } from "../order.js";
 
 /**
@@ -140,7 +140,7 @@ export function toDot(folded: FoldedGraph, options?: DotOptions): string {
     const diagnostics = folded.diagnostics;
     lines.push(
       "// codegraph — rendering of a FOLDED ANALYSIS GRAPH. Not a model.jsonl.",
-      `// level: ${escapeComment(folded.level)}`,
+      `// level: ${escapeComment(foldLevelLabel(folded))}`,
       `// view: ${escapeComment(folded.view.name)}`,
       `// nodes: ${folded.nodes.length}, edges: ${folded.edges.length}`,
       `// base edges folded: ${diagnostics.foldedEdges}, dropped: ${diagnostics.droppedEdges},` +

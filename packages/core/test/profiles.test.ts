@@ -404,6 +404,53 @@ describe("structural claims that must not silently regress", () => {
       expect(ts.kinds["namespace"]?.required).toContain("TChildOf");
     });
 
+    // MM-10 (PLAN §28.1): a directory is a module with no line, the parent of
+    // the files and directories written in it.
+    it("has a directory kind: a module holding modules, with no anchor, measure or space", () => {
+      expect(ts.kinds["directory"]?.required).toEqual(["TNamed", "TModule", "TWithChildren"]);
+      expect(ts.kinds["directory"]?.optional).toEqual(["TChildOf"]);
+      expect(ts.space?.["directory"]).toBeUndefined();
+      expect(ts.lexicon?.fileKinds).not.toContain("directory");
+    });
+
+    it("lets a file module have a parent (its directory), and never requires one", () => {
+      expect(ts.kinds["module"]?.optional).toContain("TChildOf");
+      expect(ts.kinds["module"]?.required).not.toContain("TChildOf");
+    });
+
+    it("validates a directory module and a file module under it", () => {
+      const directory = {
+        id: "ts:src%2Fdomain#dir",
+        kind: "directory",
+        traits: ["TNamed", "TModule", "TWithChildren", "TChildOf"],
+        name: "src/domain",
+        definedIn: ["src/domain/"],
+        isStub: false,
+        parent: "ts:src#dir",
+      };
+      const file = {
+        id: "ts:src%2Fdomain%2Forder.ts",
+        kind: "module",
+        traits: ["TNamed", "TModule", "TWithChildren", "TChildOf", "TSourceAnchor"],
+        name: "src/domain/order.ts",
+        definedIn: ["src/domain/order.ts"],
+        isStub: false,
+        parent: "ts:src%2Fdomain#dir",
+        anchor: { file: "src/domain/order.ts", span: [1, 10] },
+        space: ["value"],
+      };
+      expect(validateEntity(ts, Entity.parse(directory))).toEqual([]);
+      expect(validateEntity(ts, Entity.parse(file))).toEqual([]);
+      expect(validateEntity(ts, Entity.parse({ ...directory, traits: [...directory.traits, "TSourceAnchor"], anchor: file.anchor }))).not.toEqual([]);
+    });
+
+    it("documents where a file is written: directory modules keyed `dir`, a file-table row ending in `/`", () => {
+      const notes = ts.notes?.join("\n") ?? "";
+      expect(notes).toMatch(/MM-10/);
+      expect(notes).toMatch(/disambiguator `dir`/);
+      expect(notes).toMatch(/ending with `\/`/);
+    });
+
     it("documents the id scheme: percent-encoded keys, per-file merging, column disambiguators, dropped any-receivers", () => {
       const notes = ts.notes?.join("\n") ?? "";
       expect(notes).toMatch(/%2F/);
@@ -457,10 +504,13 @@ describe("structural claims that must not silently regress", () => {
     }
   });
 
-  it("TypeScript's space map covers every kind, with type-only types", () => {
+  // A directory (MM-10) is where a file is written, not a declaration of the
+  // language: it occupies no space, so the map licenses it none.
+  it("TypeScript's space map covers every declared kind, with type-only types", () => {
     const space = typescriptProfile.space ?? {};
     const known = new Set<string>(SPACES);
-    for (const kind of Object.keys(typescriptProfile.kinds)) {
+    expect(Object.hasOwn(space, "directory")).toBe(false);
+    for (const kind of Object.keys(typescriptProfile.kinds).filter((kind) => kind !== "directory")) {
       const spaces = space[kind];
       expect(spaces, `ts.${kind} has no space`).toBeDefined();
       expect(spaces?.length ?? 0).toBeGreaterThan(0);
@@ -1285,7 +1335,8 @@ describe("the lexicon of every shipped profile", () => {
       // The module is the file, named by its path (§23.3): never the dotted name.
       python: { module: "/" },
       rb: { file: "/", class: "::", module: "::", constant: "::" },
-      ts: { module: "/" },
+      // A directory is named by its path too (MM-10), and is no file kind.
+      ts: { module: "/", directory: "/" },
     });
   });
 

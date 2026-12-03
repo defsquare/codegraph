@@ -113,7 +113,9 @@ interface StoreSummary {
   readonly entities: number;
   readonly stubs: number;
   readonly edges: number;
+  /** File-table rows that are files: a row ending with `/` is a directory (MM-10). */
   readonly files: number;
+  readonly directories: number;
   /** Present on `--at`: which snapshot this was, and how many the store holds. */
   readonly revision?: { readonly sha: string; readonly ordinal: number } | undefined;
   readonly diagnostics: LoadDiagnostics;
@@ -183,7 +185,8 @@ function describe(
     entities: scalar("SELECT count(*) AS n FROM entity"),
     stubs: scalar("SELECT count(*) AS n FROM entity WHERE is_stub = 1"),
     edges: scalar("SELECT count(*) AS n FROM edge"),
-    files: scalar("SELECT count(*) AS n FROM file"),
+    files: scalar("SELECT count(*) AS n FROM file WHERE substr(path, -1) <> '/'"),
+    directories: scalar("SELECT count(*) AS n FROM file WHERE substr(path, -1) = '/'"),
   };
 }
 
@@ -202,6 +205,8 @@ function renderText(
     lines.push(
       `  ${plural(one.entities, "entity", "entities")} (${one.stubs} stub${one.stubs === 1 ? "" : "s"}), ` +
         `${plural(one.edges, "edge")}, ${plural(one.files, "file")}` +
+        // Named only when there is one, so a model without directories prints what it did before M27.
+        (one.directories === 0 ? "" : `, ${plural(one.directories, "directory", "directories")}`) +
         (one.lang === "" ? "" : `, lang ${one.lang}`),
     );
   }
@@ -243,6 +248,9 @@ function renderJson(
           stubs: one.stubs,
           edges: one.edges,
           files: one.files,
+          // Emitted only when set (the `revision` precedent above): a model
+          // without directories writes the document it wrote before M27.
+          ...(one.directories === 0 ? {} : { directories: one.directories }),
         },
         findings: {
           profileIssues: one.diagnostics.profileIssues.length,

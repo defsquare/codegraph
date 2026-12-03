@@ -135,9 +135,44 @@ describe("fixtures/typescript/expected/model.jsonl", () => {
     // A const enum is inlined at emit: type space only; a plain enum is both.
     expect(entity(model, "ts:packages%2Forder%2Fsrc%2Fchannel.ts/Priority")["space"]).toEqual(["type"]);
     expect(entity(model, "ts:packages%2Forder%2Fsrc%2Fchannel.ts/Channel")["space"]).toEqual(["type", "value"]);
+    // A directory (MM-10) is where a file is written, not a declaration: no space.
     for (const e of model.entities) {
       if (isStubEntity(e)) continue;
-      expect(e.space, e.id).toBeDefined();
+      if (e.kind === "directory") expect(e.space, e.id).toBeUndefined();
+      else expect(e.space, e.id).toBeDefined();
+    }
+  });
+
+  // MM-10, contract 1.4.0: whatever directories the snapshot holds, each is the
+  // shape PLAN §28.1 states, and each non-stub file's parent is its directory.
+  it("writes every directory as a module keyed `dir`, defined in one row ending with `/`", () => {
+    const model = loadSnapshot();
+    const directories = model.entities.filter((e) => e.kind === "directory");
+    expect(directories.length).toBeGreaterThan(0);
+    const ids = new Set(directories.map((e) => e.id));
+    for (const e of directories) {
+      const record = e as unknown as Record<string, unknown>;
+      expect(e.id, e.id).toMatch(/#dir$/);
+      expect(e.traits).toContain("TModule");
+      expect(record["anchor"], e.id).toBeUndefined();
+      expect(record["definedIn"], e.id).toEqual([`${String(record["name"])}/`]);
+      if (record["parent"] !== undefined) expect(ids, e.id).toContain(record["parent"]);
+    }
+    // A file module is named by its one path; an ambient `declare module "pkg"`
+    // is named by its quoted name and stays flat, as does a stub.
+    const nameOf = new Map(model.entities.map((e) => [e.id, (e as unknown as Record<string, unknown>)["name"]]));
+    for (const e of model.entities) {
+      if (e.kind !== "module") continue;
+      const record = e as unknown as Record<string, unknown>;
+      const path = (record["definedIn"] as string[])[0];
+      const isFile = !isStubEntity(e) && path === record["name"];
+      const slash = path?.lastIndexOf("/") ?? -1;
+      if (!isFile || slash < 0) {
+        expect(record["parent"], e.id).toBeUndefined();
+        continue;
+      }
+      expect(ids, e.id).toContain(record["parent"]);
+      expect(nameOf.get(record["parent"] as string), e.id).toBe(path!.slice(0, slash));
     }
   });
 

@@ -47,11 +47,14 @@ const RECORD_DESCRIPTIONS: Record<RecordTag, string> = {
     "other record indexes into. Exactly one per file.",
   f:
     "One interned file path. `i` is its own index: dense, ascending from 0, gap-free. " +
-    "Anchors and `definedIn` reference these.",
+    "Anchors and `definedIn` reference these. Since 1.4.0 a path ending with `/` names a " +
+    "directory: the one `definedIn` entry of a directory module, never an anchor's file.",
   e:
     "One entity. `i` is its surrogate and equals its position in the section; `m`/`s`/`d` " +
     "are the natural key, with `lang` taken from the header — no rendered id appears in the " +
-    "file. A module names ITSELF in `m` and writes its own path in `s`.",
+    "file. A module names ITSELF in `m` and writes its own path in `s`, whatever its `d` " +
+    "(a directory is `d: \"dir\"`); any other entity's `m` is the undisambiguated module " +
+    "of its path.",
   x:
     "One edge, outgoing direction only. `f`/`o` are entity surrogates, `k` and `p` index the " +
     "header's edge-kind and provenance dictionaries.",

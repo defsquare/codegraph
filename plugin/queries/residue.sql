@@ -11,15 +11,21 @@ operation AS (
   SELECT m.trait_set_id
     FROM trait_set_member m JOIN trait t ON t.id = m.trait_id
    WHERE t.name = 'TInvocable'),
+directory(id) AS (           -- where files are written, not code: a module whose file row ends with '/'
+  SELECT d.entity_id
+    FROM entity_defined_in d JOIN file f ON f.id = d.file_id
+   WHERE substr(f.path, -1) = '/'),
 climb(ref, at) AS (          -- from each entity up to the nearest type around it
   SELECT id, id FROM entity
   UNION ALL
   SELECT c.ref, e.parent_id FROM climb c JOIN entity e ON e.id = c.at
    WHERE e.parent_id IS NOT NULL
+     AND e.parent_id NOT IN (SELECT id FROM directory)
      AND e.trait_set_id NOT IN (SELECT trait_set_id FROM types)),
 owner(ref, type) AS MATERIALIZED (
   SELECT c.ref, c.at FROM climb c JOIN entity e ON e.id = c.at
    WHERE e.parent_id IS NULL
+      OR e.parent_id IN (SELECT id FROM directory)
       OR e.trait_set_id IN (SELECT trait_set_id FROM types)),
 uses(a, b) AS MATERIALIZED ( -- type a mentions type b: any edge, any provenance
   SELECT f.type, t.type FROM edge x
@@ -71,7 +77,7 @@ SELECT n.id AS type, n.kind, f.path AS file,
    AND n.ref NOT IN (SELECT type FROM touched)
    -- a type; or, where functions are written straight in a file, that file
    AND (n.trait_set_id IN (SELECT trait_set_id FROM types)
-        OR (e.parent_id IS NULL
+        OR ((e.parent_id IS NULL OR e.parent_id IN (SELECT id FROM directory))
             AND EXISTS (SELECT 1 FROM entity c
                          WHERE c.parent_id = n.ref AND c.is_stub IS NOT 1
                            AND c.trait_set_id IN (SELECT trait_set_id FROM operation)

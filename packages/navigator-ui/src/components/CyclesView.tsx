@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { NavCycleComponent, NavCycleReport } from "@codegraph/navigator";
 import type { ModelIndexes } from "../model/indexes.js";
-import { ancestorsOf } from "../model/indexes.js";
+import { pathText } from "../model/directories.js";
 
 /**
  * The cycles report — Structure101's tangle view over the artifact's
@@ -16,9 +16,16 @@ export interface CyclesViewProps {
   readonly onReveal: (node: number) => void;
 }
 
+/** Keyed by the artifact's own level type: a level the navigator adds fails the typecheck here. */
 const LEVEL_LABEL: Readonly<Record<NavCycleReport["level"], string>> = {
   module: "Modules",
   type: "Types",
+  directory: "Directories",
+};
+
+/** What a level's nodes are, where the label alone does not say. */
+const LEVEL_CAPTION: Readonly<Partial<Record<NavCycleReport["level"], string>>> = {
+  directory: "Each file folded to its own directory, over imports; a module under no directory stands for itself.",
 };
 
 /** How many members / kept links show before the reader asks for the rest. */
@@ -26,9 +33,7 @@ const MEMBER_PREVIEW = 24;
 const EDGE_PREVIEW = 12;
 
 function modulePath(ix: ModelIndexes, node: number): string {
-  return ancestorsOf(ix.model, node)
-    .map((ancestor) => ix.model.nodes[ancestor]?.name ?? "?")
-    .join(" › ");
+  return pathText(ix.model, node);
 }
 
 function Component({
@@ -187,6 +192,7 @@ export function CyclesView({ ix, onReveal }: CyclesViewProps) {
           </span>
         )}
       </div>
+      {LEVEL_CAPTION[level] !== undefined && <p className="report-caption">{LEVEL_CAPTION[level]}</p>}
       {components.length === 0 ? (
         <p className="report-clear">
           No cycles at the {LEVEL_LABEL[level].toLowerCase()} level — this graph is acyclic.

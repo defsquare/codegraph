@@ -10,6 +10,7 @@ import type { Key } from "./keys.js";
 
 export type Kind =
   | "module"
+  | "directory"
   | "namespace"
   | "class"
   | "abstractClass"
@@ -106,7 +107,10 @@ export interface Entity {
   comments?: string[];
   parent?: Key;
   attachedTo?: Key;
-  /** TModule: exactly one path for a corpus file; several for a merged ambient module; none for a stub. */
+  /**
+   * TModule: exactly one path for a corpus file; several for a merged ambient
+   * module; none for a stub; for a directory its path ending in `/`.
+   */
   definedIn?: string[];
   isStub?: boolean;
   declaredType?: Key;

@@ -8,11 +8,14 @@ import { Entity } from "./entity.js";
  * `TTypedEntity` (MM-7), the marker `TWithReceiver` and the optional access
  * `receiver` (MM-8); 1.3.0 what a call or throw site writes (MM-9): the
  * optional `arguments` of an `invocation` and a `throws` edge, their optional
- * `under`, and the Literal forms `invocable` and `object`. A reader accepts any
- * version it is handed, so a 1.2.0, 1.1.0 or 1.0.0 file decodes unchanged, and
- * an extractor states the version it writes.
+ * `under`, and the Literal forms `invocable` and `object`; 1.4.0 a module
+ * with a disambiguator, a directory (MM-10): a record whose `m` is its own `i`
+ * is a module whatever its `d`, and a file-table row ending with `/` names a
+ * directory. A reader accepts any version it is handed, so a 1.3.0, 1.2.0,
+ * 1.1.0 or 1.0.0 file decodes unchanged, and an extractor states the version
+ * it writes.
  */
-export const SCHEMA_VERSION = "1.3.0";
+export const SCHEMA_VERSION = "1.4.0";
 
 /**
  * Provenance of the model itself. Loose on purpose: extractor-specific flags

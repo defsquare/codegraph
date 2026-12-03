@@ -1,5 +1,5 @@
 import { getProfile, type Entity, type EntityId } from "@codegraph/core";
-import { compareIds, entityName, folderFor, hasTrait, identityView, type CodeGraph, type View } from "@codegraph/analyzer";
+import { compareIds, entityName, folderFor, hasTrait, identityView, isDirectoryModule, type CodeGraph, type View } from "@codegraph/analyzer";
 import {
   VOCABULARY_ARTEFACT_KIND,
   VOCABULARY_GENERATOR,
@@ -11,7 +11,7 @@ import {
   type VocabularyTerm,
 } from "./artifact.js";
 import { DEFAULT_TECHNICAL, TERM_CLASSES, type TermClass } from "./classify.js";
-import { Interner, keptEntities, readerFor, technicalDigest } from "./reading.js";
+import { Interner, directoriesOf, keptEntities, readerFor, technicalDigest } from "./reading.js";
 import { DEFAULT_WEIGHTS, ROLES, WEIGHT_KEYS, type Role, type Weights } from "./weight.js";
 
 export interface VocabularyOptions {
@@ -36,7 +36,13 @@ interface Tally {
 /**
  * Count the words of every kept entity's name into the scopes the FOLD puts it
  * in (PLAN.md §20 principle 5): its type (`containingType`), its module
- * (`containingModule`) and the corpus. Pure: the graph is read, never written.
+ * (`containingModule`), every directory it is written under, and the corpus.
+ * Pure: the graph is read, never written.
+ *
+ * A DIRECTORY (PLAN.md §28.4) is a scope of its own level, never a module
+ * scope: the sum of every name below it, each at the weight its own scope
+ * gives it, plus its own name. So a term's `modules` and `exclusive` count the
+ * modules that are files, packages or namespaces, as before directories.
  *
  * Kept is the view's verdict on a non-stub entity. A stub's name is a word
  * another corpus chose (`String`), so stubs never speak, whatever the view.
@@ -51,30 +57,34 @@ export function buildVocabulary(graph: CodeGraph, options: VocabularyOptions = {
 
   const kept = keptEntities(graph, view);
 
-  // --- the scopes: kept modules and types, by trait --------------------
+  // --- the scopes: kept directories, modules and types, by trait -------
   const root = tally("corpus");
+  const directories = new Map<EntityId, Tally>();
   const modules = new Map<EntityId, Tally>();
   const types = new Map<EntityId, Tally>();
   for (const entity of kept) {
-    if (hasTrait(entity, "TModule")) modules.set(entity.id, tally("module", entity));
+    if (isDirectoryModule(entity)) directories.set(entity.id, tally("directory", entity));
+    else if (hasTrait(entity, "TModule")) modules.set(entity.id, tally("module", entity));
     else if (hasTrait(entity, "TType")) types.set(entity.id, tally("type", entity));
   }
 
   // --- the words: one entity at a time, into every scope it folds into ---
   const terms = new Interner();
   const speak = speakerFor(graph, terms, weights, technical);
+  const directoriesAbove = directoriesOf(graph);
   const unplaced: EntityId[] = [];
   for (const entity of kept) {
     const module = modules.get(folder.containingModule(entity.id) ?? "");
     const type = types.get(folder.containingType(entity.id) ?? "");
-    if (module === undefined) unplaced.push(entity.id);
-    speak(entity, [root, ...(module === undefined ? [] : [module]), ...(type === undefined ? [] : [type])]);
+    const under = directoriesAbove(entity.id).flatMap((id) => directories.get(id) ?? []);
+    if (module === undefined && under.length === 0) unplaced.push(entity.id);
+    speak(entity, [root, ...under, ...(module === undefined ? [] : [module]), ...(type === undefined ? [] : [type])]);
   }
 
   // --- the artifact: terms sorted, scopes indexed, rows remapped --------
   const order = terms.sorted();
   const index = new Map(order.map((term, i) => [term.id, i] as const));
-  const tallies = [root, ...sortedById(modules), ...sortedById(types)];
+  const tallies = [root, ...sortedById(directories), ...sortedById(modules), ...sortedById(types)];
   const scopeIndex = new Map<EntityId, number>();
   tallies.forEach((scope, i) => {
     if (scope.entity !== undefined) scopeIndex.set(scope.entity.id, i);
@@ -85,9 +95,9 @@ export function buildVocabulary(graph: CodeGraph, options: VocabularyOptions = {
     const rows = rowsOf(scope, (term) => index.get(term) ?? -1);
     for (const [term] of rows) {
       const counts = spread[term];
-      if (counts === undefined || scope.level === "corpus") continue;
+      if (counts === undefined) continue;
       if (scope.level === "type") counts.types += 1;
-      else {
+      else if (scope.level === "module") {
         counts.modules += 1;
         counts.exclusive = i;
       }

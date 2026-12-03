@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { INSIGHT_ANSWER_KIND as CANONICAL_KIND } from "@codegraph/insights";
+import { INSIGHT_ANSWER_KIND as CANONICAL_KIND, InsightRecord, answerInsight } from "@codegraph/insights";
 import { INSIGHT_ANSWER_KIND, blockFacts, createInsightLoader, parseInsightAnswer, type Fetcher } from "../src/insight.js";
 
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
@@ -51,6 +51,22 @@ describe("parseInsightAnswer", () => {
   it("reads a failure down to why", () => {
     const answer = parseInsightAnswer({ kind: CANONICAL_KIND, id: ORDER, status: "failed", failure: { model: "m", attempts: 2, reason: { kind: "provider", status: 402, message: "no credits" } } });
     expect(answer).toEqual({ status: "failed", id: ORDER, model: "m", attempts: 2, reason: "provider 402: no credits" });
+  });
+
+  it("reads a directory's record (M27d) as any explained one: a module's block, its level said, its facts listed", () => {
+    const DIRECTORY = "ts:packages%2Forder#dir";
+    const record = InsightRecord.parse({
+      t: "i", id: DIRECTORY, level: "directory", kind: "directory", name: "packages/order", origin: "llm", model: "m", fingerprint: "b".repeat(64),
+      block: {
+        name: "order", description: "The order package.", apis: [{ name: "Orders", operations: ["bill"] }], spis: [], dependsOn: ["packages/pricing"],
+        concepts: [], boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.7,
+      },
+    });
+    // The answer as the store gives it: the same function the route serves it with.
+    const answer = JSON.parse(JSON.stringify(answerInsight({ get: () => [record], failures: () => [] }, DIRECTORY))) as unknown;
+    const insight = parseInsightAnswer(answer);
+    expect(insight).toMatchObject({ status: "explained", id: DIRECTORY, level: "directory", description: "The order package.", confidence: 0.7, concept: undefined });
+    expect(insight.status === "explained" ? blockFacts(insight.block).map((fact) => fact.label) : []).toEqual(["apis", "depends on"]);
   });
 
   it("anything else — another kind, a record without a block, not an object — is nothing to show, never a throw", () => {

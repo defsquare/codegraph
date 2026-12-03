@@ -29,7 +29,20 @@ const PUBLIC_API = {
   load: ["loadModels", "loadDecodedModels", "isClean"],
   graph: ["buildGraph", "hasTrait", "entityName", "entityParent"],
   views: ["projectView", "composeViews", "makeView", "provenanceOnly", "includesEntity", "includesEdge"],
-  fold: ["foldGraph", "createFolder", "folderFor", "containingType", "containingModule"],
+  // PLAN §28.3: the directory level — the definition, its lookup, its option check and its label.
+  fold: [
+    "foldGraph",
+    "createFolder",
+    "folderFor",
+    "containingType",
+    "containingModule",
+    "containingDirectory",
+    "isDirectoryModule",
+    "checkFoldDepth",
+    "foldLevelLabel",
+  ],
+  // PLAN §28.4 (M27c): what the views read of a directory, the navigator and the city alike.
+  directories: ["labelUnderDirectory", "directoriesAbove", "directoryDepth", "directoryImportGraph", "directoryCoupling"],
   // PLAN §22.3: the selector vocabulary — one AST, a text and a JSON surface.
   selectors: ["parseTerm", "parseSelector", "formatTerm", "selectorToJson", "compileSelector", "SelectorError", "memberMatcher", "usesBoundaries", "checkBoundaryTerms"],
   // PLAN §25.2: boundary rules, applied; the forward slice on three inferences.
@@ -92,6 +105,8 @@ const PUBLIC_API = {
     "readStoreRecords",
     "hydrateModel",
     "foldFromStore",
+    "directoryModuleSql",
+    "directoryModuleIds",
     "translateView",
     "diagnoseStore",
     "renderStoreIds",

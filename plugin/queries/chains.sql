@@ -11,6 +11,10 @@ types AS (
   SELECT m.trait_set_id
     FROM trait_set_member m JOIN trait t ON t.id = m.trait_id
    WHERE t.name = 'TType'),
+directory(id) AS (           -- where files are written, not code: a module whose file row ends with '/'
+  SELECT d.entity_id
+    FROM entity_defined_in d JOIN file f ON f.id = d.file_id
+   WHERE substr(f.path, -1) = '/'),
 above(type, super) AS (      -- a type, with every type above it
   SELECT d.from_ref, d.to_ref FROM dep d
    WHERE d.kind IN ('inheritance', 'interfaceImplementation', 'traitUsage')
@@ -63,10 +67,12 @@ climb(ref, at) AS (          -- from what is reached up to the nearest type arou
   UNION ALL
   SELECT c.ref, e.parent_id FROM climb c JOIN entity e ON e.id = c.at
    WHERE e.parent_id IS NOT NULL
+     AND e.parent_id NOT IN (SELECT id FROM directory)
      AND e.trait_set_id NOT IN (SELECT trait_set_id FROM types)),
 owner(ref, type) AS (
   SELECT c.ref, c.at FROM climb c JOIN entity e ON e.id = c.at
    WHERE e.parent_id IS NULL
+      OR e.parent_id IN (SELECT id FROM directory)
       OR e.trait_set_id IN (SELECT trait_set_id FROM types))
 SELECT s.id AS entry_point, t.id AS type, t.is_stub AS external,
        min(r.depth) AS depth, f.path AS file

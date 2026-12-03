@@ -378,10 +378,10 @@
       ]
     }
   },
-  "$id": "https://codegraph.dev/schemas/e.record-1.3.0.schema.json",
+  "$id": "https://codegraph.dev/schemas/e.record-1.4.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": {},
-  "description": "One entity. `i` is its surrogate and equals its position in the section; `m`/`s`/`d` are the natural key, with `lang` taken from the header — no rendered id appears in the file. A module names ITSELF in `m` and writes its own path in `s`.",
+  "description": "One entity. `i` is its surrogate and equals its position in the section; `m`/`s`/`d` are the natural key, with `lang` taken from the header — no rendered id appears in the file. A module names ITSELF in `m` and writes its own path in `s`, whatever its `d` (a directory is `d: \"dir\"`); any other entity's `m` is the undisambiguated module of its path.",
   "properties": {
     "anchor": {
       "prefixItems": [
@@ -527,6 +527,6 @@
     "m",
     "s"
   ],
-  "title": "Codegraph model.jsonl \"e\" record (interchange contract 1.3.0)",
+  "title": "Codegraph model.jsonl \"e\" record (interchange contract 1.4.0)",
   "type": "object"
 }

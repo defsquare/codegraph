@@ -237,6 +237,70 @@ describe("vocabulary: --level module|type, the cognitive-load report", () => {
   });
 });
 
+describe("vocabulary: --level directory, a directory's words are every name below it", () => {
+  const TYPESCRIPT = fileURLToPath(new URL("../../../fixtures/typescript/expected/model.jsonl", import.meta.url));
+  const ts = (overrides: Partial<VocabularyOptions>) => vocabularyTo({ models: [TYPESCRIPT], ...overrides });
+
+  it("prints one block per directory, by distinct terms descending, ties by id", () => {
+    const { io, code } = ts({ level: "directory" });
+    expect(code).toBe(EXIT.OK);
+    expect(io.stdoutLines()).toContain("level:     directory");
+    expect(io.stdoutLines()).toContain("8 directories, ranked by distinct terms descending, ties by id");
+    const titles = io.stdoutLines().filter((line) => line.startsWith("directory "));
+    expect(titles).toHaveLength(8);
+    expect(titles[0]).toBe("directory ts:packages#dir (directory packages)");
+    expect(io.stdoutLines()).toContain(
+      "  189 entities: 167 speak (module 29 · type 19 · operation 37 · attribute 28 · parameter 46 · local 8), 21 unnamed, 1 conventional, 1 numeric piece dropped",
+    );
+  });
+
+  it("says a model without directories has none, and exits 0", () => {
+    const { io, code } = vocabularyTo({ level: "directory" });
+    expect(code).toBe(EXIT.OK);
+    expect(io.stdoutLines().at(-1)).toBe("0 directories, ranked by distinct terms descending, ties by id");
+    const json = JSON.parse(vocabularyTo({ level: "directory", json: true }).io.stdout()) as WordsJson;
+    expect(json).toMatchObject({ level: "directory", scopes: [] });
+  });
+
+  it("prints one directory by its id, its own name and every name below it", () => {
+    const { io } = ts({ scope: "ts:legacy#dir" });
+    expect(io.stdoutLines()).toContain("directory ts:legacy#dir (directory legacy)");
+    // fixtures/typescript/README.md: the directory, its two files, Line, Report, Registry, render, items, two Acme and two Order namespaces.
+    expect(io.stdoutLines()).toContain("  12 entities: 12 speak (module 3 · type 3 · operation 1 · attribute 1 · other 4)");
+    // acme weighs 18 in legacy, said by its two files and their two Acme namespaces; MODULES and TYPES are the corpus's spread.
+    expect(rows(io.stdout()).find(([term]) => term === "acme")).toEqual(["acme", "domain", "18", "4", "4", "3", "1"]);
+    const json = JSON.parse(ts({ scope: "ts:packages%2Forder%2Fsrc%2Fui#dir", json: true }).io.stdout()) as WordsJson;
+    expect(json.scopes[0]).toMatchObject({ level: "directory", kind: "directory", parent: "ts:packages%2Forder%2Fsrc#dir" });
+  });
+
+  it("drifts by directory", () => {
+    const glossary = file("glossary.txt", "Acme Registry\nCustomer\n");
+    const { io, code } = ts({ drift: glossary, level: "directory" });
+    expect(code).toBe(EXIT.FINDINGS);
+    const lines = io.stdoutLines();
+    expect(lines).toContain("never said: 1 of 2 business terms, no directory says all their words");
+    expect(lines.find((line) => line.trimStart().startsWith("Acme Registry"))).toMatch(/^ {2}Acme Registry +1 directory: ts:legacy#dir$/u);
+    expect(lines.find((line) => line.startsWith("  TERM"))).toMatch(/^ {2}TERM +WEIGHT +OCC +DIRECTORIES$/u);
+    expect(io.stderr()).toContain("1 business term no directory says — exiting 3 (findings).");
+  });
+
+  it("draws a directory's cloud", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "codegraph-cli-vocabulary-")), "cloud.svg");
+    const { io, code } = ts({ svg: path, scope: "ts:legacy#dir" });
+    expect(code).toBe(EXIT.OK);
+    const artifact = buildVocabulary(buildGraph(loadModels(readModelFileSync(TYPESCRIPT), { sources: [TYPESCRIPT] }).union));
+    const scope = artifact.scopes.find((candidate) => candidate.id === "ts:legacy#dir")!;
+    expect(io.files().get(path)).toBe(vocabularyCloudSvg(artifact, scope));
+    expect(io.stderr()).toMatch(/\(cloud of directory legacy: \d+ domain terms\)\./u);
+  });
+
+  it("parses --level directory from argv", () => {
+    const io = captureIo();
+    expect(run(["vocabulary", TYPESCRIPT, "--no-cache", "--level", "directory", "--top", "1"], io)).toBe(EXIT.OK);
+    expect(io.stdoutLines().filter((line) => line.startsWith("directory "))).toHaveLength(8);
+  });
+});
+
 describe("vocabulary: --scope", () => {
   it("prints one stored scope, a type or a module", () => {
     const { io } = vocabularyTo({ scope: ABSTRACT_ORDER, termClass: "all" });
@@ -269,7 +333,7 @@ describe("vocabulary: --scope", () => {
   it("refuses an id the model does not declare", () => {
     const error = usageErrorOf({ scope: "java:com.acme/Nothing" });
     expect(error.message).toBe("unknown scope 'java:com.acme/Nothing'");
-    expect(error.hint ?? "").toContain("module, type or operation");
+    expect(error.hint ?? "").toContain("directory, module, type or operation");
   });
 
   it("refuses an external entity: a stub speaks no words", () => {
@@ -282,7 +346,7 @@ describe("vocabulary: --scope", () => {
     const model = readModelFileSync(FIXTURE);
     const member = model.entities.find((entity) => entity.traits.includes("TStructural") && !entity.isStub);
     const error = usageErrorOf({ scope: member?.id ?? "" });
-    expect(error.message).toBe(`${member?.id} is a ${member?.kind}, not a module, type or operation`);
+    expect(error.message).toBe(`${member?.id} is a ${member?.kind}, not a directory, module, type or operation`);
     expect(error.hint ?? "").toMatch(/^Its words are counted in /u);
   });
 });

@@ -72,6 +72,8 @@ const CASES: readonly GoldenCase[] = [
   { name: "java", fixture: "java", flags: [], prompts: "full", sidecar: "full" },
   { name: "csharp", fixture: "csharp", flags: [], prompts: "sha256", sidecar: "sha256" },
   { name: "typescript", fixture: "typescript", flags: [], prompts: "sha256", sidecar: "sha256" },
+  // The section turned off (PLAN §28.8): the prompts, plan and fingerprints of explain before directories were shown.
+  { name: "typescript-no-directories", fixture: "typescript", flags: ["--no-directories"], prompts: "sha256", sidecar: "sha256" },
   { name: "elixir", fixture: "elixir", flags: [], prompts: "sha256", sidecar: "sha256" },
   { name: "ruby", fixture: "ruby", flags: [], prompts: "sha256", sidecar: "sha256" },
   // Out-of-scope dependencies: skip-scope, NOT EXPLAINED, `missingDependencies` in the hashes.
@@ -316,7 +318,8 @@ function apiPlan(options: ExplainOptions, models: CliPlan["models"]): ApiPlan {
     });
     let vocabulary: VocabularyArtifact | undefined;
     const speller = { words: definitionSpeller(graph), ranked: (id: string) => rankedWords((vocabulary ??= buildVocabulary(graph, { view })), id) };
-    const env: PlanEnv = { graph, facts, units, reader, unitOf: walk.unitOf, speller, spec: EXPLAIN_WALK };
+    // The section is shown unless turned off (PLAN §28.8), as explain.ts sets it.
+    const env: PlanEnv = { graph, facts, units, reader, unitOf: walk.unitOf, speller, spec: EXPLAIN_WALK, ...(options.noDirectories ? {} : { directories: true as const }) };
     const planOptions: PlanOptions = {
       models,
       depth: options.depth,

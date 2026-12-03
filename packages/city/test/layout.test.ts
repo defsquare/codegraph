@@ -2,6 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { buildCity, type Building, type CityModel, type District } from "../src/city.js";
 import {
+  DIRECTORY_LAYOUT_ALGORITHM,
   LAYOUT_ALGORITHM,
   layoutCity,
   type Bounds,
@@ -10,6 +11,7 @@ import {
   type PlacedDistrict,
 } from "../src/layout.js";
 import { javaGraph } from "./fixture.js";
+import { flattened, syntheticDirectoryCity } from "./synthetic-directories.js";
 
 /**
  * What these tests guard is the CONTRACT of placement, not one packer's
@@ -384,5 +386,122 @@ describe("properties", () => {
       }),
       { numRuns: 60 },
     );
+  });
+
+  // M27c: a directory is a district with children and NO building of its own.
+  // Districts form a random forest (parent index below own index); buildings
+  // land on some of them; a district with nothing below it is pruned, as
+  // `buildCity` never emits one, so every building-less district has children.
+  it("a forest with building-less parents lays out with no overlap and full containment", () => {
+    const forestArb = fc.record({
+      parents: fc.array(fc.option(fc.nat(), { nil: undefined }), { minLength: 1, maxLength: 10 }),
+      buildings: fc.array(buildingArb, { minLength: 1, maxLength: 30 }),
+    });
+    fc.assert(
+      fc.property(forestArb, ({ parents, buildings }) => {
+        const n = parents.length;
+        const parentOf = parents.map((p, index) => (p === undefined || index === 0 ? undefined : p % index));
+        const base = cityOf(
+          buildings.map((spec, index) => {
+            const district = spec.district % n;
+            return {
+              id: `java:d${district}/T${String(index).padStart(3, "0")}`,
+              district: `java:d${district}`,
+              width: Math.round(spec.width * 1000) / 1000,
+              depth: Math.round(spec.depth * 1000) / 1000,
+            };
+          }),
+        );
+        const kept = new Set<number>();
+        for (const district of base.districts) {
+          for (let cursor: number | undefined = Number(district.id.slice("java:d".length)); cursor !== undefined; cursor = parentOf[cursor]) {
+            kept.add(cursor);
+          }
+        }
+        const own = new Map(base.districts.map((d) => [d.id, d] as const));
+        const districts: District[] = [...kept]
+          .map((index) => `java:d${index}`)
+          .sort()
+          .map((id) => {
+            const parent = parentOf[Number(id.slice("java:d".length))];
+            return {
+              ...(own.get(id) ?? { id, name: id, kind: "directory", isStub: false, buildings: [], footprintDemand: 0 }),
+              ...(parent === undefined ? {} : { parent: `java:d${parent}` }),
+            };
+          });
+        assertWellFormed(layoutCity({ ...base, districts }));
+      }),
+      { numRuns: 80 },
+    );
+  });
+
+  it("a chain of building-less parents costs one sidewalk per level, no more", () => {
+    // d0 > d1 > d2 > d3 > d4 (holds one 4x4 building): five levels deep.
+    const base = cityOf([{ id: "java:d4/T", district: "java:d4", width: 4, depth: 4 }]);
+    const chain: District[] = ["java:d0", "java:d1", "java:d2", "java:d3"].map((id, index) => ({
+      id,
+      name: id,
+      kind: "directory",
+      isStub: false,
+      buildings: [],
+      footprintDemand: 0,
+      ...(index === 0 ? {} : { parent: `java:d${index - 1}` }),
+    }));
+    const leaf = { ...(base.districts[0] as District), parent: "java:d3" };
+    const laid = layoutCity({ ...base, districts: [...chain, leaf] });
+    assertWellFormed(laid);
+    const pad = laid.layout.districtPadding;
+    expect(laid.bounds.width).toBeCloseTo(4 + 2 * pad * 5, 6);
+    expect(laid.districts.map((d) => d.bounds.width)).toEqual([34, 28, 22, 16, 10]);
+  });
+});
+
+/**
+ * M27c: directories nest districts several levels deep, and a packing that
+ * loses ground at each level loses it again in every level above. Shelves did:
+ * on this city the ground was 2.4 times the flat city's for the same buildings.
+ */
+describe("directory ground hugs what it holds", () => {
+  const city = syntheticDirectoryCity();
+  const laid = layoutCity(city);
+  const flat = layoutCity(flattened(city));
+  const area = (b: Bounds): number => b.width * b.depth;
+
+  it("the synthetic city has the shape it claims: 4 top directories, 15 flat districts, nesting 4 deep", () => {
+    const tops = laid.districts.filter((d) => d.parent === undefined && d.buildings.length === 0);
+    expect(tops).toHaveLength(4);
+    expect(laid.districts.filter((d) => d.parent === undefined && d.buildings.length > 0)).toHaveLength(15);
+    const byId = new Map(laid.districts.map((d) => [d.id, d] as const));
+    const depth = (d: PlacedDistrict): number => (d.parent === undefined ? 0 : 1 + depth(byId.get(d.parent) as PlacedDistrict));
+    expect(Math.max(...laid.districts.map(depth))).toBe(4);
+  });
+
+  it("is well formed: no overlap, every district inside its directory, streets open", () => {
+    assertWellFormed(laid);
+  });
+
+  // The ground nesting must cost is the flat city's plus each directory's
+  // sidewalk ring (districtPadding on every side). The 1.25 lets several levels
+  // of packing lose a quarter more than the flat city's single one; shelves
+  // lost 1.90 times that.
+  it("costs at most 1.25 times the flat city's ground plus the directories' sidewalks", () => {
+    const pad = laid.layout.districtPadding;
+    const sidewalks = laid.districts
+      .filter((d) => d.buildings.length === 0)
+      .reduce((total, d) => total + area(d.bounds) - (d.bounds.width - 2 * pad) * (d.bounds.depth - 2 * pad), 0);
+    expect(area(laid.bounds)).toBeLessThanOrEqual(1.25 * (area(flat.bounds) + sidewalks));
+  });
+
+  it("keeps the city within a 1:2 aspect, as a camera frames it", () => {
+    const aspect = laid.bounds.width / laid.bounds.depth;
+    expect(aspect).toBeGreaterThanOrEqual(0.5);
+    expect(aspect).toBeLessThanOrEqual(2);
+  });
+
+  it("is deterministic, and declares its packer only where a directory exists", () => {
+    expect(JSON.stringify(layoutCity(syntheticDirectoryCity()))).toBe(JSON.stringify(laid));
+    expect(laid.layout.directoryAlgorithm).toBe(DIRECTORY_LAYOUT_ALGORITHM);
+    expect(flat.layout.directoryAlgorithm).toBeUndefined();
+    expect("directoryAlgorithm" in layoutCity(buildCity(javaGraph())).layout).toBe(false);
   });
 });

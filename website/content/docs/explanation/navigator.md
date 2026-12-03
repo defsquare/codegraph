@@ -207,6 +207,43 @@ fifth category.
 Every identifier is set in mono so package prefixes align; the chrome around
 them is sans, so labels never compete with the code.
 
+## NV-10 · The page on a model with directories
+
+A model whose modules are files (TypeScript today) can hold
+directory modules, flagged `isDirectory` in the artifact. The page reads the
+flag, never `kind` or a name, and counts a directory's depth on the tree (one
+per directory on the `parent` chain), never off a path. A model without a
+directory renders as before: no control below appears.
+
+- **Navigate.** The tree is the directory tree as the model declares it. A
+  directory row is marked `D` where a module is marked `M` (a letterform, the
+  module's colour); a row under a directory shows the artifact's `label`
+  (`order.ts`, `src`), its tooltip and the search keep the whole path. The
+  dotted package fold never takes a directory, nor a corpus module at the root
+  of such a model (`index.ts` and `index.d.ts` are no package `index`); only
+  its externals are still folded, after the corpus's own tree. A directory owns
+  no dependency row, and the panel does not gather the rows of the files below
+  it (it never gathers a module's types' rows either): it shows the
+  directory's fan-in and fan-out, says they are of the files below it against
+  its peers at its depth over imports, and points to the Graph tab.
+- **Graph.** A third mode, **Directories**, offered only when the model has
+  one. The modules rollup carried one step further: each dependency row's
+  endpoints go to their module, then to that module's directory at the chosen
+  **depth** (1 = under the root; a file written higher up stays in its own
+  directory; a module under no directory, a root file or a stub, stands for
+  itself), the rows are summed per pair, and the rows inside one node are not
+  drawn. The deepest depth is "each file's own directory". It opens at depth 1
+  when that shows two directories, else at the smallest depth that does. A
+  node is sized by fan-in only for a directory at the drawn depth, the one
+  grain its metric is measured at; any other node is drawn at the floor size.
+- **Cycles.** The level switch gains **Directories** when the artifact carries
+  that report (each file folded to its own directory, over imports).
+- **Coupling.** Directories get their own ranking beside modules and types,
+  never mixed into the modules': their numbers are of another grain.
+- **Vocabulary.** A selected directory shows its own scope (the words of every
+  name below it); the breadcrumb climbs through the directory scopes and
+  reads each link as its tree row does.
+
 ## Where this shows up
 
 - [Tutorial: finding what depends on a class](/docs/tutorials/navigator/) — the fan-in

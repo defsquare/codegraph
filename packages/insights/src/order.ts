@@ -26,6 +26,10 @@ import type { UnitSet } from "./units.js";
  *               function they are written in, whose local helpers they call). A parent PACKAGE is not a dependency of its children nor
  *               they of it: containment between modules is a namespace fact,
  *               not a "depends on" relation, so it never orders or merges.
+ *   directory → (M27d, when the walk names the level) the module and directory
+ *               units directly below it. Nothing else orders a directory and
+ *               nothing depends on one, so it is never in a cycle and naming
+ *               the level moves no other unit.
  *
  * ONE RULE AT EVERY LEVEL: a strongly connected group is ONE unit — mutually
  * recursive methods, a type cycle, mutually dependent packages — explained
@@ -75,6 +79,7 @@ export function dependencyEdges(
   for (const id of units.operations.keys()) out.set(id, new Set());
   for (const id of units.types.keys()) out.set(id, new Set());
   for (const id of units.modules.keys()) out.set(id, new Set());
+  for (const id of units.directories.keys()) out.set(id, new Set());
 
   for (const unit of units.operations.values()) {
     for (const call of unit.fact.invocations) {
@@ -105,6 +110,8 @@ export function dependencyEdges(
     }
     for (const type of module.types) if (units.types.has(type)) add(id, type);
   }
+
+  for (const [id, directory] of units.directories) for (const below of [...directory.modules, ...directory.directories]) add(id, below);
 
   return new Map([...out].map(([id, set]) => [id, sortIds([...set])]));
 }

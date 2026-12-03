@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildingBoxes } from "../src/scene/buildings.js";
 import { districtPlates } from "../src/scene/districts.js";
-import { buildingLabel, districtLabel } from "../src/scene/labels.js";
-import { makeCity, makeOldCity } from "./fixture.js";
+import { buildingLabel, districtLabel, districtTooltip } from "../src/scene/labels.js";
+import { makeCity, makeDirectoryCity, makeOldCity } from "./fixture.js";
 
 /**
  * The hover tooltip's one line. Labels are CONCATENATION of artifact-provided
@@ -39,7 +39,7 @@ describe("buildingLabel", () => {
 });
 
 describe("districtLabel", () => {
-  it("shows the module component when the artifact gives one", () => {
+  it("shows the module's name, the path the model gives (identity is the fallback)", () => {
     const plates = districtPlates(makeCity());
     const order = plates.find((plate) => plate.id === "java:com.acme.order");
     expect(order && districtLabel(order)).toBe("com.acme.order");
@@ -51,5 +51,32 @@ describe("districtLabel", () => {
     expect(order && districtLabel(order)).toBe("com.acme.order");
     const nameless = order === undefined ? undefined : { ...order, name: undefined };
     expect(nameless && districtLabel(nameless)).toBe("java:com.acme.order");
+  });
+});
+
+describe("directories (M27c)", () => {
+  const plates = districtPlates(makeDirectoryCity());
+  const plate = (id: string) => {
+    const found = plates.find((candidate) => candidate.id === id);
+    if (found === undefined) throw new Error(`no plate ${id}`);
+    return found;
+  };
+
+  it("a district under a directory shows its label, the path below that directory", () => {
+    expect(districtLabel(plate("file:src/a.ts"))).toBe("a.ts");
+    expect(districtLabel(plate("dir:src/sub"))).toBe("sub");
+    expect(districtLabel(plate("dir:src"))).toBe("src");
+    expect(districtLabel(plate("file:root.ts"))).toBe("root.ts");
+  });
+
+  it("hovering a directory says what it is: its kind, its full path, what lies below", () => {
+    expect(districtTooltip(plate("dir:src"))).toBe("directory src — 3 districts, 2 buildings below");
+    expect(districtTooltip(plate("dir:src/sub"))).toBe("directory src/sub — 1 district, 1 building below");
+  });
+
+  it("hovering a district with buildings names its full path, as before", () => {
+    expect(districtTooltip(plate("file:src/sub/b.ts"))).toBe("src/sub/b.ts");
+    const java = districtPlates(makeCity()).find((candidate) => candidate.id === "java:com.acme.order");
+    expect(java && districtTooltip(java)).toBe("com.acme.order");
   });
 });

@@ -81,7 +81,13 @@ the path:
 
 **What is already paid for.** A store beside the model names its models,
 depth and provider; plan with those, or every unit is planned again. Exit 2
-with "no insights store" means nothing was explained yet.
+with "no insights store" means nothing was explained yet. On a model with
+directories (TypeScript), prompts show where each unit is written unless
+`--no-directories` is passed, and a store keeps the choice it was filled with.
+When the estimate's `directories:` line says that most of the units it asks
+hold a record (a store filled before codegraph showed directories), add
+`--no-directories` to every `explain` command below, and tell the user that
+it keeps what was paid for.
 
 ```bash
 codegraph insights "$MODEL" > "$WS/reports/$ROOT.insights.txt"

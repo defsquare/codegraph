@@ -20,13 +20,29 @@ import { identityView, includesEdge, type View, type ViewDescriptor } from "./vi
  * business (CLAUDE.md invariant 7).
  */
 
-export const FOLD_LEVELS = ["type", "module"] as const;
+export const FOLD_LEVELS = ["type", "module", "directory"] as const;
 export type FoldLevel = (typeof FOLD_LEVELS)[number];
 
-const LEVEL_TRAIT: Readonly<Record<FoldLevel, TraitName>> = {
+/** The levels a TRAIT on the containment chain decides. `directory` is decided over the module's container (PLAN §28.3). */
+export type TraitLevel = Exclude<FoldLevel, "directory">;
+
+const LEVEL_TRAIT: Readonly<Record<TraitLevel, TraitName>> = {
   type: "TType",
   module: "TModule",
 };
+
+/**
+ * M27 (PLAN §28.3): a DIRECTORY MODULE is a module whose `definedIn` names a
+ * directory row of the file table, a path ending with `/`. It is where files
+ * are written, not code, so it is no module unit, fact or fold node. Never
+ * decided by the kind's name, nor by "all its children are modules" (a C#
+ * outer namespace is that, and is a unit). SQL twin: `directoryModuleIds`.
+ */
+export function isDirectoryModule(entity: Entity): boolean {
+  if (!hasTrait(entity, "TModule")) return false;
+  const definedIn = (entity as { definedIn?: readonly string[] }).definedIn;
+  return definedIn !== undefined && definedIn.some((path) => path.endsWith("/"));
+}
 
 /** Memoized container lookups for one graph. */
 export interface Folder {
@@ -35,7 +51,9 @@ export interface Folder {
   containingType(id: EntityId): EntityId | undefined;
   /** Nearest self-or-ancestor with TModule, or undefined when there is none. */
   containingModule(id: EntityId): EntityId | undefined;
-  container(id: EntityId, level: FoldLevel): EntityId | undefined;
+  container(id: EntityId, level: TraitLevel): EntityId | undefined;
+  /** The `directory` level's container: see `containingDirectory`. `depth` is checked by the caller. */
+  containingDirectory(id: EntityId, depth?: number): EntityId | undefined;
 }
 
 /**
@@ -44,14 +62,24 @@ export interface Folder {
  * the total work is O(V) per level.
  */
 export function createFolder(graph: CodeGraph): Folder {
-  const caches: Record<FoldLevel, Map<EntityId, EntityId | null>> = {
+  const caches: Record<TraitLevel, Map<EntityId, EntityId | null>> = {
     type: new Map(),
     module: new Map(),
   };
+  const isLevel: Record<TraitLevel, (entity: Entity) => boolean> = {
+    type: (entity) => hasTrait(entity, LEVEL_TRAIT.type),
+    module: (entity) => hasTrait(entity, LEVEL_TRAIT.module),
+  };
 
-  const container = (id: EntityId, level: FoldLevel): EntityId | undefined => {
-    const cache = caches[level];
-    const trait = LEVEL_TRAIT[level];
+  const container = (id: EntityId, level: TraitLevel): EntityId | undefined =>
+    nearest(id, caches[level], isLevel[level]);
+
+  /** Nearest self-or-ancestor satisfying `matches`, memoized in `cache` for every node walked. */
+  const nearest = (
+    id: EntityId,
+    cache: Map<EntityId, EntityId | null>,
+    matches: (entity: Entity) => boolean,
+  ): EntityId | undefined => {
     const path: EntityId[] = [];
     const seen = new Set<EntityId>();
     let cursor: EntityId | undefined = id;
@@ -71,7 +99,7 @@ export function createFolder(graph: CodeGraph): Folder {
       if (entity === undefined) break;
       path.push(cursor);
 
-      if (hasTrait(entity, trait)) {
+      if (matches(entity)) {
         result = cursor;
         break;
       }
@@ -101,11 +129,96 @@ export function createFolder(graph: CodeGraph): Folder {
     return result;
   };
 
+  // The directory level (PLAN §28.3), each step memoized so a fold stays O(V).
+  const nearestDirectories = new Map<EntityId, EntityId | null>();
+  const nearestDirectory = (id: EntityId): EntityId | undefined =>
+    nearest(id, nearestDirectories, isDirectoryModule);
+
+  /** The nearest directory STRICTLY above a directory. */
+  const directoryAbove = (directory: EntityId): EntityId | undefined => {
+    const parent = graph.parentOf(directory);
+    return parent === undefined ? undefined : nearestDirectory(parent);
+  };
+
+  /**
+   * The number of directories on a directory's self-and-ancestor chain, counted
+   * on the chain and never read off its path. `null` for a directory on, or
+   * below, a malformed parent cycle: it has no top to count from.
+   */
+  const depths = new Map<EntityId, number | null>();
+  const depthOf = (directory: EntityId): number | null => {
+    const path: EntityId[] = [];
+    const seen = new Set<EntityId>();
+    let cursor = directory;
+    let base: number | null;
+    for (;;) {
+      const cached = depths.get(cursor);
+      if (cached !== undefined) {
+        base = cached;
+        break;
+      }
+      if (seen.has(cursor)) {
+        base = null;
+        break;
+      }
+      seen.add(cursor);
+      path.push(cursor);
+      const above = directoryAbove(cursor);
+      if (above === undefined) {
+        base = 0;
+        break;
+      }
+      cursor = above;
+    }
+    path.forEach((visited, index) => depths.set(visited, base === null ? null : base + path.length - index));
+    return depths.get(directory) ?? null;
+  };
+
+  /** Per depth N: the directory itself when its depth is <= N, else its ancestor at depth N. */
+  const targets = new Map<number, Map<EntityId, EntityId | null>>();
+  const targetAt = (directory: EntityId, depth: number): EntityId | undefined => {
+    let cache = targets.get(depth);
+    if (cache === undefined) {
+      cache = new Map();
+      targets.set(depth, cache);
+    }
+    const path: EntityId[] = [];
+    let cursor: EntityId | undefined = directory;
+    let result: EntityId | null = null;
+    while (cursor !== undefined) {
+      const cached = cache.get(cursor);
+      if (cached !== undefined) {
+        result = cached;
+        break;
+      }
+      path.push(cursor);
+      const own = depthOf(cursor);
+      if (own === null) break;
+      if (own <= depth) {
+        result = cursor;
+        break;
+      }
+      // own > depth >= 1, so a directory above exists: its depth is own - 1.
+      cursor = directoryAbove(cursor);
+    }
+    for (const visited of path) cache.set(visited, result);
+    return result ?? undefined;
+  };
+
+  const containingDirectory = (id: EntityId, depth?: number): EntityId | undefined => {
+    const module = container(id, "module");
+    if (module === undefined) return undefined;
+    const directory = nearestDirectory(module);
+    if (directory === undefined) return module;
+    return depth === undefined ? directory : targetAt(directory, depth);
+  };
+
   return {
     graph,
     containingType: (id) => container(id, "type"),
     containingModule: (id) => container(id, "module"),
     container,
+    containingDirectory,
   };
 }
 
@@ -126,6 +239,43 @@ export function containingType(graph: CodeGraph, id: EntityId): EntityId | undef
 
 export function containingModule(graph: CodeGraph, id: EntityId): EntityId | undefined {
   return folderFor(graph).containingModule(id);
+}
+
+/**
+ * The `directory` level's container of `id` (PLAN §28.3). Let M be its nearest
+ * self-or-ancestor module (undefined when there is none) and D the nearest
+ * self-or-ancestor DIRECTORY module of M. No D: M itself (a file at the root, a
+ * stub module, a Java package). Without `depth`: D. With `depth` N: D when D
+ * lies at most N directories below the root, else D's ancestor at depth N;
+ * undefined when D sits on a malformed parent cycle and has no depth.
+ *
+ * @throws RangeError when `depth` is not an integer >= 1.
+ */
+export function containingDirectory(graph: CodeGraph, id: EntityId, depth?: number): EntityId | undefined {
+  checkFoldDepth({ level: "directory", depth });
+  return folderFor(graph).containingDirectory(id, depth);
+}
+
+/**
+ * `depth` is an integer >= 1, and only the `directory` level takes one. Checked
+ * before any work, in memory and in SQL alike.
+ *
+ * @throws RangeError naming the offending value.
+ */
+export function checkFoldDepth(options: { readonly level: FoldLevel; readonly depth?: number | undefined }): void {
+  const { level, depth } = options;
+  if (depth === undefined) return;
+  if (level !== "directory") {
+    throw new RangeError(`fold: depth ${String(depth)} is given at level "${level}"; only the "directory" level takes a depth`);
+  }
+  if (!Number.isInteger(depth) || depth < 1) {
+    throw new RangeError(`fold: depth must be an integer >= 1, got ${String(depth)}`);
+  }
+}
+
+/** The level as a person reads it, the depth included: `module`, `directory (depth 2)`. */
+export function foldLevelLabel(folded: { readonly level: FoldLevel; readonly depth?: number | undefined }): string {
+  return folded.depth === undefined ? folded.level : `${folded.level} (depth ${folded.depth})`;
 }
 
 /**
@@ -155,7 +305,12 @@ export interface FoldedNode {
   readonly kind: string;
   readonly name: string | undefined;
   readonly isStub: boolean;
-  /** How many base entities folded into this node (itself included). */
+  /**
+   * How many base entities folded into this node (itself included, when it is
+   * one). A directory module is never a member, at any level: at `directory`
+   * level a directory node counts the files below it and their code, not the
+   * directories between.
+   */
   readonly members: number;
 }
 
@@ -171,6 +326,8 @@ export interface FoldDiagnostics {
 /** The folded graph: nodes and aggregated edges, both deterministically sorted. */
 export interface FoldedGraph {
   readonly level: FoldLevel;
+  /** The `directory` level's depth, present only when the fold was asked for one. */
+  readonly depth?: number;
   readonly view: ViewDescriptor;
   /** Sorted by id. */
   readonly nodes: readonly FoldedNode[];
@@ -192,6 +349,12 @@ export interface FoldOptions {
   readonly edgeKinds?: readonly EdgeKind[];
   /** Drop folding-induced self-loops entirely. Defaults to false (keep, flagged). */
   readonly dropSelfLoops?: boolean;
+  /**
+   * `directory` level only: fold to the directory this many directories below
+   * the root (an integer >= 1); a file written higher up folds to its own
+   * directory. Absent: each file's own directory. Anything else is a RangeError.
+   */
+  readonly depth?: number;
 }
 
 /**
@@ -215,10 +378,17 @@ interface Accumulator {
  * container — a projection may not contain a node it excludes.
  */
 export function foldGraph(graph: CodeGraph, options: FoldOptions): FoldedGraph {
+  checkFoldDepth(options);
   const view = options.view ?? identityView;
   const level = options.level;
   const folder = folderFor(graph);
   const kinds = options.edgeKinds === undefined ? undefined : new Set<EdgeKind>(options.edgeKinds);
+  const containerAt =
+    level === "directory"
+      ? (id: EntityId) => folder.containingDirectory(id, options.depth)
+      : (id: EntityId) => folder.container(id, level);
+  // At `type` and `module` level a directory is no container: the fold is what it was without one (§28.2).
+  const directoryIsContainer = level === "directory";
 
   const containerOf = new Map<EntityId, EntityId>();
   const unfoldable: EntityId[] = [];
@@ -226,10 +396,16 @@ export function foldGraph(graph: CodeGraph, options: FoldOptions): FoldedGraph {
 
   for (const id of graph.ids()) {
     const entity = graph.entity(id);
-    if (entity === undefined || !view.entity(entity, graph)) continue;
-    const container = folder.container(id, level);
+    // A directory is never a member and never unfoldable, at any level.
+    if (entity === undefined || !view.entity(entity, graph) || isDirectoryModule(entity)) continue;
+    const container = containerAt(id);
     const containerEntity = container === undefined ? undefined : graph.entity(container);
-    if (container === undefined || containerEntity === undefined || !view.entity(containerEntity, graph)) {
+    if (
+      container === undefined ||
+      containerEntity === undefined ||
+      !view.entity(containerEntity, graph) ||
+      (!directoryIsContainer && isDirectoryModule(containerEntity))
+    ) {
       unfoldable.push(id);
       continue;
     }
@@ -299,11 +475,14 @@ export function foldGraph(graph: CodeGraph, options: FoldOptions): FoldedGraph {
       });
     }
   }
-  return assembleFoldedGraph(level, view.descriptor, nodes, edges, {
-    unfoldableEntities: unfoldable,
-    droppedEdges,
-    foldedEdges,
-  });
+  return assembleFoldedGraph(
+    level,
+    view.descriptor,
+    nodes,
+    edges,
+    { unfoldableEntities: unfoldable, droppedEdges, foldedEdges },
+    options.depth,
+  );
 }
 
 const EMPTY_EDGES: readonly FoldedEdge[] = Object.freeze([]);
@@ -331,6 +510,7 @@ export function assembleFoldedGraph(
     droppedEdges: number;
     foldedEdges: number;
   },
+  depth?: number,
 ): FoldedGraph {
   nodes.sort((a, b) => compareIds(a.id, b.id));
   edges.sort((a, b) => compareIds(a.from, b.from) || compareIds(a.to, b.to));
@@ -349,6 +529,8 @@ export function assembleFoldedGraph(
 
   return {
     level,
+    // Absent, not `undefined`, at the other levels: nothing they serialize changes.
+    ...(depth === undefined ? {} : { depth }),
     view,
     nodes: Object.freeze(nodes),
     edges: Object.freeze(edges),

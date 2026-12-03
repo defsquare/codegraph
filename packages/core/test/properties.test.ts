@@ -690,27 +690,45 @@ describe("the JSONL interchange round-trips (M6)", () => {
    * hand-built string like `l:m/#d` is not in renderId's image, and the encoder
    * rightly refuses it. What the format must round-trip is what core can emit.
    */
-  const symbolArb = fc.constantFrom("T", "T.m()", "T.m(int)", "T.Inner", "T.f", "a.b.C", "T.m(a.b.C)");
+  // "" with a disambiguator is a nameless entity written straight in its module
+  // (a top-level arrow, `(P, "", "12:3")`); without one it is the module itself.
+  const symbolArb = fc.constantFrom("", "T", "T.m()", "T.m(int)", "T.Inner", "T.f", "a.b.C", "T.m(a.b.C)");
   const disambiguatorArb = fc.option(fc.constantFrom("F.java:1", "F.java:2", "param:x", "local:t:9"), {
     nil: undefined,
   });
 
   const MODULES = ["m", "m.x", "<unnamed>"] as const;
 
-  /** A model whose entities are keyed properly: one module entity per module. */
+  /**
+   * A model whose entities are keyed properly: one module entity per module,
+   * and for some paths a directory module beside it (MM-10) — same path, the
+   * disambiguator `dir`, holding no keyed entity.
+   */
   function jsonlModelArb(lang: string): fc.Arbitrary<Model> {
     const memberArb = fc
       .tuple(fc.constantFrom(...MODULES), symbolArb, disambiguatorArb)
-      .map(([module, symbol, disambiguator]) => ({ lang, module, symbol, disambiguator }));
+      .map(([module, symbol, disambiguator]) => ({ lang, module, symbol, disambiguator }))
+      .filter((key) => key.symbol !== "" || key.disambiguator !== undefined);
+    const directoriesArb = fc.subarray([...MODULES]);
 
-    return fc.array(memberArb, { maxLength: 25 }).map((members) => {
+    return fc.tuple(fc.array(memberArb, { maxLength: 25 }), directoriesArb).map(([members, directories]) => {
       const keys = new Map<string, NaturalKey>();
       for (const module of MODULES) keys.set(renderId({ lang, module, symbol: "" }), { lang, module, symbol: "" });
       for (const key of members) keys.set(renderId(key), key);
+      const directoryIds = new Set<string>();
+      for (const module of directories) {
+        const key = { lang, module, symbol: "", disambiguator: "dir" };
+        directoryIds.add(renderId(key));
+        keys.set(renderId(key), key);
+      }
 
       const ids = [...keys.keys()];
       const entities = ids.map((id, index) => {
-        const isModule = keys.get(id)!.symbol === "";
+        const key = keys.get(id)!;
+        if (directoryIds.has(id)) {
+          return { id, kind: "directory", traits: ["TNamed", "TModule", "TWithChildren"], name: key.module, definedIn: [`${key.module}/`], isStub: false };
+        }
+        const isModule = key.symbol === "" && key.disambiguator === undefined;
         return isModule
           ? { id, kind: "package", traits: ["TNamed", "TModule"], name: "m", definedIn: ["A.java"], isStub: false }
           : {
@@ -754,6 +772,31 @@ describe("the JSONL interchange round-trips (M6)", () => {
         expect(back.edges.length).toBe(model.edges.length);
         const before = new Map(model.entities.map((e) => [e.id, e]));
         for (const entity of back.entities) expect(entity).toEqual(before.get(entity.id));
+      }),
+      { numRuns: 120 },
+    );
+  });
+
+  // MM-10: a module names itself whatever its `d`; anything else is filed under
+  // the UNDISAMBIGUATED module of its path — never under a directory, never
+  // under a nameless entity of the same empty-symbol shape.
+  it("writes `m` = `i` for every module, and the undisambiguated module for everything else", () => {
+    fc.assert(
+      fc.property(modelsArb, (model) => {
+        const records = [...encodeModel(model)]
+          .map((line) => JSON.parse(line) as { t: string; i: number; m: number; s: string; d?: string })
+          .filter((record) => record.t === "e");
+        const keys = decodeModel([...encodeModel(model)]).entities.map((entity) => entity.id);
+        const isModule = new Map(model.entities.map((entity) => [entity.id, entity.traits.includes("TModule")]));
+        for (const record of records) {
+          if (isModule.get(keys[record.i]!)) {
+            expect(record.m).toBe(record.i);
+          } else {
+            const owner = records[record.m]!;
+            expect(owner.m, "an entity's module is a module").toBe(record.m);
+            expect(owner.d, "and the undisambiguated one").toBeUndefined();
+          }
+        }
       }),
       { numRuns: 120 },
     );

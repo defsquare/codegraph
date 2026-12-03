@@ -107,3 +107,91 @@ export function vocabularyArtifact(): VocabularyArtifact {
     diagnostics: { unplaced: [], withoutLexicon: [] },
   };
 }
+
+const dir = (
+  name: string,
+  children: readonly number[],
+  extra: Partial<NavNode> = {},
+): NavNode => ({ name, id: `ts:${encodeURIComponent(name)}#dir`, kind: "directory", category: "module", isStub: false, isDirectory: true, children, ...extra });
+const file = (name: string, children: readonly number[], extra: Partial<NavNode> = {}): NavNode => ({
+  name, id: `ts:${encodeURIComponent(name)}`, kind: "module", category: "module", isStub: false, children, ...extra,
+});
+const type = (name: string, parent: number): NavNode => ({
+  name, id: `ts:x/${name}`, kind: "class", category: "type", isStub: false, parent, children: [],
+});
+
+/**
+ * A model with DIRECTORIES, shaped like the TypeScript fixture (M27): the
+ * corpus's files hang under their directory, two root files and one stub
+ * stand under none. Depths on the `parent` chain: legacy 1, packages 1,
+ * packages/order 2, packages/order/src 3, packages/order/src/legacy 4,
+ * packages/pricing 2, packages/pricing/src 3.
+ *
+ *    0 @megacorp/ledger        stub module
+ *    1 index.d.ts               root file
+ *    2 index.ts                 root file
+ *    3 legacy/                  4 legacy/acme.ts › 5 Acme
+ *    6 packages/
+ *      7 order/ › 8 src/        9 legacy/ › 10 list.ts
+ *                              11 money.ts › 12 Money
+ *                              13 order.ts › 14 Order
+ *     15 pricing/ › 16 src/    17 index.ts › 18 Price
+ */
+export function directoryArtifact(): NavigatorModel {
+  const nodes: NavNode[] = [
+    { name: "@megacorp/ledger", id: "ts:%40megacorp%2Fledger", kind: "module", category: "module", isStub: true, children: [] },
+    file("index.d.ts", []),
+    file("index.ts", [], { metrics: { fanIn: 0, fanOut: 1, instability: 1 } }),
+    dir("legacy", [4], { metrics: { fanIn: 1, fanOut: 1, instability: 0.5 } }),
+    file("legacy/acme.ts", [5], { parent: 3, label: "acme.ts", metrics: { fanIn: 1, fanOut: 1, instability: 0.5 } }),
+    type("Acme", 4),
+    dir("packages", [7, 15], { metrics: { fanIn: 1, fanOut: 1, instability: 0.5 } }),
+    dir("packages/order", [8], { parent: 6, label: "order", metrics: { fanIn: 1, fanOut: 1, instability: 0.5 } }),
+    dir("packages/order/src", [9, 11, 13], { parent: 7, label: "src", metrics: { fanIn: 1, fanOut: 1, instability: 0.5 } }),
+    dir("packages/order/src/legacy", [10], { parent: 8, label: "legacy", metrics: { fanIn: 0, fanOut: 1, instability: 1 } }),
+    file("packages/order/src/legacy/list.ts", [], { parent: 9, label: "list.ts", metrics: { fanIn: 0, fanOut: 1, instability: 1 } }),
+    file("packages/order/src/money.ts", [12], { parent: 8, label: "money.ts", metrics: { fanIn: 1, fanOut: 0, instability: 0 } }),
+    type("Money", 11),
+    file("packages/order/src/order.ts", [14], { parent: 8, label: "order.ts", metrics: { fanIn: 2, fanOut: 2, instability: 0.5 } }),
+    type("Order", 13),
+    dir("packages/pricing", [16], { parent: 6, label: "pricing", metrics: { fanIn: 1, fanOut: 1, instability: 0.5 } }),
+    dir("packages/pricing/src", [17], { parent: 15, label: "src", metrics: { fanIn: 1, fanOut: 1, instability: 0.5 } }),
+    file("packages/pricing/src/index.ts", [18], { parent: 16, label: "index.ts", metrics: { fanIn: 1, fanOut: 1, instability: 0.5 } }),
+    type("Price", 17),
+  ];
+  const deps: DepRow[] = [
+    { role: "import", from: 13, to: 11, provenance: "declared", anchor: [0, 1, 1] },
+    { role: "typeReference", from: 14, to: 12, provenance: "declared", anchor: [0, 5, 5] },
+    { role: "import", from: 13, to: 17, provenance: "declared", anchor: [0, 2, 2] },
+    { role: "invokes", from: 14, to: 18, provenance: "derived", anchor: [0, 6, 6] },
+    { role: "import", from: 10, to: 13, provenance: "declared", anchor: [1, 1, 1] },
+    { role: "import", from: 4, to: 0, provenance: "declared", anchor: [2, 1, 1] },
+    { role: "import", from: 2, to: 13, provenance: "declared", anchor: [3, 1, 1] },
+    { role: "import", from: 17, to: 4, provenance: "declared", anchor: [4, 1, 1] },
+  ];
+  return {
+    kind: "codegraph.navigator/1",
+    generatedBy: "@codegraph/navigator",
+    view: { name: "all", filters: [] },
+    corpus: { name: "dirs", roots: ["dirs"] },
+    files: [
+      "packages/order/src/order.ts",
+      "packages/order/src/legacy/list.ts",
+      "legacy/acme.ts",
+      "index.ts",
+      "packages/pricing/src/index.ts",
+    ],
+    nodes,
+    // The builder's order: a directory before its siblings that are none.
+    roots: [3, 6, 0, 1, 2],
+    deps,
+    reports: {
+      cycles: [
+        { level: "module", components: [], tangle: { feedbackEdgeCount: 0, feedbackWeight: 0, cyclicWeight: 0, metric: 0 } },
+        { level: "type", components: [], tangle: { feedbackEdgeCount: 0, feedbackWeight: 0, cyclicWeight: 0, metric: 0 } },
+        { level: "directory", components: [], tangle: { feedbackEdgeCount: 0, feedbackWeight: 0, cyclicWeight: 0, metric: 0 } },
+      ],
+    },
+    diagnostics: { selfDeps: 0, droppedDeps: 0 },
+  };
+}

@@ -8,6 +8,7 @@ import { loadSqlite, parseSelector, type SqliteDatabase } from "@codegraph/analy
 import { contextPackFor, type ContextEnv } from "../src/context.js";
 import { WALK_DEFINITION_KIND, compileDefinition, explainWalkIdentity, parseWalkDefinition, type CompiledWalk, type WalkDefinitionJson } from "../src/definition.js";
 import { summaryOf } from "../src/explain-spec.js";
+import { digestOf } from "../src/fingerprint.js";
 import { EXPLAIN_RECORDS, answerDigestOf, explainRecords, walkChange, walkRecords, type RecordFormat } from "../src/format.js";
 import { planRun, type PlanEnv } from "../src/plan.js";
 import { renderPrompts } from "../src/prompt.js";
@@ -231,12 +232,13 @@ const confidenceArb = fc.double({ noNaN: true, noDefaultInfinity: true }).map((x
 
 /** A block of `compiled`'s level: the declared fields from the grammar's own value arbitraries, the three every block carries. */
 function blockArb(compiled: CompiledWalk, level: Level): fc.Arbitrary<Record<string, unknown>> {
-  const fields = Object.fromEntries(compiled.definition.answer.fields[level].map((field) => [field.name, valueArb(field.type)]));
+  const fields = Object.fromEntries((compiled.definition.answer.fields[level] ?? []).map((field) => [field.name, valueArb(field.type)]));
   return fc.record({ answer: wild, ...fields, description: wild, confidence: confidenceArb });
 }
 
+/** A record of a level the walk walks: `directory` only when its definition names it. */
 function recordArb(compiled: CompiledWalk, id: string): fc.Arbitrary<WalkRecord> {
-  return fc.constantFrom(...LEVELS).chain((level) =>
+  return fc.constantFrom(...compiled.definition.levels).chain((level) =>
     fc
       .record({
         key: maybe(keyArb), kind: text, name: maybe(text), file: maybe(text), scc: maybe(fc.array(text, { maxLength: 3 })),
@@ -257,10 +259,18 @@ const failureArb = (id: string): fc.Arbitrary<FailureRecord> =>
     })
     .map((f) => strip({ t: "f", id, ...f }) as FailureRecord);
 
-/** Any grammar-shaped definition (its own fields per level, maybe a label): compiled, with a side-car of its records. */
+/** Any grammar-shaped definition (its own fields per level, maybe the level directory with its own): compiled, with a side-car of its records. */
 const walkFileArb = fc
-  .record({ operation: fieldsJsonArb, type: fieldsJsonArb, module: fieldsJsonArb, version: fc.stringMatching(/^[0-9a-z.]{1,6}$/u) })
-  .map(({ operation, type, module, version }) => compiledOf({ kind: WALK_DEFINITION_KIND, name: "generated", version, answer: { fields: { operation, type, module } } } as WalkDefinitionJson))
+  .record({ operation: fieldsJsonArb, type: fieldsJsonArb, module: fieldsJsonArb, directory: fc.option(fieldsJsonArb, { nil: undefined }), version: fc.stringMatching(/^[0-9a-z.]{1,6}$/u) })
+  .map(({ operation, type, module, directory, version }) =>
+    compiledOf({
+      kind: WALK_DEFINITION_KIND,
+      name: "generated",
+      version,
+      ...(directory === undefined ? {} : { levels: [...LEVELS] }),
+      answer: { fields: { operation, type, module, ...(directory === undefined ? {} : { directory }) } },
+    } as WalkDefinitionJson),
+  )
   .chain((compiled) => {
     const ids = fc.uniqueArray(text.filter((s) => s !== ""), { maxLength: 8 });
     return fc
@@ -275,8 +285,11 @@ const walkFileArb = fc
       });
   });
 
+/** Each property opens one SQLite store per generated case: the 5 s default is a limit for one case, not for a hundred on a loaded runner. */
+const PROPERTY_TIMEOUT_MS = 60_000;
+
 describe("decode → import → export is the identity, for any walk's side-car (PLAN.md §22.4)", () => {
-  it("over generated definitions and blocks, three levels, failures included, through the SQLite adapter", () => {
+  it("over generated definitions and blocks, every level they walk, failures included, through the SQLite adapter", () => {
     fc.assert(
       fc.property(walkFileArb, ({ compiled, format, sidecar }) => {
         const store = sqliteInsightsStore(open(":memory:"), { format });
@@ -285,20 +298,20 @@ describe("decode → import → export is the identity, for any walk's side-car 
           expect(exportOf(store)).toBe(sidecar);
           // A walk has no words: the projection stays empty. Nor a concept — unless it declares a field of that name.
           expect(store.wordHits()).toEqual([]);
-          if (!LEVELS.some((level) => compiled.definition.answer.fields[level].some((field) => field.name === "concept"))) expect(store.stats().byConcept).toEqual({});
+          if (!LEVELS.some((level) => (compiled.definition.answer.fields[level] ?? []).some((field) => field.name === "concept"))) expect(store.stats().byConcept).toEqual({});
         } finally {
           store.close();
         }
       }),
       { numRuns: 120 },
     );
-  });
+  }, PROPERTY_TIMEOUT_MS);
 
   it("the store quotes a record read back exactly as the walk quotes the record (its label, its description)", () => {
-    const labelled = walkFileArb.filter(({ compiled }) => LEVELS.some((level) => compiled.definition.answer.fields[level].some((f) => f.type.kind !== "list" && f.type.kind !== "string[]")));
+    const labelled = walkFileArb.filter(({ compiled }) => LEVELS.some((level) => (compiled.definition.answer.fields[level] ?? []).some((f) => f.type.kind !== "list" && f.type.kind !== "string[]")));
     fc.assert(
       fc.property(labelled, ({ compiled, format, sidecar }) => {
-        const label = LEVELS.flatMap((level) => compiled.definition.answer.fields[level]).find((f) => f.type.kind !== "list" && f.type.kind !== "string[]")!.name;
+        const label = LEVELS.flatMap((level) => compiled.definition.answer.fields[level] ?? []).find((f) => f.type.kind !== "list" && f.type.kind !== "string[]")!.name;
         const withLabel = compileDefinition({ ...compiled.definition, answer: { ...compiled.definition.answer, label } });
         const spec = withLabel.spec(javaWalk().entityEnv);
         const store = sqliteInsightsStore(open(":memory:"), { format });
@@ -316,7 +329,7 @@ describe("decode → import → export is the identity, for any walk's side-car 
       }),
       { numRuns: 80 },
     );
-  });
+  }, PROPERTY_TIMEOUT_MS);
 
   it("explain's quote reads only what it declares: its projection quotes as the whole record, from SQL as from memory", () => {
     const blockOf = {
@@ -329,8 +342,10 @@ describe("decode → import → export is the identity, for any walk's side-car 
         name: "M", apis: [], spis: [], dependsOn: [], concepts: [], sharedKernelHint: null, ubiquitousLanguage: [], confidence: 0.5, ...b,
       })),
     };
+    // A directory answers a module's block (M27d).
+    const blocks = { ...blockOf, directory: blockOf.module };
     const explainRecordArb = (id: string) =>
-      fc.constantFrom(...LEVELS).chain((level) => blockOf[level].map((block) => ({ t: "i", id, level, kind: "k", origin: "llm", fingerprint: FP, block }) as InsightRecord));
+      fc.constantFrom(...LEVELS).chain((level) => blocks[level].map((block) => ({ t: "i", id, level, kind: "k", origin: "llm", fingerprint: FP, block }) as InsightRecord));
     fc.assert(
       fc.property(fc.uniqueArray(text.filter((s) => s !== ""), { minLength: 1, maxLength: 6 }).chain((ids) => fc.tuple(...ids.map(explainRecordArb))), (records) => {
         const store = sqliteInsightsStore(open(":memory:"));
@@ -349,7 +364,7 @@ describe("decode → import → export is the identity, for any walk's side-car 
       }),
       { numRuns: 100 },
     );
-  });
+  }, PROPERTY_TIMEOUT_MS);
 });
 
 // ---------------------------------------------------------------------------
@@ -567,6 +582,16 @@ describe("a changed definition of the same walk is told, not refused, and nothin
     expect(sha256(path)).toBe(before);
   });
 
+  it("M27d: explain NOT shown its directories is a customized explain, and any other keeps its digest", () => {
+    const french = { kind: WALK_DEFINITION_KIND, name: "explain", version: PROMPT_VERSION, prompt: { instructions: "Answer in French.", entities: [] } };
+    // The formula every customized header was written under: the option is on by default and has no key then.
+    expect(explainWalkIdentity({ instructions: "Answer in French." })?.digest).toBe(digestOf(french));
+    expect(explainWalkIdentity({})).toBeUndefined();
+    const hidden = explainWalkIdentity({ directories: false });
+    expect(hidden).toEqual({ name: "explain", version: PROMPT_VERSION, digest: digestOf({ ...french, prompt: { instructions: "", entities: [] }, context: { directories: false } }) });
+    expect(explainWalkIdentity({ instructions: "Answer in French.", directories: false })?.digest).toBe(digestOf({ ...french, context: { directories: false } }));
+  });
+
   it("an empty store tells nothing; explain plain and customized tell each other", () => {
     expect(walkChange(undefined, walkRecords(compiledOf(TX)))).toBeUndefined();
     const custom = explainWalkIdentity({ instructions: "Answer in French." });
@@ -708,5 +733,42 @@ describe("an existing version-2 explain store opens, plans and exports as it did
     expect(sha256(path)).toBe(before);
     // Its header is the plain explain's: no `walk` key.
     expect(exported.split("\n")[0]).toBe(JSON.stringify(EXPLAIN_HEADER));
+  });
+});
+
+describe("a walk that names the level directory (M27d)", () => {
+  const AREAS: WalkDefinitionJson = {
+    kind: WALK_DEFINITION_KIND,
+    name: "areas",
+    levels: ["operation", "type", "module", "directory"],
+    answer: { label: "area", fields: { module: { area: "string" }, directory: { area: "string" } } },
+  };
+  const area = (id: string, level: Level, value: string): WalkRecord => ({
+    t: "i", id, level, kind: level === "directory" ? "directory" : "module", origin: "llm", fingerprint: FP,
+    block: { answer: `Answer about ${id}.`, area: value, description: `Description of ${id}.`, confidence: 0.5 },
+  });
+
+  it("its store round-trips directory records under its own schema: decode → import → export is the identity", () => {
+    const compiled = compiledOf(AREAS);
+    const format = walkRecords(compiled);
+    const sidecar = encodeRecordsToString(format, headerOf(compiled), [area("ts:src#dir", "directory", "src"), area("ts:src%2Fa.ts", "module", "a")], eof(2));
+    const path = storeFile(join(scratch(), "model.areas.walk.db"), sidecar, format);
+    const store = sqliteInsightsStore(open(path), { format });
+    expect(exportOf(store)).toBe(sidecar);
+    expect(store.query({ level: "directory" }).map((r) => r.id)).toEqual(["ts:src#dir"]);
+    expect(store.summary("ts:src#dir")).toEqual({ description: "Description of ts:src#dir.", concept: undefined });
+    store.close();
+    // A directory block that is not the walk's is refused, as at any level.
+    expect(() => decodeRecords(format, sidecar.replace('"area":"src"', '"area":3'))).toThrow(InsightsFileError);
+  });
+
+  it("a walk store written before the level was named opens under the definition that names it", () => {
+    const before = compiledOf({ ...AREAS, levels: undefined, answer: { label: "area", fields: { module: { area: "string" } } } } as unknown as WalkDefinitionJson);
+    const named = compiledOf({ ...AREAS, answer: { label: "area", fields: { module: { area: "string" } } } });
+    const sidecar = encodeRecordsToString(walkRecords(before), headerOf(before), [area("ts:src%2Fa.ts", "module", "a")], eof(1));
+    const path = storeFile(join(scratch(), "model.areas.walk.db"), sidecar, walkRecords(before));
+    const store = sqliteInsightsStore(open(path), { format: walkRecords(named) });
+    expect(exportOf(store)).toBe(sidecar);
+    store.close();
   });
 });

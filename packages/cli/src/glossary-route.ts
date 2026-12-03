@@ -1,5 +1,5 @@
 import type { EntityId } from "@codegraph/core";
-import { folderFor, type CodeGraph, type View } from "@codegraph/analyzer";
+import { directoriesAbove, folderFor, type CodeGraph, type View } from "@codegraph/analyzer";
 import { GLOSSARY_ANSWER_KIND, answerGlossary, type GlossaryAnswer, type Place, type Placement } from "@codegraph/insights";
 import type { LookupAnswer, StoreReader } from "./insight-route.js";
 
@@ -23,7 +23,7 @@ import type { LookupAnswer, StoreReader } from "./insight-route.js";
 
 export const GLOSSARY_ROUTE = "/glossary.json";
 
-const USAGE = "glossary.json needs ?term=<word>, and takes &scope=<module or type id>&limit=<n>";
+const USAGE = "glossary.json needs ?term=<word>, and takes &scope=<module, type or directory id>&limit=<n>";
 
 export interface GlossaryLookup {
   handle(query: URLSearchParams): LookupAnswer;
@@ -62,8 +62,8 @@ export function glossaryLookup(reader: StoreReader, build: () => Placement): Glo
 
 /**
  * Where the model folds each kept entity — the vocabulary's rule: a non-stub
- * entity the view keeps, under its containing module and type. Entities that
- * share a place share its object.
+ * entity the view keeps, under its containing module and type, and under every
+ * directory above that module. Entities that share a place share its object.
  */
 export function modelPlacement(graph: CodeGraph, view: View): Placement {
   const folder = folderFor(graph);
@@ -77,7 +77,12 @@ export function modelPlacement(graph: CodeGraph, view: View): Placement {
     const key = `${module ?? ""}\u0000${type ?? ""}`;
     let place = shared.get(key);
     if (place === undefined) {
-      place = { ...(module === undefined ? {} : { module }), ...(type === undefined ? {} : { type }) };
+      const directories = directoriesAbove(graph, id);
+      place = {
+        ...(module === undefined ? {} : { module }),
+        ...(type === undefined ? {} : { type }),
+        ...(directories.length === 0 ? {} : { directories }),
+      };
       shared.set(key, place);
     }
     places.set(id, place);

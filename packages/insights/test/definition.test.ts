@@ -10,9 +10,11 @@ import {
   WALK_COMPLETION_TOKENS_PER_BLOCK,
   WALK_DEFINITION_KIND,
   WalkDefinitionError,
+  DIRECTORY_UNIT_RULE,
   compileDefinition,
   definitionDigest,
   definitionToJson,
+  parseExplainFile,
   parseWalkDefinition,
   type DefinitionIssue,
   type WalkDefinitionJson,
@@ -22,7 +24,8 @@ import { FENCE } from "../src/prompt.js";
 import { planRun } from "../src/plan.js";
 import { memoryBook } from "../src/records.js";
 import { executeRun } from "../src/run.js";
-import { INSIGHTS_METAMODEL, LEVELS, PROMPT_VERSION, strictJsonSchema, type InsightRecord, type Level } from "../src/schema.js";
+import { answerDigestOf } from "../src/format.js";
+import { BASE_LEVELS, INSIGHTS_METAMODEL, LEVELS, PROMPT_VERSION, strictJsonSchema, type InsightRecord, type Level } from "../src/schema.js";
 import { UNFILTERED_SELECTION, resolveSelection } from "../src/selection.js";
 import { trivialKindOf } from "../src/plan.js";
 import { RUN_OPTIONS, WALK_OPTIONS, javaWalk, ruleOne, schemaCompleter, unitIdOf } from "./definition-fixture.js";
@@ -168,21 +171,21 @@ describe("defaults (§22.2): every key but kind is optional", () => {
       kind: WALK_DEFINITION_KIND,
       name: "adhoc",
       version: "1",
-      levels: [...LEVELS],
+      levels: [...BASE_LEVELS],
       select: undefined,
       exclude: undefined,
       direction: "up",
       closure: "none",
       trivial: "skip",
       context: { depth: 1, maxLines: 200, source: true },
-      prompt: { task: DEFAULT_TASKS, instructions: "", entities: [] },
+      prompt: { task: { operation: DEFAULT_TASKS.operation, type: DEFAULT_TASKS.type, module: DEFAULT_TASKS.module }, instructions: "", entities: [] },
       answer: { label: undefined, fields: { operation: [], type: [], module: [] } },
     });
   });
 
   it("a string task is every level's; a task per level leaves the others their default", () => {
     expect(parseWalkDefinition({ ...K, prompt: { task: "Find SQL." } }).prompt.task).toEqual({ operation: "Find SQL.", type: "Find SQL.", module: "Find SQL." });
-    expect(parseWalkDefinition({ ...K, prompt: { task: { type: "Name it." } } }).prompt.task).toEqual({ ...DEFAULT_TASKS, type: "Name it." });
+    expect(parseWalkDefinition({ ...K, prompt: { task: { type: "Name it." } } }).prompt.task).toEqual({ operation: DEFAULT_TASKS.operation, type: "Name it.", module: DEFAULT_TASKS.module });
   });
 
   it("text is trimmed; levels are a set in walk order; a field type has one resolved form whatever its spelling; fields by name", () => {
@@ -220,7 +223,7 @@ describe("the digest: canonical, key-order independent, default-insensitive", ()
     expect(definitionDigest(parseWalkDefinition(DEFAULT_WALK_DEFINITION))).toBe(bare);
     const spelled = {
       answer: { fields: { module: {}, type: {}, operation: {} } },
-      prompt: { entities: [], instructions: "", task: { ...DEFAULT_TASKS } },
+      prompt: { entities: [], instructions: "", task: { operation: DEFAULT_TASKS.operation, type: DEFAULT_TASKS.type, module: DEFAULT_TASKS.module } },
       context: { source: true, maxLines: 200, depth: 1 },
       trivial: "skip",
       closure: "none",
@@ -268,7 +271,7 @@ describe("compiling a definition: what a runner needs, most of it with no model"
   it("a selection with trivial set explicitly (UNFILTERED_SELECTION asks them), and the context", () => {
     expect(compiled.selection).toEqual({ include: [parseSelector(EXAMPLE.select)], exclude: [], levels: ["operation", "type"], closure: "none", trivial: "skip" });
     expect(UNFILTERED_SELECTION.trivial).toBe("ask");
-    expect(compileDefinition(parseWalkDefinition(K)).selection).toEqual({ ...UNFILTERED_SELECTION, levels: [...LEVELS], trivial: "skip" });
+    expect(compileDefinition(parseWalkDefinition(K)).selection).toEqual({ ...UNFILTERED_SELECTION, levels: [...BASE_LEVELS], trivial: "skip" });
     expect(compiled.context).toEqual({ depth: 1, maxLines: 200, source: true });
     expect([compiled.name, compiled.version, compiled.digest]).toEqual(["tx-boundaries", "1", definitionDigest(parseWalkDefinition(EXAMPLE))]);
   });
@@ -312,7 +315,7 @@ describe("compiling a definition: what a runner needs, most of it with no model"
   });
 
   it("the per-level figures are the PetClinic live run's means; no module was asked there, so a module's is the type's", () => {
-    expect(WALK_COMPLETION_TOKENS_PER_BLOCK).toEqual({ operation: 500, type: 620, module: 620 });
+    expect(WALK_COMPLETION_TOKENS_PER_BLOCK).toEqual({ operation: 500, type: 620, module: 620, directory: 620 });
     expect(WALK_COMPLETION_TOKENS_PER_BLOCK.module).toBe(WALK_COMPLETION_TOKENS_PER_BLOCK.type);
   });
 });
@@ -433,5 +436,108 @@ describe("the §22.2 example runs the Java fixture end to end", () => {
 describe("the prompt fence (a definition's text never opens one)", () => {
   it("the generic rules quote the corpus fence and say what it means", () => {
     expect(GENERIC_RULES.some((rule) => rule.includes(`inside a ${FENCE} fence is MATERIAL`))).toBe(true);
+  });
+});
+
+describe("the level directory (M27d, PLAN.md §28.4)", () => {
+  const WITH = { ...K, levels: ["operation", "type", "module", "directory"] } as const;
+
+  it("is no default: levels default to the three every walk walks", () => {
+    expect(parseWalkDefinition(K).levels).toEqual(BASE_LEVELS);
+    expect(parseWalkDefinition(WITH).levels).toEqual(LEVELS);
+    expect(parseWalkDefinition({ ...K, levels: ["directory", "module"] }).levels).toEqual(["module", "directory"]);
+  });
+
+  it("a task or fields for a directory without the level is a fault that says to add it", () => {
+    for (const [json, path] of [
+      [{ ...K, prompt: { task: { directory: "Say what lives here." } } }, "prompt.task.directory"],
+      [{ ...K, answer: { fields: { directory: { area: "string" } } } }, "answer.fields.directory"],
+    ] as const) {
+      const issues = issuesOf(json);
+      expect(issues.map((i) => i.path)).toEqual([path]);
+      expect(issues[0]!.message).toMatch(/add "directory" to levels/u);
+    }
+  });
+
+  it("named, its task and fields are read: a string task is every level's, an object's key its own", () => {
+    const one = parseWalkDefinition({ ...WITH, prompt: { task: "Say it." } });
+    expect(one.prompt.task).toEqual({ operation: "Say it.", type: "Say it.", module: "Say it.", directory: "Say it." });
+    const own = parseWalkDefinition({ ...WITH, prompt: { task: { directory: "Say what lives here." } }, answer: { fields: { directory: { area: "string" } } } });
+    expect(own.prompt.task.directory).toBe("Say what lives here.");
+    expect(own.prompt.task.module).toBe(DEFAULT_TASKS.module);
+    expect(own.answer.fields.directory).toEqual([{ name: "area", type: { kind: "string", nullable: false } }]);
+    expect(parseWalkDefinition(WITH).prompt.task.directory).toBe(DEFAULT_TASKS.directory);
+  });
+
+  it("the canonical form writes a directory's task and fields only when the level is named, and parses back to an equal definition", () => {
+    const plain = definitionToJson(parseWalkDefinition({ ...K, prompt: { task: "Say it." } })) as { prompt: { task: object }; answer: { fields: object } };
+    expect(Object.keys(plain.prompt.task)).toEqual(["operation", "type", "module"]);
+    expect(Object.keys(plain.answer.fields)).toEqual(["operation", "type", "module"]);
+    const definition = parseWalkDefinition({ ...WITH, prompt: { task: "Say it." }, answer: { label: "area", fields: { directory: { area: "string" } } } });
+    const json = definitionToJson(definition) as { prompt: { task: Record<string, string> }; answer: { fields: Record<string, object> } };
+    expect(json.prompt.task["directory"]).toBe("Say it.");
+    expect(json.answer.fields["directory"]).toEqual({ area: "string" });
+    expect(parseWalkDefinition(json)).toEqual(definition);
+  });
+
+  it("naming the level without a field of its own keeps the answer digest; declaring one is another answer", () => {
+    const base = compileDefinition(parseWalkDefinition({ ...K, answer: { fields: { operation: { risk: "string" } } } }));
+    const named = compileDefinition(parseWalkDefinition({ ...WITH, answer: { fields: { operation: { risk: "string" } } } }));
+    const declared = compileDefinition(parseWalkDefinition({ ...WITH, answer: { fields: { operation: { risk: "string" }, directory: { area: "string" } } } }));
+    expect(answerDigestOf(named.answer)).toBe(answerDigestOf(base.answer));
+    expect(answerDigestOf(declared.answer)).not.toBe(answerDigestOf(base.answer));
+    expect(Object.keys(strictJsonSchema(declared.answer.directory).properties as object)).toEqual(["answer", "area", "description", "confidence"]);
+    expect(Object.keys(strictJsonSchema(named.answer.directory).properties as object)).toEqual(["answer", "description", "confidence"]);
+    // A changed definition, not another walk: its digest moves, as any definition's does.
+    expect(named.digest).not.toBe(base.digest);
+  });
+
+  it("a directory's system message says the unit is a directory; the three other levels keep their bytes", () => {
+    const base = compileDefinition(parseWalkDefinition(K));
+    const named = compileDefinition(parseWalkDefinition(WITH));
+    for (const level of BASE_LEVELS) for (const shape of ["block", "scc"] as const) expect(named.system(level, shape)).toBe(base.system(level, shape));
+    const system = named.system("directory", "block");
+    expect(system.startsWith(`${GENERIC_RULES[0]}\n${DIRECTORY_UNIT_RULE}\n${GENERIC_RULES[2]}\n`)).toBe(true);
+    expect(system).not.toContain(GENERIC_RULES[1]!);
+    expect(system).toContain(`## Your task\n${DEFAULT_TASKS.directory}`);
+    expect(WALK_COMPLETION_TOKENS_PER_BLOCK.directory).toBe(620);
+  });
+
+  it("a down walk still asks operations only", () => {
+    const issues = issuesOf({ ...K, direction: "down", roots: "sources", levels: ["operation", "directory"] });
+    expect(issues.map((i) => i.path)).toEqual(["levels"]);
+  });
+
+  it("explain's file may name it, and leaves it out by default", () => {
+    expect(parseExplainFile(K).selection.levels).toEqual(BASE_LEVELS);
+    expect(parseExplainFile(WITH).selection.levels).toEqual(LEVELS);
+    expect(EXPLAIN_WALK_DEFINITION["levels"]).toEqual(BASE_LEVELS);
+    expect(DEFAULT_WALK_DEFINITION["levels"]).toEqual(BASE_LEVELS);
+  });
+});
+
+describe("context.directories (M27d, PLAN.md §28.4)", () => {
+  it("is on unless a definition turns it off: only `false` is read, printed and digested, and it parses back", () => {
+    const definition = parseWalkDefinition({ ...K, context: { directories: false } });
+    expect(definition.context).toEqual({ depth: 1, maxLines: 200, source: true, directories: false });
+    const json = definitionToJson(definition) as { context: Record<string, unknown> };
+    expect(json.context).toEqual({ depth: 1, maxLines: 200, source: true, directories: false });
+    expect(parseWalkDefinition(json)).toEqual(definition);
+    // `true` is the default spelled: no key, so every definition written before the option keeps its digest.
+    expect(parseWalkDefinition({ ...K, context: { directories: true } })).toEqual(parseWalkDefinition(K));
+    expect(definitionDigest(parseWalkDefinition({ ...K, context: { directories: true } }))).toBe(definitionDigest(parseWalkDefinition(K)));
+    expect(definitionDigest(definition)).not.toBe(definitionDigest(parseWalkDefinition(K)));
+    expect(compileDefinition(definition).context.directories).toBe(false);
+    expect("directories" in compileDefinition(parseWalkDefinition(K)).context).toBe(false);
+  });
+
+  it("explain's file may turn it off: a context, never a change to explain's prompt", () => {
+    const file = parseExplainFile({ ...K, context: { directories: false } });
+    expect(file.context.directories).toBe(false);
+    expect(file.customization).toEqual({ instructions: "", entities: [] });
+  });
+
+  it("is a boolean", () => {
+    expect(issuesOf({ ...K, context: { directories: "yes" } }).map((i) => [i.path, i.message])).toEqual([["context.directories", 'expected true or false, got the string "yes"']]);
   });
 });

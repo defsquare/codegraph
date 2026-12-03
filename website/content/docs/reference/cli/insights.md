@@ -10,7 +10,7 @@ Query what `explain` — or a walk, --walk N — has written: a summary, a list,
 ## Synopsis
 
 ```
-codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <operation|type|module>] [--concept NAME] [--min-confidence X] [--max-confidence X] [--limit N] [--word WORD] [--glossary MODULE_ID] [--polysemy] [--concerns] [--failures] [--runs] [--claims] [--json]
+codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <operation|type|module|directory>] [--concept NAME] [--min-confidence X] [--max-confidence X] [--limit N] [--word WORD] [--glossary MODULE_ID] [--polysemy] [--concerns] [--failures] [--runs] [--claims] [--json]
 ```
 
 ## Arguments
@@ -26,11 +26,11 @@ codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <o
 | `--store FILE` | Read this store instead of the one beside the model (explain --out FILE puts it at FILE with .db for .jsonl) — explain's or a walk's, as its header says, unless --walk names whose it must be. | — |
 | `--walk N` | Read the store of the walk N (`<model>.N.walk.db`, beside the model) instead of explain's: its answers and fields, listed and shown as they are; a concept or words, which only explain asks for, are none. `explain` is the default. | `explain` |
 | `--id ID` | Print ONE explanation in full — envelope, description, block — for this entity id, exactly as the model renders it. An id that failed is answered with the reason (exit 3). | — |
-| `--level <operation\|type\|module>` | List the records of one level. | — |
+| `--level <operation\|type\|module\|directory>` | List the records of one level. `directory` lists the directories a run that named the level asked ([directories](/docs/reference/cli/explain/#directories)); the summary counts them, `, N directories`, only when the store holds one. | — |
 | `--concept NAME` | List the TYPES the model classified as this domain concept (aggregate, entity, valueType, repository…). | — |
 | `--min-confidence X` | List records whose confidence is at least this (0 to 1). | — |
 | `--max-confidence X` | List records whose confidence is at most this — what deserves a second look. | — |
-| `--limit N` | Stop a list after N rows (side-car order: operations, types, modules, by id). | — |
+| `--limit N` | Stop a list after N rows (side-car order: operations, types, modules, directories, by id). | — |
 | `--word WORD` | List every explained entity whose names spell this word (split as 'codegraph vocabulary' splits names: lowercase), by module: the module's glossary entry, then the module, its types, its operations — each with the concern, confidence and sense the model gave the word there, and the identifiers it is in. One index lookup. | — |
 | `--glossary MODULE_ID` | Print a module's glossary whole: each word its types spell, with the concern, sense and meaning the module reconciled from them, and the types' own senses where they disagree. | — |
 | `--polysemy` | List the words a module flagged as meaning different things to its types, and the words two modules' glossaries define differently: every module's entry, side by side, the most senses first. | — |

@@ -795,7 +795,7 @@
       "type": "object"
     }
   },
-  "$id": "https://codegraph.dev/schemas/x.record-1.3.0.schema.json",
+  "$id": "https://codegraph.dev/schemas/x.record-1.4.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": {},
   "description": "One edge, outgoing direction only. `f`/`o` are entity surrogates, `k` and `p` index the header's edge-kind and provenance dictionaries.",
@@ -896,6 +896,6 @@
     "p",
     "anchor"
   ],
-  "title": "Codegraph model.jsonl \"x\" record (interchange contract 1.3.0)",
+  "title": "Codegraph model.jsonl \"x\" record (interchange contract 1.4.0)",
   "type": "object"
 }

@@ -194,7 +194,7 @@ function scopesAt(artifact: VocabularyArtifact, level: ScopeLevel): readonly Any
 }
 
 /**
- * `--scope ID`: a stored module or type, else an operation counted on demand.
+ * `--scope ID`: a stored directory, module or type, else an operation counted on demand.
  * Anything else is a usage error that says what the id IS — an unknown id is
  * a typo, a stub speaks no words, a member's words are its scope's.
  */
@@ -210,7 +210,7 @@ function scopeOf(
   if (entity === undefined) {
     throw new UsageError(
       `unknown scope '${id}'`,
-      "Pass a module, type or operation id as the model writes it (`codegraph navigator` and `analyze` print them).",
+      "Pass a directory, module, type or operation id as the model writes it (`codegraph navigator` and `analyze` print them).",
     );
   }
   if (graph.isStub(id)) {
@@ -219,7 +219,7 @@ function scopeOf(
   const operation = operationScope(graph, artifact, id, counting);
   if (operation !== undefined) return operation;
   throw new UsageError(
-    `${id} is a ${entity.kind}, not a module, type or operation`,
+    `${id} is a ${entity.kind}, not a directory, module, type or operation`,
     `Its words are counted in ${aroundOf(graph, artifact, id)}.`,
   );
 }
@@ -293,7 +293,7 @@ function wordsReport(
   const where = options.scope === undefined ? `level:     ${options.level}` : `scope:     ${options.scope}`;
   const lines = [...headerLines("words", header, where), ""];
   if (options.scope === undefined && options.level !== "corpus") {
-    lines.push(`${plural(scopes.length, options.level)}, ranked by distinct terms descending, ties by id`, "");
+    lines.push(`${plural(scopes.length, options.level, levelPlural(options.level))}, ranked by distinct terms descending, ties by id`, "");
   }
   for (const scope of scopes) {
     lines.push(...scopeBlock(artifact, scope, options.termClass, top), "");
@@ -486,7 +486,9 @@ function driftReport(
     if (report.level === "corpus") lines.push(`  ${term.text}`);
     else {
       const where =
-        term.scopes.length === 1 ? `1 ${report.level}: ${idOf(term.scopes[0] ?? 0)}` : plural(term.scopes.length, report.level);
+        term.scopes.length === 1
+          ? `1 ${report.level}: ${idOf(term.scopes[0] ?? 0)}`
+          : plural(term.scopes.length, report.level, levelPlural(report.level));
       lines.push(`  ${pad(term.text, width)}  ${where}`);
     }
   }
@@ -495,7 +497,7 @@ function driftReport(
   const cut = shown.length === report.codeOnly.length ? "" : ` (--top ${top})`;
   lines.push("", `code only: ${count} domain words no business term contains${cut}, by weight descending, ties by term`);
   if (shown.length > 0) {
-    const perLevel = report.level === "corpus" ? [] : [`${report.level.toUpperCase()}S`];
+    const perLevel = report.level === "corpus" ? [] : [levelPlural(report.level).toUpperCase()];
     const cells = shown.map(({ term, weight, occurrences, scopes }) => [
       artifact.terms[term]?.text ?? "",
       String(weight),
@@ -671,6 +673,11 @@ function table(columns: readonly string[], cells: readonly (readonly string[])[]
 
 function pad(text: string, width: number): string {
   return text.length >= width ? text : text + " ".repeat(width - text.length);
+}
+
+/** `modules`, `types`, `directories`. */
+function levelPlural(level: ScopeLevel): string {
+  return level === "directory" ? "directories" : `${level}s`;
 }
 
 function plural(count: number, noun: string, plural_ = `${noun}s`): string {

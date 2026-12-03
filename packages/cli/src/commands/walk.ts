@@ -95,6 +95,19 @@ function fold(json: Record<string, JsonValue>, path: readonly string[], value: J
   folded.set(path.join("."), flag);
 }
 
+/**
+ * `--levels` without `directory` on a file that names it: the directory's task and fields leave with the level. Unnamed,
+ * the level has no unit to ask, and the definition refuses its keys; a flag narrows a file, it never invalidates one.
+ */
+function dropDirectoryKeys(json: Record<string, JsonValue>): void {
+  for (const [outer, inner] of [["prompt", "task"], ["answer", "fields"]] as const) {
+    const holder = json[outer];
+    if (!isObject(holder) || !isObject(holder[inner]) || !("directory" in holder[inner])) continue;
+    const { directory: _dropped, ...kept } = holder[inner];
+    json[outer] = { ...holder, [inner]: kept };
+  }
+}
+
 /** Several terms are any of them; one is itself (as a file would spell it). */
 function selectorJson(selectors: readonly Selector[]): JsonValue | undefined {
   if (selectors.length === 0) return undefined;
@@ -116,6 +129,7 @@ export function effectiveDefinition(options: WalkOptions, fs: InputFs): WalkDefi
     fold(json, ["select"], selectorJson(options.include), "--include", folded);
     fold(json, ["exclude"], selectorJson(options.exclude), "--exclude", folded);
     fold(json, ["levels"], options.levels === undefined ? undefined : [...options.levels], "--levels", folded);
+    if (options.levels !== undefined && !options.levels.includes("directory")) dropDirectoryKeys(json);
     fold(json, ["closure"], options.closure, "--closure", folded);
     fold(json, ["roots"], options.roots === undefined ? undefined : typeof options.roots === "string" ? options.roots : (selectorToJson(options.roots) as JsonValue), "--roots", folded);
     fold(json, ["reach", "maxDepth"], options.maxDepth, "--max-depth", folded);
@@ -132,6 +146,8 @@ export function effectiveDefinition(options: WalkOptions, fs: InputFs): WalkDefi
     fold(json, ["layering"], options.layering, "--layering", folded);
     fold(json, ["context", "maxDependents"], options.maxDependents, "--max-dependents", folded);
     fold(json, ["context", "quotes"], options.quotes, "--quotes", folded);
+    // The section is on unless turned off: the flag only turns it off; without it, the definition's key stands.
+    fold(json, ["context", "directories"], options.noDirectories ? false : undefined, "--no-directories", folded);
   }
   try {
     return parseWalkDefinition(json);
@@ -172,11 +188,17 @@ function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Bo
     format,
     kinds: WALK_KINDS,
     identity: { name: compiled.name, version: compiled.version, digest: compiled.digest },
-    context: { depth: compiled.context.depth, maxLines: compiled.context.maxLines, ...(compiled.context.members === true ? { members: true } : {}) },
+    context: {
+      depth: compiled.context.depth,
+      maxLines: compiled.context.maxLines,
+      ...(compiled.context.members === true ? { members: true } : {}),
+      ...(compiled.context.directories === false ? {} : { directories: true }),
+    },
+    levels: compiled.selection.levels,
     terms: DEFAULT_TERMS,
     priced: true,
     priceInJson: true,
-    completion: outputAssumption(),
+    completion: outputAssumption(compiled.selection.levels.includes("directory")),
     journal: false,
     boundaries,
     ...(concepts === undefined ? {} : { concepts }),
@@ -199,10 +221,8 @@ function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Bo
 }
 
 /** What a defined walk's output figure assumes, from the table it is computed with; nothing measured a declared field. */
-function outputAssumption(): string {
+function outputAssumption(directories: boolean): string {
   const { operation, type } = WALK_COMPLETION_TOKENS_PER_BLOCK;
-  return (
-    `operation ${operation}, type ${type} tokens per block asked for ` +
-    "(sonnet through claude-code, on a walk that declares no field: declared fields add to it; no module was measured, it takes the type's figure)"
-  );
+  const unmeasured = directories ? "no module nor directory was measured, each takes the type's figure" : "no module was measured, it takes the type's figure";
+  return `operation ${operation}, type ${type} tokens per block asked for (sonnet through claude-code, on a walk that declares no field: declared fields add to it; ${unmeasured})`;
 }

@@ -82,12 +82,13 @@ function analyzeSource(source: AnalysisSource, options: AnalyzeOptions, io: IoSi
   reportLoadHealth(source, io);
 
   const view = resolveView(options);
-  const folded = foldFor(options.report, options.level, source, view);
+  const folded = foldFor(options.report, options.level, options.depth, source, view);
   reportFoldHealth(folded, io);
 
   const context: ReportContext = {
     report: options.report,
     level: folded.level,
+    depth: options.depth,
     view: folded.view,
     layer: layerOf(options.report, options.level),
     models: source.paths,
@@ -217,6 +218,8 @@ function countOf(groups: ReadonlyMap<string, readonly string[]>): number {
 interface ReportContext {
   readonly report: ReportName;
   readonly level: FoldLevel;
+  /** `--depth N` (directory level only); absent adds no line and no key, so every other report keeps its bytes. */
+  readonly depth: number | undefined;
   readonly view: ViewDescriptor;
   readonly layer: string;
   readonly models: readonly string[];
@@ -240,14 +243,20 @@ interface ReportContext {
  * `deps --level module` reports 6 import edges while `coupling --level module`
  * measures the 14-edge full module fold. Both are true; the `layer:` line says
  * which one was asked for.
+ *
+ * A directory is a coarser module (PLAN §28.3), so `deps --level directory` is
+ * the import layer folded to directories, not the type-dependency graph.
  */
 function foldFor(
   report: ReportName,
   level: FoldLevel,
+  depth: number | undefined,
   source: AnalysisSource,
   view: View,
 ): FoldedGraph {
-  if (report !== "deps") return source.fold({ level, view });
+  const depthOption = depth === undefined ? {} : { depth };
+  if (report !== "deps") return source.fold({ level, ...depthOption, view });
+  if (level === "directory") return source.fold({ level, ...depthOption, edgeKinds: ["import"], view });
   return level === "module" ? source.imports(view) : source.typeDependencies(view);
 }
 
@@ -256,6 +265,7 @@ function layerOf(report: ReportName, level: FoldLevel): string {
   // members, and folding them away is exactly what would lose them.
   if (report === "wiring") return "annotation uses over the base graph (not folded)";
   if (report !== "deps") return `every edge kind folded to ${level} level`;
+  if (level === "directory") return "import edges only, directory -> directory";
   return level === "module"
     ? "import edges only, module -> module (the cross-language layer)"
     : "every edge kind folded to type level";
@@ -375,6 +385,7 @@ function headerLines(context: ReportContext): readonly string[] {
     `codegraph analyze — ${context.report}`,
     `models: ${context.models.join(", ")}`,
     `level:  ${context.level}`,
+    ...(context.depth === undefined ? [] : [`depth:  ${context.depth} (segments below the model root)`]),
     `view:   ${viewLabel(context.view)}`,
     `layer:  ${context.layer}`,
     "",
@@ -485,6 +496,8 @@ interface AnalyzeEnvelope {
   readonly kind: string;
   readonly report: ReportName;
   readonly level: FoldLevel;
+  /** Present only when `--depth` was given. */
+  readonly depth?: number;
   readonly view: ViewDescriptor;
   readonly layer: string;
   readonly models: readonly string[];
@@ -505,6 +518,7 @@ function envelope(context: ReportContext, ranking: Ranking): AnalyzeEnvelope {
     kind: ANALYZE_ARTEFACT_KIND,
     report: context.report,
     level: context.level,
+    ...(context.depth === undefined ? {} : { depth: context.depth }),
     view: { name: context.view.name, filters: [...context.view.filters] },
     layer: context.layer,
     models: [...context.models],

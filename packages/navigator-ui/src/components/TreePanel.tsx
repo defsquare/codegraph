@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { FixedSizeList, type ListChildComponentProps } from "react-window";
-import type { NavNode } from "@codegraph/navigator";
 import type { ModelIndexes } from "../model/indexes.js";
-import { ancestorsOf } from "../model/indexes.js";
+import { pathText } from "../model/directories.js";
+import { markOf, rowText } from "../model/marks.js";
 import { visibleRows, type TreeRow } from "../model/flatten.js";
 import { searchNodes } from "../model/search.js";
 
@@ -29,15 +29,6 @@ export interface TreePanelProps {
   /** Select AND reveal — used from search results. */
   readonly onReveal: (node: number) => void;
 }
-
-/** Category marks: one glyph each, letterforms rather than colors — color in
- * this app is reserved for direction, provenance and selection. */
-const GLYPH: Readonly<Record<NavNode["category"], string>> = {
-  module: "M",
-  type: "T",
-  operation: "ƒ",
-  attribute: "·",
-};
 
 function useElementHeight<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
@@ -98,7 +89,7 @@ const Row = memo(function Row({ index, style, data }: ListChildComponentProps<Ro
   }
   const node = data.ix.model.nodes[row.node];
   if (node === undefined) return null;
-  const foldLabel = data.ix.fold.labels.get(row.node);
+  const mark = markOf(node);
   const isSelected = data.selection === row.node;
   const isOpen = data.expanded.has(row.node);
   return (
@@ -124,11 +115,11 @@ const Row = memo(function Row({ index, style, data }: ListChildComponentProps<Ro
       ) : (
         <span className="twisty twisty-leaf" />
       )}
-      <span className={`glyph glyph-${node.category}`} title={node.kind}>
-        {GLYPH[node.category]}
+      <span className={`glyph ${mark.className}`} title={mark.title}>
+        {mark.glyph}
       </span>
       <span className="tree-name" title={node.signature ?? node.name}>
-        {node.category === "operation" ? (node.signature ?? node.name) : (foldLabel ?? node.name)}
+        {rowText(data.ix, row.node)}
       </span>
     </div>
   );
@@ -139,17 +130,16 @@ const MatchRow = memo(function MatchRow({ index, style, data }: ListChildCompone
   if (node === undefined) return null;
   const entry = data.ix.model.nodes[node];
   if (entry === undefined) return null;
-  const path = ancestorsOf(data.ix.model, node)
-    .map((ancestor) => data.ix.model.nodes[ancestor]?.name ?? "?")
-    .join(" › ");
+  const path = pathText(data.ix.model, node);
+  const mark = markOf(entry);
   return (
     <div
       style={style}
       className={`tree-row match-row${data.selection === node ? " selected" : ""}${entry.isStub ? " stub" : ""}`}
       onClick={() => data.onReveal(node)}
     >
-      <span className={`glyph glyph-${entry.category}`} title={entry.kind}>
-        {GLYPH[entry.category]}
+      <span className={`glyph ${mark.className}`} title={mark.title}>
+        {mark.glyph}
       </span>
       <span className="match-text">
         <span className="tree-name">{entry.signature ?? entry.name}</span>

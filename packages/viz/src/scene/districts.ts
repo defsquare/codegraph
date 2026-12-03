@@ -8,6 +8,14 @@ export interface Plate {
   readonly isStub: boolean;
   /** Display components from the artifact; absent on pre-identity artifacts. */
   readonly identity: IdentityComponents | undefined;
+  /** The model's kind, verbatim (`package`, `module`, `directory`…). */
+  readonly kind: string;
+  /** The path below the directory above it (M27c); absent where `name` is shown. */
+  readonly label: string | undefined;
+  /** Its OWN buildings. 0 only for a district that holds districts alone (a directory). */
+  readonly buildings: number;
+  /** Every district and building below it, at any depth; computed once, read on hover. */
+  readonly below: { readonly districts: number; readonly buildings: number };
   /** Nesting depth: 0 for a root district, parent's level + 1 below it. */
   readonly level: number;
   readonly parent: string | undefined;
@@ -45,6 +53,7 @@ export function districtLevels(city: CityLayout): ReadonlyMap<string, number> {
  */
 export function districtPlates(city: CityLayout): readonly Plate[] {
   const levels = districtLevels(city);
+  const below = countsBelow(city);
   return city.districts.map((district) => {
     const level = levels.get(district.id) ?? 0;
     return {
@@ -52,6 +61,10 @@ export function districtPlates(city: CityLayout): readonly Plate[] {
       name: district.name,
       isStub: district.isStub,
       identity: district.identity,
+      kind: district.kind,
+      label: district.label,
+      buildings: district.buildings.length,
+      below: below.get(district.id) ?? { districts: 0, buildings: 0 },
       level,
       parent: district.parent,
       center: [
@@ -62,6 +75,28 @@ export function districtPlates(city: CityLayout): readonly Plate[] {
       size: [district.bounds.width, PLATE_THICKNESS, district.bounds.depth],
     };
   });
+}
+
+/**
+ * Per district, how many districts and buildings lie below it, from the
+ * artifact's `parent` links. Each district adds itself and its own buildings
+ * to every ancestor; a cyclic chain stops where it meets itself again.
+ */
+function countsBelow(city: CityLayout): ReadonlyMap<string, { districts: number; buildings: number }> {
+  const parentOf = new Map(city.districts.map((d) => [d.id, d.parent] as const));
+  const counts = new Map<string, { districts: number; buildings: number }>();
+  for (const district of city.districts) counts.set(district.id, { districts: 0, buildings: 0 });
+  for (const district of city.districts) {
+    const seen = new Set<string>([district.id]);
+    for (let cursor = district.parent; cursor !== undefined && !seen.has(cursor); cursor = parentOf.get(cursor)) {
+      seen.add(cursor);
+      const count = counts.get(cursor);
+      if (count === undefined) break;
+      count.districts += 1;
+      count.buildings += district.buildings.length;
+    }
+  }
+  return counts;
 }
 
 /** Top face height of a district's plate — where its buildings stand. */
@@ -77,6 +112,10 @@ export function groundPlate(city: CityLayout): Plate {
     name: undefined,
     isStub: false,
     identity: undefined,
+    kind: "ground",
+    label: undefined,
+    buildings: 0,
+    below: { districts: 0, buildings: 0 },
     level: 0,
     parent: undefined,
     center: [

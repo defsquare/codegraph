@@ -8,7 +8,7 @@ Write the folded graph as DOT, JSON, CSV or PlantUML.
 ## Synopsis
 
 ```
-codegraph export <model.jsonl...> --format <dot|json|csv|plantuml> [--level <type|module>] [--internal-only] [--declared-only] [--no-cache] [--out FILE]
+codegraph export <model.jsonl...> --format <dot|json|csv|plantuml> [--level <type|module|directory>] [--depth N] [--internal-only] [--declared-only] [--no-cache] [--out FILE]
 ```
 
 ## Arguments
@@ -22,12 +22,15 @@ codegraph export <model.jsonl...> --format <dot|json|csv|plantuml> [--level <typ
 | Option | Meaning | Default |
 |---|---|---|
 | `--format <dot\|json\|csv\|plantuml>` | Output format. | *required* |
-| `--level <type\|module>` | Fold the graph to this level before reporting. | `module` |
+| `--level <type\|module\|directory>` | Fold the graph to this level before reporting. `directory`: every entity folds to the directory its file is written in (a model whose extractor writes no directory folds as at module level). | `module` |
+| `--depth N` | With `--level directory`: fold to the directory N segments below the model root; a file written higher up folds to its own directory. Refused at any other level. | each file's own directory |
 | `--internal-only` | Drop stub (external) entities and every edge touching one. | — |
 | `--declared-only` | Keep only `declared` facts; drop derived and dynamic-candidate edges. | — |
 | `--no-cache` | Read the model.jsonl directly; never build or reuse a sibling model.db. | — |
 | `--out FILE` | Write the artifact to this file instead of stdout. | — |
 | `-h, --help` | Show this help. | — |
+
+`--level directory [--depth N]` folds as [`analyze`](/docs/reference/cli/analyze/#the-directory-level) does; the exported graph holds every edge kind.
 
 ## Exit codes
 

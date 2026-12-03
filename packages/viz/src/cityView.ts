@@ -16,7 +16,7 @@ import {
 } from "./scene/details.js";
 import type { ArrowToggles } from "./scene/focus.js";
 import { HELP_SEEN_KEY, helpModel } from "./scene/help.js";
-import { buildingLabel, districtLabel } from "./scene/labels.js";
+import { buildingLabel, districtTooltip } from "./scene/labels.js";
 import {
   DEFAULT_PALETTE,
   PALETTE_KEY,
@@ -880,7 +880,7 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
     const plateIndex = pickPlate(event);
     const plate = plateIndex === null ? undefined : cityScene.plates[plateIndex];
     if (plate !== undefined) {
-      renderTooltip(districtLabel(plate), event.clientX, event.clientY);
+      renderTooltip(districtTooltip(plate), event.clientX, event.clientY);
     } else {
       tooltip.hidden = true;
     }

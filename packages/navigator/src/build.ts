@@ -2,11 +2,15 @@ import type { Entity, EntityId } from "@codegraph/core";
 import {
   coupling,
   cycles,
+  directoryCoupling,
+  directoryImportGraph,
   folderFor,
   hasTrait,
   identityView,
   importGraph,
   includesEdge,
+  isDirectoryModule,
+  labelUnderDirectory,
   typeDependencyGraph,
   type CodeGraph,
   type CouplingRow,
@@ -57,11 +61,16 @@ export function buildNavigator(
 
   // --- selection: which entities become tree nodes, and their category -----
   const categories = new Map<EntityId, NodeCategory>();
+  // M27 (PLAN §28.4): the selected DIRECTORY modules. Empty on a model without
+  // one, and then nothing below reads a directory fold or writes a directory key.
+  const directories = new Set<EntityId>();
   for (const id of graph.ids()) {
     const entity = graph.entity(id);
     if (entity === undefined || !view.entity(entity, graph)) continue;
     const category = categoryOf(graph, entity);
-    if (category !== undefined) categories.set(id, category);
+    if (category === undefined) continue;
+    categories.set(id, category);
+    if (category === "module" && isDirectoryModule(entity)) directories.add(id);
   }
 
   // --- tree parents, resolved against the SELECTED set ---------------------
@@ -81,7 +90,7 @@ export function buildNavigator(
   }
 
   // --- preorder index assignment, children sorted (category, name, id) -----
-  const order = childOrder(graph, categories);
+  const order = childOrder(graph, categories, directories);
   roots.sort(order);
   for (const bucket of childrenOf.values()) bucket.sort(order);
   const preorder: EntityId[] = [];
@@ -101,6 +110,9 @@ export function buildNavigator(
   const moduleFold = importGraph(graph, view);
   const typeRows = rowsById(coupling(typeFold).rows);
   const moduleRows = rowsById(coupling(moduleFold).rows);
+  // A directory is measured with its whole subtree, at its own depth (analyzer).
+  const directoryRows: ReadonlyMap<EntityId, CouplingRow> =
+    directories.size === 0 ? new Map() : directoryCoupling(graph, view);
 
   // --- emit nodes, interning anchor files as they appear --------------------
   const files: string[] = [];
@@ -122,14 +134,19 @@ export function buildNavigator(
     const declared = stringKey(entity, "declaredType");
     const declaredIndex = declared === undefined ? undefined : indexOf.get(declared);
     const anchor = anchorOf(entity, internFile);
+    const isDirectory = directories.has(id);
     const metrics =
       category === "type"
         ? typeRows.get(id)
         : category === "module"
-          ? moduleRows.get(id)
+          ? (isDirectory ? directoryRows : moduleRows).get(id)
           : undefined;
+    const name = stringKey(entity, "name") ?? signature ?? id;
+    const label = category === "module" && directories.size > 0 ? labelUnderDirectory(graph, id) : undefined;
     return {
-      name: stringKey(entity, "name") ?? signature ?? id,
+      name,
+      ...(label === undefined || label === name ? {} : { label }),
+      ...(isDirectory ? { isDirectory: true as const } : {}),
       ...(category === "type" || category === "module" ? { id } : {}),
       kind: entity.kind,
       category,
@@ -187,6 +204,10 @@ export function buildNavigator(
     cycles: [
       mapCycleReport("module", cycles(moduleFold), indexOf),
       mapCycleReport("type", cycles(typeFold), indexOf),
+      // Each file's own directory: the finest directory graph. Only when there is one to show.
+      ...(directories.size === 0
+        ? []
+        : [mapCycleReport("directory", cycles(directoryImportGraph(graph, view)), indexOf)]),
     ],
   };
 
@@ -212,7 +233,7 @@ export function buildNavigator(
  * cuttable link, so they are excluded here as the tangle metric excludes them.
  */
 function mapCycleReport(
-  level: "module" | "type",
+  level: NavCycleReport["level"],
   report: CycleReport,
   indexOf: ReadonlyMap<EntityId, number>,
 ): NavCycleReport {
@@ -330,9 +351,16 @@ function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/**
+ * (category, directory first, name, id). Directories lead their siblings, as in
+ * a file tree; on a model without one the order is (category, name, id). Under
+ * one directory every child's name extends the directory's path, so the name
+ * order is the label order.
+ */
 function childOrder(
   graph: CodeGraph,
   categories: ReadonlyMap<EntityId, NodeCategory>,
+  directories: ReadonlySet<EntityId>,
 ): (a: EntityId, b: EntityId) => number {
   const label = (id: EntityId): string => {
     const entity = graph.entity(id);
@@ -343,6 +371,7 @@ function childOrder(
   return (a, b) =>
     CATEGORY_RANK[categories.get(a) as NodeCategory] -
       CATEGORY_RANK[categories.get(b) as NodeCategory] ||
+    Number(directories.has(b)) - Number(directories.has(a)) ||
     compareStrings(label(a), label(b)) ||
     compareStrings(a, b);
 }

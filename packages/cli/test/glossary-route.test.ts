@@ -163,3 +163,47 @@ describe("glossary.json", () => {
     close();
   });
 });
+
+// M27c (PLAN §28.4): a directory is a scope of the page, the words of everything below it.
+describe("glossary.json under a directory scope", () => {
+  const TS = fileURLToPath(new URL("../../../fixtures/typescript/expected/model.jsonl", import.meta.url));
+  const ts = buildGraph(loadModels(readModelFileSync(TS), { sources: [TS] }).union);
+  const idOf = (name: string, kind: string): string => {
+    const found = [...ts.ids()].filter((id) => {
+      const entity = ts.entity(id) as { name?: string; kind: string } | undefined;
+      return entity !== undefined && entity.kind === kind && entity.name === name;
+    });
+    expect(found, `${kind} ${name}`).toHaveLength(1);
+    return found[0] as string;
+  };
+  const SRC = idOf("packages/order/src", "directory");
+  const PACKAGES = idOf("packages", "directory");
+  const LEGACY = idOf("legacy", "directory");
+  const ORDER_FILE = idOf("packages/order/src/order.ts", "module");
+  const ACME_FILE = idOf("legacy/acme.ts", "module");
+  const store = storeAt("ts.insights.db", [
+    record(ORDER_FILE, "module", [said("order", "domain", "a customer's request", ["order.ts"])]),
+    record(ACME_FILE, "module", [said("order", "domain", "an old order", ["acme.ts"])]),
+  ]);
+
+  function asking() {
+    const reader = storeReader(store);
+    const handle = glossaryLookup(reader, () => modelPlacement(ts, identityView));
+    const ask = (scope: string) => JSON.parse(handle.handle(new URLSearchParams({ term: "order", scope })).body) as Record<string, unknown>;
+    return { ask, close: () => reader.close() };
+  }
+
+  it("answers a directory with what lies below it, at any depth, and nothing of another directory", () => {
+    const { ask, close } = asking();
+    expect(ids(ask(SRC))).toEqual([ORDER_FILE]);
+    expect(ids(ask(PACKAGES))).toEqual([ORDER_FILE]);
+    expect(ids(ask(LEGACY))).toEqual([ACME_FILE]);
+    close();
+  });
+
+  it("still answers a file with itself alone", () => {
+    const { ask, close } = asking();
+    expect(ids(ask(ORDER_FILE))).toEqual([ORDER_FILE]);
+    close();
+  });
+});

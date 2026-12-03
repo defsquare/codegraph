@@ -1,9 +1,9 @@
 import { contextPackFor, packInputs, type ContextEnv, type ContextPack } from "./context.js";
 import { chainOf, fingerprintOf } from "./fingerprint.js";
 import type { Unit, WalkPlan } from "./order.js";
-import { estimateTokens, renderPrompts, type Prompt } from "./prompt.js";
+import { directoriesSection, estimateTokens, renderPrompts, type Prompt } from "./prompt.js";
 import { sourceOf, type RecordSource } from "./records.js";
-import { strictJsonSchema, type FailureRecord, type Level, type WalkRecord } from "./schema.js";
+import { strictJsonSchema, type ByLevel, type FailureRecord, type Level, type WalkRecord } from "./schema.js";
 import { responseSchemaOf } from "./spec.js";
 import type { TemplateKind, UnitSet } from "./units.js";
 
@@ -53,6 +53,16 @@ export interface LevelEstimate {
   units: number;
 }
 
+/** What `context.directories` costs a plan (M27d): its sections are already inside the totals. */
+export interface DirectoriesEstimate {
+  /** Prompts to send that show the section. */
+  prompts: number;
+  /** The estimated tokens of those sections. */
+  promptTokens: number;
+  /** Of the units those prompts ask, the ones that hold a record: asked again. */
+  reasked: number;
+}
+
 export interface RunPlan {
   readonly steps: readonly PlanStep[];
   /** Per unit id, its plan-time hashes: what the run's records and dependents hash. */
@@ -61,8 +71,11 @@ export interface RunPlan {
     readonly calls: number;
     readonly promptTokens: number;
     readonly completionTokens: number;
-    readonly byLevel: Readonly<Record<Level, LevelEstimate>>;
+    /** `directory` present exactly when the walk walks the level (`UnitSet.levels`). */
+    readonly byLevel: ByLevel<LevelEstimate>;
     readonly byStatus: Readonly<Record<StepStatus, number>>;
+    /** Present exactly when a prompt to send shows the section: the option is on by default, and a plan it adds nothing to keeps its bytes. */
+    readonly directories?: DirectoriesEstimate;
   };
 }
 
@@ -246,11 +259,9 @@ function planWith(
   const hashes = new Map<string, UnitHashes>();
   const before = new Map<string, string>();
   const steps: PlanStep[] = [];
-  const byLevel: Record<Level, LevelEstimate> = {
-    operation: { calls: 0, promptTokens: 0, completionTokens: 0, units: 0 },
-    type: { calls: 0, promptTokens: 0, completionTokens: 0, units: 0 },
-    module: { calls: 0, promptTokens: 0, completionTokens: 0, units: 0 },
-  };
+  const byLevel: Partial<Record<Level, LevelEstimate>> = {};
+  for (const level of env.units.levels) byLevel[level] = { calls: 0, promptTokens: 0, completionTokens: 0, units: 0 };
+  const directories: DirectoriesEstimate | undefined = env.directories === true ? { prompts: 0, promptTokens: 0, reasked: 0 } : undefined;
   const byStatus: Record<StepStatus, number> = { llm: 0, template: 0, reuse: 0, "skip-scope": 0, "skip-budget": 0 };
   const overhead = options.promptOverhead ?? { perCall: 0, schema: false };
   const schemaTokens = new Map<string, number>();
@@ -278,7 +289,9 @@ function planWith(
     const stamped =
       unit.deps.length === 0 ? fingerprint : stampedBeforeSplit(pack, model, options.depth, unit.deps.map((d) => before.get(d) ?? ""), missing);
     before.set(unit.id, stamped);
-    byLevel[unit.level].units += 1;
+    const estimate = byLevel[unit.level];
+    if (estimate === undefined) throw new Error(`insights: a ${unit.level} unit in a walk collected for ${env.units.levels.join(", ")}`);
+    estimate.units += 1;
 
     const template = templateOf(env, unit);
     const reusable =
@@ -309,9 +322,14 @@ function planWith(
     const completionTokens = prompts.reduce((sum, p) => sum + env.spec.completionTokens(unit.level, p.memberIds.length, p.asked), 0);
     statusOf.set(unit.id, status);
     byStatus[status] += 1;
-    byLevel[unit.level].calls += prompts.length;
-    byLevel[unit.level].promptTokens += promptTokens;
-    byLevel[unit.level].completionTokens += completionTokens;
+    estimate.calls += prompts.length;
+    estimate.promptTokens += promptTokens;
+    estimate.completionTokens += completionTokens;
+    if (directories !== undefined && pack.directories !== undefined && prompts.length > 0) {
+      directories.prompts += prompts.length;
+      directories.promptTokens += prompts.length * estimateTokens(directoriesSection(pack.directories).join("\n"));
+      if (unit.members.some((id) => records.fingerprint(id) !== undefined)) directories.reasked += 1;
+    }
     steps.push({ unit, status, model, fingerprint, template, calls: prompts.length, promptTokens, completionTokens });
   }
 
@@ -322,8 +340,9 @@ function planWith(
       calls: steps.reduce((n, s) => n + s.calls, 0),
       promptTokens: steps.reduce((n, s) => n + s.promptTokens, 0),
       completionTokens: steps.reduce((n, s) => n + s.completionTokens, 0),
-      byLevel,
+      byLevel: byLevel as ByLevel<LevelEstimate>,
       byStatus,
+      ...(directories === undefined || directories.prompts === 0 ? {} : { directories }),
     },
   };
 }

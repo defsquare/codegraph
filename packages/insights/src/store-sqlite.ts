@@ -8,6 +8,7 @@ import {
   LEVELS,
   WALK_RECORDS_KIND,
   conceptLabel,
+  type BaseLevel,
   type GlossaryEntry,
   type Level,
   type RecordKey,
@@ -531,7 +532,8 @@ export function sqliteInsightsStore(
   };
 
   const stats = (): InsightStats => {
-    const byLevel = { operation: 0, type: 0, module: 0 };
+    // `directory` only for a store that holds one (M27d): a store written before reads as it did.
+    const byLevel: Record<BaseLevel, number> & { directory?: number } = { operation: 0, type: 0, module: 0 };
     for (const row of db.prepare("SELECT level, count(*) AS n FROM insight GROUP BY level").all()) byLevel[LEVELS[Number(row["level"])] as Level] = Number(row["n"]);
     const byOrigin = { llm: 0, template: 0 };
     for (const row of db.prepare("SELECT origin, count(*) AS n FROM insight GROUP BY origin").all()) byOrigin[row["origin"] as "llm" | "template"] = Number(row["n"]);
@@ -540,7 +542,7 @@ export function sqliteInsightsStore(
     const spent = db.prepare("SELECT total(prompt_tokens) AS p, total(completion_tokens) AS c, sum(cost) AS cost FROM insight").get();
     const cost = spent === undefined ? undefined : number(spent, "cost");
     return {
-      records: byLevel.operation + byLevel.type + byLevel.module,
+      records: byLevel.operation + byLevel.type + byLevel.module + (byLevel.directory ?? 0),
       failures: Number(db.prepare("SELECT count(*) AS n FROM failure").get()?.["n"] ?? 0),
       byLevel,
       byOrigin,

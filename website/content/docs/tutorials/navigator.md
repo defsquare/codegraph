@@ -192,6 +192,16 @@ TypeAdapter**; click **gson** for the whole corpus, whose heaviest words are
 
 <!-- screenshot: the Vocabulary tab on TypeAdapter, tree picked, its three carriers listed -->
 
+**Directories.** gson is Java: a package is already a module over several
+files, and the model holds no directory. A TypeScript model does: its files
+hang under their directories, marked `D` in the tree, each row showing its
+path under its directory. Select one and every tab follows it. Graph gains a
+**Directories** mode with a **depth** control: at depth 1, a node per
+directory under the root, the links summing the rows between what lies below
+each; deeper, the same files split finer. Cycles and Coupling gain a
+**Directories** level, kept apart from the modules because a directory's
+fan-in counts its whole subtree against its peers at its depth.
+
 ## 7. Stop the server
 
 `Ctrl-C`. As with the city, you can write the artifact to a file instead:

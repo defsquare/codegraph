@@ -13,11 +13,12 @@ import {
   type Selection,
   type SelectionEnv,
 } from "../src/selection.js";
-import type { Level } from "../src/schema.js";
+import type { BaseLevel, Level } from "../src/schema.js";
 import { createSourceReader, mapReader } from "../src/source.js";
 import type { WalkSpec } from "../src/spec.js";
 import { collectUnits } from "../src/units.js";
 import { EXPLAIN, edge, graphOf, javaGraph, method, pkg, toySpeller, type } from "./fixture.js";
+import { loadFixture, planned } from "./directory-fixture.js";
 
 /**
  * THE SELECTION, HAND-CHECKED (PLAN.md §22.3, §22.6 step 4): rules 1–5 on the
@@ -273,7 +274,7 @@ describe("rule 4 — closure, on a toy built for it", () => {
 
   it("the price: what each mode adds, and what the asked units depend on that is not asked", () => {
     const price = priceSelection(resolve(TOY, select({ include: [id(f)] })));
-    const ops = (n: number, types = 0, modules = 0): Record<Level, number> => ({ operation: n, type: types, module: modules });
+    const ops = (n: number, types = 0, modules = 0): Record<BaseLevel, number> => ({ operation: n, type: types, module: modules });
     expect(price.closure).toBe("none");
     expect(price.selected).toEqual(ops(1));
     expect(price.asked).toEqual(ops(1));
@@ -311,5 +312,47 @@ describe("selection under a view", () => {
     expect(walkedIds(internal, include)).toEqual([]);
     // Compiled under the identity view (what `--scope` does, as it always matched the whole model) it does.
     expect(walkedIds({ ...internal, view: identityView }, include)).toEqual(["java:ext/Mine", "java:ext/Mine.f()"]);
+  });
+});
+
+describe("the level directory (M27d)", () => {
+  const TS = loadFixture("typescript");
+  const SRC = "ts:packages%2Forder%2Fsrc#dir";
+  const ORDER_TS = "ts:packages%2Forder%2Fsrc%2Forder.ts";
+  const select = (selection: Selection) => {
+    const p = planned(TS, { collect: { directories: true } });
+    return { p, resolved: resolveSelection(selection, { graph: TS.graph, view: identityView, units: p.units, walk: p.walk, spec: EXPLAIN }) };
+  };
+  const byId = (selection: Partial<Selection>) => select({ ...UNFILTERED_SELECTION, include: [{ type: "id", id: ORDER_TS } as Selector], ...selection });
+
+  it("no predicate asks every directory unit: UNFILTERED_SELECTION holds every level", () => {
+    const { p, resolved } = select(UNFILTERED_SELECTION);
+    for (const unit of p.walk.units) expect(resolved.inScope(unit), unit.id).toBe(true);
+    expect(p.walk.units.filter((u) => u.level === "directory")).toHaveLength(8);
+  });
+
+  it("levels without directory leave its units outside-levels", () => {
+    const { p, resolved } = select({ ...UNFILTERED_SELECTION, levels: ["operation", "type", "module"] });
+    for (const unit of p.walk.units) expect(resolved.standing(unit), unit.id).toBe(unit.level === "directory" ? "outside-levels" : "selected");
+  });
+
+  it("closure containers adds the directory units above an asked module, and above an asked directory", () => {
+    const { p, resolved } = byId({ closure: "containers" });
+    const up = ["ts:packages#dir", "ts:packages%2Forder#dir", SRC];
+    expect(resolved.containersOf(p.walk.unitOf.get(ORDER_TS)!)).toEqual(up);
+    expect(resolved.containersOf(p.walk.unitOf.get(SRC)!)).toEqual(up.slice(0, 2));
+    const asked = p.walk.units.filter((u) => resolved.inScope(u)).map((u) => u.id);
+    expect(asked.filter((id) => p.units.levelOf(id) === "directory").sort()).toEqual(up);
+    expect(byId({ closure: "none" }).resolved.walked("none").has(SRC)).toBe(false);
+  });
+
+  it("the price counts the level exactly when the walk walks it", () => {
+    const named = priceSelection(byId({ closure: "containers" }).resolved);
+    expect(named.added.containers.directory).toBe(3);
+    expect(named.asked.directory).toBe(3);
+    const p = planned(TS);
+    const plain = priceSelection(resolveSelection({ ...UNFILTERED_SELECTION, include: [{ type: "id", id: ORDER_TS } as Selector] }, { graph: TS.graph, view: identityView, units: p.units, walk: p.walk, spec: EXPLAIN }));
+    expect("directory" in plain.asked).toBe(false);
+    expect("directory" in plain.notWalked.outsideLevels).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import type { Unit, WalkPlan } from "./order.js";
 import { trivialKindOf, type RunPlan } from "./plan.js";
 import { UNBOUNDED_REACH, unitReach, type ReachBound, type RootsSpec, type UnitReach } from "./reach.js";
 import { boundarySample, type SampleSpec } from "./sample.js";
-import { LEVELS, type Level } from "./schema.js";
+import { LEVELS, type ByLevel, type Level } from "./schema.js";
 import type { WalkSpec } from "./spec.js";
 import type { UnitSet } from "./units.js";
 
@@ -26,8 +26,9 @@ import type { UnitSet } from "./units.js";
  *      the excluded member, and half a cycle is never asked.
  *   4. Closure adds, to the selected units, the LEAST set that makes its
  *      property hold: `dependencies` — every dependency of an asked unit that
- *      may be asked is asked; `containers` — every type and module unit above
- *      an asked unit that may be asked is asked; `all` — both, a fixed point.
+ *      may be asked is asked; `containers` — every type, module and directory
+ *      unit above an asked unit that may be asked is asked; `all` — both, a
+ *      fixed point.
  *      "May be asked" is never overridden: closure adds no unit outside
  *      `levels`, none with an excluded member, no trivial member under
  *      `trivial: "skip"`, and walks no dependency edge THROUGH such a unit
@@ -71,7 +72,7 @@ export interface Selection {
   readonly sample?: SampleSpec;
 }
 
-/** Everything, every level, no closure, trivial members asked: `planRun` with this plans as with no predicate. */
+/** Everything, every level (a directory unit exists only when the walk names it), no closure, trivial members asked: `planRun` with this plans as with no predicate. */
 export const UNFILTERED_SELECTION: Selection = Object.freeze({
   include: Object.freeze([]),
   exclude: Object.freeze([]),
@@ -111,8 +112,10 @@ export interface ResolvedSelection {
   standing(unit: Unit): UnitStanding;
   /** The spec templates it: no call, never `skip-scope`, outside every count of the price. */
   templated(unit: Unit): boolean;
-  /** The type and module units above it — its operations' type, the types it is nested in, their modules; never a parent package. */
+  /** The type, module and directory units above it — its operations' type, the types it is nested in, their modules, the directories those are written in; never a parent package. */
   containersOf(unit: Unit): readonly string[];
+  /** The levels the walk holds units of (`UnitSet.levels`): what every count of the price is keyed by. */
+  readonly levels: readonly Level[];
   /** The unit ids walked under a closure mode: the selected ones and what the mode adds (templated units it reaches included). */
   walked(closure: Closure): ReadonlySet<string>;
   /** `PlanOptions.inScope`: walked under the selection's own closure. */
@@ -211,6 +214,7 @@ function resolveWith(selection: Selection, env: SelectionEnv, reached: UnitReach
     containersOf,
     walked,
     inScope: (unit) => own.has(unit.id),
+    levels: units.levels,
     reach: reached,
     priority:
       reached === undefined
@@ -298,7 +302,8 @@ function closeOver(
 /**
  * Containment as the walk orders by it (order.ts): a type above its
  * operations and the types nested in it, a module above every type it holds
- * and every operation no type holds (M26).
+ * and every operation no type holds (M26), a directory unit above the module
+ * and directory units written directly in it (M27d).
  * A parent PACKAGE is above nothing — module containment is a namespace, not
  * a dependency. Transitive, so a nested type's operation reaches the outer
  * type and the module directly; a unit's own id is never its container.
@@ -320,6 +325,7 @@ function containersIndex(graph: CodeGraph, units: UnitSet, walk: WalkPlan): (uni
     for (const child of graph.childrenOf(typeId)) if (units.types.has(child)) link(child, typeId);
   }
   for (const module of units.modules.values()) for (const typeId of module.types) if (units.types.has(typeId)) link(typeId, module.id);
+  for (const directory of units.directories.values()) for (const below of [...directory.modules, ...directory.directories]) link(below, directory.id);
 
   const cache = new Map<string, readonly string[]>();
   return (unit) => {
@@ -345,7 +351,8 @@ function containersIndex(graph: CodeGraph, units: UnitSet, walk: WalkPlan): (uni
 // The price of the alternative
 // ---------------------------------------------------------------------------
 
-export type LevelCounts = Readonly<Record<Level, number>>;
+/** `directory` present exactly when the walk walks the level. */
+export type LevelCounts = ByLevel<number>;
 
 /**
  * What a caller prints about a selection — "N dependencies of the selection
@@ -379,15 +386,20 @@ export interface SelectionPrice {
   readonly templated: LevelCounts;
 }
 
-const zero = (): Record<Level, number> => ({ operation: 0, type: 0, module: 0 });
+/** A count of zero per level the walk holds. */
+const zero = (levels: readonly Level[]): Partial<Record<Level, number>> => Object.fromEntries(levels.map((level) => [level, 0]));
+
+function increment(counts: Partial<Record<Level, number>>, level: Level): void {
+  counts[level] = (counts[level] ?? 0) + 1;
+}
 
 export function priceSelection(resolved: ResolvedSelection): SelectionPrice {
   const { walk } = resolved;
   const filtered = walk.units.filter((unit) => !resolved.templated(unit));
   const count = (keep: (unit: Unit) => boolean): LevelCounts => {
-    const counts = zero();
-    for (const unit of filtered) if (keep(unit)) counts[unit.level] += 1;
-    return counts;
+    const counts = zero(resolved.levels);
+    for (const unit of filtered) if (keep(unit)) increment(counts, unit.level);
+    return counts as LevelCounts;
   };
   const none = resolved.walked("none");
   const own = resolved.walked(resolved.selection.closure);
@@ -426,9 +438,9 @@ export function priceSelection(resolved: ResolvedSelection): SelectionPrice {
 }
 
 function templatedCounts(walk: WalkPlan, resolved: ResolvedSelection): LevelCounts {
-  const counts = zero();
-  for (const unit of walk.units) if (resolved.templated(unit)) counts[unit.level] += 1;
-  return counts;
+  const counts = zero(resolved.levels);
+  for (const unit of walk.units) if (resolved.templated(unit)) increment(counts, unit.level);
+  return counts as LevelCounts;
 }
 
 // ---------------------------------------------------------------------------

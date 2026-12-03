@@ -89,6 +89,8 @@ export interface TangleSummary {
 
 export interface CycleReport {
   readonly level: FoldLevel;
+  /** The `directory` level's depth, present only when the fold had one. */
+  readonly depth?: number;
   readonly view: ViewDescriptor;
   /** SCCs of size >= minSize, sorted by first member. */
   readonly components: readonly StronglyConnectedComponent[];
@@ -180,6 +182,7 @@ export function cycles(folded: FoldedGraph, options?: CyclesOptions): CycleRepor
 
   return {
     level: folded.level,
+    ...(folded.depth === undefined ? {} : { depth: folded.depth }),
     view: folded.view,
     components,
     selfLoops: sortedUnique(selfLooping),

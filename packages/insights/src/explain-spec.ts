@@ -27,6 +27,8 @@ export const COMPLETION_TOKENS_PER_BLOCK: Readonly<Record<Level, number>> = {
   operation: 470,
   type: 530,
   module: 530,
+  // A directory answers a module's block: the module's figure, unmeasured for a directory (M27d).
+  directory: 530,
 };
 
 /**
@@ -64,6 +66,7 @@ function vocabulary(level: Level): string {
     case "type":
       return `${common}\nField kinds: ${FIELD_KINDS.join(", ")}.`;
     case "module":
+    case "directory":
       return common;
   }
 }
@@ -80,6 +83,8 @@ function task(level: Level, shape: "block" | "scc"): string {
       return `## Your task\nExplain this type and say which Specy concept it realizes (entity, aggregate, valueType, enum, repository, domainService, applicationService, infrastructureService, event, command, query, interface, notDomain, …), with its identity field for an entity, its fields classified, the invariants it protects with their enforcement, a state machine if an enum-typed status drives transitions, the types it relates to, the operations that form its public surface, and the ports it depends on.${cycle}`;
     case "module":
       return `## Your task\nExplain this module as a Specy Module: what it is about, the APIs it exposes (interfaces or types whose operations other modules call), the SPIs it depends on, the modules it depends on, the domain concepts it holds, a bounded-context hint if its language is distinct from its neighbours, and the ubiquitous language (term → definition) a reader needs.${shape === "scc" ? " These modules depend on each other; for each one also say in `sharedKernelHint` whether the group is a shared kernel, one module split by accident, or a dependency that should be inverted." : ""}\nThen the \`glossary\`: one entry per word listed under 'Words its types define', and no other, reconciling what its types said into the word's \`concern\`, \`sense\` and \`meaning\` in this module. When the types disagree on it, set \`polysemous\` and list each disagreeing type with its sense under \`senses\`; otherwise \`senses\` is empty.${cycle}`;
+    case "directory":
+      return `## Your task\nExplain this directory as a Specy Module made of the files and directories below it, each shown by what was already explained of it: what they are about together, the APIs it exposes to the rest of the codebase, the SPIs it depends on, the modules and directories it depends on, the domain concepts it holds, a bounded-context hint if its language is distinct from its sibling directories', and the ubiquitous language (term → definition) a reader needs. Return \`glossary\` as an empty list: a directory reconciles no word.${cycle}`;
   }
 }
 
@@ -158,7 +163,7 @@ export function summaryOf(record: QuotedRecord): RecordSummary {
       ? conceptLabel("operation", { owner: stringAt(block["owner"]) })
       : record.level === "type"
         ? conceptLabel("type", { concept: stringAt(block["concept"]) })
-        : conceptLabel("module", { context: hint !== null && typeof hint === "object" ? stringAt((hint as { name?: unknown }).name) : undefined });
+        : conceptLabel(record.level, { context: hint !== null && typeof hint === "object" ? stringAt((hint as { name?: unknown }).name) : undefined });
   return { description: stringAt(block["description"]) ?? "", concept };
 }
 

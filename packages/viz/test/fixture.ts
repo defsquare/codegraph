@@ -214,3 +214,75 @@ export function makeOldCity(): CityLayout {
     ),
   } as unknown as CityLayout;
 }
+
+/**
+ * M27c: a city whose model has DIRECTORIES, laid out as `codegraph city
+ * --layout` lays one out — `src` (a directory: districts, no building) holds
+ * the file `src/a.ts` and the directory `src/sub`, which holds `src/sub/b.ts`;
+ * `root.ts` stands outside every directory. `label` is the path relative to
+ * the directory above, absent where it would equal `name`.
+ */
+export function makeDirectoryCity(): CityLayout {
+  const base = makeCity() as unknown as Record<string, unknown>;
+  const district = (
+    id: string,
+    name: string,
+    kind: string,
+    bounds: { x: number; y: number; width: number; depth: number },
+    extra: Record<string, unknown> = {},
+  ) => ({ id, name, kind, isStub: false, buildings: [], footprintDemand: 0, bounds, ...extra });
+  const building = (id: string, districtId: string, x: number, y: number) => ({
+    id,
+    name: id,
+    kind: "class",
+    isStub: false,
+    district: districtId,
+    height: 4,
+    footprint: { width: 2, depth: 2 },
+    position: { x, y },
+    metrics: { loc: 10, members: 1 },
+    attributes: [],
+    operations: [],
+  });
+  return {
+    ...base,
+    districts: [
+      district("dir:src", "src", "directory", { x: 0, y: 0, width: 28, depth: 18 }),
+      district("dir:src/sub", "src/sub", "directory", { x: 13, y: 3, width: 12, depth: 12 }, { parent: "dir:src", label: "sub" }),
+      district("file:root.ts", "root.ts", "module", { x: 34, y: 0, width: 8, depth: 8 }, {
+        buildings: ["file:root.ts/R"],
+        footprintDemand: 4,
+      }),
+      district("file:src/a.ts", "src/a.ts", "module", { x: 3, y: 3, width: 8, depth: 8 }, {
+        parent: "dir:src",
+        label: "a.ts",
+        buildings: ["file:src/a.ts/A"],
+        footprintDemand: 4,
+      }),
+      district("file:src/sub/b.ts", "src/sub/b.ts", "module", { x: 16, y: 6, width: 6, depth: 6 }, {
+        parent: "dir:src/sub",
+        label: "b.ts",
+        buildings: ["file:src/sub/b.ts/B"],
+        footprintDemand: 4,
+      }),
+    ],
+    buildings: [
+      building("file:root.ts/R", "file:root.ts", 37, 3),
+      building("file:src/a.ts/A", "file:src/a.ts", 6, 6),
+      building("file:src/sub/b.ts/B", "file:src/sub/b.ts", 18, 8),
+    ],
+    arrows: [],
+    districtArrows: [
+      {
+        from: "file:src/a.ts",
+        to: "file:src/sub/b.ts",
+        count: 1,
+        kinds: ["imports"],
+        provenances: ["declared"],
+        inferred: false,
+        crossDistrict: true,
+      },
+    ],
+    bounds: { x: 0, y: 0, width: 42, depth: 18 },
+  } as unknown as CityLayout;
+}

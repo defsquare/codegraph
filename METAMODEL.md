@@ -41,7 +41,7 @@ Uniqueness is per model union: no two entities share
 | `lang` | language id, frozen per profile (`java`, `ts`, `clj`, …) |
 | `module` | the owning module's path. A **module names itself here**, with an empty `symbol` |
 | `symbol` | the path below the module — dots for nesting; empty only for a module, or for a nameless entity at module top level, which then carries a disambiguator (a TypeScript top-level arrow: `ts:src%2Fa.ts#3:15`) |
-| `disambiguator` | optional: `file:line:column` for anonymous entities (lambdas, impl blocks), `param:`/`local:` markers for sub-members; absent when the symbol is already unique. For Java invocables the erased-FQN parameter list is part of `symbol`, not of this component (§10). The COLUMN is load-bearing: one line can start several nameless entities, and without it they collapse into one id — and a nested one then becomes its own parent |
+| `disambiguator` | optional: `file:line:column` for anonymous entities (lambdas, impl blocks), `param:`/`local:` markers for sub-members, `dir` for a directory module (MM-10: a module may carry one, so a directory and a stub module of the same path are two keys); absent when the symbol is already unique. For Java invocables the erased-FQN parameter list is part of `symbol`, not of this component (§10). The COLUMN is load-bearing: one line can start several nameless entities, and without it they collapse into one id — and a nested one then becomes its own parent |
 
 A **rendered id** — `java:com.acme.order/OrderService.bill(com.acme.order.Order)`,
 produced by core's `renderId` as `<lang>:<module>[/<symbol>][#<disambiguator>]` —
@@ -120,6 +120,11 @@ A source file. Not reified as a first-class entity in most profiles — it
 appears as `anchor.file` values and in `TModule.definedIn`. It becomes an
 explicit node only where a language has file-level dependencies (PHP
 `FileInclude` edges).
+
+A **directory** is not a CodeFile. Where the module is the file, the directory
+a file is written in is a `directory` module (MM-10, contract 1.4.0): its path,
+ending with `/` (`src/domain/`), is its one `definedIn` entry, and no anchor
+names it.
 
 ### 1.6 Literal
 
@@ -274,7 +279,7 @@ attachment distinction needs. Only the serialized key goes, in M6.
 
 | Trait | Attributes contributed | Notes |
 |---|---|---|
-| `TModule` | `definedIn: string[]` (CodeFile paths), `isStub: boolean` | module↔file cardinality varies by language: 1-1 (JS/TS/Python: module *is* the file), 1-N (Java package, C#/Go/PHP namespace), N-N (Rust inline `mod`). Rust modules are hierarchical (crate = root). `isStub` mirrors `TType`'s: the import graph is module-level (§9), so an import of an external module needs an endpoint that exists — a stub module has `definedIn: []`, which is exactly what makes it external |
+| `TModule` | `definedIn: string[]` (CodeFile paths; a directory's path ending with `/` for a `directory` module, MM-10), `isStub: boolean` | module↔file cardinality varies by language: 1-1 (JS/TS/Python: module *is* the file), 1-N (Java package, C#/Go/PHP namespace), N-N (Rust inline `mod`). Rust modules are hierarchical (crate = root); so are TypeScript's files, children of `directory` modules (MM-10). `isStub` mirrors `TType`'s: the import graph is module-level (§9), so an import of an external module needs an endpoint that exists — a stub module has `definedIn: []`, which is exactly what makes it external |
 
 ### 3.4 Types
 

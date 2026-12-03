@@ -270,8 +270,11 @@ describe("the writer (contract 1.3.0)", () => {
   };
   const out = [...encode(small)];
 
-  it("writes schema version 1.3.0", () => {
-    expect(JSON.parse(out[0] as string).schemaVersion).toBe("1.3.0");
+  // MM-9 arrived in 1.3.0; a later, additive step keeps it (1.4.0: MM-10).
+  it("writes schema version 1.3.0 or later", () => {
+    const [major, minor] = (JSON.parse(out[0] as string).schemaVersion as string).split(".").map(Number);
+    expect(major).toBe(1);
+    expect(minor).toBeGreaterThanOrEqual(3);
   });
 
   it("orders edges tying on all else by arguments then under (wire JSON text), and writes both after `candidates`", () => {

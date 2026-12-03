@@ -71,6 +71,17 @@ export interface NavNode {
   /** Display name; an unnamed invocable (a constructor) shows its signature. */
   readonly name: string;
   /**
+   * M27c: what the ROW shows for a module written under a directory, its path
+   * relative to that directory (`order.ts`, `src`). From the analyzer's
+   * `labelUnderDirectory`; absent everywhere else, where the row shows `name`.
+   */
+  readonly label?: string;
+  /**
+   * M27c: true on a DIRECTORY module (the analyzer's `isDirectoryModule`), absent
+   * on every other node. A renderer reads this, never the `kind` string.
+   */
+  readonly isDirectory?: true;
+  /**
    * The entity's rendered id, on TYPES and MODULES only — the nodes another
    * artifact addresses (the city's buildings and districts carry the same
    * ids). Opaque: compared, never parsed. Members carry none.
@@ -83,13 +94,17 @@ export interface NavNode {
   readonly isStub: boolean;
   /** Tree parent index; absent for a root. */
   readonly parent?: number;
-  /** Preorder-consistent, sorted (category, name, id); empty, never absent. */
+  /** Preorder-consistent, sorted (category, directory first, name, id); empty, never absent. */
   readonly children: readonly number[];
   readonly signature?: string;
   /** The declared type of an attribute/operation, resolved to a node index. */
   readonly declaredType?: number;
   readonly anchor?: NavAnchor;
-  /** Present on types and modules that have a coupling row under the view. */
+  /**
+   * Present on types and modules that have a coupling row under the view. A
+   * directory's row is the analyzer's `directoryCoupling`: the import layer
+   * folded at the directory's own depth, its whole subtree one node.
+   */
   readonly metrics?: NavNodeMetrics;
 }
 
@@ -153,8 +168,11 @@ export interface NavTangleSummary {
 }
 
 export interface NavCycleReport {
-  /** The analyzer's fold: `module` over imports, `type` over every edge kind. */
-  readonly level: "module" | "type";
+  /**
+   * The analyzer's fold: `module` over imports, `type` over every edge kind,
+   * `directory` over imports (M27c; written only for a model that has directories).
+   */
+  readonly level: "module" | "type" | "directory";
   /** Sorted by first member, as the analyzer reports them. */
   readonly components: readonly NavCycleComponent[];
   readonly tangle: NavTangleSummary;
@@ -166,7 +184,7 @@ export interface NavCycleReport {
  * this section stay loadable; the builder always emits it.
  */
 export interface NavReports {
-  /** One report per level, module first. */
+  /** One report per level: module, type, then directory when the view keeps one. */
   readonly cycles: readonly NavCycleReport[];
 }
 
@@ -188,7 +206,7 @@ export interface NavigatorModel {
   readonly files: readonly string[];
   /** Preorder over the tree: a parent always precedes its children. */
   readonly nodes: readonly NavNode[];
-  /** Tree roots, sorted (category, name, id). */
+  /** Tree roots, sorted (category, directory first, name, id). */
   readonly roots: readonly number[];
   /** Sorted by (from, to, role, member, toMember, anchor). */
   readonly deps: readonly DepRow[];

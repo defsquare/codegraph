@@ -1,402 +1,418 @@
-{"t":"header","schemaVersion":"1.3.0","lang":"ts","extractor":{"name":"codegraph-typescript","version":"0.5.0","typescript":"5.9.3"},"root":"fixtures/typescript/src","dict":{"kinds":["abstractClass","arrowFunction","class","constructor","enum","function","interface","method","module","namespace","parameter","property","typeAlias","variable"],"traits":["TChildOf","TComment","TInvocable","TMetrics","TModule","TNamed","TSourceAnchor","TStructural","TType","TTypedEntity","TWithAccesses","TWithChildren","TWithImplements","TWithInheritances","TWithInvocations","TWithLocalVariables","TWithParameters","TWithValue"],"edges":["access","annotationUse","import","inheritance","interfaceImplementation","invocation","reference","throws"],"provenance":["declared"]}}
-{"t":"f","i":0,"path":"legacy/acme-report.ts"}
-{"t":"f","i":1,"path":"legacy/acme.ts"}
-{"t":"f","i":2,"path":"packages/order/src/abstract-order.ts"}
-{"t":"f","i":3,"path":"packages/order/src/ambient.d.ts"}
-{"t":"f","i":4,"path":"packages/order/src/augment.ts"}
-{"t":"f","i":5,"path":"packages/order/src/basket.ts"}
-{"t":"f","i":6,"path":"packages/order/src/channel.ts"}
-{"t":"f","i":7,"path":"packages/order/src/decorators.ts"}
-{"t":"f","i":8,"path":"packages/order/src/discountable.ts"}
-{"t":"f","i":9,"path":"packages/order/src/handler.ts"}
-{"t":"f","i":10,"path":"packages/order/src/index.ts"}
-{"t":"f","i":11,"path":"packages/order/src/lazy.ts"}
-{"t":"f","i":12,"path":"packages/order/src/ledger-adapter.ts"}
-{"t":"f","i":13,"path":"packages/order/src/legacy/list.ts"}
-{"t":"f","i":14,"path":"packages/order/src/money.ts"}
-{"t":"f","i":15,"path":"packages/order/src/notifications.ts"}
-{"t":"f","i":16,"path":"packages/order/src/order.ts"}
-{"t":"f","i":17,"path":"packages/order/src/priceable.ts"}
-{"t":"f","i":18,"path":"packages/order/src/promo#2024.ts"}
-{"t":"f","i":19,"path":"packages/order/src/reporting.ts"}
-{"t":"f","i":20,"path":"packages/order/src/routes.ts"}
-{"t":"f","i":21,"path":"packages/order/src/résumé.ts"}
-{"t":"f","i":22,"path":"packages/order/src/ui/order-table.tsx"}
-{"t":"f","i":23,"path":"packages/pricing/src/index.ts"}
-{"t":"e","i":0,"k":8,"tr":[5,4,11],"m":0,"s":"<lib>","name":"<lib>","isStub":true,"definedIn":[]}
-{"t":"e","i":1,"k":6,"tr":[5,8,0],"m":0,"s":"Array","name":"Array","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":2,"k":6,"tr":[5,8,0],"m":0,"s":"ArrayConstructor","name":"ArrayConstructor","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":3,"k":6,"tr":[5,8,0],"m":0,"s":"Console","name":"Console","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":4,"k":6,"tr":[5,8,0],"m":0,"s":"Document","name":"Document","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":5,"k":6,"tr":[5,8,0],"m":0,"s":"Error","name":"Error","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":6,"k":6,"tr":[5,8,0],"m":0,"s":"ErrorConstructor","name":"ErrorConstructor","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":7,"k":6,"tr":[5,8,0],"m":0,"s":"Map","name":"Map","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":8,"k":6,"tr":[5,8,0],"m":0,"s":"MapConstructor","name":"MapConstructor","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":9,"k":6,"tr":[5,8,0],"m":0,"s":"Math","name":"Math","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":10,"k":6,"tr":[5,8,0],"m":0,"s":"Promise","name":"Promise","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":11,"k":6,"tr":[5,8,0],"m":0,"s":"String","name":"String","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":12,"k":6,"tr":[5,8,0],"m":0,"s":"StringConstructor","name":"StringConstructor","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":13,"k":6,"tr":[5,8,0],"m":0,"s":"SymbolConstructor","name":"SymbolConstructor","isStub":true,"parent":0,"space":["type"]}
-{"t":"e","i":14,"k":8,"tr":[5,4,11],"m":14,"s":"<unresolved>","name":"<unresolved>","isStub":true,"definedIn":[]}
+{"t":"header","schemaVersion":"1.4.0","lang":"ts","extractor":{"name":"codegraph-typescript","version":"0.5.0","typescript":"5.9.3"},"root":"fixtures/typescript/src","dict":{"kinds":["abstractClass","arrowFunction","class","constructor","directory","enum","function","interface","method","module","namespace","parameter","property","typeAlias","variable"],"traits":["TChildOf","TComment","TInvocable","TMetrics","TModule","TNamed","TSourceAnchor","TStructural","TType","TTypedEntity","TWithAccesses","TWithChildren","TWithImplements","TWithInheritances","TWithInvocations","TWithLocalVariables","TWithParameters","TWithValue"],"edges":["access","annotationUse","import","inheritance","interfaceImplementation","invocation","reference","throws"],"provenance":["declared"]}}
+{"t":"f","i":0,"path":"legacy/"}
+{"t":"f","i":1,"path":"legacy/acme-report.ts"}
+{"t":"f","i":2,"path":"legacy/acme.ts"}
+{"t":"f","i":3,"path":"packages/"}
+{"t":"f","i":4,"path":"packages/order/"}
+{"t":"f","i":5,"path":"packages/order/src/"}
+{"t":"f","i":6,"path":"packages/order/src/abstract-order.ts"}
+{"t":"f","i":7,"path":"packages/order/src/ambient.d.ts"}
+{"t":"f","i":8,"path":"packages/order/src/augment.ts"}
+{"t":"f","i":9,"path":"packages/order/src/basket.ts"}
+{"t":"f","i":10,"path":"packages/order/src/channel.ts"}
+{"t":"f","i":11,"path":"packages/order/src/decorators.ts"}
+{"t":"f","i":12,"path":"packages/order/src/discountable.ts"}
+{"t":"f","i":13,"path":"packages/order/src/handler.ts"}
+{"t":"f","i":14,"path":"packages/order/src/index.ts"}
+{"t":"f","i":15,"path":"packages/order/src/lazy.ts"}
+{"t":"f","i":16,"path":"packages/order/src/ledger-adapter.ts"}
+{"t":"f","i":17,"path":"packages/order/src/legacy/"}
+{"t":"f","i":18,"path":"packages/order/src/legacy/list.ts"}
+{"t":"f","i":19,"path":"packages/order/src/money.ts"}
+{"t":"f","i":20,"path":"packages/order/src/notifications.ts"}
+{"t":"f","i":21,"path":"packages/order/src/order.ts"}
+{"t":"f","i":22,"path":"packages/order/src/priceable.ts"}
+{"t":"f","i":23,"path":"packages/order/src/promo#2024.ts"}
+{"t":"f","i":24,"path":"packages/order/src/reporting.ts"}
+{"t":"f","i":25,"path":"packages/order/src/routes.ts"}
+{"t":"f","i":26,"path":"packages/order/src/résumé.ts"}
+{"t":"f","i":27,"path":"packages/order/src/ui/"}
+{"t":"f","i":28,"path":"packages/order/src/ui/order-table.tsx"}
+{"t":"f","i":29,"path":"packages/pricing/"}
+{"t":"f","i":30,"path":"packages/pricing/src/"}
+{"t":"f","i":31,"path":"packages/pricing/src/index.ts"}
+{"t":"e","i":0,"k":9,"tr":[5,4,11],"m":0,"s":"<lib>","name":"<lib>","isStub":true,"definedIn":[]}
+{"t":"e","i":1,"k":7,"tr":[5,8,0],"m":0,"s":"Array","name":"Array","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":2,"k":7,"tr":[5,8,0],"m":0,"s":"ArrayConstructor","name":"ArrayConstructor","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":3,"k":7,"tr":[5,8,0],"m":0,"s":"Console","name":"Console","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":4,"k":7,"tr":[5,8,0],"m":0,"s":"Document","name":"Document","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":5,"k":7,"tr":[5,8,0],"m":0,"s":"Error","name":"Error","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":6,"k":7,"tr":[5,8,0],"m":0,"s":"ErrorConstructor","name":"ErrorConstructor","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":7,"k":7,"tr":[5,8,0],"m":0,"s":"Map","name":"Map","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":8,"k":7,"tr":[5,8,0],"m":0,"s":"MapConstructor","name":"MapConstructor","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":9,"k":7,"tr":[5,8,0],"m":0,"s":"Math","name":"Math","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":10,"k":7,"tr":[5,8,0],"m":0,"s":"Promise","name":"Promise","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":11,"k":7,"tr":[5,8,0],"m":0,"s":"String","name":"String","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":12,"k":7,"tr":[5,8,0],"m":0,"s":"StringConstructor","name":"StringConstructor","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":13,"k":7,"tr":[5,8,0],"m":0,"s":"SymbolConstructor","name":"SymbolConstructor","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":14,"k":9,"tr":[5,4,11],"m":14,"s":"<unresolved>","name":"<unresolved>","isStub":true,"definedIn":[]}
 {"t":"e","i":15,"k":2,"tr":[5,8,0],"m":14,"s":"LedgerClient","name":"LedgerClient","isStub":true,"parent":14}
-{"t":"e","i":16,"k":8,"tr":[5,4,11],"m":16,"s":"@megacorp%2Fledger","name":"@megacorp/ledger","isStub":true,"definedIn":[]}
-{"t":"e","i":17,"k":8,"tr":[5,4,11,6,3],"m":17,"s":"legacy%2Facme-report.ts","name":"legacy/acme-report.ts","isStub":false,"definedIn":[0],"metrics":{"sloc":8},"space":["value"],"anchor":[0,1,12]}
-{"t":"e","i":18,"k":9,"tr":[5,11,0,6,3,1],"m":17,"s":"Acme","name":"Acme","parent":17,"comments":["The same namespace merged ACROSS files: a second entity, in this file; `Registry` resolves into acme.ts."],"metrics":{"sloc":8},"space":["type","value"],"anchor":[0,4,12]}
-{"t":"e","i":19,"k":9,"tr":[5,11,0,6,3],"m":17,"s":"Acme.Order","name":"Order","parent":18,"metrics":{"sloc":8},"space":["type","value"],"anchor":[0,4,12]}
-{"t":"e","i":20,"k":12,"tr":[5,8,0,6,3],"m":17,"s":"Acme.Order.Line","name":"Line","isStub":false,"parent":19,"metrics":{"sloc":1},"space":["type"],"anchor":[0,11,11]}
-{"t":"e","i":21,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":17,"s":"Acme.Order.Report","name":"Report","isStub":false,"parent":19,"metrics":{"sloc":5},"space":["type","value"],"anchor":[0,5,9]}
-{"t":"e","i":22,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":17,"s":"Acme.Order.Report.render","name":"render","signature":"(): string","parent":21,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[0,6,8]}
-{"t":"e","i":23,"k":8,"tr":[5,4,11,6,3],"m":23,"s":"legacy%2Facme.ts","name":"legacy/acme.ts","isStub":false,"definedIn":[1],"metrics":{"sloc":5},"space":["value"],"anchor":[1,1,6]}
-{"t":"e","i":24,"k":9,"tr":[5,11,0,6,3,1],"m":23,"s":"Acme","name":"Acme","parent":23,"comments":["A SCRIPT file (no import/export): its namespace is global, and a child of this file."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[1,2,6]}
-{"t":"e","i":25,"k":9,"tr":[5,11,0,6,3],"m":23,"s":"Acme.Order","name":"Order","parent":24,"metrics":{"sloc":5},"space":["type","value"],"anchor":[1,2,6]}
-{"t":"e","i":26,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":23,"s":"Acme.Order.Registry","name":"Registry","isStub":false,"parent":25,"metrics":{"sloc":3},"space":["type","value"],"anchor":[1,3,5]}
-{"t":"e","i":27,"k":11,"tr":[5,7,9,0,6],"m":23,"s":"Acme.Order.Registry.items","name":"items","parent":26,"space":["value"],"anchor":[1,4,4]}
-{"t":"e","i":28,"k":8,"tr":[5,4,11,6,3,1],"m":28,"s":"legacy-lib","name":"legacy-lib","isStub":false,"definedIn":[3,4],"comments":["An ambient module the corpus DECLARES (this file is a script, so the block declares rather than augments): a module entity, not a stub."],"metrics":{"sloc":7},"space":["value"],"anchor":[3,2,8]}
-{"t":"e","i":29,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":28,"s":"Thing","name":"Thing","isStub":false,"parent":28,"metrics":{"sloc":4},"space":["type","value"],"anchor":[3,3,6]}
-{"t":"e","i":30,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":28,"s":"Thing.describe","name":"describe","signature":"(): string","parent":29,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[3,5,5]}
-{"t":"e","i":31,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":28,"s":"Thing.extra","name":"extra","signature":"(): void","parent":29,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["type"],"anchor":[4,6,6]}
-{"t":"e","i":32,"k":11,"tr":[5,7,9,0,6],"m":28,"s":"Thing.id","name":"id","parent":29,"space":["value"],"anchor":[3,4,4]}
-{"t":"e","i":33,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":28,"s":"load","name":"load","signature":"(id: number): Thing","declaredType":29,"parent":28,"parameters":[34],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[3,7,7]}
-{"t":"e","i":34,"k":10,"tr":[5,7,9,0,6],"m":28,"s":"load","d":"param:id","name":"id","parent":33,"space":["value"],"anchor":[3,7,7]}
-{"t":"e","i":35,"k":8,"tr":[5,4,11,6,3],"m":35,"s":"packages%2Forder%2Fsrc%2Fabstract-order.ts","name":"packages/order/src/abstract-order.ts","isStub":false,"definedIn":[2],"metrics":{"sloc":9},"space":["value"],"anchor":[2,1,14]}
-{"t":"e","i":36,"k":0,"tr":[5,8,13,12,11,0,6,3,1],"m":35,"s":"AbstractOrder","name":"AbstractOrder","isStub":false,"parent":35,"comments":["Shared state for every kind of order."],"metrics":{"sloc":8},"space":["type","value"],"anchor":[2,4,14]}
-{"t":"e","i":37,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":35,"s":"AbstractOrder.constructor","signature":"(reference: string): AbstractOrder","parent":36,"parameters":[38],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[2,7,7]}
-{"t":"e","i":38,"k":10,"tr":[5,7,9,0,6],"m":35,"s":"AbstractOrder.constructor","d":"param:reference","name":"reference","parent":37,"space":["value"],"anchor":[2,7,7]}
-{"t":"e","i":39,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":35,"s":"AbstractOrder.discount","name":"discount","signature":"(pct: number): number","parent":36,"parameters":[40],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[2,9,9]}
-{"t":"e","i":40,"k":10,"tr":[5,7,9,0,6],"m":35,"s":"AbstractOrder.discount","d":"param:pct","name":"pct","parent":39,"space":["value"],"anchor":[2,9,9]}
-{"t":"e","i":41,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":35,"s":"AbstractOrder.price","name":"price","signature":"(): number","parent":36,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[2,11,13]}
-{"t":"e","i":42,"k":11,"tr":[5,7,9,0,6],"m":35,"s":"AbstractOrder.reference","name":"reference","parent":36,"space":["value"],"anchor":[2,7,7]}
-{"t":"e","i":43,"k":11,"tr":[5,7,9,0,6],"m":35,"s":"AbstractOrder.total","name":"total","parent":36,"space":["value"],"anchor":[2,5,5]}
-{"t":"e","i":44,"k":8,"tr":[5,4,11,6,3],"m":44,"s":"packages%2Forder%2Fsrc%2Fambient.d.ts","name":"packages/order/src/ambient.d.ts","isStub":false,"definedIn":[3],"metrics":{"sloc":7},"space":["value"],"anchor":[3,1,8]}
-{"t":"e","i":45,"k":8,"tr":[5,4,11,6,3],"m":45,"s":"packages%2Forder%2Fsrc%2Faugment.ts","name":"packages/order/src/augment.ts","isStub":false,"definedIn":[4],"metrics":{"sloc":18},"space":["value"],"anchor":[4,1,23]}
-{"t":"e","i":46,"k":6,"tr":[5,8,13,11,0,6,3,1],"m":45,"s":"AcmeWindow","name":"AcmeWindow","isStub":false,"parent":45,"comments":["Lives in the global scope, is written in this file: a child of this file."],"metrics":{"sloc":3},"space":["type"],"anchor":[4,12,14]}
-{"t":"e","i":47,"k":11,"tr":[5,7,9,0,6],"m":45,"s":"AcmeWindow.acme","name":"acme","parent":46,"space":["type"],"anchor":[4,13,13]}
-{"t":"e","i":48,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":45,"s":"Wrapper","name":"Wrapper","isStub":false,"parent":45,"metrics":{"sloc":7},"space":["type","value"],"anchor":[4,17,23]}
-{"t":"e","i":49,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":45,"s":"Wrapper.open","name":"open","signature":"(id: number): Wrapper","declaredType":48,"parent":48,"parameters":[51],"localVariables":[50],"metrics":{"cyclomatic":1,"sloc":5},"space":["value"],"anchor":[4,18,22]}
-{"t":"e","i":50,"k":13,"tr":[5,7,9,0,6],"m":45,"s":"Wrapper.open","d":"local:thing:19:11","name":"thing","declaredType":29,"parent":49,"space":["value"],"anchor":[4,19,19]}
-{"t":"e","i":51,"k":10,"tr":[5,7,9,0,6],"m":45,"s":"Wrapper.open","d":"param:id","name":"id","parent":49,"space":["value"],"anchor":[4,18,18]}
-{"t":"e","i":52,"k":8,"tr":[5,4,11,6,3],"m":52,"s":"packages%2Forder%2Fsrc%2Fbasket.ts","name":"packages/order/src/basket.ts","isStub":false,"definedIn":[5],"metrics":{"sloc":23},"space":["value"],"anchor":[5,1,29]}
-{"t":"e","i":53,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":52,"s":"Basket","name":"Basket","isStub":false,"parent":52,"comments":["A basket being filled."],"metrics":{"sloc":11},"space":["type","value"],"anchor":[5,2,14]}
-{"t":"e","i":54,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":52,"s":"Basket.add","name":"add","signature":"(line: Line): void","parent":53,"parameters":[55],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[5,6,9]}
-{"t":"e","i":55,"k":10,"tr":[5,7,9,0,6],"m":52,"s":"Basket.add","d":"param:line","name":"line","declaredType":61,"parent":54,"space":["value"],"anchor":[5,6,6]}
-{"t":"e","i":56,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":52,"s":"Basket.count","name":"count","signature":"(): number","parent":53,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[5,11,13]}
-{"t":"e","i":57,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":52,"s":"Basket.count","d":"12:30","signature":"(line: Line): boolean","parent":56,"parameters":[58],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[5,12,12]}
-{"t":"e","i":58,"k":10,"tr":[5,7,9,0,6],"m":52,"s":"Basket.count","d":"12:30#param:line","name":"line","declaredType":61,"parent":57,"space":["value"],"anchor":[5,12,12]}
-{"t":"e","i":59,"k":11,"tr":[5,7,9,0,6,17],"m":52,"s":"Basket.lines","name":"lines","declaredType":61,"parent":53,"value":{"k":"array","items":[]},"space":["value"],"anchor":[5,4,4]}
-{"t":"e","i":60,"k":11,"tr":[5,7,9,0,6],"m":52,"s":"Basket.total","name":"total","parent":53,"space":["value"],"anchor":[5,3,3]}
-{"t":"e","i":61,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":52,"s":"Line","name":"Line","isStub":false,"parent":52,"metrics":{"sloc":3},"space":["type","value"],"anchor":[5,16,18]}
-{"t":"e","i":62,"k":11,"tr":[5,7,9,0,6],"m":52,"s":"Line.amount","name":"amount","parent":61,"space":["value"],"anchor":[5,17,17]}
-{"t":"e","i":63,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":52,"s":"Line.constructor","signature":"(amount: number): Line","parent":61,"parameters":[64],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[5,17,17]}
-{"t":"e","i":64,"k":10,"tr":[5,7,9,0,6],"m":52,"s":"Line.constructor","d":"param:amount","name":"amount","parent":63,"space":["value"],"anchor":[5,17,17]}
-{"t":"e","i":65,"k":13,"tr":[5,7,9,0,6,1,11],"m":52,"s":"Ops","name":"Ops","parent":52,"comments":["An object literal used as a namespace: a variable with property and method children."],"space":["value"],"anchor":[5,21,29]}
-{"t":"e","i":66,"k":11,"tr":[5,7,9,0,6,11,10],"m":52,"s":"Ops.[Symbol%2Eiterator]","name":"[Symbol.iterator]","parent":65,"space":["value"],"anchor":[5,26,28]}
-{"t":"e","i":67,"k":5,"tr":[2,11,16,15,14,10,0,6,3],"m":52,"s":"Ops.[Symbol%2Eiterator]","d":"26:22","signature":"(): Generator<Line, void, unknown>","parent":66,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[5,26,28]}
-{"t":"e","i":68,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":52,"s":"Ops.create","name":"create","signature":"(): Basket","declaredType":53,"parent":65,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[5,23,25]}
-{"t":"e","i":69,"k":11,"tr":[5,7,9,0,6],"m":52,"s":"Ops.max%2Elines","name":"max.lines","parent":65,"space":["value"],"anchor":[5,22,22]}
-{"t":"e","i":70,"k":8,"tr":[5,4,11,6,3],"m":70,"s":"packages%2Forder%2Fsrc%2Fchannel.ts","name":"packages/order/src/channel.ts","isStub":false,"definedIn":[6],"metrics":{"sloc":9},"space":["value"],"anchor":[6,1,12]}
-{"t":"e","i":71,"k":4,"tr":[5,8,11,0,6,3,1],"m":70,"s":"Channel","name":"Channel","isStub":false,"parent":70,"comments":["A plain enum occupies both spaces; its members are properties with values."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[6,2,6]}
-{"t":"e","i":72,"k":11,"tr":[5,7,9,0,6,17,10],"m":70,"s":"Channel.Phone","name":"Phone","declaredType":71,"parent":71,"value":{"k":"number","v":"11"},"space":["value"],"anchor":[6,5,5]}
-{"t":"e","i":73,"k":11,"tr":[5,7,9,0,6,17],"m":70,"s":"Channel.Store","name":"Store","declaredType":71,"parent":71,"value":{"k":"number","v":"10"},"space":["value"],"anchor":[6,4,4]}
-{"t":"e","i":74,"k":11,"tr":[5,7,9,0,6,17],"m":70,"s":"Channel.Web","name":"Web","declaredType":71,"parent":71,"value":{"k":"number","v":"0"},"space":["value"],"anchor":[6,3,3]}
-{"t":"e","i":75,"k":4,"tr":[5,8,11,0,6,3,1],"m":70,"s":"Priority","name":"Priority","isStub":false,"parent":70,"comments":["A const enum is inlined at emit: type space only."],"metrics":{"sloc":4},"space":["type"],"anchor":[6,9,12]}
-{"t":"e","i":76,"k":11,"tr":[5,7,9,0,6,17],"m":70,"s":"Priority.High","name":"High","declaredType":75,"parent":75,"value":{"k":"number","v":"1"},"space":["value"],"anchor":[6,11,11]}
-{"t":"e","i":77,"k":11,"tr":[5,7,9,0,6,17],"m":70,"s":"Priority.Low","name":"Low","declaredType":75,"parent":75,"value":{"k":"number","v":"0"},"space":["value"],"anchor":[6,10,10]}
-{"t":"e","i":78,"k":8,"tr":[5,4,11,6,3],"m":78,"s":"packages%2Forder%2Fsrc%2Fdecorators.ts","name":"packages/order/src/decorators.ts","isStub":false,"definedIn":[7],"metrics":{"sloc":17},"space":["value"],"anchor":[7,1,19]}
-{"t":"e","i":79,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":78,"s":"Audited","name":"Audited","signature":"(tag: string, verbose?: boolean): (_target: unknown, _context?: unknown) => void","parent":78,"parameters":[83,84],"localVariables":[],"comments":["A decorator factory: an ordinary function; its USES are annotationUse edges."],"metrics":{"cyclomatic":1,"sloc":6},"space":["value"],"anchor":[7,2,7]}
-{"t":"e","i":80,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":78,"s":"Audited","d":"3:10","signature":"(_target: unknown, _context?: unknown): void","parent":79,"parameters":[82,81],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[7,3,6]}
-{"t":"e","i":81,"k":10,"tr":[5,7,9,0,6],"m":78,"s":"Audited","d":"3:10#param:_context","name":"_context","parent":80,"space":["value"],"anchor":[7,3,3]}
-{"t":"e","i":82,"k":10,"tr":[5,7,9,0,6],"m":78,"s":"Audited","d":"3:10#param:_target","name":"_target","parent":80,"space":["value"],"anchor":[7,3,3]}
-{"t":"e","i":83,"k":10,"tr":[5,7,9,0,6],"m":78,"s":"Audited","d":"param:tag","name":"tag","parent":79,"space":["value"],"anchor":[7,2,2]}
-{"t":"e","i":84,"k":10,"tr":[5,7,9,0,6,17],"m":78,"s":"Audited","d":"param:verbose","name":"verbose","parent":79,"value":{"k":"boolean","v":false},"space":["value"],"anchor":[7,2,2]}
-{"t":"e","i":85,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":78,"s":"Report","name":"Report","isStub":false,"parent":78,"metrics":{"sloc":11},"space":["type","value"],"anchor":[7,9,19]}
-{"t":"e","i":86,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":78,"s":"Report.max","name":"max","signature":"(values: number[]): number","parent":85,"parameters":[89],"localVariables":[87,88],"metrics":{"cyclomatic":4,"sloc":8},"space":["value"],"anchor":[7,11,18]}
-{"t":"e","i":87,"k":13,"tr":[5,7,9,0,6],"m":78,"s":"Report.max","d":"local:best:13:9","name":"best","parent":86,"space":["value"],"anchor":[7,13,13]}
-{"t":"e","i":88,"k":13,"tr":[5,7,9,0,6],"m":78,"s":"Report.max","d":"local:value:14:16","name":"value","parent":86,"space":["value"],"anchor":[7,14,14]}
-{"t":"e","i":89,"k":10,"tr":[5,7,9,0,6],"m":78,"s":"Report.max","d":"param:values","name":"values","parent":86,"space":["value"],"anchor":[7,12,12]}
-{"t":"e","i":90,"k":8,"tr":[5,4,11,6,3],"m":90,"s":"packages%2Forder%2Fsrc%2Fdiscountable.ts","name":"packages/order/src/discountable.ts","isStub":false,"definedIn":[8],"metrics":{"sloc":7},"space":["value"],"anchor":[8,1,11]}
-{"t":"e","i":91,"k":6,"tr":[5,8,13,11,0,6,3,1],"m":90,"s":"Discountable","name":"Discountable","isStub":false,"parent":90,"comments":["`interface extends interface` is inheritance, not implementation."],"metrics":{"sloc":3},"space":["type"],"anchor":[8,4,6]}
-{"t":"e","i":92,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":90,"s":"Discountable.discount","name":"discount","signature":"(pct: number): number","parent":91,"parameters":[93],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["type"],"anchor":[8,5,5]}
-{"t":"e","i":93,"k":10,"tr":[5,7,9,0,6],"m":90,"s":"Discountable.discount","d":"param:pct","name":"pct","parent":92,"space":["value"],"anchor":[8,5,5]}
-{"t":"e","i":94,"k":11,"tr":[5,7,9,0,6],"m":90,"s":"Discountable.reason","name":"reason","parent":91,"space":["type"],"anchor":[8,10,10]}
-{"t":"e","i":95,"k":8,"tr":[5,4,11,6,3],"m":95,"s":"packages%2Forder%2Fsrc%2Fhandler.ts","name":"packages/order/src/handler.ts","isStub":false,"definedIn":[9],"metrics":{"sloc":5},"space":["value"],"anchor":[9,1,7]}
-{"t":"e","i":96,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":95,"s":"default","name":"default","signature":"(order: Order): string","parent":95,"parameters":[97],"localVariables":[],"comments":["A nameless default export: named `default`."],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[9,5,7]}
-{"t":"e","i":97,"k":10,"tr":[5,7,9,0,6],"m":95,"s":"default","d":"param:order","name":"order","declaredType":145,"parent":96,"space":["value"],"anchor":[9,5,5]}
-{"t":"e","i":98,"k":8,"tr":[5,4,11,6,3],"m":98,"s":"packages%2Forder%2Fsrc%2Findex.ts","name":"packages/order/src/index.ts","isStub":false,"definedIn":[10],"metrics":{"sloc":3},"space":["value"],"anchor":[10,1,3]}
-{"t":"e","i":99,"k":8,"tr":[5,4,11,6,3],"m":99,"s":"packages%2Forder%2Fsrc%2Flazy.ts","name":"packages/order/src/lazy.ts","isStub":false,"definedIn":[11],"metrics":{"sloc":5},"space":["value"],"anchor":[11,1,6]}
-{"t":"e","i":100,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3,9,1],"m":99,"s":"load","name":"load","signature":"(name: string): Promise<unknown>","declaredType":10,"parent":99,"parameters":[103],"localVariables":[102,101],"comments":["A dynamic import with a literal is an import edge; a computed one is dropped and counted."],"metrics":{"cyclomatic":1,"sloc":5},"space":["value"],"anchor":[11,2,6]}
-{"t":"e","i":101,"k":13,"tr":[5,7,9,0,6],"m":99,"s":"load","d":"local:dynamic:4:9","name":"dynamic","parent":100,"space":["value"],"anchor":[11,4,4]}
-{"t":"e","i":102,"k":13,"tr":[5,7,9,0,6],"m":99,"s":"load","d":"local:reporting:3:9","name":"reporting","parent":100,"space":["value"],"anchor":[11,3,3]}
-{"t":"e","i":103,"k":10,"tr":[5,7,9,0,6],"m":99,"s":"load","d":"param:name","name":"name","parent":100,"space":["value"],"anchor":[11,2,2]}
-{"t":"e","i":104,"k":8,"tr":[5,4,11,6,3],"m":104,"s":"packages%2Forder%2Fsrc%2Fledger-adapter.ts","name":"packages/order/src/ledger-adapter.ts","isStub":false,"definedIn":[12],"metrics":{"sloc":7},"space":["value"],"anchor":[12,1,13]}
-{"t":"e","i":105,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":104,"s":"LedgerAdapter","name":"LedgerAdapter","isStub":false,"parent":104,"comments":["Extends a type from a package that is NOT installed: the base is a stub in\n`<unresolved>`, and every call through the `any` it leaves behind is\ndropped and counted — never guessed."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[12,9,13]}
-{"t":"e","i":106,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":104,"s":"LedgerAdapter.post","name":"post","signature":"(order: Order): void","parent":105,"parameters":[107],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[12,10,12]}
-{"t":"e","i":107,"k":10,"tr":[5,7,9,0,6],"m":104,"s":"LedgerAdapter.post","d":"param:order","name":"order","declaredType":145,"parent":106,"space":["value"],"anchor":[12,10,10]}
-{"t":"e","i":108,"k":8,"tr":[5,4,11,6,3],"m":108,"s":"packages%2Forder%2Fsrc%2Flegacy%2Flist.ts","name":"packages/order/src/legacy/list.ts","isStub":false,"definedIn":[13],"metrics":{"sloc":7},"space":["value"],"anchor":[13,1,9]}
-{"t":"e","i":109,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":108,"s":"List","name":"List","isStub":false,"parent":108,"comments":["Recursion: `length` calls `tail.length` — a self-edge, dropped at the source."],"metrics":{"sloc":7},"space":["type","value"],"anchor":[13,2,9]}
-{"t":"e","i":110,"k":11,"tr":[5,7,9,0,6],"m":108,"s":"List.head","name":"head","parent":109,"space":["value"],"anchor":[13,3,3]}
-{"t":"e","i":111,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":108,"s":"List.length","name":"length","signature":"(): number","parent":109,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":2,"sloc":3},"space":["value"],"anchor":[13,6,8]}
-{"t":"e","i":112,"k":11,"tr":[5,7,9,0,6],"m":108,"s":"List.tail","name":"tail","declaredType":109,"parent":109,"space":["value"],"anchor":[13,4,4]}
-{"t":"e","i":113,"k":8,"tr":[5,4,11,6,3],"m":113,"s":"packages%2Forder%2Fsrc%2Fmoney.ts","name":"packages/order/src/money.ts","isStub":false,"definedIn":[14],"metrics":{"sloc":21},"space":["value"],"anchor":[14,1,32]}
-{"t":"e","i":114,"k":12,"tr":[5,8,0,6,3,1],"m":113,"s":"Cents","name":"Cents","isStub":false,"parent":113,"comments":["A type alias: type space only; its constituent is a reference."],"metrics":{"sloc":1},"space":["type"],"anchor":[14,4,4]}
-{"t":"e","i":115,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":113,"s":"Money","name":"Money","isStub":false,"parent":113,"comments":["A value type implementing a corpus interface, with accessors, a static and a #private."],"metrics":{"sloc":19},"space":["type","value"],"anchor":[14,7,32]}
-{"t":"e","i":116,"k":11,"tr":[5,7,9,0,6],"m":113,"s":"Money.%23secret","name":"#secret","parent":115,"space":["value"],"anchor":[14,8,8]}
-{"t":"e","i":117,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":113,"s":"Money.amount","d":"get","name":"amount","signature":"(): number","parent":115,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[14,16,18]}
-{"t":"e","i":118,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":113,"s":"Money.amount","d":"set","name":"amount","signature":"(value: number): void","parent":115,"parameters":[119],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[14,20,22]}
-{"t":"e","i":119,"k":10,"tr":[5,7,9,0,6],"m":113,"s":"Money.amount","d":"set#param:value","name":"value","parent":118,"space":["value"],"anchor":[14,20,20]}
-{"t":"e","i":120,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":113,"s":"Money.as%2Etext","name":"as.text","signature":"(): string","parent":115,"parameters":[],"localVariables":[],"comments":["A string-literal member name: escaped in the key, `.` included."],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[14,29,31]}
-{"t":"e","i":121,"k":11,"tr":[5,7,9,0,6],"m":113,"s":"Money.cents","name":"cents","parent":115,"space":["value"],"anchor":[14,10,10]}
-{"t":"e","i":122,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":113,"s":"Money.constructor","signature":"(cents: Cents): Money","parent":115,"parameters":[123],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[14,10,10]}
-{"t":"e","i":123,"k":10,"tr":[5,7,9,0,6],"m":113,"s":"Money.constructor","d":"param:cents","name":"cents","parent":122,"space":["value"],"anchor":[14,10,10]}
-{"t":"e","i":124,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":113,"s":"Money.price","name":"price","signature":"(): number","parent":115,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[14,24,26]}
-{"t":"e","i":125,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":113,"s":"Money.zero","name":"zero","signature":"(): Money","declaredType":115,"parent":115,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[14,12,14]}
-{"t":"e","i":126,"k":8,"tr":[5,4,11,6,3,14],"m":126,"s":"packages%2Forder%2Fsrc%2Fnotifications.ts","name":"packages/order/src/notifications.ts","isStub":false,"definedIn":[15],"metrics":{"sloc":20},"space":["value"],"anchor":[15,1,29]}
-{"t":"e","i":127,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":126,"s":"","d":"23:2","signature":"(): void","parent":126,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[15,23,25]}
-{"t":"e","i":128,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":126,"s":"both","name":"both","signature":"(order: Order): () => void","parent":126,"parameters":[131],"localVariables":[],"comments":["Two arrows STARTING ON THE SAME LINE — the column keeps their ids apart."],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[15,7,9]}
-{"t":"e","i":129,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":126,"s":"both","d":"8:16","signature":"(): void","parent":128,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[15,8,8]}
-{"t":"e","i":130,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":126,"s":"both","d":"8:57","signature":"(): void","parent":128,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[15,8,8]}
-{"t":"e","i":131,"k":10,"tr":[5,7,9,0,6],"m":126,"s":"both","d":"param:order","name":"order","declaredType":145,"parent":128,"space":["value"],"anchor":[15,7,7]}
-{"t":"e","i":132,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3],"m":126,"s":"chain","name":"chain","signature":"(first: () => void, second: () => void): () => void","parent":126,"parameters":[134,135],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":6},"space":["value"],"anchor":[15,11,16]}
-{"t":"e","i":133,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":126,"s":"chain","d":"12:10","signature":"(): void","parent":132,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[15,12,15]}
-{"t":"e","i":134,"k":10,"tr":[5,7,9,0,6],"m":126,"s":"chain","d":"param:first","name":"first","parent":132,"space":["value"],"anchor":[15,11,11]}
-{"t":"e","i":135,"k":10,"tr":[5,7,9,0,6],"m":126,"s":"chain","d":"param:second","name":"second","parent":132,"space":["value"],"anchor":[15,11,11]}
-{"t":"e","i":136,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3],"m":126,"s":"log","name":"log","signature":"(message: string): void","parent":126,"parameters":[137],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[15,27,29]}
-{"t":"e","i":137,"k":10,"tr":[5,7,9,0,6],"m":126,"s":"log","d":"param:message","name":"message","parent":136,"space":["value"],"anchor":[15,27,27]}
-{"t":"e","i":138,"k":13,"tr":[5,7,9,0,6,1,11],"m":126,"s":"onShipped","name":"onShipped","parent":126,"comments":["A variable holding an arrow: two entities, the arrow a child of the variable."],"space":["value"],"anchor":[15,4,4]}
-{"t":"e","i":139,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":126,"s":"onShipped","d":"4:26","signature":"(order: Order): void","parent":138,"parameters":[140],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[15,4,4]}
-{"t":"e","i":140,"k":10,"tr":[5,7,9,0,6],"m":126,"s":"onShipped","d":"4:26#param:order","name":"order","declaredType":145,"parent":139,"space":["value"],"anchor":[15,4,4]}
-{"t":"e","i":141,"k":13,"tr":[5,7,9,0,6,1,11],"m":126,"s":"shout","name":"shout","parent":126,"comments":["A nameless function expression, and a top-level arrow with no named owner."],"space":["value"],"anchor":[15,19,21]}
-{"t":"e","i":142,"k":5,"tr":[2,11,16,15,14,10,0,6,3],"m":126,"s":"shout","d":"19:22","signature":"(message: string): string","parent":141,"parameters":[143],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[15,19,21]}
-{"t":"e","i":143,"k":10,"tr":[5,7,9,0,6],"m":126,"s":"shout","d":"19:22#param:message","name":"message","parent":142,"space":["value"],"anchor":[15,19,19]}
-{"t":"e","i":144,"k":8,"tr":[5,4,11,6,3],"m":144,"s":"packages%2Forder%2Fsrc%2Forder.ts","name":"packages/order/src/order.ts","isStub":false,"definedIn":[16],"metrics":{"sloc":26},"space":["value"],"anchor":[16,1,38]}
-{"t":"e","i":145,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":144,"s":"Order","name":"Order","isStub":false,"parent":144,"comments":["A customer order."],"metrics":{"sloc":22},"space":["type","value"],"anchor":[16,7,38]}
-{"t":"e","i":146,"k":11,"tr":[5,7,9,0,6,17,1],"m":144,"s":"Order.CURRENCY","name":"CURRENCY","parent":145,"comments":["A literal initializer on a readonly field IS a written value."],"value":{"k":"string","v":"EUR"},"space":["value"],"anchor":[16,12,12]}
-{"t":"e","i":147,"k":11,"tr":[5,7,9,0,6,17,1],"m":144,"s":"Order.MAX_LINES","name":"MAX_LINES","parent":145,"comments":["TypeScript folds nothing at the declaration: the initializer rides `unevaluated`, as written."],"value":{"k":"unevaluated","source":"4 * 25"},"space":["value"],"anchor":[16,9,9]}
-{"t":"e","i":148,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":144,"s":"Order.bill","name":"bill","signature":"(): Cents","parent":145,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[16,35,37]}
-{"t":"e","i":149,"k":11,"tr":[5,7,9,0,6],"m":144,"s":"Order.channel","name":"channel","declaredType":71,"parent":145,"space":["value"],"anchor":[16,14,14]}
-{"t":"e","i":150,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":144,"s":"Order.constructor","signature":"(reference: string, channel?: Channel): Order","parent":145,"parameters":[152,151],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[16,16,19]}
-{"t":"e","i":151,"k":10,"tr":[5,7,9,0,6,17],"m":144,"s":"Order.constructor","d":"param:channel","name":"channel","declaredType":71,"parent":150,"value":{"k":"enum","type":71,"name":"Web"},"space":["value"],"anchor":[16,16,16]}
-{"t":"e","i":152,"k":10,"tr":[5,7,9,0,6],"m":144,"s":"Order.constructor","d":"param:reference","name":"reference","parent":150,"space":["value"],"anchor":[16,16,16]}
-{"t":"e","i":153,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":144,"s":"Order.discount","name":"discount","signature":"(pct: number): number","parent":145,"parameters":[154],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[16,21,24]}
-{"t":"e","i":154,"k":10,"tr":[5,7,9,0,6],"m":144,"s":"Order.discount","d":"param:pct","name":"pct","parent":153,"space":["value"],"anchor":[16,21,21]}
-{"t":"e","i":155,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":144,"s":"Order.parse","name":"parse","signature":"(): string","parent":145,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[16,31,33]}
-{"t":"e","i":156,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3,9,1],"m":144,"s":"Order.parse","d":"static","name":"parse","signature":"(text: string): Order","declaredType":145,"parent":145,"parameters":[157],"localVariables":[],"comments":["A static beside an instance member of the SAME name: `#static` keeps them apart."],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[16,27,29]}
-{"t":"e","i":157,"k":10,"tr":[5,7,9,0,6],"m":144,"s":"Order.parse","d":"static#param:text","name":"text","parent":156,"space":["value"],"anchor":[16,27,27]}
-{"t":"e","i":158,"k":8,"tr":[5,4,11,6,3],"m":158,"s":"packages%2Forder%2Fsrc%2Fpriceable.ts","name":"packages/order/src/priceable.ts","isStub":false,"definedIn":[17],"metrics":{"sloc":3},"space":["value"],"anchor":[17,1,4]}
-{"t":"e","i":159,"k":6,"tr":[5,8,13,11,0,6,3,1],"m":158,"s":"Priceable","name":"Priceable","isStub":false,"parent":158,"comments":["Anything with a price."],"metrics":{"sloc":3},"space":["type"],"anchor":[17,2,4]}
-{"t":"e","i":160,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":158,"s":"Priceable.price","name":"price","signature":"(): number","parent":159,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["type"],"anchor":[17,3,3]}
-{"t":"e","i":161,"k":8,"tr":[5,4,11,6,3],"m":161,"s":"packages%2Forder%2Fsrc%2Fpromo%232024.ts","name":"packages/order/src/promo#2024.ts","isStub":false,"definedIn":[18],"metrics":{"sloc":1},"space":["value"],"anchor":[18,1,2]}
-{"t":"e","i":162,"k":13,"tr":[5,7,9,0,6,17,1],"m":161,"s":"PROMO","name":"PROMO","parent":161,"comments":["A `#` in a file name: escaped in the module key."],"value":{"k":"string","v":"SUMMER"},"space":["value"],"anchor":[18,2,2]}
-{"t":"e","i":163,"k":8,"tr":[5,4,11,6,3],"m":163,"s":"packages%2Forder%2Fsrc%2Freporting.ts","name":"packages/order/src/reporting.ts","isStub":false,"definedIn":[19],"metrics":{"sloc":24},"space":["value"],"anchor":[19,1,35]}
-{"t":"e","i":164,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":163,"s":"OrderError","name":"OrderError","isStub":false,"parent":163,"comments":["A corpus exception, extending a lib type."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[19,4,8]}
-{"t":"e","i":165,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":163,"s":"OrderError.constructor","signature":"(message: string): OrderError","parent":164,"parameters":[166],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[19,5,7]}
-{"t":"e","i":166,"k":10,"tr":[5,7,9,0,6],"m":163,"s":"OrderError.constructor","d":"param:message","name":"message","parent":165,"space":["value"],"anchor":[19,5,5]}
-{"t":"e","i":167,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3],"m":163,"s":"describe","name":"describe","signature":"(input: Order | Order[]): string | string[]","parent":163,"parameters":[170],"localVariables":[],"metrics":{"cyclomatic":2,"sloc":4},"space":["value"],"anchor":[19,28,31]}
-{"t":"e","i":168,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":163,"s":"describe","d":"29:46","signature":"(order: Order): string","parent":167,"parameters":[169],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[19,29,29]}
-{"t":"e","i":169,"k":10,"tr":[5,7,9,0,6],"m":163,"s":"describe","d":"29:46#param:order","name":"order","declaredType":145,"parent":168,"space":["value"],"anchor":[19,29,29]}
-{"t":"e","i":170,"k":10,"tr":[5,7,9,0,6],"m":163,"s":"describe","d":"param:input","name":"input","parent":167,"space":["value"],"anchor":[19,28,28]}
-{"t":"e","i":171,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":163,"s":"ensure","name":"ensure","signature":"(orders: Order[]): number","parent":163,"parameters":[178],"localVariables":[177],"comments":["A guard `if`, a `catch` whose narrowed rethrow resolves, and a wrap: three\nthrow sites, one target. A rethrow of the raw `unknown` binding would be\ndropped and counted — the checker names no type for it."],"metrics":{"cyclomatic":4,"sloc":9},"space":["value"],"anchor":[19,15,23]}
-{"t":"e","i":172,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":163,"s":"ensure","d":"18:23","signature":"(order: Order): number","parent":171,"parameters":[173],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[19,18,18]}
-{"t":"e","i":173,"k":10,"tr":[5,7,9,0,6],"m":163,"s":"ensure","d":"18:23#param:order","name":"order","declaredType":145,"parent":172,"space":["value"],"anchor":[19,18,18]}
-{"t":"e","i":174,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":163,"s":"ensure","d":"18:55","signature":"(a: number, b: number): number","parent":171,"parameters":[175,176],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[19,18,18]}
-{"t":"e","i":175,"k":10,"tr":[5,7,9,0,6],"m":163,"s":"ensure","d":"18:55#param:a","name":"a","parent":174,"space":["value"],"anchor":[19,18,18]}
-{"t":"e","i":176,"k":10,"tr":[5,7,9,0,6],"m":163,"s":"ensure","d":"18:55#param:b","name":"b","parent":174,"space":["value"],"anchor":[19,18,18]}
-{"t":"e","i":177,"k":13,"tr":[5,7,9,0,6],"m":163,"s":"ensure","d":"local:error:19:12","name":"error","parent":171,"space":["value"],"anchor":[19,19,19]}
-{"t":"e","i":178,"k":10,"tr":[5,7,9,0,6],"m":163,"s":"ensure","d":"param:orders","name":"orders","declaredType":145,"parent":171,"space":["value"],"anchor":[19,15,15]}
-{"t":"e","i":179,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3],"m":163,"s":"reject","name":"reject","signature":"(): never","parent":163,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[19,33,35]}
-{"t":"e","i":180,"k":8,"tr":[5,4,11,6,3],"m":180,"s":"packages%2Forder%2Fsrc%2Froutes.ts","name":"packages/order/src/routes.ts","isStub":false,"definedIn":[20],"metrics":{"sloc":36},"space":["value"],"anchor":[20,1,44]}
-{"t":"e","i":181,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":180,"s":"Router","name":"Router","isStub":false,"parent":180,"comments":["A corpus registrar: a handler is registered BY VALUE, written inline or named."],"metrics":{"sloc":7},"space":["type","value"],"anchor":[20,5,12]}
-{"t":"e","i":182,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":180,"s":"Router.on","name":"on","signature":"(path: string, handler: (order: Order) => string): Router","declaredType":181,"parent":181,"parameters":[184,183],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[20,8,11]}
-{"t":"e","i":183,"k":10,"tr":[5,7,9,0,6],"m":180,"s":"Router.on","d":"param:handler","name":"handler","parent":182,"space":["value"],"anchor":[20,8,8]}
-{"t":"e","i":184,"k":10,"tr":[5,7,9,0,6],"m":180,"s":"Router.on","d":"param:path","name":"path","parent":182,"space":["value"],"anchor":[20,8,8]}
-{"t":"e","i":185,"k":11,"tr":[5,7,9,0,6,14],"m":180,"s":"Router.routes","name":"routes","declaredType":7,"parent":181,"space":["value"],"anchor":[20,6,6]}
-{"t":"e","i":186,"k":13,"tr":[5,7,9,0,6,11],"m":180,"s":"audit","name":"audit","parent":180,"space":["value"],"anchor":[20,18,18]}
-{"t":"e","i":187,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":180,"s":"audit","d":"18:22","signature":"(order: Order): string","parent":186,"parameters":[188],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[20,18,18]}
-{"t":"e","i":188,"k":10,"tr":[5,7,9,0,6],"m":180,"s":"audit","d":"18:22#param:order","name":"order","declaredType":145,"parent":187,"space":["value"],"anchor":[20,18,18]}
-{"t":"e","i":189,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3],"m":180,"s":"label","name":"label","signature":"(order: Order): string","parent":180,"parameters":[190],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[20,14,16]}
-{"t":"e","i":190,"k":10,"tr":[5,7,9,0,6],"m":180,"s":"label","d":"param:order","name":"order","declaredType":145,"parent":189,"space":["value"],"anchor":[20,14,14]}
-{"t":"e","i":191,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":180,"s":"mount","name":"mount","signature":"(router: Router): Router","declaredType":181,"parent":180,"parameters":[195],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":6},"space":["value"],"anchor":[20,20,25]}
-{"t":"e","i":192,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":180,"s":"mount","d":"21:28","signature":"(order: Order): string","parent":191,"parameters":[193],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[20,21,21]}
-{"t":"e","i":193,"k":10,"tr":[5,7,9,0,6],"m":180,"s":"mount","d":"21:28#param:order","name":"order","declaredType":145,"parent":192,"space":["value"],"anchor":[20,21,21]}
-{"t":"e","i":194,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":180,"s":"mount","d":"23:39","signature":"(): Router","parent":191,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[20,23,23]}
-{"t":"e","i":195,"k":10,"tr":[5,7,9,0,6],"m":180,"s":"mount","d":"param:router","name":"router","declaredType":181,"parent":191,"space":["value"],"anchor":[20,20,20]}
-{"t":"e","i":196,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":180,"s":"settle","name":"settle","signature":"(orders: Order[], mode: string): number","parent":180,"parameters":[200,199],"localVariables":[198,197],"comments":["A throw with a literal argument, under a loop and nested guards; an early exit."],"metrics":{"cyclomatic":6,"sloc":17},"space":["value"],"anchor":[20,28,44]}
-{"t":"e","i":197,"k":13,"tr":[5,7,9,0,6],"m":180,"s":"settle","d":"local:order:31:14","name":"order","declaredType":145,"parent":196,"space":["value"],"anchor":[20,31,31]}
-{"t":"e","i":198,"k":13,"tr":[5,7,9,0,6],"m":180,"s":"settle","d":"local:total:30:7","name":"total","parent":196,"space":["value"],"anchor":[20,30,30]}
-{"t":"e","i":199,"k":10,"tr":[5,7,9,0,6],"m":180,"s":"settle","d":"param:mode","name":"mode","parent":196,"space":["value"],"anchor":[20,28,28]}
-{"t":"e","i":200,"k":10,"tr":[5,7,9,0,6],"m":180,"s":"settle","d":"param:orders","name":"orders","declaredType":145,"parent":196,"space":["value"],"anchor":[20,28,28]}
-{"t":"e","i":201,"k":8,"tr":[5,4,11,6,3],"m":201,"s":"packages%2Forder%2Fsrc%2Frésumé.ts","name":"packages/order/src/résumé.ts","isStub":false,"definedIn":[21],"metrics":{"sloc":3},"space":["value"],"anchor":[21,1,4]}
-{"t":"e","i":202,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":201,"s":"Résumé","name":"Résumé","isStub":false,"parent":201,"comments":["Non-ASCII identifiers and text, written unescaped."],"metrics":{"sloc":3},"space":["type","value"],"anchor":[21,2,4]}
-{"t":"e","i":203,"k":11,"tr":[5,7,9,0,6],"m":201,"s":"Résumé.note","name":"note","parent":202,"space":["value"],"anchor":[21,3,3]}
-{"t":"e","i":204,"k":8,"tr":[5,4,11,6,3],"m":204,"s":"packages%2Forder%2Fsrc%2Fui%2Forder-table.tsx","name":"packages/order/src/ui/order-table.tsx","isStub":false,"definedIn":[22],"metrics":{"sloc":17},"space":["value"],"anchor":[22,1,20]}
-{"t":"e","i":205,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":204,"s":"OrderTable","name":"OrderTable","signature":"({ rows }: { rows: Order[]; }): unknown","parent":204,"parameters":[208],"localVariables":[],"comments":["A JSX element naming a component is a call of it; intrinsic tags are nothing."],"metrics":{"cyclomatic":1,"sloc":9},"space":["value"],"anchor":[22,4,12]}
-{"t":"e","i":206,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":204,"s":"OrderTable","d":"7:17","signature":"(row: Order): any","parent":205,"parameters":[207],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[22,7,9]}
-{"t":"e","i":207,"k":10,"tr":[5,7,9,0,6],"m":204,"s":"OrderTable","d":"7:17#param:row","name":"row","declaredType":145,"parent":206,"space":["value"],"anchor":[22,7,7]}
-{"t":"e","i":208,"k":10,"tr":[5,7,9,0,6],"m":204,"s":"OrderTable","d":"param:rows","name":"rows","declaredType":145,"parent":205,"space":["value"],"anchor":[22,4,4]}
-{"t":"e","i":209,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3],"m":204,"s":"Row","name":"Row","signature":"(props: { order: Order; }): unknown","parent":204,"parameters":[210],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":7},"space":["value"],"anchor":[22,14,20]}
-{"t":"e","i":210,"k":10,"tr":[5,7,9,0,6],"m":204,"s":"Row","d":"param:props","name":"props","parent":209,"space":["value"],"anchor":[22,14,14]}
-{"t":"e","i":211,"k":8,"tr":[5,4,11,6,3],"m":211,"s":"packages%2Fpricing%2Fsrc%2Findex.ts","name":"packages/pricing/src/index.ts","isStub":false,"definedIn":[23],"metrics":{"sloc":7},"space":["value"],"anchor":[23,1,10]}
-{"t":"e","i":212,"k":6,"tr":[5,8,13,11,0,6,3],"m":211,"s":"Priced","name":"Priced","isStub":false,"parent":211,"metrics":{"sloc":3},"space":["type"],"anchor":[23,4,6]}
-{"t":"e","i":213,"k":7,"tr":[5,2,11,16,15,14,10,0,6,3],"m":211,"s":"Priced.price","name":"price","signature":"(): number","parent":212,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["type"],"anchor":[23,5,5]}
-{"t":"e","i":214,"k":13,"tr":[5,7,9,0,6,17,1],"m":211,"s":"TAX_RATE","name":"TAX_RATE","parent":211,"comments":["Tax rules. A workspace package: imported by NAME, with nothing installed and nothing built."],"value":{"k":"number","v":"0.2"},"space":["value"],"anchor":[23,2,2]}
-{"t":"e","i":215,"k":5,"tr":[5,2,11,16,15,14,10,0,6,3],"m":211,"s":"applyTax","name":"applyTax","signature":"(amount: number): number","parent":211,"parameters":[216],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[23,8,10]}
-{"t":"e","i":216,"k":10,"tr":[5,7,9,0,6],"m":211,"s":"applyTax","d":"param:amount","name":"amount","parent":215,"space":["value"],"anchor":[23,8,8]}
-{"t":"x","k":2,"f":17,"o":23,"p":0,"anchor":[0,1,1]}
-{"t":"x","k":3,"f":21,"o":26,"p":0,"anchor":[0,5,5]}
-{"t":"x","k":5,"f":22,"o":1,"p":0,"member":"join","arguments":[{"name":"0","value":{"k":"string","v":", "}}],"anchor":[0,7,7]}
-{"t":"x","k":0,"f":22,"o":27,"p":0,"isRead":true,"isWrite":false,"anchor":[0,7,7]}
-{"t":"x","k":6,"f":33,"o":29,"p":0,"anchor":[3,7,7]}
-{"t":"x","k":2,"f":35,"o":90,"p":0,"anchor":[2,1,1]}
-{"t":"x","k":4,"f":36,"o":91,"p":0,"anchor":[2,4,4]}
-{"t":"x","k":0,"f":41,"o":43,"p":0,"isRead":true,"isWrite":false,"anchor":[2,12,12]}
-{"t":"x","k":2,"f":45,"o":28,"p":0,"anchor":[4,1,1]}
-{"t":"x","k":3,"f":48,"o":29,"p":0,"anchor":[4,17,17]}
-{"t":"x","k":5,"f":49,"o":31,"p":0,"anchor":[4,20,20]}
-{"t":"x","k":5,"f":49,"o":33,"p":0,"anchor":[4,19,19]}
-{"t":"x","k":6,"f":49,"o":48,"p":0,"anchor":[4,18,18]}
-{"t":"x","k":6,"f":49,"o":48,"p":0,"anchor":[4,21,21]}
-{"t":"x","k":5,"f":54,"o":1,"p":0,"member":"push","anchor":[5,7,7]}
-{"t":"x","k":0,"f":54,"o":59,"p":0,"isRead":true,"isWrite":false,"anchor":[5,7,7]}
-{"t":"x","k":0,"f":54,"o":60,"p":0,"isRead":true,"isWrite":true,"anchor":[5,8,8]}
-{"t":"x","k":0,"f":54,"o":62,"p":0,"isRead":true,"isWrite":false,"anchor":[5,8,8]}
-{"t":"x","k":6,"f":55,"o":61,"p":0,"anchor":[5,6,6]}
-{"t":"x","k":0,"f":56,"o":1,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[5,12,12]}
-{"t":"x","k":5,"f":56,"o":1,"p":0,"member":"filter","arguments":[{"name":"0","value":{"k":"invocable","id":57}}],"anchor":[5,12,12]}
-{"t":"x","k":0,"f":56,"o":59,"p":0,"isRead":true,"isWrite":false,"anchor":[5,12,12]}
-{"t":"x","k":0,"f":57,"o":62,"p":0,"isRead":true,"isWrite":false,"anchor":[5,12,12]}
-{"t":"x","k":6,"f":59,"o":61,"p":0,"anchor":[5,4,4]}
-{"t":"x","k":0,"f":66,"o":13,"p":0,"member":"iterator","isRead":true,"isWrite":false,"anchor":[5,26,26]}
-{"t":"x","k":5,"f":67,"o":63,"p":0,"arguments":[{"name":"0","value":{"k":"number","v":"1"}}],"anchor":[5,27,27]}
-{"t":"x","k":5,"f":68,"o":53,"p":0,"anchor":[5,24,24]}
-{"t":"x","k":6,"f":68,"o":53,"p":0,"anchor":[5,23,23]}
-{"t":"x","k":0,"f":72,"o":73,"p":0,"isRead":true,"isWrite":false,"anchor":[6,5,5]}
-{"t":"x","k":1,"f":85,"o":79,"p":0,"arguments":[{"name":"tag","value":{"k":"string","v":"monthly"}}],"anchor":[7,9,9]}
-{"t":"x","k":1,"f":86,"o":79,"p":0,"arguments":[{"name":"tag","value":{"k":"string","v":"max"}},{"name":"verbose","value":{"k":"boolean","v":true}}],"anchor":[7,11,11]}
-{"t":"x","k":2,"f":90,"o":158,"p":0,"anchor":[8,1,1]}
-{"t":"x","k":3,"f":91,"o":159,"p":0,"anchor":[8,4,4]}
-{"t":"x","k":2,"f":95,"o":144,"p":0,"anchor":[9,1,1]}
-{"t":"x","k":2,"f":95,"o":161,"p":0,"anchor":[9,2,2]}
-{"t":"x","k":0,"f":96,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[9,6,6]}
-{"t":"x","k":0,"f":96,"o":162,"p":0,"isRead":true,"isWrite":false,"anchor":[9,6,6]}
-{"t":"x","k":6,"f":97,"o":145,"p":0,"anchor":[9,5,5]}
-{"t":"x","k":2,"f":98,"o":90,"p":0,"anchor":[10,3,3]}
-{"t":"x","k":2,"f":98,"o":113,"p":0,"anchor":[10,2,2]}
-{"t":"x","k":2,"f":98,"o":144,"p":0,"anchor":[10,1,1]}
-{"t":"x","k":2,"f":99,"o":163,"p":0,"anchor":[11,3,3]}
-{"t":"x","k":6,"f":100,"o":10,"p":0,"anchor":[11,2,2]}
-{"t":"x","k":2,"f":104,"o":16,"p":0,"anchor":[12,1,1]}
-{"t":"x","k":2,"f":104,"o":144,"p":0,"anchor":[12,2,2]}
-{"t":"x","k":3,"f":105,"o":15,"p":0,"anchor":[12,9,9]}
-{"t":"x","k":0,"f":106,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[12,11,11]}
-{"t":"x","k":6,"f":107,"o":145,"p":0,"anchor":[12,10,10]}
-{"t":"x","k":0,"f":111,"o":112,"p":0,"isRead":true,"isWrite":false,"anchor":[13,7,7]}
-{"t":"x","k":0,"f":111,"o":112,"p":0,"isRead":true,"isWrite":false,"anchor":[13,7,7]}
-{"t":"x","k":6,"f":112,"o":109,"p":0,"anchor":[13,4,4]}
-{"t":"x","k":2,"f":113,"o":158,"p":0,"anchor":[14,1,1]}
-{"t":"x","k":4,"f":115,"o":159,"p":0,"anchor":[14,7,7]}
-{"t":"x","k":0,"f":117,"o":121,"p":0,"isRead":true,"isWrite":false,"anchor":[14,17,17]}
-{"t":"x","k":5,"f":118,"o":12,"p":0,"anchor":[14,21,21]}
-{"t":"x","k":0,"f":118,"o":116,"p":0,"isRead":false,"isWrite":true,"anchor":[14,21,21]}
-{"t":"x","k":0,"f":120,"o":116,"p":0,"isRead":true,"isWrite":false,"anchor":[14,30,30]}
-{"t":"x","k":0,"f":120,"o":117,"p":0,"isRead":true,"isWrite":false,"anchor":[14,30,30]}
-{"t":"x","k":6,"f":123,"o":114,"p":0,"anchor":[14,10,10]}
-{"t":"x","k":0,"f":124,"o":121,"p":0,"isRead":true,"isWrite":false,"anchor":[14,25,25]}
-{"t":"x","k":6,"f":125,"o":115,"p":0,"anchor":[14,12,12]}
-{"t":"x","k":5,"f":125,"o":122,"p":0,"arguments":[{"name":"0","value":{"k":"number","v":"0"}}],"anchor":[14,13,13]}
-{"t":"x","k":5,"f":126,"o":127,"p":0,"anchor":[15,23,25]}
-{"t":"x","k":2,"f":126,"o":144,"p":0,"anchor":[15,1,1]}
-{"t":"x","k":5,"f":127,"o":136,"p":0,"anchor":[15,24,24]}
-{"t":"x","k":5,"f":128,"o":132,"p":0,"arguments":[{"name":"0","value":{"k":"invocable","id":129}},{"name":"1","value":{"k":"invocable","id":130}}],"anchor":[15,8,8]}
-{"t":"x","k":0,"f":129,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[15,8,8]}
-{"t":"x","k":5,"f":129,"o":136,"p":0,"anchor":[15,8,8]}
-{"t":"x","k":0,"f":130,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[15,8,8]}
-{"t":"x","k":5,"f":130,"o":136,"p":0,"anchor":[15,8,8]}
-{"t":"x","k":6,"f":131,"o":145,"p":0,"anchor":[15,7,7]}
-{"t":"x","k":5,"f":136,"o":3,"p":0,"member":"log","anchor":[15,28,28]}
-{"t":"x","k":0,"f":139,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[15,4,4]}
-{"t":"x","k":5,"f":139,"o":136,"p":0,"anchor":[15,4,4]}
-{"t":"x","k":6,"f":140,"o":145,"p":0,"anchor":[15,4,4]}
-{"t":"x","k":5,"f":142,"o":11,"p":0,"member":"toUpperCase","anchor":[15,20,20]}
-{"t":"x","k":2,"f":144,"o":35,"p":0,"anchor":[16,3,3]}
-{"t":"x","k":2,"f":144,"o":70,"p":0,"anchor":[16,2,2]}
-{"t":"x","k":2,"f":144,"o":113,"p":0,"anchor":[16,4,4]}
-{"t":"x","k":2,"f":144,"o":211,"p":0,"anchor":[16,1,1]}
-{"t":"x","k":3,"f":145,"o":36,"p":0,"anchor":[16,7,7]}
-{"t":"x","k":0,"f":148,"o":43,"p":0,"isRead":true,"isWrite":false,"anchor":[16,36,36]}
-{"t":"x","k":6,"f":148,"o":114,"p":0,"anchor":[16,35,35]}
-{"t":"x","k":5,"f":148,"o":215,"p":0,"anchor":[16,36,36]}
-{"t":"x","k":6,"f":149,"o":71,"p":0,"anchor":[16,14,14]}
-{"t":"x","k":5,"f":150,"o":37,"p":0,"anchor":[16,17,17]}
-{"t":"x","k":0,"f":150,"o":74,"p":0,"isRead":true,"isWrite":false,"anchor":[16,16,16]}
-{"t":"x","k":0,"f":150,"o":149,"p":0,"isRead":false,"isWrite":true,"anchor":[16,18,18]}
-{"t":"x","k":6,"f":151,"o":71,"p":0,"anchor":[16,16,16]}
-{"t":"x","k":0,"f":153,"o":43,"p":0,"isRead":true,"isWrite":true,"anchor":[16,22,22]}
-{"t":"x","k":0,"f":153,"o":43,"p":0,"isRead":true,"isWrite":false,"anchor":[16,23,23]}
-{"t":"x","k":0,"f":155,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[16,32,32]}
-{"t":"x","k":0,"f":155,"o":149,"p":0,"isRead":true,"isWrite":false,"anchor":[16,32,32]}
-{"t":"x","k":0,"f":156,"o":73,"p":0,"isRead":true,"isWrite":false,"anchor":[16,28,28]}
-{"t":"x","k":6,"f":156,"o":145,"p":0,"anchor":[16,27,27]}
-{"t":"x","k":5,"f":156,"o":150,"p":0,"arguments":[{"name":"0","value":{"k":"unevaluated","source":"text"}},{"name":"1","value":{"k":"enum","type":71,"name":"Store"}}],"anchor":[16,28,28]}
-{"t":"x","k":2,"f":163,"o":144,"p":0,"anchor":[19,1,1]}
-{"t":"x","k":3,"f":164,"o":5,"p":0,"anchor":[19,4,4]}
-{"t":"x","k":5,"f":165,"o":6,"p":0,"anchor":[19,6,6]}
-{"t":"x","k":5,"f":167,"o":1,"p":0,"member":"map","arguments":[{"name":"0","value":{"k":"invocable","id":168}}],"under":[{"k":"if","branch":"then","anchor":[19,29,29],"source":"Array.isArray(input)"}],"anchor":[19,29,29]}
-{"t":"x","k":5,"f":167,"o":2,"p":0,"member":"isArray","anchor":[19,29,29]}
-{"t":"x","k":6,"f":167,"o":145,"p":0,"anchor":[19,26,26]}
-{"t":"x","k":6,"f":167,"o":145,"p":0,"anchor":[19,27,27]}
-{"t":"x","k":5,"f":167,"o":155,"p":0,"anchor":[19,30,30]}
-{"t":"x","k":5,"f":168,"o":155,"p":0,"anchor":[19,29,29]}
-{"t":"x","k":6,"f":170,"o":145,"p":0,"anchor":[19,28,28]}
-{"t":"x","k":6,"f":170,"o":145,"p":0,"anchor":[19,28,28]}
-{"t":"x","k":0,"f":171,"o":1,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[19,16,16]}
-{"t":"x","k":5,"f":171,"o":1,"p":0,"member":"map","arguments":[{"name":"0","value":{"k":"invocable","id":172}}],"under":[{"k":"try","anchor":[19,17,17]}],"anchor":[19,18,18]}
-{"t":"x","k":5,"f":171,"o":1,"p":0,"member":"reduce","arguments":[{"name":"0","value":{"k":"invocable","id":174}},{"name":"1","value":{"k":"number","v":"0"}}],"under":[{"k":"try","anchor":[19,17,17]}],"anchor":[19,18,18]}
-{"t":"x","k":5,"f":171,"o":12,"p":0,"under":[{"k":"catch","anchor":[19,19,19],"source":"error"}],"anchor":[19,21,21]}
-{"t":"x","k":6,"f":171,"o":164,"p":0,"anchor":[19,20,20]}
-{"t":"x","k":7,"f":171,"o":164,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"empty"}}],"under":[{"k":"if","branch":"then","anchor":[19,16,16],"source":"orders.length === 0"}],"anchor":[19,16,16]}
-{"t":"x","k":7,"f":171,"o":164,"p":0,"under":[{"k":"catch","anchor":[19,19,19],"source":"error"},{"k":"if","branch":"then","anchor":[19,20,20],"source":"error instanceof OrderError"}],"anchor":[19,20,20]}
-{"t":"x","k":7,"f":171,"o":164,"p":0,"arguments":[{"name":"0","value":{"k":"unevaluated","source":"String(error)"}}],"under":[{"k":"catch","anchor":[19,19,19],"source":"error"}],"anchor":[19,21,21]}
-{"t":"x","k":5,"f":171,"o":165,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"empty"}}],"under":[{"k":"if","branch":"then","anchor":[19,16,16],"source":"orders.length === 0"}],"anchor":[19,16,16]}
-{"t":"x","k":5,"f":171,"o":165,"p":0,"under":[{"k":"catch","anchor":[19,19,19],"source":"error"}],"anchor":[19,21,21]}
-{"t":"x","k":5,"f":172,"o":148,"p":0,"anchor":[19,18,18]}
-{"t":"x","k":6,"f":178,"o":145,"p":0,"anchor":[19,15,15]}
-{"t":"x","k":2,"f":180,"o":144,"p":0,"anchor":[20,1,1]}
-{"t":"x","k":2,"f":180,"o":163,"p":0,"anchor":[20,2,2]}
-{"t":"x","k":5,"f":182,"o":7,"p":0,"member":"set","anchor":[20,9,9]}
-{"t":"x","k":6,"f":182,"o":181,"p":0,"anchor":[20,8,8]}
-{"t":"x","k":0,"f":182,"o":185,"p":0,"isRead":true,"isWrite":false,"anchor":[20,9,9]}
-{"t":"x","k":6,"f":183,"o":145,"p":0,"anchor":[20,8,8]}
-{"t":"x","k":5,"f":185,"o":8,"p":0,"anchor":[20,6,6]}
-{"t":"x","k":6,"f":185,"o":145,"p":0,"anchor":[20,6,6]}
-{"t":"x","k":0,"f":187,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[20,18,18]}
-{"t":"x","k":6,"f":188,"o":145,"p":0,"anchor":[20,18,18]}
-{"t":"x","k":0,"f":189,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[20,15,15]}
-{"t":"x","k":6,"f":190,"o":145,"p":0,"anchor":[20,14,14]}
-{"t":"x","k":5,"f":191,"o":4,"p":0,"member":"addEventListener","arguments":[{"name":"0","value":{"k":"string","v":"submit"}},{"name":"1","value":{"k":"invocable","id":194}}],"anchor":[20,23,23]}
-{"t":"x","k":6,"f":191,"o":181,"p":0,"anchor":[20,20,20]}
-{"t":"x","k":5,"f":191,"o":182,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"/orders/:id"}},{"name":"1","value":{"k":"invocable","id":192}}],"anchor":[20,21,21]}
-{"t":"x","k":5,"f":191,"o":182,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"/orders"}},{"name":"1","value":{"k":"invocable","id":189}}],"anchor":[20,22,22]}
-{"t":"x","k":6,"f":191,"o":189,"p":0,"anchor":[20,22,22]}
-{"t":"x","k":5,"f":192,"o":189,"p":0,"anchor":[20,21,21]}
-{"t":"x","k":5,"f":194,"o":182,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"/audit"}},{"name":"1","value":{"k":"invocable","id":187}}],"anchor":[20,23,23]}
-{"t":"x","k":0,"f":194,"o":186,"p":0,"isRead":true,"isWrite":false,"anchor":[20,23,23]}
-{"t":"x","k":6,"f":195,"o":181,"p":0,"anchor":[20,20,20]}
-{"t":"x","k":0,"f":196,"o":1,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[20,29,29]}
-{"t":"x","k":0,"f":196,"o":11,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[20,35,35]}
-{"t":"x","k":0,"f":196,"o":11,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[20,39,39]}
-{"t":"x","k":0,"f":196,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[20,32,32]}
-{"t":"x","k":0,"f":196,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[20,35,35]}
-{"t":"x","k":7,"f":196,"o":164,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"ORDER_WITHOUT_REFERENCE"}}],"under":[{"k":"forOf","anchor":[20,31,31],"source":"orders"},{"k":"if","branch":"then","anchor":[20,32,32],"source":"order.reference === \"\""}],"anchor":[20,33,33]}
-{"t":"x","k":7,"f":196,"o":164,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"REFERENCE_TOO_SHORT"}}],"under":[{"k":"forOf","anchor":[20,31,31],"source":"orders"},{"k":"if","branch":"else","anchor":[20,32,32],"source":"order.reference === \"\""},{"k":"if","branch":"then","anchor":[20,34,34],"source":"mode === \"strict\""},{"k":"switch","anchor":[20,36,36],"source":"order.reference.length","case":"1"}],"anchor":[20,37,37]}
-{"t":"x","k":5,"f":196,"o":165,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"ORDER_WITHOUT_REFERENCE"}}],"under":[{"k":"forOf","anchor":[20,31,31],"source":"orders"},{"k":"if","branch":"then","anchor":[20,32,32],"source":"order.reference === \"\""}],"anchor":[20,33,33]}
-{"t":"x","k":5,"f":196,"o":165,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"REFERENCE_TOO_SHORT"}}],"under":[{"k":"forOf","anchor":[20,31,31],"source":"orders"},{"k":"if","branch":"else","anchor":[20,32,32],"source":"order.reference === \"\""},{"k":"if","branch":"then","anchor":[20,34,34],"source":"mode === \"strict\""},{"k":"switch","anchor":[20,36,36],"source":"order.reference.length","case":"1"}],"anchor":[20,37,37]}
-{"t":"x","k":5,"f":196,"o":189,"p":0,"under":[{"k":"forOf","anchor":[20,31,31],"source":"orders"},{"k":"if","branch":"else","anchor":[20,32,32],"source":"order.reference === \"\""},{"k":"if","branch":"then","anchor":[20,34,34],"source":"mode === \"strict\""},{"k":"switch","anchor":[20,38,38],"source":"order.reference.length"}],"anchor":[20,39,39]}
-{"t":"x","k":6,"f":200,"o":145,"p":0,"anchor":[20,28,28]}
-{"t":"x","k":2,"f":204,"o":144,"p":0,"anchor":[22,1,1]}
-{"t":"x","k":5,"f":205,"o":1,"p":0,"member":"map","arguments":[{"name":"0","value":{"k":"invocable","id":206}}],"anchor":[22,7,9]}
-{"t":"x","k":6,"f":205,"o":145,"p":0,"anchor":[22,4,4]}
-{"t":"x","k":5,"f":206,"o":209,"p":0,"anchor":[22,8,8]}
-{"t":"x","k":0,"f":209,"o":42,"p":0,"isRead":true,"isWrite":false,"anchor":[22,17,17]}
-{"t":"x","k":6,"f":210,"o":145,"p":0,"anchor":[22,14,14]}
-{"t":"x","k":5,"f":215,"o":9,"p":0,"member":"round","anchor":[23,9,9]}
-{"t":"x","k":0,"f":215,"o":214,"p":0,"isRead":true,"isWrite":false,"anchor":[23,9,9]}
-{"t":"eof","counts":{"files":24,"entities":217,"edges":159}}
+{"t":"e","i":16,"k":9,"tr":[5,4,11],"m":16,"s":"@megacorp%2Fledger","name":"@megacorp/ledger","isStub":true,"definedIn":[]}
+{"t":"e","i":17,"k":4,"tr":[5,4,11],"m":17,"s":"legacy","d":"dir","name":"legacy","isStub":false,"definedIn":[0]}
+{"t":"e","i":18,"k":9,"tr":[5,4,11,0,6,3],"m":18,"s":"legacy%2Facme-report.ts","name":"legacy/acme-report.ts","isStub":false,"parent":17,"definedIn":[1],"metrics":{"sloc":8},"space":["value"],"anchor":[1,1,12]}
+{"t":"e","i":19,"k":10,"tr":[5,11,0,6,3,1],"m":18,"s":"Acme","name":"Acme","parent":18,"comments":["The same namespace merged ACROSS files: a second entity, in this file; `Registry` resolves into acme.ts."],"metrics":{"sloc":8},"space":["type","value"],"anchor":[1,4,12]}
+{"t":"e","i":20,"k":10,"tr":[5,11,0,6,3],"m":18,"s":"Acme.Order","name":"Order","parent":19,"metrics":{"sloc":8},"space":["type","value"],"anchor":[1,4,12]}
+{"t":"e","i":21,"k":13,"tr":[5,8,0,6,3],"m":18,"s":"Acme.Order.Line","name":"Line","isStub":false,"parent":20,"metrics":{"sloc":1},"space":["type"],"anchor":[1,11,11]}
+{"t":"e","i":22,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":18,"s":"Acme.Order.Report","name":"Report","isStub":false,"parent":20,"metrics":{"sloc":5},"space":["type","value"],"anchor":[1,5,9]}
+{"t":"e","i":23,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":18,"s":"Acme.Order.Report.render","name":"render","signature":"(): string","parent":22,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[1,6,8]}
+{"t":"e","i":24,"k":9,"tr":[5,4,11,0,6,3],"m":24,"s":"legacy%2Facme.ts","name":"legacy/acme.ts","isStub":false,"parent":17,"definedIn":[2],"metrics":{"sloc":5},"space":["value"],"anchor":[2,1,6]}
+{"t":"e","i":25,"k":10,"tr":[5,11,0,6,3,1],"m":24,"s":"Acme","name":"Acme","parent":24,"comments":["A SCRIPT file (no import/export): its namespace is global, and a child of this file."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[2,2,6]}
+{"t":"e","i":26,"k":10,"tr":[5,11,0,6,3],"m":24,"s":"Acme.Order","name":"Order","parent":25,"metrics":{"sloc":5},"space":["type","value"],"anchor":[2,2,6]}
+{"t":"e","i":27,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":24,"s":"Acme.Order.Registry","name":"Registry","isStub":false,"parent":26,"metrics":{"sloc":3},"space":["type","value"],"anchor":[2,3,5]}
+{"t":"e","i":28,"k":12,"tr":[5,7,9,0,6],"m":24,"s":"Acme.Order.Registry.items","name":"items","parent":27,"space":["value"],"anchor":[2,4,4]}
+{"t":"e","i":29,"k":9,"tr":[5,4,11,6,3,1],"m":29,"s":"legacy-lib","name":"legacy-lib","isStub":false,"definedIn":[7,8],"comments":["An ambient module the corpus DECLARES (this file is a script, so the block declares rather than augments): a module entity, not a stub."],"metrics":{"sloc":7},"space":["value"],"anchor":[7,2,8]}
+{"t":"e","i":30,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":29,"s":"Thing","name":"Thing","isStub":false,"parent":29,"metrics":{"sloc":4},"space":["type","value"],"anchor":[7,3,6]}
+{"t":"e","i":31,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":29,"s":"Thing.describe","name":"describe","signature":"(): string","parent":30,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[7,5,5]}
+{"t":"e","i":32,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":29,"s":"Thing.extra","name":"extra","signature":"(): void","parent":30,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["type"],"anchor":[8,6,6]}
+{"t":"e","i":33,"k":12,"tr":[5,7,9,0,6],"m":29,"s":"Thing.id","name":"id","parent":30,"space":["value"],"anchor":[7,4,4]}
+{"t":"e","i":34,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":29,"s":"load","name":"load","signature":"(id: number): Thing","declaredType":30,"parent":29,"parameters":[35],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[7,7,7]}
+{"t":"e","i":35,"k":11,"tr":[5,7,9,0,6],"m":29,"s":"load","d":"param:id","name":"id","parent":34,"space":["value"],"anchor":[7,7,7]}
+{"t":"e","i":36,"k":4,"tr":[5,4,11],"m":36,"s":"packages","d":"dir","name":"packages","isStub":false,"definedIn":[3]}
+{"t":"e","i":37,"k":4,"tr":[5,4,11,0],"m":37,"s":"packages%2Forder","d":"dir","name":"packages/order","isStub":false,"parent":36,"definedIn":[4]}
+{"t":"e","i":38,"k":4,"tr":[5,4,11,0],"m":38,"s":"packages%2Forder%2Fsrc","d":"dir","name":"packages/order/src","isStub":false,"parent":37,"definedIn":[5]}
+{"t":"e","i":39,"k":9,"tr":[5,4,11,0,6,3],"m":39,"s":"packages%2Forder%2Fsrc%2Fabstract-order.ts","name":"packages/order/src/abstract-order.ts","isStub":false,"parent":38,"definedIn":[6],"metrics":{"sloc":9},"space":["value"],"anchor":[6,1,14]}
+{"t":"e","i":40,"k":0,"tr":[5,8,13,12,11,0,6,3,1],"m":39,"s":"AbstractOrder","name":"AbstractOrder","isStub":false,"parent":39,"comments":["Shared state for every kind of order."],"metrics":{"sloc":8},"space":["type","value"],"anchor":[6,4,14]}
+{"t":"e","i":41,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":39,"s":"AbstractOrder.constructor","signature":"(reference: string): AbstractOrder","parent":40,"parameters":[42],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[6,7,7]}
+{"t":"e","i":42,"k":11,"tr":[5,7,9,0,6],"m":39,"s":"AbstractOrder.constructor","d":"param:reference","name":"reference","parent":41,"space":["value"],"anchor":[6,7,7]}
+{"t":"e","i":43,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":39,"s":"AbstractOrder.discount","name":"discount","signature":"(pct: number): number","parent":40,"parameters":[44],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[6,9,9]}
+{"t":"e","i":44,"k":11,"tr":[5,7,9,0,6],"m":39,"s":"AbstractOrder.discount","d":"param:pct","name":"pct","parent":43,"space":["value"],"anchor":[6,9,9]}
+{"t":"e","i":45,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":39,"s":"AbstractOrder.price","name":"price","signature":"(): number","parent":40,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[6,11,13]}
+{"t":"e","i":46,"k":12,"tr":[5,7,9,0,6],"m":39,"s":"AbstractOrder.reference","name":"reference","parent":40,"space":["value"],"anchor":[6,7,7]}
+{"t":"e","i":47,"k":12,"tr":[5,7,9,0,6],"m":39,"s":"AbstractOrder.total","name":"total","parent":40,"space":["value"],"anchor":[6,5,5]}
+{"t":"e","i":48,"k":9,"tr":[5,4,11,0,6,3],"m":48,"s":"packages%2Forder%2Fsrc%2Fambient.d.ts","name":"packages/order/src/ambient.d.ts","isStub":false,"parent":38,"definedIn":[7],"metrics":{"sloc":7},"space":["value"],"anchor":[7,1,8]}
+{"t":"e","i":49,"k":9,"tr":[5,4,11,0,6,3],"m":49,"s":"packages%2Forder%2Fsrc%2Faugment.ts","name":"packages/order/src/augment.ts","isStub":false,"parent":38,"definedIn":[8],"metrics":{"sloc":18},"space":["value"],"anchor":[8,1,23]}
+{"t":"e","i":50,"k":7,"tr":[5,8,13,11,0,6,3,1],"m":49,"s":"AcmeWindow","name":"AcmeWindow","isStub":false,"parent":49,"comments":["Lives in the global scope, is written in this file: a child of this file."],"metrics":{"sloc":3},"space":["type"],"anchor":[8,12,14]}
+{"t":"e","i":51,"k":12,"tr":[5,7,9,0,6],"m":49,"s":"AcmeWindow.acme","name":"acme","parent":50,"space":["type"],"anchor":[8,13,13]}
+{"t":"e","i":52,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":49,"s":"Wrapper","name":"Wrapper","isStub":false,"parent":49,"metrics":{"sloc":7},"space":["type","value"],"anchor":[8,17,23]}
+{"t":"e","i":53,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":49,"s":"Wrapper.open","name":"open","signature":"(id: number): Wrapper","declaredType":52,"parent":52,"parameters":[55],"localVariables":[54],"metrics":{"cyclomatic":1,"sloc":5},"space":["value"],"anchor":[8,18,22]}
+{"t":"e","i":54,"k":14,"tr":[5,7,9,0,6],"m":49,"s":"Wrapper.open","d":"local:thing:19:11","name":"thing","declaredType":30,"parent":53,"space":["value"],"anchor":[8,19,19]}
+{"t":"e","i":55,"k":11,"tr":[5,7,9,0,6],"m":49,"s":"Wrapper.open","d":"param:id","name":"id","parent":53,"space":["value"],"anchor":[8,18,18]}
+{"t":"e","i":56,"k":9,"tr":[5,4,11,0,6,3],"m":56,"s":"packages%2Forder%2Fsrc%2Fbasket.ts","name":"packages/order/src/basket.ts","isStub":false,"parent":38,"definedIn":[9],"metrics":{"sloc":23},"space":["value"],"anchor":[9,1,29]}
+{"t":"e","i":57,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":56,"s":"Basket","name":"Basket","isStub":false,"parent":56,"comments":["A basket being filled."],"metrics":{"sloc":11},"space":["type","value"],"anchor":[9,2,14]}
+{"t":"e","i":58,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":56,"s":"Basket.add","name":"add","signature":"(line: Line): void","parent":57,"parameters":[59],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[9,6,9]}
+{"t":"e","i":59,"k":11,"tr":[5,7,9,0,6],"m":56,"s":"Basket.add","d":"param:line","name":"line","declaredType":65,"parent":58,"space":["value"],"anchor":[9,6,6]}
+{"t":"e","i":60,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":56,"s":"Basket.count","name":"count","signature":"(): number","parent":57,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[9,11,13]}
+{"t":"e","i":61,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":56,"s":"Basket.count","d":"12:30","signature":"(line: Line): boolean","parent":60,"parameters":[62],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[9,12,12]}
+{"t":"e","i":62,"k":11,"tr":[5,7,9,0,6],"m":56,"s":"Basket.count","d":"12:30#param:line","name":"line","declaredType":65,"parent":61,"space":["value"],"anchor":[9,12,12]}
+{"t":"e","i":63,"k":12,"tr":[5,7,9,0,6,17],"m":56,"s":"Basket.lines","name":"lines","declaredType":65,"parent":57,"value":{"k":"array","items":[]},"space":["value"],"anchor":[9,4,4]}
+{"t":"e","i":64,"k":12,"tr":[5,7,9,0,6],"m":56,"s":"Basket.total","name":"total","parent":57,"space":["value"],"anchor":[9,3,3]}
+{"t":"e","i":65,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":56,"s":"Line","name":"Line","isStub":false,"parent":56,"metrics":{"sloc":3},"space":["type","value"],"anchor":[9,16,18]}
+{"t":"e","i":66,"k":12,"tr":[5,7,9,0,6],"m":56,"s":"Line.amount","name":"amount","parent":65,"space":["value"],"anchor":[9,17,17]}
+{"t":"e","i":67,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":56,"s":"Line.constructor","signature":"(amount: number): Line","parent":65,"parameters":[68],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[9,17,17]}
+{"t":"e","i":68,"k":11,"tr":[5,7,9,0,6],"m":56,"s":"Line.constructor","d":"param:amount","name":"amount","parent":67,"space":["value"],"anchor":[9,17,17]}
+{"t":"e","i":69,"k":14,"tr":[5,7,9,0,6,1,11],"m":56,"s":"Ops","name":"Ops","parent":56,"comments":["An object literal used as a namespace: a variable with property and method children."],"space":["value"],"anchor":[9,21,29]}
+{"t":"e","i":70,"k":12,"tr":[5,7,9,0,6,11,10],"m":56,"s":"Ops.[Symbol%2Eiterator]","name":"[Symbol.iterator]","parent":69,"space":["value"],"anchor":[9,26,28]}
+{"t":"e","i":71,"k":6,"tr":[2,11,16,15,14,10,0,6,3],"m":56,"s":"Ops.[Symbol%2Eiterator]","d":"26:22","signature":"(): Generator<Line, void, unknown>","parent":70,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[9,26,28]}
+{"t":"e","i":72,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":56,"s":"Ops.create","name":"create","signature":"(): Basket","declaredType":57,"parent":69,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[9,23,25]}
+{"t":"e","i":73,"k":12,"tr":[5,7,9,0,6],"m":56,"s":"Ops.max%2Elines","name":"max.lines","parent":69,"space":["value"],"anchor":[9,22,22]}
+{"t":"e","i":74,"k":9,"tr":[5,4,11,0,6,3],"m":74,"s":"packages%2Forder%2Fsrc%2Fchannel.ts","name":"packages/order/src/channel.ts","isStub":false,"parent":38,"definedIn":[10],"metrics":{"sloc":9},"space":["value"],"anchor":[10,1,12]}
+{"t":"e","i":75,"k":5,"tr":[5,8,11,0,6,3,1],"m":74,"s":"Channel","name":"Channel","isStub":false,"parent":74,"comments":["A plain enum occupies both spaces; its members are properties with values."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[10,2,6]}
+{"t":"e","i":76,"k":12,"tr":[5,7,9,0,6,17,10],"m":74,"s":"Channel.Phone","name":"Phone","declaredType":75,"parent":75,"value":{"k":"number","v":"11"},"space":["value"],"anchor":[10,5,5]}
+{"t":"e","i":77,"k":12,"tr":[5,7,9,0,6,17],"m":74,"s":"Channel.Store","name":"Store","declaredType":75,"parent":75,"value":{"k":"number","v":"10"},"space":["value"],"anchor":[10,4,4]}
+{"t":"e","i":78,"k":12,"tr":[5,7,9,0,6,17],"m":74,"s":"Channel.Web","name":"Web","declaredType":75,"parent":75,"value":{"k":"number","v":"0"},"space":["value"],"anchor":[10,3,3]}
+{"t":"e","i":79,"k":5,"tr":[5,8,11,0,6,3,1],"m":74,"s":"Priority","name":"Priority","isStub":false,"parent":74,"comments":["A const enum is inlined at emit: type space only."],"metrics":{"sloc":4},"space":["type"],"anchor":[10,9,12]}
+{"t":"e","i":80,"k":12,"tr":[5,7,9,0,6,17],"m":74,"s":"Priority.High","name":"High","declaredType":79,"parent":79,"value":{"k":"number","v":"1"},"space":["value"],"anchor":[10,11,11]}
+{"t":"e","i":81,"k":12,"tr":[5,7,9,0,6,17],"m":74,"s":"Priority.Low","name":"Low","declaredType":79,"parent":79,"value":{"k":"number","v":"0"},"space":["value"],"anchor":[10,10,10]}
+{"t":"e","i":82,"k":9,"tr":[5,4,11,0,6,3],"m":82,"s":"packages%2Forder%2Fsrc%2Fdecorators.ts","name":"packages/order/src/decorators.ts","isStub":false,"parent":38,"definedIn":[11],"metrics":{"sloc":17},"space":["value"],"anchor":[11,1,19]}
+{"t":"e","i":83,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":82,"s":"Audited","name":"Audited","signature":"(tag: string, verbose?: boolean): (_target: unknown, _context?: unknown) => void","parent":82,"parameters":[87,88],"localVariables":[],"comments":["A decorator factory: an ordinary function; its USES are annotationUse edges."],"metrics":{"cyclomatic":1,"sloc":6},"space":["value"],"anchor":[11,2,7]}
+{"t":"e","i":84,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":82,"s":"Audited","d":"3:10","signature":"(_target: unknown, _context?: unknown): void","parent":83,"parameters":[86,85],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[11,3,6]}
+{"t":"e","i":85,"k":11,"tr":[5,7,9,0,6],"m":82,"s":"Audited","d":"3:10#param:_context","name":"_context","parent":84,"space":["value"],"anchor":[11,3,3]}
+{"t":"e","i":86,"k":11,"tr":[5,7,9,0,6],"m":82,"s":"Audited","d":"3:10#param:_target","name":"_target","parent":84,"space":["value"],"anchor":[11,3,3]}
+{"t":"e","i":87,"k":11,"tr":[5,7,9,0,6],"m":82,"s":"Audited","d":"param:tag","name":"tag","parent":83,"space":["value"],"anchor":[11,2,2]}
+{"t":"e","i":88,"k":11,"tr":[5,7,9,0,6,17],"m":82,"s":"Audited","d":"param:verbose","name":"verbose","parent":83,"value":{"k":"boolean","v":false},"space":["value"],"anchor":[11,2,2]}
+{"t":"e","i":89,"k":2,"tr":[5,8,13,12,11,0,6,3],"m":82,"s":"Report","name":"Report","isStub":false,"parent":82,"metrics":{"sloc":11},"space":["type","value"],"anchor":[11,9,19]}
+{"t":"e","i":90,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":82,"s":"Report.max","name":"max","signature":"(values: number[]): number","parent":89,"parameters":[93],"localVariables":[91,92],"metrics":{"cyclomatic":4,"sloc":8},"space":["value"],"anchor":[11,11,18]}
+{"t":"e","i":91,"k":14,"tr":[5,7,9,0,6],"m":82,"s":"Report.max","d":"local:best:13:9","name":"best","parent":90,"space":["value"],"anchor":[11,13,13]}
+{"t":"e","i":92,"k":14,"tr":[5,7,9,0,6],"m":82,"s":"Report.max","d":"local:value:14:16","name":"value","parent":90,"space":["value"],"anchor":[11,14,14]}
+{"t":"e","i":93,"k":11,"tr":[5,7,9,0,6],"m":82,"s":"Report.max","d":"param:values","name":"values","parent":90,"space":["value"],"anchor":[11,12,12]}
+{"t":"e","i":94,"k":9,"tr":[5,4,11,0,6,3],"m":94,"s":"packages%2Forder%2Fsrc%2Fdiscountable.ts","name":"packages/order/src/discountable.ts","isStub":false,"parent":38,"definedIn":[12],"metrics":{"sloc":7},"space":["value"],"anchor":[12,1,11]}
+{"t":"e","i":95,"k":7,"tr":[5,8,13,11,0,6,3,1],"m":94,"s":"Discountable","name":"Discountable","isStub":false,"parent":94,"comments":["`interface extends interface` is inheritance, not implementation."],"metrics":{"sloc":3},"space":["type"],"anchor":[12,4,6]}
+{"t":"e","i":96,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":94,"s":"Discountable.discount","name":"discount","signature":"(pct: number): number","parent":95,"parameters":[97],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["type"],"anchor":[12,5,5]}
+{"t":"e","i":97,"k":11,"tr":[5,7,9,0,6],"m":94,"s":"Discountable.discount","d":"param:pct","name":"pct","parent":96,"space":["value"],"anchor":[12,5,5]}
+{"t":"e","i":98,"k":12,"tr":[5,7,9,0,6],"m":94,"s":"Discountable.reason","name":"reason","parent":95,"space":["type"],"anchor":[12,10,10]}
+{"t":"e","i":99,"k":9,"tr":[5,4,11,0,6,3],"m":99,"s":"packages%2Forder%2Fsrc%2Fhandler.ts","name":"packages/order/src/handler.ts","isStub":false,"parent":38,"definedIn":[13],"metrics":{"sloc":5},"space":["value"],"anchor":[13,1,7]}
+{"t":"e","i":100,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":99,"s":"default","name":"default","signature":"(order: Order): string","parent":99,"parameters":[101],"localVariables":[],"comments":["A nameless default export: named `default`."],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[13,5,7]}
+{"t":"e","i":101,"k":11,"tr":[5,7,9,0,6],"m":99,"s":"default","d":"param:order","name":"order","declaredType":150,"parent":100,"space":["value"],"anchor":[13,5,5]}
+{"t":"e","i":102,"k":9,"tr":[5,4,11,0,6,3],"m":102,"s":"packages%2Forder%2Fsrc%2Findex.ts","name":"packages/order/src/index.ts","isStub":false,"parent":38,"definedIn":[14],"metrics":{"sloc":3},"space":["value"],"anchor":[14,1,3]}
+{"t":"e","i":103,"k":9,"tr":[5,4,11,0,6,3],"m":103,"s":"packages%2Forder%2Fsrc%2Flazy.ts","name":"packages/order/src/lazy.ts","isStub":false,"parent":38,"definedIn":[15],"metrics":{"sloc":5},"space":["value"],"anchor":[15,1,6]}
+{"t":"e","i":104,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9,1],"m":103,"s":"load","name":"load","signature":"(name: string): Promise<unknown>","declaredType":10,"parent":103,"parameters":[107],"localVariables":[106,105],"comments":["A dynamic import with a literal is an import edge; a computed one is dropped and counted."],"metrics":{"cyclomatic":1,"sloc":5},"space":["value"],"anchor":[15,2,6]}
+{"t":"e","i":105,"k":14,"tr":[5,7,9,0,6],"m":103,"s":"load","d":"local:dynamic:4:9","name":"dynamic","parent":104,"space":["value"],"anchor":[15,4,4]}
+{"t":"e","i":106,"k":14,"tr":[5,7,9,0,6],"m":103,"s":"load","d":"local:reporting:3:9","name":"reporting","parent":104,"space":["value"],"anchor":[15,3,3]}
+{"t":"e","i":107,"k":11,"tr":[5,7,9,0,6],"m":103,"s":"load","d":"param:name","name":"name","parent":104,"space":["value"],"anchor":[15,2,2]}
+{"t":"e","i":108,"k":9,"tr":[5,4,11,0,6,3],"m":108,"s":"packages%2Forder%2Fsrc%2Fledger-adapter.ts","name":"packages/order/src/ledger-adapter.ts","isStub":false,"parent":38,"definedIn":[16],"metrics":{"sloc":7},"space":["value"],"anchor":[16,1,13]}
+{"t":"e","i":109,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":108,"s":"LedgerAdapter","name":"LedgerAdapter","isStub":false,"parent":108,"comments":["Extends a type from a package that is NOT installed: the base is a stub in\n`<unresolved>`, and every call through the `any` it leaves behind is\ndropped and counted — never guessed."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[16,9,13]}
+{"t":"e","i":110,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":108,"s":"LedgerAdapter.post","name":"post","signature":"(order: Order): void","parent":109,"parameters":[111],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[16,10,12]}
+{"t":"e","i":111,"k":11,"tr":[5,7,9,0,6],"m":108,"s":"LedgerAdapter.post","d":"param:order","name":"order","declaredType":150,"parent":110,"space":["value"],"anchor":[16,10,10]}
+{"t":"e","i":112,"k":4,"tr":[5,4,11,0],"m":112,"s":"packages%2Forder%2Fsrc%2Flegacy","d":"dir","name":"packages/order/src/legacy","isStub":false,"parent":38,"definedIn":[17]}
+{"t":"e","i":113,"k":9,"tr":[5,4,11,0,6,3],"m":113,"s":"packages%2Forder%2Fsrc%2Flegacy%2Flist.ts","name":"packages/order/src/legacy/list.ts","isStub":false,"parent":112,"definedIn":[18],"metrics":{"sloc":7},"space":["value"],"anchor":[18,1,9]}
+{"t":"e","i":114,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":113,"s":"List","name":"List","isStub":false,"parent":113,"comments":["Recursion: `length` calls `tail.length` — a self-edge, dropped at the source."],"metrics":{"sloc":7},"space":["type","value"],"anchor":[18,2,9]}
+{"t":"e","i":115,"k":12,"tr":[5,7,9,0,6],"m":113,"s":"List.head","name":"head","parent":114,"space":["value"],"anchor":[18,3,3]}
+{"t":"e","i":116,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":113,"s":"List.length","name":"length","signature":"(): number","parent":114,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":2,"sloc":3},"space":["value"],"anchor":[18,6,8]}
+{"t":"e","i":117,"k":12,"tr":[5,7,9,0,6],"m":113,"s":"List.tail","name":"tail","declaredType":114,"parent":114,"space":["value"],"anchor":[18,4,4]}
+{"t":"e","i":118,"k":9,"tr":[5,4,11,0,6,3],"m":118,"s":"packages%2Forder%2Fsrc%2Fmoney.ts","name":"packages/order/src/money.ts","isStub":false,"parent":38,"definedIn":[19],"metrics":{"sloc":21},"space":["value"],"anchor":[19,1,32]}
+{"t":"e","i":119,"k":13,"tr":[5,8,0,6,3,1],"m":118,"s":"Cents","name":"Cents","isStub":false,"parent":118,"comments":["A type alias: type space only; its constituent is a reference."],"metrics":{"sloc":1},"space":["type"],"anchor":[19,4,4]}
+{"t":"e","i":120,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":118,"s":"Money","name":"Money","isStub":false,"parent":118,"comments":["A value type implementing a corpus interface, with accessors, a static and a #private."],"metrics":{"sloc":19},"space":["type","value"],"anchor":[19,7,32]}
+{"t":"e","i":121,"k":12,"tr":[5,7,9,0,6],"m":118,"s":"Money.%23secret","name":"#secret","parent":120,"space":["value"],"anchor":[19,8,8]}
+{"t":"e","i":122,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":118,"s":"Money.amount","d":"get","name":"amount","signature":"(): number","parent":120,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[19,16,18]}
+{"t":"e","i":123,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":118,"s":"Money.amount","d":"set","name":"amount","signature":"(value: number): void","parent":120,"parameters":[124],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[19,20,22]}
+{"t":"e","i":124,"k":11,"tr":[5,7,9,0,6],"m":118,"s":"Money.amount","d":"set#param:value","name":"value","parent":123,"space":["value"],"anchor":[19,20,20]}
+{"t":"e","i":125,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":118,"s":"Money.as%2Etext","name":"as.text","signature":"(): string","parent":120,"parameters":[],"localVariables":[],"comments":["A string-literal member name: escaped in the key, `.` included."],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[19,29,31]}
+{"t":"e","i":126,"k":12,"tr":[5,7,9,0,6],"m":118,"s":"Money.cents","name":"cents","parent":120,"space":["value"],"anchor":[19,10,10]}
+{"t":"e","i":127,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":118,"s":"Money.constructor","signature":"(cents: Cents): Money","parent":120,"parameters":[128],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[19,10,10]}
+{"t":"e","i":128,"k":11,"tr":[5,7,9,0,6],"m":118,"s":"Money.constructor","d":"param:cents","name":"cents","parent":127,"space":["value"],"anchor":[19,10,10]}
+{"t":"e","i":129,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":118,"s":"Money.price","name":"price","signature":"(): number","parent":120,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[19,24,26]}
+{"t":"e","i":130,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":118,"s":"Money.zero","name":"zero","signature":"(): Money","declaredType":120,"parent":120,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[19,12,14]}
+{"t":"e","i":131,"k":9,"tr":[5,4,11,0,6,3,14],"m":131,"s":"packages%2Forder%2Fsrc%2Fnotifications.ts","name":"packages/order/src/notifications.ts","isStub":false,"parent":38,"definedIn":[20],"metrics":{"sloc":20},"space":["value"],"anchor":[20,1,29]}
+{"t":"e","i":132,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":131,"s":"","d":"23:2","signature":"(): void","parent":131,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[20,23,25]}
+{"t":"e","i":133,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":131,"s":"both","name":"both","signature":"(order: Order): () => void","parent":131,"parameters":[136],"localVariables":[],"comments":["Two arrows STARTING ON THE SAME LINE — the column keeps their ids apart."],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[20,7,9]}
+{"t":"e","i":134,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":131,"s":"both","d":"8:16","signature":"(): void","parent":133,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[20,8,8]}
+{"t":"e","i":135,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":131,"s":"both","d":"8:57","signature":"(): void","parent":133,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[20,8,8]}
+{"t":"e","i":136,"k":11,"tr":[5,7,9,0,6],"m":131,"s":"both","d":"param:order","name":"order","declaredType":150,"parent":133,"space":["value"],"anchor":[20,7,7]}
+{"t":"e","i":137,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3],"m":131,"s":"chain","name":"chain","signature":"(first: () => void, second: () => void): () => void","parent":131,"parameters":[139,140],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":6},"space":["value"],"anchor":[20,11,16]}
+{"t":"e","i":138,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":131,"s":"chain","d":"12:10","signature":"(): void","parent":137,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[20,12,15]}
+{"t":"e","i":139,"k":11,"tr":[5,7,9,0,6],"m":131,"s":"chain","d":"param:first","name":"first","parent":137,"space":["value"],"anchor":[20,11,11]}
+{"t":"e","i":140,"k":11,"tr":[5,7,9,0,6],"m":131,"s":"chain","d":"param:second","name":"second","parent":137,"space":["value"],"anchor":[20,11,11]}
+{"t":"e","i":141,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3],"m":131,"s":"log","name":"log","signature":"(message: string): void","parent":131,"parameters":[142],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[20,27,29]}
+{"t":"e","i":142,"k":11,"tr":[5,7,9,0,6],"m":131,"s":"log","d":"param:message","name":"message","parent":141,"space":["value"],"anchor":[20,27,27]}
+{"t":"e","i":143,"k":14,"tr":[5,7,9,0,6,1,11],"m":131,"s":"onShipped","name":"onShipped","parent":131,"comments":["A variable holding an arrow: two entities, the arrow a child of the variable."],"space":["value"],"anchor":[20,4,4]}
+{"t":"e","i":144,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":131,"s":"onShipped","d":"4:26","signature":"(order: Order): void","parent":143,"parameters":[145],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[20,4,4]}
+{"t":"e","i":145,"k":11,"tr":[5,7,9,0,6],"m":131,"s":"onShipped","d":"4:26#param:order","name":"order","declaredType":150,"parent":144,"space":["value"],"anchor":[20,4,4]}
+{"t":"e","i":146,"k":14,"tr":[5,7,9,0,6,1,11],"m":131,"s":"shout","name":"shout","parent":131,"comments":["A nameless function expression, and a top-level arrow with no named owner."],"space":["value"],"anchor":[20,19,21]}
+{"t":"e","i":147,"k":6,"tr":[2,11,16,15,14,10,0,6,3],"m":131,"s":"shout","d":"19:22","signature":"(message: string): string","parent":146,"parameters":[148],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[20,19,21]}
+{"t":"e","i":148,"k":11,"tr":[5,7,9,0,6],"m":131,"s":"shout","d":"19:22#param:message","name":"message","parent":147,"space":["value"],"anchor":[20,19,19]}
+{"t":"e","i":149,"k":9,"tr":[5,4,11,0,6,3],"m":149,"s":"packages%2Forder%2Fsrc%2Forder.ts","name":"packages/order/src/order.ts","isStub":false,"parent":38,"definedIn":[21],"metrics":{"sloc":26},"space":["value"],"anchor":[21,1,38]}
+{"t":"e","i":150,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":149,"s":"Order","name":"Order","isStub":false,"parent":149,"comments":["A customer order."],"metrics":{"sloc":22},"space":["type","value"],"anchor":[21,7,38]}
+{"t":"e","i":151,"k":12,"tr":[5,7,9,0,6,17,1],"m":149,"s":"Order.CURRENCY","name":"CURRENCY","parent":150,"comments":["A literal initializer on a readonly field IS a written value."],"value":{"k":"string","v":"EUR"},"space":["value"],"anchor":[21,12,12]}
+{"t":"e","i":152,"k":12,"tr":[5,7,9,0,6,17,1],"m":149,"s":"Order.MAX_LINES","name":"MAX_LINES","parent":150,"comments":["TypeScript folds nothing at the declaration: the initializer rides `unevaluated`, as written."],"value":{"k":"unevaluated","source":"4 * 25"},"space":["value"],"anchor":[21,9,9]}
+{"t":"e","i":153,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":149,"s":"Order.bill","name":"bill","signature":"(): Cents","parent":150,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[21,35,37]}
+{"t":"e","i":154,"k":12,"tr":[5,7,9,0,6],"m":149,"s":"Order.channel","name":"channel","declaredType":75,"parent":150,"space":["value"],"anchor":[21,14,14]}
+{"t":"e","i":155,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":149,"s":"Order.constructor","signature":"(reference: string, channel?: Channel): Order","parent":150,"parameters":[157,156],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[21,16,19]}
+{"t":"e","i":156,"k":11,"tr":[5,7,9,0,6,17],"m":149,"s":"Order.constructor","d":"param:channel","name":"channel","declaredType":75,"parent":155,"value":{"k":"enum","type":75,"name":"Web"},"space":["value"],"anchor":[21,16,16]}
+{"t":"e","i":157,"k":11,"tr":[5,7,9,0,6],"m":149,"s":"Order.constructor","d":"param:reference","name":"reference","parent":155,"space":["value"],"anchor":[21,16,16]}
+{"t":"e","i":158,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":149,"s":"Order.discount","name":"discount","signature":"(pct: number): number","parent":150,"parameters":[159],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[21,21,24]}
+{"t":"e","i":159,"k":11,"tr":[5,7,9,0,6],"m":149,"s":"Order.discount","d":"param:pct","name":"pct","parent":158,"space":["value"],"anchor":[21,21,21]}
+{"t":"e","i":160,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":149,"s":"Order.parse","name":"parse","signature":"(): string","parent":150,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[21,31,33]}
+{"t":"e","i":161,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3,9,1],"m":149,"s":"Order.parse","d":"static","name":"parse","signature":"(text: string): Order","declaredType":150,"parent":150,"parameters":[162],"localVariables":[],"comments":["A static beside an instance member of the SAME name: `#static` keeps them apart."],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[21,27,29]}
+{"t":"e","i":162,"k":11,"tr":[5,7,9,0,6],"m":149,"s":"Order.parse","d":"static#param:text","name":"text","parent":161,"space":["value"],"anchor":[21,27,27]}
+{"t":"e","i":163,"k":9,"tr":[5,4,11,0,6,3],"m":163,"s":"packages%2Forder%2Fsrc%2Fpriceable.ts","name":"packages/order/src/priceable.ts","isStub":false,"parent":38,"definedIn":[22],"metrics":{"sloc":3},"space":["value"],"anchor":[22,1,4]}
+{"t":"e","i":164,"k":7,"tr":[5,8,13,11,0,6,3,1],"m":163,"s":"Priceable","name":"Priceable","isStub":false,"parent":163,"comments":["Anything with a price."],"metrics":{"sloc":3},"space":["type"],"anchor":[22,2,4]}
+{"t":"e","i":165,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":163,"s":"Priceable.price","name":"price","signature":"(): number","parent":164,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["type"],"anchor":[22,3,3]}
+{"t":"e","i":166,"k":9,"tr":[5,4,11,0,6,3],"m":166,"s":"packages%2Forder%2Fsrc%2Fpromo%232024.ts","name":"packages/order/src/promo#2024.ts","isStub":false,"parent":38,"definedIn":[23],"metrics":{"sloc":1},"space":["value"],"anchor":[23,1,2]}
+{"t":"e","i":167,"k":14,"tr":[5,7,9,0,6,17,1],"m":166,"s":"PROMO","name":"PROMO","parent":166,"comments":["A `#` in a file name: escaped in the module key."],"value":{"k":"string","v":"SUMMER"},"space":["value"],"anchor":[23,2,2]}
+{"t":"e","i":168,"k":9,"tr":[5,4,11,0,6,3],"m":168,"s":"packages%2Forder%2Fsrc%2Freporting.ts","name":"packages/order/src/reporting.ts","isStub":false,"parent":38,"definedIn":[24],"metrics":{"sloc":24},"space":["value"],"anchor":[24,1,35]}
+{"t":"e","i":169,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":168,"s":"OrderError","name":"OrderError","isStub":false,"parent":168,"comments":["A corpus exception, extending a lib type."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[24,4,8]}
+{"t":"e","i":170,"k":3,"tr":[2,11,16,15,14,10,0,6,3],"m":168,"s":"OrderError.constructor","signature":"(message: string): OrderError","parent":169,"parameters":[171],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[24,5,7]}
+{"t":"e","i":171,"k":11,"tr":[5,7,9,0,6],"m":168,"s":"OrderError.constructor","d":"param:message","name":"message","parent":170,"space":["value"],"anchor":[24,5,5]}
+{"t":"e","i":172,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3],"m":168,"s":"describe","name":"describe","signature":"(input: Order | Order[]): string | string[]","parent":168,"parameters":[175],"localVariables":[],"metrics":{"cyclomatic":2,"sloc":4},"space":["value"],"anchor":[24,28,31]}
+{"t":"e","i":173,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":168,"s":"describe","d":"29:46","signature":"(order: Order): string","parent":172,"parameters":[174],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[24,29,29]}
+{"t":"e","i":174,"k":11,"tr":[5,7,9,0,6],"m":168,"s":"describe","d":"29:46#param:order","name":"order","declaredType":150,"parent":173,"space":["value"],"anchor":[24,29,29]}
+{"t":"e","i":175,"k":11,"tr":[5,7,9,0,6],"m":168,"s":"describe","d":"param:input","name":"input","parent":172,"space":["value"],"anchor":[24,28,28]}
+{"t":"e","i":176,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":168,"s":"ensure","name":"ensure","signature":"(orders: Order[]): number","parent":168,"parameters":[183],"localVariables":[182],"comments":["A guard `if`, a `catch` whose narrowed rethrow resolves, and a wrap: three\nthrow sites, one target. A rethrow of the raw `unknown` binding would be\ndropped and counted — the checker names no type for it."],"metrics":{"cyclomatic":4,"sloc":9},"space":["value"],"anchor":[24,15,23]}
+{"t":"e","i":177,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":168,"s":"ensure","d":"18:23","signature":"(order: Order): number","parent":176,"parameters":[178],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[24,18,18]}
+{"t":"e","i":178,"k":11,"tr":[5,7,9,0,6],"m":168,"s":"ensure","d":"18:23#param:order","name":"order","declaredType":150,"parent":177,"space":["value"],"anchor":[24,18,18]}
+{"t":"e","i":179,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":168,"s":"ensure","d":"18:55","signature":"(a: number, b: number): number","parent":176,"parameters":[180,181],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[24,18,18]}
+{"t":"e","i":180,"k":11,"tr":[5,7,9,0,6],"m":168,"s":"ensure","d":"18:55#param:a","name":"a","parent":179,"space":["value"],"anchor":[24,18,18]}
+{"t":"e","i":181,"k":11,"tr":[5,7,9,0,6],"m":168,"s":"ensure","d":"18:55#param:b","name":"b","parent":179,"space":["value"],"anchor":[24,18,18]}
+{"t":"e","i":182,"k":14,"tr":[5,7,9,0,6],"m":168,"s":"ensure","d":"local:error:19:12","name":"error","parent":176,"space":["value"],"anchor":[24,19,19]}
+{"t":"e","i":183,"k":11,"tr":[5,7,9,0,6],"m":168,"s":"ensure","d":"param:orders","name":"orders","declaredType":150,"parent":176,"space":["value"],"anchor":[24,15,15]}
+{"t":"e","i":184,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3],"m":168,"s":"reject","name":"reject","signature":"(): never","parent":168,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[24,33,35]}
+{"t":"e","i":185,"k":9,"tr":[5,4,11,0,6,3],"m":185,"s":"packages%2Forder%2Fsrc%2Froutes.ts","name":"packages/order/src/routes.ts","isStub":false,"parent":38,"definedIn":[25],"metrics":{"sloc":36},"space":["value"],"anchor":[25,1,44]}
+{"t":"e","i":186,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":185,"s":"Router","name":"Router","isStub":false,"parent":185,"comments":["A corpus registrar: a handler is registered BY VALUE, written inline or named."],"metrics":{"sloc":7},"space":["type","value"],"anchor":[25,5,12]}
+{"t":"e","i":187,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":185,"s":"Router.on","name":"on","signature":"(path: string, handler: (order: Order) => string): Router","declaredType":186,"parent":186,"parameters":[189,188],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":4},"space":["value"],"anchor":[25,8,11]}
+{"t":"e","i":188,"k":11,"tr":[5,7,9,0,6],"m":185,"s":"Router.on","d":"param:handler","name":"handler","parent":187,"space":["value"],"anchor":[25,8,8]}
+{"t":"e","i":189,"k":11,"tr":[5,7,9,0,6],"m":185,"s":"Router.on","d":"param:path","name":"path","parent":187,"space":["value"],"anchor":[25,8,8]}
+{"t":"e","i":190,"k":12,"tr":[5,7,9,0,6,14],"m":185,"s":"Router.routes","name":"routes","declaredType":7,"parent":186,"space":["value"],"anchor":[25,6,6]}
+{"t":"e","i":191,"k":14,"tr":[5,7,9,0,6,11],"m":185,"s":"audit","name":"audit","parent":185,"space":["value"],"anchor":[25,18,18]}
+{"t":"e","i":192,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":185,"s":"audit","d":"18:22","signature":"(order: Order): string","parent":191,"parameters":[193],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[25,18,18]}
+{"t":"e","i":193,"k":11,"tr":[5,7,9,0,6],"m":185,"s":"audit","d":"18:22#param:order","name":"order","declaredType":150,"parent":192,"space":["value"],"anchor":[25,18,18]}
+{"t":"e","i":194,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3],"m":185,"s":"label","name":"label","signature":"(order: Order): string","parent":185,"parameters":[195],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[25,14,16]}
+{"t":"e","i":195,"k":11,"tr":[5,7,9,0,6],"m":185,"s":"label","d":"param:order","name":"order","declaredType":150,"parent":194,"space":["value"],"anchor":[25,14,14]}
+{"t":"e","i":196,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":185,"s":"mount","name":"mount","signature":"(router: Router): Router","declaredType":186,"parent":185,"parameters":[200],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":6},"space":["value"],"anchor":[25,20,25]}
+{"t":"e","i":197,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":185,"s":"mount","d":"21:28","signature":"(order: Order): string","parent":196,"parameters":[198],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[25,21,21]}
+{"t":"e","i":198,"k":11,"tr":[5,7,9,0,6],"m":185,"s":"mount","d":"21:28#param:order","name":"order","declaredType":150,"parent":197,"space":["value"],"anchor":[25,21,21]}
+{"t":"e","i":199,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":185,"s":"mount","d":"23:39","signature":"(): Router","parent":196,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[25,23,23]}
+{"t":"e","i":200,"k":11,"tr":[5,7,9,0,6],"m":185,"s":"mount","d":"param:router","name":"router","declaredType":186,"parent":196,"space":["value"],"anchor":[25,20,20]}
+{"t":"e","i":201,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":185,"s":"settle","name":"settle","signature":"(orders: Order[], mode: string): number","parent":185,"parameters":[205,204],"localVariables":[203,202],"comments":["A throw with a literal argument, under a loop and nested guards; an early exit."],"metrics":{"cyclomatic":6,"sloc":17},"space":["value"],"anchor":[25,28,44]}
+{"t":"e","i":202,"k":14,"tr":[5,7,9,0,6],"m":185,"s":"settle","d":"local:order:31:14","name":"order","declaredType":150,"parent":201,"space":["value"],"anchor":[25,31,31]}
+{"t":"e","i":203,"k":14,"tr":[5,7,9,0,6],"m":185,"s":"settle","d":"local:total:30:7","name":"total","parent":201,"space":["value"],"anchor":[25,30,30]}
+{"t":"e","i":204,"k":11,"tr":[5,7,9,0,6],"m":185,"s":"settle","d":"param:mode","name":"mode","parent":201,"space":["value"],"anchor":[25,28,28]}
+{"t":"e","i":205,"k":11,"tr":[5,7,9,0,6],"m":185,"s":"settle","d":"param:orders","name":"orders","declaredType":150,"parent":201,"space":["value"],"anchor":[25,28,28]}
+{"t":"e","i":206,"k":9,"tr":[5,4,11,0,6,3],"m":206,"s":"packages%2Forder%2Fsrc%2Frésumé.ts","name":"packages/order/src/résumé.ts","isStub":false,"parent":38,"definedIn":[26],"metrics":{"sloc":3},"space":["value"],"anchor":[26,1,4]}
+{"t":"e","i":207,"k":2,"tr":[5,8,13,12,11,0,6,3,1],"m":206,"s":"Résumé","name":"Résumé","isStub":false,"parent":206,"comments":["Non-ASCII identifiers and text, written unescaped."],"metrics":{"sloc":3},"space":["type","value"],"anchor":[26,2,4]}
+{"t":"e","i":208,"k":12,"tr":[5,7,9,0,6],"m":206,"s":"Résumé.note","name":"note","parent":207,"space":["value"],"anchor":[26,3,3]}
+{"t":"e","i":209,"k":4,"tr":[5,4,11,0],"m":209,"s":"packages%2Forder%2Fsrc%2Fui","d":"dir","name":"packages/order/src/ui","isStub":false,"parent":38,"definedIn":[27]}
+{"t":"e","i":210,"k":9,"tr":[5,4,11,0,6,3],"m":210,"s":"packages%2Forder%2Fsrc%2Fui%2Forder-table.tsx","name":"packages/order/src/ui/order-table.tsx","isStub":false,"parent":209,"definedIn":[28],"metrics":{"sloc":17},"space":["value"],"anchor":[28,1,20]}
+{"t":"e","i":211,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,1],"m":210,"s":"OrderTable","name":"OrderTable","signature":"({ rows }: { rows: Order[]; }): unknown","parent":210,"parameters":[214],"localVariables":[],"comments":["A JSX element naming a component is a call of it; intrinsic tags are nothing."],"metrics":{"cyclomatic":1,"sloc":9},"space":["value"],"anchor":[28,4,12]}
+{"t":"e","i":212,"k":1,"tr":[2,11,16,15,14,10,0,6,3],"m":210,"s":"OrderTable","d":"7:17","signature":"(row: Order): any","parent":211,"parameters":[213],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[28,7,9]}
+{"t":"e","i":213,"k":11,"tr":[5,7,9,0,6],"m":210,"s":"OrderTable","d":"7:17#param:row","name":"row","declaredType":150,"parent":212,"space":["value"],"anchor":[28,7,7]}
+{"t":"e","i":214,"k":11,"tr":[5,7,9,0,6],"m":210,"s":"OrderTable","d":"param:rows","name":"rows","declaredType":150,"parent":211,"space":["value"],"anchor":[28,4,4]}
+{"t":"e","i":215,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3],"m":210,"s":"Row","name":"Row","signature":"(props: { order: Order; }): unknown","parent":210,"parameters":[216],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":7},"space":["value"],"anchor":[28,14,20]}
+{"t":"e","i":216,"k":11,"tr":[5,7,9,0,6],"m":210,"s":"Row","d":"param:props","name":"props","parent":215,"space":["value"],"anchor":[28,14,14]}
+{"t":"e","i":217,"k":4,"tr":[5,4,11,0],"m":217,"s":"packages%2Fpricing","d":"dir","name":"packages/pricing","isStub":false,"parent":36,"definedIn":[29]}
+{"t":"e","i":218,"k":4,"tr":[5,4,11,0],"m":218,"s":"packages%2Fpricing%2Fsrc","d":"dir","name":"packages/pricing/src","isStub":false,"parent":217,"definedIn":[30]}
+{"t":"e","i":219,"k":9,"tr":[5,4,11,0,6,3],"m":219,"s":"packages%2Fpricing%2Fsrc%2Findex.ts","name":"packages/pricing/src/index.ts","isStub":false,"parent":218,"definedIn":[31],"metrics":{"sloc":7},"space":["value"],"anchor":[31,1,10]}
+{"t":"e","i":220,"k":7,"tr":[5,8,13,11,0,6,3],"m":219,"s":"Priced","name":"Priced","isStub":false,"parent":219,"metrics":{"sloc":3},"space":["type"],"anchor":[31,4,6]}
+{"t":"e","i":221,"k":8,"tr":[5,2,11,16,15,14,10,0,6,3],"m":219,"s":"Priced.price","name":"price","signature":"(): number","parent":220,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["type"],"anchor":[31,5,5]}
+{"t":"e","i":222,"k":14,"tr":[5,7,9,0,6,17,1],"m":219,"s":"TAX_RATE","name":"TAX_RATE","parent":219,"comments":["Tax rules. A workspace package: imported by NAME, with nothing installed and nothing built."],"value":{"k":"number","v":"0.2"},"space":["value"],"anchor":[31,2,2]}
+{"t":"e","i":223,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3],"m":219,"s":"applyTax","name":"applyTax","signature":"(amount: number): number","parent":219,"parameters":[224],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[31,8,10]}
+{"t":"e","i":224,"k":11,"tr":[5,7,9,0,6],"m":219,"s":"applyTax","d":"param:amount","name":"amount","parent":223,"space":["value"],"anchor":[31,8,8]}
+{"t":"x","k":2,"f":18,"o":24,"p":0,"anchor":[1,1,1]}
+{"t":"x","k":3,"f":22,"o":27,"p":0,"anchor":[1,5,5]}
+{"t":"x","k":5,"f":23,"o":1,"p":0,"member":"join","arguments":[{"name":"0","value":{"k":"string","v":", "}}],"anchor":[1,7,7]}
+{"t":"x","k":0,"f":23,"o":28,"p":0,"isRead":true,"isWrite":false,"anchor":[1,7,7]}
+{"t":"x","k":6,"f":34,"o":30,"p":0,"anchor":[7,7,7]}
+{"t":"x","k":2,"f":39,"o":94,"p":0,"anchor":[6,1,1]}
+{"t":"x","k":4,"f":40,"o":95,"p":0,"anchor":[6,4,4]}
+{"t":"x","k":0,"f":45,"o":47,"p":0,"isRead":true,"isWrite":false,"anchor":[6,12,12]}
+{"t":"x","k":2,"f":49,"o":29,"p":0,"anchor":[8,1,1]}
+{"t":"x","k":3,"f":52,"o":30,"p":0,"anchor":[8,17,17]}
+{"t":"x","k":5,"f":53,"o":32,"p":0,"anchor":[8,20,20]}
+{"t":"x","k":5,"f":53,"o":34,"p":0,"anchor":[8,19,19]}
+{"t":"x","k":6,"f":53,"o":52,"p":0,"anchor":[8,18,18]}
+{"t":"x","k":6,"f":53,"o":52,"p":0,"anchor":[8,21,21]}
+{"t":"x","k":5,"f":58,"o":1,"p":0,"member":"push","anchor":[9,7,7]}
+{"t":"x","k":0,"f":58,"o":63,"p":0,"isRead":true,"isWrite":false,"anchor":[9,7,7]}
+{"t":"x","k":0,"f":58,"o":64,"p":0,"isRead":true,"isWrite":true,"anchor":[9,8,8]}
+{"t":"x","k":0,"f":58,"o":66,"p":0,"isRead":true,"isWrite":false,"anchor":[9,8,8]}
+{"t":"x","k":6,"f":59,"o":65,"p":0,"anchor":[9,6,6]}
+{"t":"x","k":0,"f":60,"o":1,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[9,12,12]}
+{"t":"x","k":5,"f":60,"o":1,"p":0,"member":"filter","arguments":[{"name":"0","value":{"k":"invocable","id":61}}],"anchor":[9,12,12]}
+{"t":"x","k":0,"f":60,"o":63,"p":0,"isRead":true,"isWrite":false,"anchor":[9,12,12]}
+{"t":"x","k":0,"f":61,"o":66,"p":0,"isRead":true,"isWrite":false,"anchor":[9,12,12]}
+{"t":"x","k":6,"f":63,"o":65,"p":0,"anchor":[9,4,4]}
+{"t":"x","k":0,"f":70,"o":13,"p":0,"member":"iterator","isRead":true,"isWrite":false,"anchor":[9,26,26]}
+{"t":"x","k":5,"f":71,"o":67,"p":0,"arguments":[{"name":"0","value":{"k":"number","v":"1"}}],"anchor":[9,27,27]}
+{"t":"x","k":5,"f":72,"o":57,"p":0,"anchor":[9,24,24]}
+{"t":"x","k":6,"f":72,"o":57,"p":0,"anchor":[9,23,23]}
+{"t":"x","k":0,"f":76,"o":77,"p":0,"isRead":true,"isWrite":false,"anchor":[10,5,5]}
+{"t":"x","k":1,"f":89,"o":83,"p":0,"arguments":[{"name":"tag","value":{"k":"string","v":"monthly"}}],"anchor":[11,9,9]}
+{"t":"x","k":1,"f":90,"o":83,"p":0,"arguments":[{"name":"tag","value":{"k":"string","v":"max"}},{"name":"verbose","value":{"k":"boolean","v":true}}],"anchor":[11,11,11]}
+{"t":"x","k":2,"f":94,"o":163,"p":0,"anchor":[12,1,1]}
+{"t":"x","k":3,"f":95,"o":164,"p":0,"anchor":[12,4,4]}
+{"t":"x","k":2,"f":99,"o":149,"p":0,"anchor":[13,1,1]}
+{"t":"x","k":2,"f":99,"o":166,"p":0,"anchor":[13,2,2]}
+{"t":"x","k":0,"f":100,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[13,6,6]}
+{"t":"x","k":0,"f":100,"o":167,"p":0,"isRead":true,"isWrite":false,"anchor":[13,6,6]}
+{"t":"x","k":6,"f":101,"o":150,"p":0,"anchor":[13,5,5]}
+{"t":"x","k":2,"f":102,"o":94,"p":0,"anchor":[14,3,3]}
+{"t":"x","k":2,"f":102,"o":118,"p":0,"anchor":[14,2,2]}
+{"t":"x","k":2,"f":102,"o":149,"p":0,"anchor":[14,1,1]}
+{"t":"x","k":2,"f":103,"o":168,"p":0,"anchor":[15,3,3]}
+{"t":"x","k":6,"f":104,"o":10,"p":0,"anchor":[15,2,2]}
+{"t":"x","k":2,"f":108,"o":16,"p":0,"anchor":[16,1,1]}
+{"t":"x","k":2,"f":108,"o":149,"p":0,"anchor":[16,2,2]}
+{"t":"x","k":3,"f":109,"o":15,"p":0,"anchor":[16,9,9]}
+{"t":"x","k":0,"f":110,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[16,11,11]}
+{"t":"x","k":6,"f":111,"o":150,"p":0,"anchor":[16,10,10]}
+{"t":"x","k":0,"f":116,"o":117,"p":0,"isRead":true,"isWrite":false,"anchor":[18,7,7]}
+{"t":"x","k":0,"f":116,"o":117,"p":0,"isRead":true,"isWrite":false,"anchor":[18,7,7]}
+{"t":"x","k":6,"f":117,"o":114,"p":0,"anchor":[18,4,4]}
+{"t":"x","k":2,"f":118,"o":163,"p":0,"anchor":[19,1,1]}
+{"t":"x","k":4,"f":120,"o":164,"p":0,"anchor":[19,7,7]}
+{"t":"x","k":0,"f":122,"o":126,"p":0,"isRead":true,"isWrite":false,"anchor":[19,17,17]}
+{"t":"x","k":5,"f":123,"o":12,"p":0,"anchor":[19,21,21]}
+{"t":"x","k":0,"f":123,"o":121,"p":0,"isRead":false,"isWrite":true,"anchor":[19,21,21]}
+{"t":"x","k":0,"f":125,"o":121,"p":0,"isRead":true,"isWrite":false,"anchor":[19,30,30]}
+{"t":"x","k":0,"f":125,"o":122,"p":0,"isRead":true,"isWrite":false,"anchor":[19,30,30]}
+{"t":"x","k":6,"f":128,"o":119,"p":0,"anchor":[19,10,10]}
+{"t":"x","k":0,"f":129,"o":126,"p":0,"isRead":true,"isWrite":false,"anchor":[19,25,25]}
+{"t":"x","k":6,"f":130,"o":120,"p":0,"anchor":[19,12,12]}
+{"t":"x","k":5,"f":130,"o":127,"p":0,"arguments":[{"name":"0","value":{"k":"number","v":"0"}}],"anchor":[19,13,13]}
+{"t":"x","k":5,"f":131,"o":132,"p":0,"anchor":[20,23,25]}
+{"t":"x","k":2,"f":131,"o":149,"p":0,"anchor":[20,1,1]}
+{"t":"x","k":5,"f":132,"o":141,"p":0,"anchor":[20,24,24]}
+{"t":"x","k":5,"f":133,"o":137,"p":0,"arguments":[{"name":"0","value":{"k":"invocable","id":134}},{"name":"1","value":{"k":"invocable","id":135}}],"anchor":[20,8,8]}
+{"t":"x","k":0,"f":134,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[20,8,8]}
+{"t":"x","k":5,"f":134,"o":141,"p":0,"anchor":[20,8,8]}
+{"t":"x","k":0,"f":135,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[20,8,8]}
+{"t":"x","k":5,"f":135,"o":141,"p":0,"anchor":[20,8,8]}
+{"t":"x","k":6,"f":136,"o":150,"p":0,"anchor":[20,7,7]}
+{"t":"x","k":5,"f":141,"o":3,"p":0,"member":"log","anchor":[20,28,28]}
+{"t":"x","k":0,"f":144,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[20,4,4]}
+{"t":"x","k":5,"f":144,"o":141,"p":0,"anchor":[20,4,4]}
+{"t":"x","k":6,"f":145,"o":150,"p":0,"anchor":[20,4,4]}
+{"t":"x","k":5,"f":147,"o":11,"p":0,"member":"toUpperCase","anchor":[20,20,20]}
+{"t":"x","k":2,"f":149,"o":39,"p":0,"anchor":[21,3,3]}
+{"t":"x","k":2,"f":149,"o":74,"p":0,"anchor":[21,2,2]}
+{"t":"x","k":2,"f":149,"o":118,"p":0,"anchor":[21,4,4]}
+{"t":"x","k":2,"f":149,"o":219,"p":0,"anchor":[21,1,1]}
+{"t":"x","k":3,"f":150,"o":40,"p":0,"anchor":[21,7,7]}
+{"t":"x","k":0,"f":153,"o":47,"p":0,"isRead":true,"isWrite":false,"anchor":[21,36,36]}
+{"t":"x","k":6,"f":153,"o":119,"p":0,"anchor":[21,35,35]}
+{"t":"x","k":5,"f":153,"o":223,"p":0,"anchor":[21,36,36]}
+{"t":"x","k":6,"f":154,"o":75,"p":0,"anchor":[21,14,14]}
+{"t":"x","k":5,"f":155,"o":41,"p":0,"anchor":[21,17,17]}
+{"t":"x","k":0,"f":155,"o":78,"p":0,"isRead":true,"isWrite":false,"anchor":[21,16,16]}
+{"t":"x","k":0,"f":155,"o":154,"p":0,"isRead":false,"isWrite":true,"anchor":[21,18,18]}
+{"t":"x","k":6,"f":156,"o":75,"p":0,"anchor":[21,16,16]}
+{"t":"x","k":0,"f":158,"o":47,"p":0,"isRead":true,"isWrite":true,"anchor":[21,22,22]}
+{"t":"x","k":0,"f":158,"o":47,"p":0,"isRead":true,"isWrite":false,"anchor":[21,23,23]}
+{"t":"x","k":0,"f":160,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[21,32,32]}
+{"t":"x","k":0,"f":160,"o":154,"p":0,"isRead":true,"isWrite":false,"anchor":[21,32,32]}
+{"t":"x","k":0,"f":161,"o":77,"p":0,"isRead":true,"isWrite":false,"anchor":[21,28,28]}
+{"t":"x","k":6,"f":161,"o":150,"p":0,"anchor":[21,27,27]}
+{"t":"x","k":5,"f":161,"o":155,"p":0,"arguments":[{"name":"0","value":{"k":"unevaluated","source":"text"}},{"name":"1","value":{"k":"enum","type":75,"name":"Store"}}],"anchor":[21,28,28]}
+{"t":"x","k":2,"f":168,"o":149,"p":0,"anchor":[24,1,1]}
+{"t":"x","k":3,"f":169,"o":5,"p":0,"anchor":[24,4,4]}
+{"t":"x","k":5,"f":170,"o":6,"p":0,"anchor":[24,6,6]}
+{"t":"x","k":5,"f":172,"o":1,"p":0,"member":"map","arguments":[{"name":"0","value":{"k":"invocable","id":173}}],"under":[{"k":"if","branch":"then","anchor":[24,29,29],"source":"Array.isArray(input)"}],"anchor":[24,29,29]}
+{"t":"x","k":5,"f":172,"o":2,"p":0,"member":"isArray","anchor":[24,29,29]}
+{"t":"x","k":6,"f":172,"o":150,"p":0,"anchor":[24,26,26]}
+{"t":"x","k":6,"f":172,"o":150,"p":0,"anchor":[24,27,27]}
+{"t":"x","k":5,"f":172,"o":160,"p":0,"anchor":[24,30,30]}
+{"t":"x","k":5,"f":173,"o":160,"p":0,"anchor":[24,29,29]}
+{"t":"x","k":6,"f":175,"o":150,"p":0,"anchor":[24,28,28]}
+{"t":"x","k":6,"f":175,"o":150,"p":0,"anchor":[24,28,28]}
+{"t":"x","k":0,"f":176,"o":1,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[24,16,16]}
+{"t":"x","k":5,"f":176,"o":1,"p":0,"member":"map","arguments":[{"name":"0","value":{"k":"invocable","id":177}}],"under":[{"k":"try","anchor":[24,17,17]}],"anchor":[24,18,18]}
+{"t":"x","k":5,"f":176,"o":1,"p":0,"member":"reduce","arguments":[{"name":"0","value":{"k":"invocable","id":179}},{"name":"1","value":{"k":"number","v":"0"}}],"under":[{"k":"try","anchor":[24,17,17]}],"anchor":[24,18,18]}
+{"t":"x","k":5,"f":176,"o":12,"p":0,"under":[{"k":"catch","anchor":[24,19,19],"source":"error"}],"anchor":[24,21,21]}
+{"t":"x","k":6,"f":176,"o":169,"p":0,"anchor":[24,20,20]}
+{"t":"x","k":7,"f":176,"o":169,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"empty"}}],"under":[{"k":"if","branch":"then","anchor":[24,16,16],"source":"orders.length === 0"}],"anchor":[24,16,16]}
+{"t":"x","k":7,"f":176,"o":169,"p":0,"under":[{"k":"catch","anchor":[24,19,19],"source":"error"},{"k":"if","branch":"then","anchor":[24,20,20],"source":"error instanceof OrderError"}],"anchor":[24,20,20]}
+{"t":"x","k":7,"f":176,"o":169,"p":0,"arguments":[{"name":"0","value":{"k":"unevaluated","source":"String(error)"}}],"under":[{"k":"catch","anchor":[24,19,19],"source":"error"}],"anchor":[24,21,21]}
+{"t":"x","k":5,"f":176,"o":170,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"empty"}}],"under":[{"k":"if","branch":"then","anchor":[24,16,16],"source":"orders.length === 0"}],"anchor":[24,16,16]}
+{"t":"x","k":5,"f":176,"o":170,"p":0,"under":[{"k":"catch","anchor":[24,19,19],"source":"error"}],"anchor":[24,21,21]}
+{"t":"x","k":5,"f":177,"o":153,"p":0,"anchor":[24,18,18]}
+{"t":"x","k":6,"f":183,"o":150,"p":0,"anchor":[24,15,15]}
+{"t":"x","k":2,"f":185,"o":149,"p":0,"anchor":[25,1,1]}
+{"t":"x","k":2,"f":185,"o":168,"p":0,"anchor":[25,2,2]}
+{"t":"x","k":5,"f":187,"o":7,"p":0,"member":"set","anchor":[25,9,9]}
+{"t":"x","k":6,"f":187,"o":186,"p":0,"anchor":[25,8,8]}
+{"t":"x","k":0,"f":187,"o":190,"p":0,"isRead":true,"isWrite":false,"anchor":[25,9,9]}
+{"t":"x","k":6,"f":188,"o":150,"p":0,"anchor":[25,8,8]}
+{"t":"x","k":5,"f":190,"o":8,"p":0,"anchor":[25,6,6]}
+{"t":"x","k":6,"f":190,"o":150,"p":0,"anchor":[25,6,6]}
+{"t":"x","k":0,"f":192,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[25,18,18]}
+{"t":"x","k":6,"f":193,"o":150,"p":0,"anchor":[25,18,18]}
+{"t":"x","k":0,"f":194,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[25,15,15]}
+{"t":"x","k":6,"f":195,"o":150,"p":0,"anchor":[25,14,14]}
+{"t":"x","k":5,"f":196,"o":4,"p":0,"member":"addEventListener","arguments":[{"name":"0","value":{"k":"string","v":"submit"}},{"name":"1","value":{"k":"invocable","id":199}}],"anchor":[25,23,23]}
+{"t":"x","k":6,"f":196,"o":186,"p":0,"anchor":[25,20,20]}
+{"t":"x","k":5,"f":196,"o":187,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"/orders/:id"}},{"name":"1","value":{"k":"invocable","id":197}}],"anchor":[25,21,21]}
+{"t":"x","k":5,"f":196,"o":187,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"/orders"}},{"name":"1","value":{"k":"invocable","id":194}}],"anchor":[25,22,22]}
+{"t":"x","k":6,"f":196,"o":194,"p":0,"anchor":[25,22,22]}
+{"t":"x","k":5,"f":197,"o":194,"p":0,"anchor":[25,21,21]}
+{"t":"x","k":5,"f":199,"o":187,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"/audit"}},{"name":"1","value":{"k":"invocable","id":192}}],"anchor":[25,23,23]}
+{"t":"x","k":0,"f":199,"o":191,"p":0,"isRead":true,"isWrite":false,"anchor":[25,23,23]}
+{"t":"x","k":6,"f":200,"o":186,"p":0,"anchor":[25,20,20]}
+{"t":"x","k":0,"f":201,"o":1,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[25,29,29]}
+{"t":"x","k":0,"f":201,"o":11,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[25,35,35]}
+{"t":"x","k":0,"f":201,"o":11,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[25,39,39]}
+{"t":"x","k":0,"f":201,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[25,32,32]}
+{"t":"x","k":0,"f":201,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[25,35,35]}
+{"t":"x","k":7,"f":201,"o":169,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"ORDER_WITHOUT_REFERENCE"}}],"under":[{"k":"forOf","anchor":[25,31,31],"source":"orders"},{"k":"if","branch":"then","anchor":[25,32,32],"source":"order.reference === \"\""}],"anchor":[25,33,33]}
+{"t":"x","k":7,"f":201,"o":169,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"REFERENCE_TOO_SHORT"}}],"under":[{"k":"forOf","anchor":[25,31,31],"source":"orders"},{"k":"if","branch":"else","anchor":[25,32,32],"source":"order.reference === \"\""},{"k":"if","branch":"then","anchor":[25,34,34],"source":"mode === \"strict\""},{"k":"switch","anchor":[25,36,36],"source":"order.reference.length","case":"1"}],"anchor":[25,37,37]}
+{"t":"x","k":5,"f":201,"o":170,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"ORDER_WITHOUT_REFERENCE"}}],"under":[{"k":"forOf","anchor":[25,31,31],"source":"orders"},{"k":"if","branch":"then","anchor":[25,32,32],"source":"order.reference === \"\""}],"anchor":[25,33,33]}
+{"t":"x","k":5,"f":201,"o":170,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"REFERENCE_TOO_SHORT"}}],"under":[{"k":"forOf","anchor":[25,31,31],"source":"orders"},{"k":"if","branch":"else","anchor":[25,32,32],"source":"order.reference === \"\""},{"k":"if","branch":"then","anchor":[25,34,34],"source":"mode === \"strict\""},{"k":"switch","anchor":[25,36,36],"source":"order.reference.length","case":"1"}],"anchor":[25,37,37]}
+{"t":"x","k":5,"f":201,"o":194,"p":0,"under":[{"k":"forOf","anchor":[25,31,31],"source":"orders"},{"k":"if","branch":"else","anchor":[25,32,32],"source":"order.reference === \"\""},{"k":"if","branch":"then","anchor":[25,34,34],"source":"mode === \"strict\""},{"k":"switch","anchor":[25,38,38],"source":"order.reference.length"}],"anchor":[25,39,39]}
+{"t":"x","k":6,"f":205,"o":150,"p":0,"anchor":[25,28,28]}
+{"t":"x","k":2,"f":210,"o":149,"p":0,"anchor":[28,1,1]}
+{"t":"x","k":5,"f":211,"o":1,"p":0,"member":"map","arguments":[{"name":"0","value":{"k":"invocable","id":212}}],"anchor":[28,7,9]}
+{"t":"x","k":6,"f":211,"o":150,"p":0,"anchor":[28,4,4]}
+{"t":"x","k":5,"f":212,"o":215,"p":0,"anchor":[28,8,8]}
+{"t":"x","k":0,"f":215,"o":46,"p":0,"isRead":true,"isWrite":false,"anchor":[28,17,17]}
+{"t":"x","k":6,"f":216,"o":150,"p":0,"anchor":[28,14,14]}
+{"t":"x","k":5,"f":223,"o":9,"p":0,"member":"round","anchor":[31,9,9]}
+{"t":"x","k":0,"f":223,"o":222,"p":0,"isRead":true,"isWrite":false,"anchor":[31,9,9]}
+{"t":"eof","counts":{"files":32,"entities":225,"edges":159}}

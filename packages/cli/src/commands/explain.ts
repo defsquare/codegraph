@@ -7,7 +7,7 @@ import {
   INSIGHTS_GENERATOR,
   INSIGHTS_KIND,
   INSIGHTS_METAMODEL,
-  LEVELS,
+  BASE_LEVELS,
   PROMPT_VERSION,
   customizeExplain,
   explainRecords,
@@ -71,7 +71,7 @@ const EXPLAIN_WORDS: RunWords = {
 };
 
 /** What customizes explain, from `explain`'s flags or from `walk --walk explain`'s. */
-export type ExplainInputs = Pick<RunFlags, "models" | "out" | "typed"> &
+export type ExplainInputs = Pick<RunFlags, "models" | "out" | "typed" | "noDirectories"> &
   SelectionFlags &
   Pick<ExplainOptions, "scope" | "terms" | "instructions" | "walkFile">;
 
@@ -90,9 +90,12 @@ export interface ExplainAs {
 export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs, note: (line: string) => void = () => {}): WalkRun {
   const file = inputs.walkFile === undefined ? undefined : explainFileOf(inputs.walkFile, seam);
   const flagInstructions = instructionsOf(inputs.instructions, seam.fs);
-  const customization: { readonly instructions: string; readonly entities: readonly EntityInstruction[] } = {
+  // Shown unless turned off, by the flag or the --walk file: off, explain is customized and its header says so.
+  const hidden = inputs.noDirectories || file?.context.directories === false;
+  const customization: { readonly instructions: string; readonly entities: readonly EntityInstruction[]; readonly directories?: false } = {
     instructions: flagInstructions ?? file?.customization.instructions ?? "",
     entities: file?.customization.entities ?? [],
+    ...(hidden ? { directories: false } : {}),
   };
   let identity: WalkIdentity | undefined;
   try {
@@ -106,7 +109,7 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
   const scoped = inputs.scope.map((id): Selector => ({ type: "id", id }));
   const include = scoped.length + inputs.include.length > 0 ? [...scoped, ...inputs.include] : (file?.selection.include ?? []);
   const exclude = inputs.exclude.length > 0 ? inputs.exclude : (file?.selection.exclude ?? []);
-  const levels = inputs.levels ?? file?.selection.levels ?? LEVELS;
+  const levels = inputs.levels ?? file?.selection.levels ?? BASE_LEVELS;
   const closure = inputs.closure ?? file?.selection.closure ?? "none";
   // A flag replaces its key of the file: --roots the roots, --max-depth and --via the bound's two halves.
   const roots: RootsSpec | undefined = inputs.roots ?? file?.selection.roots;
@@ -137,19 +140,25 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
     format,
     kinds: as?.kinds ?? EXPLAIN_KINDS,
     identity: as?.identity === true && identity !== undefined ? { name: identity.name, version: identity.version, digest: identity.digest } : undefined,
-    context: { depth: inputs.typed.depth ?? file?.context.depth ?? 1, maxLines: inputs.typed.maxLines ?? file?.context.maxLines ?? 200 },
+    context: {
+      depth: inputs.typed.depth ?? file?.context.depth ?? 1,
+      maxLines: inputs.typed.maxLines ?? file?.context.maxLines ?? 200,
+      ...(hidden ? {} : { directories: true }),
+    },
+    levels,
     terms: inputs.terms,
     priced,
     priceInJson: as !== undefined,
-    completion: outputAssumption(),
+    completion: outputAssumption(levels.includes("directory")),
     journal: true,
     boundaries,
     entriesOnly: given.entriesOnly,
     ...(concepts === undefined ? {} : { concepts }),
     spec: (env) => customizeExplain(EXPLAIN_WALK, customization, env),
     selection: (env): Selection | undefined => {
-      // With nothing that filters, no predicate at all: the plan every explain before M21 made.
-      if (include.length === 0 && exclude.length === 0 && levels.length === LEVELS.length && roots === undefined) return undefined;
+      // With nothing that filters, no predicate at all: the plan every explain before M21 made. Naming `directory`
+      // filters nothing either: its units exist only because it is named.
+      if (include.length === 0 && exclude.length === 0 && BASE_LEVELS.every((level) => levels.includes(level)) && roots === undefined) return undefined;
       const unknown = inputs.scope.filter((id) => !env.graph.has(id));
       if (unknown.length > 0) {
         throw new UsageError(
@@ -190,10 +199,11 @@ function headerFor(run: HeaderInputs, identity: WalkIdentity | undefined): Insig
   };
 }
 
-/** What explain's output figure assumes, from the constants it is computed with. */
-function outputAssumption(): string {
-  const { operation, type, module } = COMPLETION_TOKENS_PER_BLOCK;
-  return `operation ${operation}, type ${type}, module ${module} tokens per block asked for, plus ${COMPLETION_TOKENS_PER_WORD} per word and ${COMPLETION_TOKENS_PER_GLOSSARY_ENTRY} per glossary entry asked to define (gpt-5.6-luna, reasoning included)`;
+/** What explain's output figure assumes, from the constants it is computed with; a directory's is the module's, unmeasured. */
+function outputAssumption(directories: boolean): string {
+  const { operation, type, module, directory } = COMPLETION_TOKENS_PER_BLOCK;
+  const asked = directories ? `, directory ${directory} (the module's figure, unmeasured)` : "";
+  return `operation ${operation}, type ${type}, module ${module}${asked} tokens per block asked for, plus ${COMPLETION_TOKENS_PER_WORD} per word and ${COMPLETION_TOKENS_PER_GLOSSARY_ENTRY} per glossary entry asked to define (gpt-5.6-luna, reasoning included)`;
 }
 
 export async function explainCommand(flags: ExplainOptions, io: IoSink, seam: WalkSeam = realSeam()): Promise<ExitCode> {

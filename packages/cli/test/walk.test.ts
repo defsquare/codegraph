@@ -433,7 +433,7 @@ describe("refusals with the path of the fault", () => {
     expect(error.message).toContain("  name: must match [a-z][a-z0-9-]*");
     expect(error.message).toContain('  answer.fields.operation.risk: unknown field type "int"');
     expect(error.message).toContain('  prompt.entities[0].select.kind: unknown kind "klass"');
-    expect((await refusal(m, ["--walk", "/virtual/shape.json"])).message).toBe('/virtual/shape.json is not a valid walk definition (1 fault):\n  levels[1]: unknown level "class"; valid: operation, type, module');
+    expect((await refusal(m, ["--walk", "/virtual/shape.json"])).message).toBe('/virtual/shape.json is not a valid walk definition (1 fault):\n  levels[1]: unknown level "class"; valid: operation, type, module, directory');
     expect((await refusal(m, ["--walk", "/virtual/missing.json"])).message).toBe(`--walk cannot read /virtual/missing.json`);
     expect((await refusal(m, ["--walk", "/virtual/broken.json"])).message).toMatch(/^--walk \/virtual\/broken\.json is not JSON: /u);
     expect((await refusal(m, ["--prompt", " "])).message).toContain("prompt.task (from --prompt): must not be empty");

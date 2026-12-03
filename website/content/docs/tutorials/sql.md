@@ -105,11 +105,13 @@ Every query below assumes these views. Pass `views.sql` first each time.
 `corpus.sql`:
 
 ```sql
-SELECT (SELECT value FROM meta WHERE key = 'lang')     AS lang,
-       (SELECT count(*) FROM entity)                   AS entities,
-       (SELECT count(*) FROM entity WHERE is_stub = 1) AS stubs,
-       (SELECT count(*) FROM edge)                     AS edges,
-       (SELECT count(*) FROM file)                     AS files;
+SELECT (SELECT value FROM meta WHERE key = 'lang')                  AS lang,
+       (SELECT count(*) FROM entity)                                AS entities,
+       (SELECT count(*) FROM entity WHERE is_stub = 1)              AS stubs,
+       (SELECT count(*) FROM edge)                                  AS edges,
+       -- a row of the file table that ends with '/' is a directory
+       (SELECT count(*) FROM file WHERE substr(path, -1) <> '/')    AS files,
+       (SELECT count(*) FROM file WHERE substr(path, -1) = '/')     AS directories;
 ```
 
 ```bash
@@ -117,11 +119,11 @@ node --no-warnings cgsql.mjs gson.db views.sql corpus.sql
 ```
 
 ```text
-┌─────────┬────────┬──────────┬───────┬───────┬───────┐
-│ (index) │ lang   │ entities │ stubs │ edges │ files │
-├─────────┼────────┼──────────┼───────┼───────┼───────┤
-│ 0       │ 'java' │ 3594     │ 175   │ 8997  │ 85    │
-└─────────┴────────┴──────────┴───────┴───────┴───────┘
+┌─────────┬────────┬──────────┬───────┬───────┬───────┬─────────────┐
+│ (index) │ lang   │ entities │ stubs │ edges │ files │ directories │
+├─────────┼────────┼──────────┼───────┼───────┼───────┼─────────────┤
+│ 0       │ 'java' │ 3594     │ 175   │ 8997  │ 85    │ 0           │
+└─────────┴────────┴──────────┴───────┴───────┴───────┴─────────────┘
 ```
 
 The same numbers `validate` printed. Good — the store is a faithful cache.

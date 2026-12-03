@@ -699,7 +699,7 @@ describe("explain --estimate", () => {
     await explainCommand(options(["--out", OUT]), captureIo(), ran.seam);
     const expected = { operation: 0, type: 0, module: 0 };
     for (const call of ran.client.calls) {
-      const level = call.schema.name.replace(/^codegraph_/u, "").replace(/_cycle$/u, "") as keyof typeof per;
+      const level = call.schema.name.replace(/^codegraph_/u, "").replace(/_cycle$/u, "") as keyof typeof expected;
       const unit = /^# Unit: \w+ (\S+)/u.exec(call.user)?.[1] ?? "";
       const members = /Return one entry per id: (.+)\./u.exec(call.user)?.[1]?.split(", ") ?? [unit];
       const words = members.reduce((n, id) => n + wordsAsked(call.user, id).size, 0);

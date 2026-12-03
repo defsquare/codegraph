@@ -16,6 +16,35 @@ export function buildingLabel(box: BuildingBox): string {
   return box.name ?? box.id;
 }
 
+/**
+ * What a district is called on its panel: its `label` under a directory (M27c:
+ * `order.ts`, `src`), else the model's name, else core's display components,
+ * else the id, opaquely.
+ */
 export function districtLabel(plate: Plate): string {
-  return plate.identity?.module ?? plate.name ?? plate.id;
+  return plate.label ?? districtPath(plate);
+}
+
+/** The district's full name: the model's own, never rebuilt from an id. */
+export function districtPath(plate: Plate): string {
+  return plate.name ?? plate.identity?.module ?? plate.id;
+}
+
+/** True for a district that holds districts and no building: a directory (M27c). */
+export function holdsDistrictsOnly(plate: Plate): boolean {
+  return plate.buildings === 0 && plate.below.districts > 0;
+}
+
+/**
+ * The hover line. A district with buildings shows its full path; one that only
+ * holds districts says what it is (the model's kind) and what lies below it.
+ */
+export function districtTooltip(plate: Plate): string {
+  if (!holdsDistrictsOnly(plate)) return districtPath(plate);
+  const { districts, buildings } = plate.below;
+  return (
+    `${plate.kind} ${districtPath(plate)} — ` +
+    `${districts} ${districts === 1 ? "district" : "districts"}, ` +
+    `${buildings} ${buildings === 1 ? "building" : "buildings"} below`
+  );
 }

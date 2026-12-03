@@ -10,7 +10,7 @@
  *   explain-spec.ts the built-in walk: Specy rules, words, blocks, templates, quote, estimate
  *   ddd.ts          the Specy domain vocabulary, restated
  *   schema.ts       Zod blocks and records → types, validators, strict JSON Schema
- *   units.ts        what gets explained (operations, types, modules) + template rule
+ *   units.ts        what gets explained (operations, types, modules; directories when named) + template rule
  *   order.ts        the SCC-condensed, Kahn-layered walk order
  *   source.ts       source slices from anchors
  *   context.ts      the context pack: facts + source + dependency explanations

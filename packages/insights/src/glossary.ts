@@ -77,7 +77,7 @@ export interface WordReport {
   readonly withoutWords: number;
 }
 
-const TOP_DOWN: Readonly<Record<Level, number>> = { module: 0, type: 1, operation: 2 };
+const TOP_DOWN: Readonly<Record<Level, number>> = { directory: 0, module: 1, type: 2, operation: 3 };
 
 /** `insights --word`: every entity whose names spell the word, by module, from one index lookup. */
 export function wordReport(store: InsightsStore, word: string): WordReport {
@@ -186,10 +186,15 @@ export const GLOSSARY_ANSWER_KIND = "codegraph.glossary/1";
 /** How many of each list an answer carries unless asked for another number; `total` always counts them all. */
 export const GLOSSARY_LIMIT = 200;
 
-/** The module and the type the model folds an entity into: the scopes it counts under. */
+/**
+ * The module and the type the model folds an entity into, and the directories
+ * above that module (M27c): the scopes it counts under.
+ */
 export interface Place {
   readonly module?: string;
   readonly type?: string;
+  /** Absent when the module stands under no directory. */
+  readonly directories?: readonly string[];
 }
 
 /**
@@ -244,7 +249,8 @@ export function answerGlossary(store: InsightsStore, query: GlossaryQuery, place
     if (own?.module !== scope && own?.type !== scope) return { kind: GLOSSARY_ANSWER_KIND, status: "unknown-scope", scope };
   }
   const under = (place: Place | undefined): place is Place =>
-    place !== undefined && (scope === undefined || place.module === scope || place.type === scope);
+    place !== undefined &&
+    (scope === undefined || place.module === scope || place.type === scope || place.directories?.includes(scope) === true);
 
   const term = query.term.toLowerCase();
   const entries: ScopedWord[] = [];

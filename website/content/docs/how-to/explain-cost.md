@@ -104,6 +104,64 @@ dependents' prompts as NOT EXPLAINED — and, when there are some, what the next
 **Combine them:** scope to one package, estimate, then run. That is the cheapest
 way to see whether the output is worth paying for on the rest of the corpus.
 
+## Directories: what they add, and when to turn them off
+
+On a model whose files are written in directories (TypeScript since M27),
+every prompt whose unit is written under a directory shows, by default, the
+directories above it with the names written in each. A model without
+directories (Java, C#) is not touched. Each directory can also be asked as a
+unit of its own, when you name the level. Both are priced before any call:
+
+```bash
+codegraph explain fixtures/typescript/expected/model.jsonl --src fixtures/typescript/src \
+  --levels operation,type,module,directory --estimate --price-in 0.10 --price-out 0.60
+```
+
+```text
+  units: 107 (operation 51, type 23, module 25, directory 8) in 11 layers
+  calls: 104 (template 3, reuse 0, skipped 0)
+  directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
+  models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
+
+  level        calls   input tokens  output tokens
+  operation       48         84 003         31 680
+  type            23         40 562         18 190
+  module          25         43 555         22 975
+  directory        8         13 450          5 200
+  total          104        181 570         78 045
+
+  cost at $0.1/M in, $0.6/M out: $0.0650
+```
+
+**The section costs on every run, not once.** It adds input tokens (on this
+fixture, without the level: 168 120 against 155 931 with `--no-directories`,
+for the same 96 calls), and what it shows is part of each fingerprint: adding,
+removing or renaming a file asks again every unit written below its directory,
+and what depends on them. On a codebase whose files move between runs,
+`--no-directories` turns it off. Choose once per store: a store keeps the
+choice it was filled with, and switching asks again every unit that shows the
+section. The estimate's `K of the units they ask hold a record` counts that
+re-ask before you pay for it.
+
+**Upgrading a store.** A store filled before this version, on a TypeScript
+model re-extracted with it, was filled without the section: its first plain
+run asks nearly every unit again, and `K` says how many. To keep it as it is,
+run it with `--no-directories`: nothing is asked again, and the first such run
+prints, once,
+
+```text
+note: the definition changed since this store was written: no unit it holds is asked again (the change moves no fingerprint); --out FILE keeps both.
+```
+
+**Name the level `directory`** when a directory's name says something its
+files do not (`domain`, `billing`): each directory is asked once, after the
+files and directories written in it, and nothing else is asked again —
+nothing depends on a directory, so on a store already filled the level costs
+its own calls alone (8 here). Its output is priced at a module's 530 tokens a
+block plus its words, a borrowed figure: on the one live run that asked
+directories, two blocks came back at 1 275 and 1 301 tokens against the 650
+estimated. Count on about twice the estimate for that row.
+
 ## Choose a provider
 
 | Provider | What it needs |

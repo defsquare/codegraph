@@ -409,7 +409,42 @@ fn skip_value(b: &[u8], i: usize) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::{depths, member_range, members, rewrite, tag};
+    use super::{depths, inventory, member_range, members, rewrite, tag};
+
+    /// MM-10 (schema 1.4.0): a directory is a module that names itself with a
+    /// disambiguator, its path a file row ending in `/`. It has no anchor, so
+    /// nothing joins it, no file of its is read, and its line is copied as is.
+    #[test]
+    fn reads_a_directory_module_and_copies_it_byte_for_byte() {
+        let directory = r#"{"t":"e","i":0,"k":0,"tr":[1,2,4],"m":0,"s":"src","d":"dir","name":"src","isStub":false,"definedIn":[0]}"#;
+        let input = [
+            r#"{"t":"header","schemaVersion":"1.4.0","lang":"ts","extractor":{"name":"x","version":"0"},"root":".","dict":{"kinds":["directory","module"],"traits":["TChildOf","TModule","TNamed","TSourceAnchor","TWithChildren","TMetrics"],"edges":[],"provenance":[]}}"#,
+            r#"{"t":"f","i":0,"path":"src/"}"#,
+            r#"{"t":"f","i":1,"path":"src/a.ts"}"#,
+            directory,
+            r#"{"t":"e","i":1,"k":1,"tr":[2,1,4,0,3,5],"m":1,"s":"src%2Fa.ts","name":"src/a.ts","isStub":false,"parent":0,"definedIn":[1],"metrics":{"sloc":1},"anchor":[1,1,1]}"#,
+            r#"{"t":"e","i":2,"k":1,"tr":[2,1,4],"m":2,"s":"src","name":"src","isStub":true,"definedIn":[]}"#,
+            r#"{"t":"eof","counts":{"files":2,"entities":3,"edges":0}}"#,
+            "",
+        ]
+        .join("\n");
+        let read = inventory(input.as_bytes()).unwrap();
+        assert_eq!(read.modules.get(&0).map(String::as_str), Some("src"));
+        assert_eq!(read.modules.get(&1).map(String::as_str), Some("src%2Fa.ts"));
+        assert_eq!(read.modules.get(&2).map(String::as_str), Some("src"));
+        let measured: Vec<(u32, u32, u32)> = read.measurable.iter().map(|m| (m.entity, m.file, m.depth)).collect();
+        assert_eq!(measured, vec![(1, 1, 1)]);
+
+        let mut output = Vec::new();
+        let changed = rewrite(input.as_bytes(), &mut output, |entity, _| {
+            assert_eq!(entity, 1, "only the measured file is rewritten");
+            Some(r#"{"sloc":2}"#.to_owned())
+        })
+        .unwrap();
+        assert_eq!(changed, 1);
+        let output = String::from_utf8(output).unwrap();
+        assert!(output.lines().any(|line| line == directory), "{output}");
+    }
 
     /// MM-6: the pass rewrites entity measures only, so an edge that names the
     /// member of its stub target (`"member":…`, schema 1.1.0) comes out intact.

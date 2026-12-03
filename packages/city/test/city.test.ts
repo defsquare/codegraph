@@ -3,7 +3,20 @@ import { internalOnly } from "@codegraph/analyzer";
 import { describe, expect, it } from "vitest";
 import { springProfile } from "@codegraph/analyzer";
 import { buildCity, CITY_ARTEFACT_KIND } from "../src/city.js";
-import { edge, field, graphOf, graphOfModels, javaGraph, method, param, pkg, stubType, type } from "./fixture.js";
+import {
+  directory,
+  edge,
+  field,
+  file,
+  graphOf,
+  graphOfModels,
+  javaGraph,
+  method,
+  param,
+  pkg,
+  stubType,
+  type,
+} from "./fixture.js";
 
 /**
  * The city is a SECOND MODEL, so what these tests guard is the mapping, not a
@@ -121,6 +134,54 @@ describe("buildCity: the mapping", () => {
     expect(parents.get("java:a.empty.deep")).toBe("java:a");
     // The empty intermediate module produced no district at all.
     expect(city.districts.map((d) => d.id)).not.toContain("java:a.empty");
+  });
+
+  it("makes a directory a district only when a district lies below it, holding no building itself", () => {
+    // M27c: `src/` holds `src/a.ts` (a building) and `src/empty/` (a file with
+    // no type); `src/empty/` and `docs/` have nothing below them in this city.
+    const graph = graphOf([
+      directory("dir:src", "src/"),
+      directory("dir:src/empty", "src/empty/", "dir:src"),
+      directory("dir:docs", "docs/"),
+      file("file:src/a.ts", "src/a.ts", "dir:src"),
+      file("file:src/empty/b.ts", "src/empty/b.ts", "dir:src/empty"),
+      file("file:docs/c.ts", "docs/c.ts", "dir:docs"),
+      file("file:root.ts", "root.ts"),
+      type("file:src/a.ts/A", "file:src/a.ts", 10),
+      type("file:root.ts/R", "file:root.ts", 10),
+    ]);
+    const city = buildCity(graph);
+    expect(
+      city.districts.map((d) => ({ id: d.id, parent: d.parent, label: d.label, buildings: d.buildings, demand: d.footprintDemand })),
+    ).toEqual([
+      { id: "dir:src", parent: undefined, label: undefined, buildings: [], demand: 0 },
+      { id: "file:root.ts", parent: undefined, label: undefined, buildings: ["file:root.ts/R"], demand: expect.any(Number) },
+      { id: "file:src/a.ts", parent: "dir:src", label: "a.ts", buildings: ["file:src/a.ts/A"], demand: expect.any(Number) },
+    ]);
+  });
+
+  it("chains a file district past a directory the view excludes, and a directory cycle ends the walk", () => {
+    const graph = graphOf([
+      directory("dir:top", "top/"),
+      directory("dir:top/hidden", "top/hidden/", "dir:top", true),
+      file("file:top/hidden/a.ts", "top/hidden/a.ts", "dir:top/hidden"),
+      type("file:top/hidden/a.ts/A", "file:top/hidden/a.ts", 10),
+      // A malformed cycle between two directories must not hang the city.
+      directory("dir:x", "x/", "dir:y"),
+      directory("dir:y", "y/", "dir:x"),
+      file("file:x/b.ts", "x/b.ts", "dir:x"),
+      type("file:x/b.ts/B", "file:x/b.ts", 10),
+    ]);
+    const city = buildCity(graph, { view: internalOnly });
+    const parents = Object.fromEntries(city.districts.map((d) => [d.id, d.parent ?? null]));
+    // `dir:top/hidden` is a stub here, so internalOnly excludes it.
+    expect(parents).toEqual({
+      "dir:top": null,
+      "dir:x": "dir:y",
+      "dir:y": "dir:x",
+      "file:top/hidden/a.ts": "dir:top",
+      "file:x/b.ts": "dir:x",
+    });
   });
 
   it("ships module-level dependencies as districtArrows, never re-derived downstream", () => {

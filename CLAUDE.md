@@ -308,6 +308,10 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   after a dependency change: node extractors/metrics/scripts/licenses.mjs > extractors/metrics/THIRD-PARTY-LICENSES.txt
 
 ./bin/codegraph analyze model.jsonl --report deps  # after `pnpm -r build`
+./bin/codegraph analyze model.jsonl --report deps|coupling|cycles --level directory [--depth N]
+#   every entity folded to the directory of its file (N segments below the model root); a third fold
+#   level, in fold.ts and fold-sql.ts, held equal. Only where the extractor writes directories
+#   (TypeScript, PLAN §28): elsewhere it equals --level module. Also on `codegraph export`
 ./bin/codegraph analyze model.jsonl --report entrypoints --boundaries plugin/references/stacks/spring.json [--json]
 ./bin/codegraph analyze model.jsonl --report outbound --boundaries FILE   # one row per call into a stub a rule names
 ./bin/codegraph analyze model.jsonl --report reach --boundaries FILE --from entries|ID [--via facts|candidates|dispatch] [--max-depth N]
@@ -385,6 +389,12 @@ claude plugin tag plugin --push                            # at a release: codeg
 ./bin/codegraph walk model.jsonl --src DIR --walk FILE [--name N] [--estimate]   # task per level, instructions, answer fields
 #   output tokens per block: operation 500, type/module 620, measured on ONE PetClinic run (sonnet,
 #   claude-code, no field declared; module and fields unmeasured); docs/insights.md IN-9 "Cost"
+./bin/codegraph explain model.jsonl --src DIR --levels operation,type,module,directory [--no-directories] --estimate
+#   where the extractor writes directories (PLAN §28, docs/insights.md IN-16), on explain and walk: each prompt
+#   shows the directories above its unit BY DEFAULT (context.directories; adding a file then re-asks every unit
+#   below its directory; --no-directories or `false` in a definition turns it off; a model without directories
+#   keeps every byte). The level `directory` is opt-in: asked after its files and subdirectories, named or not
+#   walked at all
 ./bin/codegraph explain model.jsonl --src DIR --exclude 'file:**/generated/**' --instructions @context.md
 #   explain customized (also --include, --levels, --closure, --walk FILE); --scope a,b = --include id:a --include id:b
 ./bin/codegraph insights model.jsonl --walk N [--id ID]    # a walk's store (or --store FILE: whichever walk its header names)

@@ -163,6 +163,28 @@ note: the definition changed since this store was written: these 68 units are as
 
 Declined, nothing is written. Change the answer fields and the store is refused instead — a store holds the records of one answer shape — so give the new shape a new name (`--name audit-v2`, or a new `name` in the file); the old answers stay readable under the old one.
 
+## Ask about directories
+
+On a model whose files are written in directories (the TypeScript fixture, or any TypeScript model since M27), every prompt shows by default where its unit is written: the directories above it, with the names written directly in each. A walk can also ask each directory as a unit of its own:
+
+```bash
+codegraph walk fixtures/typescript/expected/model.jsonl --src fixtures/typescript/src \
+  --prompt "Say which part of the system this is." \
+  --levels module,directory --estimate
+```
+
+```text
+  units: 107 (operation 51, type 23, module 25, directory 8) in 11 layers
+  calls: 33 (template 0, reuse 0, skipped 74)
+  selection: 45 dependencies of the selection are not walked (45 outside --levels); without a record, shown as NOT EXPLAINED
+  directories: shown in 30 prompts, ~3679 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
+```
+
+- `--levels …,directory` asks each directory after the files and directories written in it, shown what was answered of each. Name it when the question is about the parts of the system rather than the code in them. Nothing depends on a directory, so adding the level to a walk that already ran asks the directories alone.
+- The `directories:` line prices the section. What it shows is part of what each answer is computed from: adding, removing or renaming a file asks again every unit written below its directory. `--no-directories` turns it off, for a codebase whose files move between runs. Choose once per walk: a store keeps the choice it was filled with, and switching asks those units again, under the notice that the definition changed. A walk store filled before this version, on a re-extracted TypeScript model, was filled without the section: keep it with `--no-directories`, or let the first default run ask it again.
+
+In a file, the same is `"levels": [..., "directory"]`, `"context": { "directories": false }` to turn the section off, and a directory's own task and fields under `prompt.task.directory` and `answer.fields.directory`; see [directories](/docs/reference/walk-definition/#directories-where-a-unit-is-written-and-a-level-of-their-own).
+
 ## Or customize explain
 
 `explain` takes the same selection flags and instructions, and keeps its own question, blocks and store:

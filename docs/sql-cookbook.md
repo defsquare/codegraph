@@ -105,11 +105,13 @@ SELECT x.id            AS ref,
 ## The corpus at a glance
 
 ```sql
-SELECT (SELECT value FROM meta WHERE key = 'lang')     AS lang,
-       (SELECT count(*) FROM entity)                   AS entities,
-       (SELECT count(*) FROM entity WHERE is_stub = 1) AS stubs,
-       (SELECT count(*) FROM edge)                     AS edges,
-       (SELECT count(*) FROM file)                     AS files;
+SELECT (SELECT value FROM meta WHERE key = 'lang')                  AS lang,
+       (SELECT count(*) FROM entity)                                AS entities,
+       (SELECT count(*) FROM entity WHERE is_stub = 1)              AS stubs,
+       (SELECT count(*) FROM edge)                                  AS edges,
+       -- a row of the file table that ends with '/' is a directory
+       (SELECT count(*) FROM file WHERE substr(path, -1) <> '/')    AS files,
+       (SELECT count(*) FROM file WHERE substr(path, -1) = '/')     AS directories;
 ```
 
 ## Fan-in and fan-out
@@ -236,11 +238,16 @@ read. Count what you measured next to what you summed, as above.
 
 ## Modules
 
-What is in each module:
+What is in each module. A directory (M27) is a module that holds files and
+no code; its one `definedIn` row of the file table ends with `/`, and it is
+left out:
 
 ```sql
 SELECT m.id AS module, count(*) AS members
   FROM node n JOIN node m ON m.ref = n.module_ref
+ WHERE m.ref NOT IN (SELECT d.entity_id
+                       FROM entity_defined_in d JOIN file f ON f.id = d.file_id
+                      WHERE substr(f.path, -1) = '/')
  GROUP BY n.module_ref
  ORDER BY members DESC, module
  LIMIT 20;

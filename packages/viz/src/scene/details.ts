@@ -2,7 +2,7 @@ import type { BuildingSource } from "@codegraph/city";
 import type { DistrictArc } from "./districtArrows.js";
 import type { BuildingBox } from "./buildings.js";
 import type { Plate } from "./districts.js";
-import { districtLabel } from "./labels.js";
+import { districtLabel, districtPath, holdsDistrictsOnly } from "./labels.js";
 import { sourceUrl, type RepositoryFacts } from "./source.js";
 
 /**
@@ -48,8 +48,23 @@ export function districtDetails(
   arcs: readonly DistrictArc[],
   plate: Plate,
 ): DistrictDetails {
-  const buildings = boxes.filter((box) => box.district === plate.id).length;
   const nested = plates.filter((candidate) => candidate.parent === plate.id).length;
+  // M27c: a directory holds no code, so no module dependency starts or ends
+  // on it; what it has to say is where it is and what lies below it.
+  if (holdsDistrictsOnly(plate)) {
+    return {
+      id: plate.id,
+      title: districtLabel(plate),
+      meta: `${plate.kind}${plate.isStub ? " (stub)" : ""} — ${districtPath(plate)}`,
+      rows: [
+        { label: "nested districts", value: String(nested) },
+        { label: "districts below", value: String(plate.below.districts) },
+        { label: "buildings below", value: String(plate.below.buildings) },
+        { label: "dependencies", value: "none drawn at directory level" },
+      ],
+    };
+  }
+  const buildings = boxes.filter((box) => box.district === plate.id).length;
   const fanIn = arcs.filter((arc) => arc.to === plate.id);
   const fanOut = arcs.filter((arc) => arc.from === plate.id);
   const sum = (fan: readonly DistrictArc[]): number =>
@@ -57,9 +72,12 @@ export function districtDetails(
   return {
     id: plate.id,
     title: districtLabel(plate),
+    // Under a directory the title is the label alone, so the full path follows.
     meta:
       `module${plate.isStub ? " (stub)" : ""}` +
-      `${plate.parent === undefined ? "" : ` — in ${plate.parent}`}`,
+      (plate.label !== undefined
+        ? ` — ${districtPath(plate)}`
+        : `${plate.parent === undefined ? "" : ` — in ${plate.parent}`}`),
     rows: [
       { label: "buildings", value: String(buildings) },
       { label: "nested districts", value: String(nested) },

@@ -8,7 +8,7 @@ import {
   type SourceAnchor,
   type TypeExpr,
 } from "@codegraph/core";
-import { entityName, folderFor, hasTrait, type CodeGraph } from "@codegraph/analyzer";
+import { entityName, folderFor, hasTrait, isDirectoryModule, type CodeGraph } from "@codegraph/analyzer";
 import { isModelName, isOneLine, kebabModelName } from "./names.js";
 import { typeTableOf, isEmptyTable, type Scalar, type TypeTable } from "./type-tables.js";
 import type {
@@ -189,11 +189,13 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
       return entity !== undefined && isType(entity) && !isNamed(entity);
     });
 
-  // Scope: which corpus modules are lowered.
+  // Scope: which corpus modules are lowered. A directory holds files, not code: it lowers to nothing (PLAN §28.3).
   const corpusModules = graph
     .ids()
     .map((id) => graph.entity(id))
-    .filter((entity): entity is Entity => entity !== undefined && isModule(entity) && !isStubEntity(entity));
+    .filter(
+      (entity): entity is Entity => entity !== undefined && isModule(entity) && !isStubEntity(entity) && !isDirectoryModule(entity),
+    );
   const scoped = new Set<EntityId>();
   if (options.scope === undefined) {
     for (const module of corpusModules) scoped.add(module.id);

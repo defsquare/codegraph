@@ -64,7 +64,7 @@ Every key but `kind` is optional. Every object is strict: an unknown key, at any
 | `kind` | `"codegraph.walk/1"` | **required** | the only kind this build reads |
 | `name` | string | `"adhoc"` | matches `[a-z][a-z0-9-]*`; `explain` and `insights` are reserved. The walk's store is `<model>.NAME.walk.db` |
 | `version` | string | `"1"` | trimmed, not empty. Hashed into every unit's fingerprint: bump it to ask every unit again |
-| `levels` | array of `operation`, `type`, `module` | all three | not empty, no level twice; a set (its order is not read) |
+| `levels` | array of `operation`, `type`, `module`, `directory` | the first three | not empty, no level twice; a set (its order is not read). `directory` exists only when named: [directories](#directories-where-a-unit-is-written-and-a-level-of-their-own) |
 | `select` | a [selector](#selectors) | everything | which units are asked ([rule 1](#what-a-selection-means-for-the-walk)) |
 | `exclude` | a [selector](#selectors) | nothing | which units are never asked; wins over `select` |
 | `roots` | a [selector](#selectors), `"entries"` or `"sources"` | none | where [reach](#reach-what-lies-near-the-roots) is measured from: the entities a selector selects by rule 1, the classified entry points (the `entry` term, with `--boundaries`), or the units nothing of their level depends on |
@@ -80,16 +80,17 @@ Every key but `kind` is optional. Every object is strict: an unknown key, at any
 | `context.members` | `true`, `false` | `false` | `true`: a call or a field access into a stub names the member it reaches, each one its own line ([members](#members-of-a-stub-contextmembers)); `false` is the default spelled, absent from the canonical form. Refused by `explain --walk` |
 | `context.maxDependents` | integer ≥ 1 | `20` | a down walk's: a unit called by more operations in reach is a hub and quotes none of them; refused on an up walk |
 | `context.quotes` | a walk name, or `explain` | none | another walk whose store the prompts quote, read only: its description of each unit and of the unit's callees ([quoting](#quoting-another-walk)). Not this walk's own name |
-| `prompt.task` | string, or `{ operation?, type?, module? }` of strings | a neutral task per level | a string is every level's task; a level the object leaves out keeps its default. Trimmed, not empty |
+| `context.directories` | `true`, `false` | `true` | every prompt whose unit is written under a directory shows the directories above it, with the names written directly in each ([directories](#directories-where-a-unit-is-written-and-a-level-of-their-own)); `true` is the default spelled, absent from the canonical form; `false` turns the section off and moves the digest. `--no-directories` sets `false` |
+| `prompt.task` | string, or `{ operation?, type?, module?, directory? }` of strings | a neutral task per level | a string is every level's task; a level the object leaves out keeps its default. Trimmed, not empty. `directory` is refused unless `levels` names it |
 | `prompt.instructions` | string | `""` (none) | appended to every unit's system message, under `## Instructions` |
 | `prompt.entities` | array of `{ select, instructions }` | `[]` | `select` is required, `instructions` not empty; kept in file order. Each closes the section of every member its selector selects by [rule 1](#what-a-selection-means-for-the-walk), under `Instructions for this member:` |
 | `answer.label` | string | none | names a scalar or enum field declared at one level at least; a dependent is shown `label: value` beside the description |
-| `answer.fields.operation`, `.type`, `.module` | `{ name: field type }` | `{}` | the [field grammar](#the-field-grammar); a level with no fields answers `answer`, `description`, `confidence` only |
+| `answer.fields.operation`, `.type`, `.module`, `.directory` | `{ name: field type }` | `{}` | the [field grammar](#the-field-grammar); a level with no fields answers `answer`, `description`, `confidence` only. `directory` is refused unless `levels` names it |
 | `answer.builtin` | string | none | refused in a walk file: the one built-in answer is explain's (`specy.domain/3`), which the grammar does not spell |
 
 No task or instruction text may hold four backticks (the prompt's corpus fence), so an instruction can never open or close the fence that marks source as material. Three backticks are allowed.
 
-A task or fields given for a level outside `levels` are kept, not refused: they say what that level would be asked, and `--levels` can then narrow a file without making it invalid or moving a fingerprint.
+A task or fields given for a level outside `levels` are kept, not refused: they say what that level would be asked, and `--levels` can then narrow a file without making it invalid or moving a fingerprint. The `directory` level is the exception: a file that gives its task or fields without naming it in `levels` is refused, while a `--levels` flag that leaves it out drops them with it ([below](#directories-where-a-unit-is-written-and-a-level-of-their-own)).
 
 The smallest useful file names the walk and its task:
 
@@ -314,7 +315,7 @@ The `selection:` line counts the direct dependencies of asked units that are not
 
 ## Reach: what lies near the roots
 
-`roots` and `reach` ask only what lies within N breadth-first steps of the roots. The distance is the [reach report](/docs/reference/boundaries/)'s, over entities, on the inference `reach.via` states: every member of a root unit is at 0, a step is a call or an access (declared only, under `facts`) or the step from an operation into a lambda written inside it. A unit takes the smallest distance of its members, so a cycle is one unit at its nearest member's distance. A type or a module is not reached by calls: it is at a distance only as a root, and comes in through `closure: "containers"`.
+`roots` and `reach` ask only what lies within N breadth-first steps of the roots. The distance is the [reach report](/docs/reference/boundaries/)'s, over entities, on the inference `reach.via` states: every member of a root unit is at 0, a step is a call or an access (declared only, under `facts`) or the step from an operation into a lambda written inside it. A unit takes the smallest distance of its members, so a cycle is one unit at its nearest member's distance. A type, a module or a directory is not reached by calls: it is at a distance only as a root, and comes in through `closure: "containers"`.
 
 ```json
 {
@@ -360,7 +361,7 @@ The walk stays the one built over the whole model: roots, reach and the boundari
 
 That plans 58 calls on the Java fixture: none in `legacy/`, none for the types something extends (`AbstractOrder`, `Priceable`) nor for their members — and none for `Money`, which shares a type cycle with `Priceable`: one excluded member leaves the whole cycle unasked (rule 3).
 
-**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version, the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, the entity instructions that reach its members, and `context.members` when it is `true` (with the members its facts then show). A down unit hashes the callers it quotes in place of its dependencies, and `direction` and `layering`; a quoting unit, each quoted record's fingerprint. `name`, `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `trivial` and the boundaries file are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
+**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version, the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, the entity instructions that reach its members, `context.members` when it is `true` (with the members its facts then show), and the directories its prompt shows (the section *Where this is written*, unless `context.directories` is `false`). A down unit hashes the callers it quotes in place of its dependencies, and `direction` and `layering`; a quoting unit, each quoted record's fingerprint. `name`, `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `trivial` and the boundaries file are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
 
 ## Down: what reaches a unit first
 
@@ -422,6 +423,56 @@ walk plan (purpose): 77 units in 4 layers
 }
 ```
 
+## Directories: where a unit is written, and a level of their own
+
+A model whose files are written in directories (TypeScript since M27) holds one `directory` entity per directory, the parent of the files written in it ([model.jsonl](/docs/reference/model-jsonl/)). A walk uses them in two ways: a section every prompt shows by default, and a level asked only when named. On a model without directories neither changes a byte.
+
+```json
+{
+  "kind": "codegraph.walk/1",
+  "name": "layout",
+  "levels": ["module", "directory"],
+  "prompt": {
+    "task": {
+      "module": "Say which part of the system this file belongs to, from what it holds and where it is written.",
+      "directory": "Say which part of the system this directory holds, and whether its files and directories agree on it."
+    }
+  },
+  "answer": {
+    "fields": {
+      "directory": { "part": "string", "agree": { "enum": ["yes", "no", "unclear"] } }
+    }
+  }
+}
+```
+
+**`context.directories`**, on by default (`false` or `--no-directories` turns it off), adds one section to the prompt of every unit written under a directory, after the unit and before what reaches it and what its dependencies do: each directory above it, outermost first, its path, its id, and the names written directly in it, directories first with a trailing `/`, then files, at most 40 and the rest counted. On the TypeScript fixture, for `packages/order/src/ui/order-table.tsx`:
+
+```text
+## Where this is written
+Each directory above this unit, outermost first, with the names written directly in it (a trailing / is a directory):
+- `packages` (ts:packages#dir): order/, pricing/
+- `packages/order` (ts:packages%2Forder#dir): src/
+- `packages/order/src` (ts:packages%2Forder%2Fsrc#dir): legacy/, ui/, abstract-order.ts, ambient.d.ts, augment.ts, basket.ts, …, résumé.ts
+- `packages/order/src/ui` (ts:packages%2Forder%2Fsrc%2Fui#dir): order-table.tsx
+```
+
+(The third line's nineteen files are shortened here.) The ids are ids the prompt writes, so an `entity` field may answer one. What the section shows enters the unit's fingerprint, and only when it is shown: a unit under no directory gets no section and keeps its fingerprint, so on a model without directories the section changes nothing (`false` still moves the digest).
+
+- **Why turn it off: the running cost.** Adding, removing or renaming a file changes what its directory holds, and that directory is shown to every unit written below it: all of them are asked again, and what depends on them. Renaming a directory reaches everything below its parent.
+- **A store keeps the choice it was filled with.** Switching, either way, asks again every unit that shows the section and replaces its record; the plan's first line says so, `note: the definition changed since this store was written: these N units are asked again and their records REPLACED; --name OTHER keeps both.` Try the other choice on a store already paid for under another `name`.
+- **Upgrading.** A store filled before this version, on a TypeScript model re-extracted with it, holds answers made without the section: a default run asks nearly all of them again. `"directories": false` keeps it whole; its first run prints once `note: the definition changed since this store was written: no unit it holds is asked again (the change moves no fingerprint); --name OTHER keeps both.`
+- **The estimate** prints `directories: shown in N prompts, ~T prompt tokens (in the totals); K of the units they ask hold a record and are asked again` before any call, when a prompt to send shows the section; `K` is what it is about to re-ask on a warm store.
+
+**The level `directory`** exists only when `levels` names it (or `--levels`). A directory with at least one module or directory unit directly below it is then a unit, asked after them and shown what was answered of each, and its imports against its sibling directories (the directory with its whole subtree, as [`analyze --level directory`](/docs/reference/cli/analyze/) folds it). Nothing depends on a directory and no directory is in a cycle, so naming the level moves no other unit's fingerprint: on a store filled without it, it plans the directories alone.
+
+- `prompt.task.directory` and `answer.fields.directory` are valid keys; a string task is the directory's too; the default task asks about the directory "from what the files and directories written in it are said to do and what it imports". Its system message says it is shown one directory, where the three other levels say what they are shown.
+- A directory task or directory fields without the level named are refused, at their path: `the level "directory" has units only when the walk names it: add "directory" to levels`. That is the file's rule: a `--levels` flag that leaves `directory` out drops the directory's task and fields with it, so `--levels module` still narrows the file above.
+- The answer digest covers the directory block only when it declares a field: a store written before the level was named opens under a definition that names it without directory fields.
+- `closure: "containers"` adds the directory above an asked module or directory. With `roots: "sources"` the top directories are roots (nothing of their level depends on them); the reach goes no further from a directory, so the inner ones come in through `closure: "containers"`.
+- A down walk asks operations only, and refuses the level.
+- The estimate takes the type's figure for a directory block, 620 output tokens, as a module does. It is borrowed: the one live run that asked directories (explain, which estimates 650) got 1 275 and 1 301 per block.
+
 ## The shipped walks
 
 Three definitions ship with the [plugin](/docs/how-to/discover-with-claude-code/), in `plugin/walks/`, each asking for checked evidence. A boundaries file is never named inside a definition: it is passed with `--boundaries`.
@@ -443,7 +494,7 @@ On the fixtures they ask 30 operations (Java, `spring`; 30 on Elixir with `phoen
 
 ## Customizing explain with a file
 
-`codegraph explain --walk FILE` reads the same format, restricted to what leaves explain's answer alone: `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `context` (but `context.members: true`: explain's prompts never name a member), `prompt.instructions` and `prompt.entities`. It may restate the built-in exactly — `"name": "explain"`, `"version": "2"`, `"answer": { "builtin": "specy.domain/3" }` — and is refused for `prompt.task`, `answer.fields`, `answer.label`, `trivial` (explain templates trivial members: they are never asked nor skipped), another name, another version or another built-in — and for `"direction": "down"`, `layering`, `context.maxDependents` and `context.quotes`: explain walks up and quotes no other walk. Explain's blocks are what its readers, the glossary and the Specy skill depend on.
+`codegraph explain --walk FILE` reads the same format, restricted to what leaves explain's answer alone: `select`, `exclude`, `roots`, `reach`, `levels` (`directory` included: a directory answers a module's block, with an empty glossary), `closure`, `context` (`context.directories: false` included, but `context.members: true`: explain's prompts never name a member), `prompt.instructions` and `prompt.entities`. It may restate the built-in exactly — `"name": "explain"`, `"version": "2"`, `"answer": { "builtin": "specy.domain/3" }` — and is refused for `prompt.task`, `answer.fields`, `answer.label`, `trivial` (explain templates trivial members: they are never asked nor skipped), another name, another version or another built-in — and for `"direction": "down"`, `layering`, `context.maxDependents` and `context.quotes`: explain walks up and quotes no other walk. Explain's blocks are what its readers, the glossary and the Specy skill depend on.
 
 ```json
 {
@@ -459,7 +510,7 @@ On the fixtures they ask 30 operations (Java, `spring`; 30 on Elixir with `phoen
 }
 ```
 
-A customized explain keeps its kind (`codegraph.insights/1`) and its store (`<model>.insights.db`); its header gains `walk: { name: "explain", version: "2", digest }`, the digest over the instructions alone. A unit no instruction reaches — and every templated unit, which sends no prompt — keeps explain's fingerprint, so the records already bought for it are reused.
+A customized explain keeps its kind (`codegraph.insights/1`) and its store (`<model>.insights.db`); its header gains `walk: { name: "explain", version: "2", digest }`, the digest over the instructions, and `context: { directories: false }` when the section is off; a plain explain shows the section and writes no `walk` key. A unit no instruction reaches — and every templated unit, which sends no prompt — keeps explain's fingerprint, so the records already bought for it are reused.
 
 `codegraph walk --print-definition explain` prints explain as a definition: the one form the grammar cannot spell, its answer, named.
 
@@ -513,7 +564,7 @@ A flag folded over a key is named with it — `name (from --name): "explain" is 
 - A different task per entity subset inside one walk: per-entity text is instructions; a different task is a second walk with its own selection.
 - An answer schema beyond the grammar, and prompt templates: the user message's layout is the engine's.
 - Selectors over measures (`metric:`), stereotypes or another walk's answers.
-- A down walk at the type or module level, or with a closure.
+- A down walk at the type, module or directory level, or with a closure.
 - A boundaries file named inside a definition: it is the `--boundaries` flag's.
 - Selectors on `analyze`, `city` and `navigator`.
 

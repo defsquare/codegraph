@@ -25,7 +25,7 @@ export function indexVocabulary(artifact: VocabularyArtifact): VocabularyIndex {
 
 /**
  * The scope the tab shows for the Navigate selection: the node's own when the
- * vocabulary has it (a module, a type), else the nearest ancestor's — a member
+ * vocabulary has it (a directory, a module, a type), else the nearest ancestor's — a member
  * shows its type — and the corpus when nothing is selected or nothing matches.
  */
 export function scopeForNode(ix: ModelIndexes, vocabulary: VocabularyIndex, node: number | undefined): number {

@@ -71,6 +71,66 @@ export function structural(id: string, kind: string, name: string, parent: strin
 }
 
 /**
+ * A directory as the TypeScript extractor writes one (PLAN.md §28.1): a module
+ * whose one `definedIn` row ends with `/`, keyed by its path plus `#dir`.
+ */
+export function dir(path: string, parent?: string): Entity {
+  return {
+    id: `ts:${path.replaceAll("/", "%2F")}#dir`,
+    kind: "directory",
+    traits: ["TNamed", "TModule", "TWithChildren", ...childOf(parent)],
+    name: path,
+    isStub: false,
+    definedIn: [`${path}/`],
+    ...child(parent),
+  } as Entity;
+}
+
+/** A file module, named and keyed by its path, as TypeScript writes one. */
+export function file(path: string, parent?: string): Entity {
+  return {
+    id: `ts:${path.replaceAll("/", "%2F")}`,
+    kind: "module",
+    traits: ["TNamed", "TModule", "TWithChildren", ...childOf(parent)],
+    name: path,
+    isStub: false,
+    definedIn: [path],
+    ...child(parent),
+  } as Entity;
+}
+
+/**
+ * The hand-counted directory corpus of directory.test.ts: `src` holds a file
+ * and the directory `src/billing`, which holds one more; `main.ts` sits at
+ * the root, under no directory.
+ */
+export function directoryCorpus(): readonly Entity[] {
+  const src = dir("src");
+  const billing = dir("src/billing", src.id);
+  const order = file("src/order.ts", src.id);
+  const invoice = file("src/billing/invoice.ts", billing.id);
+  const main = file("main.ts");
+  const Order = `${order.id}/Order`;
+  const total = `${Order}.total`;
+  const Invoice = `${invoice.id}/Invoice`;
+  const billOrder = `${invoice.id}/billOrder`;
+  return [
+    src,
+    billing,
+    order,
+    invoice,
+    main,
+    { ...cls(Order, "Order", order.id), kind: "class" } as Entity,
+    method(total, "total", Order, { parameters: [`${total}#param:order`] }),
+    structural(`${total}#param:order`, "parameter", "order", total),
+    cls(Invoice, "Invoice", invoice.id),
+    structural(`${Invoice}#order`, "property", "order", Invoice),
+    { ...method(billOrder, "billOrder", invoice.id), kind: "function" } as Entity,
+    cls(`${main.id}/Main`, "Main", main.id),
+  ];
+}
+
+/**
  * The hand-counted corpus of aggregate.test.ts: two packages, three types (one
  * nested), a method with a parameter and a local, a conventional and an
  * unnamed member, and two stubs whose names must never count.

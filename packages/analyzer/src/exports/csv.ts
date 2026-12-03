@@ -1,4 +1,4 @@
-import type { FoldedGraph } from "../fold.js";
+import { foldLevelLabel, type FoldedGraph } from "../fold.js";
 import type { CouplingTable } from "../metrics/coupling.js";
 import type { CycleReport } from "../metrics/cycles.js";
 import { sortIds } from "../order.js";
@@ -13,7 +13,8 @@ import { sortIds } from "../order.js";
  * The record separator is LF, not CRLF — every parser accepts it and it keeps
  * the output free of invisible CR churn in tests and in git.
  *
- * EVERY ROW CARRIES ITS `level` AND `view`. A coupling number without its view
+ * EVERY ROW CARRIES ITS `level` AND `view`, the `directory` level's depth in
+ * the level cell (`directory (depth 2)`, `foldLevelLabel`). A coupling number without its view
  * is not a fact (decision 4), and a comment line would be read as data by a
  * conforming parser while `header: false` would drop it entirely — so the
  * provenance of the numbers lives in columns, which survive sorting, filtering
@@ -67,7 +68,7 @@ function joinSet(values: Iterable<string>): string {
 
 /** Columns: from,to,count,kinds,provenances,selfLoop,level,view */
 export function foldedGraphToCsv(folded: FoldedGraph, options?: CsvOptions): string {
-  const level = folded.level;
+  const level = foldLevelLabel(folded);
   const view = folded.view.name;
   return render(
     ["from", "to", "count", "kinds", "provenances", "selfLoop", "level", "view"],
@@ -90,7 +91,7 @@ export function foldedGraphToCsv(folded: FoldedGraph, options?: CsvOptions): str
  * outgoingEdgeCount,level,view
  */
 export function couplingToCsv(table: CouplingTable, options?: CsvOptions): string {
-  const level = table.level;
+  const level = foldLevelLabel(table);
   const view = table.view.name;
   return render(
     [
@@ -135,7 +136,7 @@ export function couplingToCsv(table: CouplingTable, options?: CsvOptions): strin
  * not carry them, and an empty field is honest where a 0 would be invented.
  */
 export function cyclesToCsv(report: CycleReport, options?: CsvOptions): string {
-  const level = report.level;
+  const level = foldLevelLabel(report);
   const view = report.view.name;
   const rows: (readonly Field[])[] = [];
   // The feedback EDGES themselves are not rows here — this table is one row
