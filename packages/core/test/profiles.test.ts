@@ -662,6 +662,52 @@ describe("structural claims that must not silently regress", () => {
       });
       expect(validateEntity(ex, rogue).map((i) => i.code)).toEqual(["trait-not-allowed"]);
     });
+
+    // MM-10 (PLAN §28.1): a directory is a module with no line, the parent of
+    // the files and directories written in it.
+    it("has a directory kind: a module holding modules, with no anchor or measure", () => {
+      expect(ex.kinds["directory"]?.required).toEqual(["TNamed", "TModule", "TWithChildren"]);
+      expect(ex.kinds["directory"]?.optional).toEqual(["TChildOf"]);
+      expect(ex.lexicon?.fileKinds).not.toContain("directory");
+    });
+
+    it("lets a file have a parent (its directory), and never requires one", () => {
+      expect(ex.kinds["file"]?.optional).toContain("TChildOf");
+      expect(ex.kinds["file"]?.required).not.toContain("TChildOf");
+    });
+
+    it("validates a directory module and a file under it", () => {
+      const directory = {
+        id: "ex:lib%2Facme#dir",
+        kind: "directory",
+        traits: ["TNamed", "TModule", "TWithChildren", "TChildOf"],
+        name: "lib/acme",
+        definedIn: ["lib/acme/"],
+        isStub: false,
+        parent: "ex:lib#dir",
+      };
+      const file = {
+        id: "ex:lib%2Facme%2Forder.ex",
+        kind: "file",
+        traits: ["TNamed", "TModule", "TWithChildren", "TChildOf", "TSourceAnchor", "TMetrics"],
+        name: "lib/acme/order.ex",
+        definedIn: ["lib/acme/order.ex"],
+        isStub: false,
+        parent: "ex:lib%2Facme#dir",
+        metrics: { sloc: 8 },
+        anchor: { file: "lib/acme/order.ex", span: [1, 10] },
+      };
+      expect(validateEntity(ex, Entity.parse(directory))).toEqual([]);
+      expect(validateEntity(ex, Entity.parse(file))).toEqual([]);
+      expect(validateEntity(ex, Entity.parse({ ...directory, traits: [...directory.traits, "TSourceAnchor"], anchor: file.anchor }))).not.toEqual([]);
+    });
+
+    it("documents where a file is written: directory modules keyed `dir`, a file-table row ending in `/`", () => {
+      const notes = ex.notes?.join("\n") ?? "";
+      expect(notes).toMatch(/MM-10/);
+      expect(notes).toMatch(/disambiguator `dir`/);
+      expect(notes).toMatch(/ending with `\/`/);
+    });
   });
 
   /**
@@ -893,7 +939,7 @@ describe("structural claims that must not silently regress", () => {
 
     it("has no decorator and no lambda kind: an application is an edge, a lambda part of what writes it", () => {
       expect(Object.keys(py.kinds).sort()).toEqual(
-        ["attribute", "class", "function", "method", "module", "parameter", "variable"],
+        ["attribute", "class", "directory", "function", "method", "module", "parameter", "variable"],
       );
       expect(py.edges).toContain("annotationUse");
     });
@@ -904,10 +950,57 @@ describe("structural claims that must not silently regress", () => {
       expect(allowed("class")).toContain("TWithImplements");
     });
 
-    it("makes the module the file: no parent link to a package's __init__, and a body that runs code", () => {
+    // MM-10 restates M22's "no parent": a file's parent is its directory (optional, a file at
+    // the root has none); that it is never the package's `__init__.py` the fixture pins.
+    it("makes the module the file: a parent only by its directory, never required, and a body that runs code", () => {
       expect(py.kinds["module"]?.required).toEqual(["TNamed", "TModule", "TWithChildren"]);
-      expect(allowed("module")).not.toContain("TChildOf");
+      expect(py.kinds["module"]?.optional).toContain("TChildOf");
       for (const trait of ["TWithInvocations", "TWithAccesses"]) expect(allowed("module"), trait).toContain(trait);
+    });
+
+    // MM-10 (PLAN §28.1, §28.5): a directory is a module with no line, the parent of the files
+    // and directories written in it, whether or not it holds an `__init__.py`.
+    it("has a directory kind: a module holding modules, with no anchor or measure", () => {
+      expect(py.kinds["directory"]?.required).toEqual(["TNamed", "TModule", "TWithChildren"]);
+      expect(py.kinds["directory"]?.optional).toEqual(["TChildOf"]);
+      expect(py.lexicon?.fileKinds).not.toContain("directory");
+    });
+
+    it("validates a directory, a package and a module under it, and refuses a directory with a line", () => {
+      const directory = {
+        id: "python:src%2Facme#dir",
+        kind: "directory",
+        traits: ["TNamed", "TModule", "TWithChildren", "TChildOf"],
+        name: "src/acme",
+        definedIn: ["src/acme/"],
+        isStub: false,
+        parent: "python:src#dir",
+      };
+      const file = (path: string) => ({
+        id: `python:${path.replaceAll("/", "%2F")}`,
+        kind: "module",
+        traits: ["TNamed", "TModule", "TWithChildren", "TChildOf", "TSourceAnchor"],
+        name: path,
+        definedIn: [path],
+        isStub: false,
+        parent: "python:src%2Facme#dir",
+        anchor: { file: path, span: [1, 10] },
+      });
+      expect(validateEntity(py, Entity.parse(directory))).toEqual([]);
+      expect(validateEntity(py, Entity.parse(file("src/acme/__init__.py")))).toEqual([]);
+      expect(validateEntity(py, Entity.parse(file("src/acme/order.py")))).toEqual([]);
+      expect(
+        validateEntity(py, Entity.parse({ ...directory, traits: [...directory.traits, "TSourceAnchor"], anchor: { file: "src/acme/", span: [1, 1] } })),
+      ).not.toEqual([]);
+    });
+
+    it("documents where a file is written: directory modules keyed `dir`, never a package, a row ending in `/`", () => {
+      const notes = py.notes?.join("\n") ?? "";
+      expect(notes).toMatch(/MM-10/);
+      expect(notes).toMatch(/disambiguator `dir`/);
+      expect(notes).toMatch(/ending with `\/`/);
+      expect(notes).toMatch(/A Python directory is NOT a package/);
+      expect(notes).toMatch(/the common ancestor of the `--src` roots/);
     });
 
     it("makes every invocable a container of its parameters and nested defs, holding no locals", () => {
@@ -1190,17 +1283,10 @@ describe("structural claims that must not silently regress", () => {
       expect(validateModel(model, py).map((i) => `${i.code} @ ${i.path}: ${i.message}`)).toEqual([]);
     });
 
-    it("refuses v1's shapes: a submodule parented by its package, a function holding locals, a decorator or lambda entity", () => {
-      const submodule = Entity.parse({
-        id: "python:src%2Facme%2Forder.py",
-        kind: "module",
-        traits: ["TNamed", "TModule", "TWithChildren", "TChildOf"],
-        name: "src/acme/order.py",
-        definedIn: ["src/acme/order.py"],
-        isStub: false,
-        parent: "python:src%2Facme%2F__init__.py",
-      });
-      expect(validateEntity(py, submodule).map((i) => i.code)).toEqual(["trait-not-allowed"]);
+    // v1's submodule parented by its package is no longer a trait the profile can refuse: a
+    // file's TChildOf is licensed for its directory (MM-10). That the parent is never the
+    // package fixtures-python.test.ts and the extractor's own suite pin.
+    it("refuses v1's shapes: a function holding locals, a decorator or lambda entity", () => {
       const withLocals = Entity.parse({
         id: "python:src%2Facme%2Forder.py/total_of",
         kind: "function",
@@ -1328,12 +1414,14 @@ describe("the lexicon of every shipped profile", () => {
     expect(qualified).toEqual({
       clj: { namespace: "." },
       csharp: { namespace: "." },
-      ex: { file: "/", module: ".", protocol: "." },
+      // A directory is named by its path too (MM-10), and is no file kind.
+      ex: { file: "/", module: ".", protocol: ".", directory: "/" },
       java: { package: "." },
       js: { module: "/" },
       php: { codeFile: "/", namespace: "\\" },
-      // The module is the file, named by its path (§23.3): never the dotted name.
-      python: { module: "/" },
+      // The module is the file, named by its path (§23.3): never the dotted name. A directory
+      // is named by its path too (MM-10), and is no file kind.
+      python: { module: "/", directory: "/" },
       rb: { file: "/", class: "::", module: "::", constant: "::" },
       // A directory is named by its path too (MM-10), and is no file kind.
       ts: { module: "/", directory: "/" },

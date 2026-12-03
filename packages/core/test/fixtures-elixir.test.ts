@@ -234,4 +234,54 @@ describe("fixtures/elixir/expected/model.jsonl", () => {
       if (e.candidates !== undefined) expect(e.provenance, e.from).toBe("dynamic-candidate");
     }
   });
+
+  // MM-10, contract 1.4.0: every directory is the shape PLAN §28.1 states, and
+  // each corpus file's parent is its directory; a file at the root and the
+  // reserved stub modules `<otp>`/`<deps>` stay flat.
+  it("writes every directory as a module keyed `dir`, defined in one row ending with `/` (MM-10)", () => {
+    const model = loadSnapshot();
+    const record = (e: unknown): Record<string, unknown> => e as Record<string, unknown>;
+    const directories = model.entities.filter((e) => e.kind === "directory");
+    expect(directories.map((e) => e.id).sort()).toEqual([
+      "ex:config#dir",
+      "ex:lib#dir",
+      "ex:lib%2Facme_order#dir",
+      "ex:lib%2Facme_order%2Flegacy#dir",
+      "ex:lib%2Facme_order%2Fpricing#dir",
+      "ex:lib%2Facme_order%2Fschema#dir",
+      "ex:test#dir",
+      "ex:test%2Facme_order#dir",
+    ]);
+    const ids = new Set(directories.map((e) => e.id));
+    for (const e of directories) {
+      expect(e.traits).toContain("TModule");
+      expect(record(e)["anchor"], e.id).toBeUndefined();
+      expect(record(e)["metrics"], e.id).toBeUndefined();
+      expect(record(e)["definedIn"], e.id).toEqual([`${String(record(e)["name"])}/`]);
+      if (record(e)["parent"] !== undefined) expect(ids, e.id).toContain(record(e)["parent"]);
+    }
+    expect(entity(model, "ex:lib#dir")["parent"]).toBeUndefined();
+    expect(entity(model, "ex:lib%2Facme_order#dir")["parent"]).toBe("ex:lib#dir");
+
+    const nameOf = new Map(model.entities.map((e) => [e.id, record(e)["name"]]));
+    for (const e of model.entities) {
+      if (e.kind !== "file") continue;
+      const path = String(record(e)["name"]);
+      const slash = path.lastIndexOf("/");
+      if (isStubEntity(e) || slash < 0) {
+        expect(record(e)["parent"], e.id).toBeUndefined();
+        expect(e.traits, e.id).not.toContain("TChildOf");
+        continue;
+      }
+      expect(nameOf.get(record(e)["parent"] as string), e.id).toBe(path.slice(0, slash));
+      expect(e.traits, e.id).toContain("TChildOf");
+    }
+    expect(entity(model, "ex:mix.exs")["parent"]).toBeUndefined();
+    expect(entity(model, "ex:<otp>")["parent"]).toBeUndefined();
+  });
+
+  it("says schema 1.4.0, the contract that has directories", () => {
+    const header = JSON.parse(readFileSync(SNAPSHOT, "utf8").split("\n")[0] as string) as { schemaVersion: string };
+    expect(header.schemaVersion).toBe("1.4.0");
+  });
 });

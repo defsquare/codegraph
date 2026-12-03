@@ -6,7 +6,7 @@
 //! because an edge points at it.
 
 use crate::classes::{ClassId, Classes, OwnMember};
-use crate::corpus::{Corpus, Decoding};
+use crate::corpus::{Corpus, Decoding, parent_dir};
 use crate::declarations::{
     Bound, Chain, FileDecls, FunctionDecl, ParameterDecl, ParameterKind, Reference, ScopeKind, SiteKind, Span,
     Synthetic, Target, ValueDecl, declarations,
@@ -17,7 +17,7 @@ use crate::stats::Stats;
 use crate::stdlib_table::{self, Kind};
 use crate::trace::Trace;
 use crate::{NAME, RUFF_TAG, VERSION};
-use codegraph_model::{Anchor, Edge, Entity, Key, Literal, Model, NamedArgument};
+use codegraph_model::{Anchor, Edge, Entity, Key, Literal, Model, NamedArgument, utf16_cmp};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{BuildHasher, RandomState};
 use std::sync::Arc;
@@ -27,7 +27,12 @@ mod merge;
 mod sites;
 
 const MODULE_TRAITS: &[&str] = &["TNamed", "TModule", "TWithChildren", "TSourceAnchor"];
+/// A file written in a directory: its parent is the directory (MM-10).
+const CHILD_MODULE_TRAITS: &[&str] = &["TNamed", "TModule", "TWithChildren", "TChildOf", "TSourceAnchor"];
 const STUB_MODULE_TRAITS: &[&str] = &["TNamed", "TModule", "TWithChildren"];
+/// No `TSourceAnchor`: a directory has no line.
+const DIRECTORY_TRAITS: &[&str] = &["TNamed", "TModule", "TWithChildren"];
+const CHILD_DIRECTORY_TRAITS: &[&str] = &["TNamed", "TModule", "TWithChildren", "TChildOf"];
 const CLASS_TRAITS: &[&str] = &[
     "TNamed",
     "TType",
@@ -365,7 +370,14 @@ impl Extractor<'_> {
 
     fn modules(&mut self) {
         for (index, file) in self.corpus.files.iter().enumerate() {
-            let mut entity = Entity::new(self.file_keys[index].clone(), "module", MODULE_TRAITS);
+            let directory = parent_dir(&file.rel);
+            let mut entity = if directory.is_empty() {
+                Entity::new(self.file_keys[index].clone(), "module", MODULE_TRAITS)
+            } else {
+                let mut entity = Entity::new(self.file_keys[index].clone(), "module", CHILD_MODULE_TRAITS);
+                entity.parent = Some(ids::directory_key(directory));
+                entity
+            };
             entity.name = Some(file.rel.clone());
             entity.is_stub = Some(false);
             entity.defined_in = Some(vec![file.rel.clone()]);
@@ -377,6 +389,34 @@ impl Extractor<'_> {
             let decls = &self.files[index];
             comment(&mut entity, decls.docstring.as_ref());
             measure(&mut entity, vec![("sloc", decls.sloc((1, file.lines)))]);
+            self.entities.push(entity);
+        }
+    }
+
+    /// MM-10 (PLAN §28.1): every directory between the root and a walked file, one
+    /// holding only directories included; the root is none. Read off the walked paths
+    /// alone, never off a package: a directory with an `__init__.py` is one like any
+    /// other, and its package stays the file module below it (§28.5). Stubs stay flat.
+    fn directories(&mut self) {
+        let mut directories: Vec<String> = self
+            .corpus
+            .directories()
+            .into_iter()
+            .filter(|dir| !dir.is_empty())
+            .collect();
+        directories.sort_by(|a, b| utf16_cmp(a, b));
+        for path in directories {
+            let above = parent_dir(&path);
+            let mut entity = if above.is_empty() {
+                Entity::new(ids::directory_key(&path), "directory", DIRECTORY_TRAITS)
+            } else {
+                let mut entity = Entity::new(ids::directory_key(&path), "directory", CHILD_DIRECTORY_TRAITS);
+                entity.parent = Some(ids::directory_key(above));
+                entity
+            };
+            entity.is_stub = Some(false);
+            entity.defined_in = Some(vec![format!("{path}/")]);
+            entity.name = Some(path);
             self.entities.push(entity);
         }
     }
@@ -1096,6 +1136,7 @@ pub fn extract(
         edge_hasher: RandomState::new(),
     };
     extractor.modules();
+    extractor.directories();
     extractor.declarations();
     extractor.bindings();
     phase("entities", format!("{} entities", extractor.entities.len()));
@@ -1485,6 +1526,143 @@ mod tests {
                 "plain(self, reference, *lines)",
                 "none()",
             ]
+        );
+    }
+
+    /// MM-10 (PLAN §28.1): every directory between the root and a corpus file is an
+    /// entity, one holding only directories included; the root is none.
+    #[test]
+    fn every_directory_between_the_root_and_a_file_is_a_module_and_the_file_its_child() {
+        let extraction = extract_sources(&[
+            ("setup.py", ""),
+            ("src/app/main.py", "import django\nfrom .missing import thing\n"),
+            ("src/ns/deep/leaf.py", ""),
+        ]);
+        let directories: Vec<(String, &'static str)> = rendered(&extraction)
+            .into_iter()
+            .filter(|(_, kind)| *kind == "directory")
+            .collect();
+        assert_eq!(
+            directories,
+            vec![
+                ("python:src#dir".to_owned(), "directory"),
+                ("python:src%2Fapp#dir".to_owned(), "directory"),
+                // `src/ns` holds no file directly, and is one.
+                ("python:src%2Fns#dir".to_owned(), "directory"),
+                ("python:src%2Fns%2Fdeep#dir".to_owned(), "directory"),
+            ]
+        );
+        let src = entity(&extraction, "python:src#dir");
+        assert_eq!(src.traits, vec!["TNamed", "TModule", "TWithChildren"]);
+        assert_eq!(src.name.as_deref(), Some("src"));
+        assert_eq!(src.is_stub, Some(false));
+        assert_eq!(src.defined_in, Some(vec!["src/".to_owned()]));
+        assert!(src.parent.is_none() && src.anchor.is_none() && src.metrics.is_none());
+        let deep = entity(&extraction, "python:src%2Fns%2Fdeep#dir");
+        assert_eq!(deep.traits, vec!["TNamed", "TModule", "TWithChildren", "TChildOf"]);
+        assert_eq!(deep.name.as_deref(), Some("src/ns/deep"));
+        assert_eq!(deep.defined_in, Some(vec!["src/ns/deep/".to_owned()]));
+        assert_eq!(
+            deep.parent.as_ref().map(|key| key.render(ids::LANG)).as_deref(),
+            Some("python:src%2Fns#dir")
+        );
+
+        // A corpus file's module gains its directory as parent, `TChildOf` after `TWithChildren`.
+        let main = entity(&extraction, "python:src%2Fapp%2Fmain.py");
+        assert_eq!(
+            main.parent.as_ref().map(|key| key.render(ids::LANG)).as_deref(),
+            Some("python:src%2Fapp#dir")
+        );
+        assert_eq!(
+            &main.traits[..5],
+            ["TNamed", "TModule", "TWithChildren", "TChildOf", "TSourceAnchor"]
+        );
+        // A file at the root gains nothing.
+        let setup = entity(&extraction, "python:setup.py");
+        assert!(setup.parent.is_none() && !setup.traits.contains(&"TChildOf"));
+        // Stubs stay flat: a third party's, and a missing file's keyed by a path below a directory.
+        for stub in ["python:<site>%2Fdjango", "python:src%2Fapp%2Fmissing.py"] {
+            let stub = entity(&extraction, stub);
+            assert_eq!(stub.is_stub, Some(true));
+            assert!(
+                stub.parent.is_none() && !stub.traits.contains(&"TChildOf"),
+                "{:?}",
+                stub.key
+            );
+        }
+    }
+
+    /// PLAN §28.5: a Python directory is not a package. `acme/` is a directory whether or not
+    /// it holds an `__init__.py`; the package stays its file module, a child of the directory
+    /// like its siblings, and nothing links it to them.
+    #[test]
+    fn a_directory_is_not_a_package_and_the_package_is_a_child_of_it_like_its_siblings() {
+        let extraction = extract_sources(&[
+            ("acme.py", ""),
+            ("acme/__init__.py", ""),
+            ("acme/order.py", "class Order:\n    pass\n"),
+            ("plain/order.py", ""),
+        ]);
+        let package = entity(&extraction, "python:acme%2F__init__.py");
+        assert_eq!(package.kind, "module");
+        assert_eq!(package.name.as_deref(), Some("acme/__init__.py"));
+        assert_eq!(package.defined_in, Some(vec!["acme/__init__.py".to_owned()]));
+        let parent = |rendered: &str| {
+            entity(&extraction, rendered)
+                .parent
+                .as_ref()
+                .map(|key| key.render(ids::LANG))
+        };
+        assert_eq!(parent("python:acme%2F__init__.py").as_deref(), Some("python:acme#dir"));
+        assert_eq!(parent("python:acme%2Forder.py").as_deref(), Some("python:acme#dir"));
+        // A class keeps its file as parent; the file at the root, `acme.py`, is no directory's.
+        assert_eq!(
+            parent("python:acme%2Forder.py/Order").as_deref(),
+            Some("python:acme%2Forder.py")
+        );
+        assert_eq!(parent("python:acme.py"), None);
+        // With or without `__init__.py`, the same entity shape.
+        let (acme, plain) = (
+            entity(&extraction, "python:acme#dir"),
+            entity(&extraction, "python:plain#dir"),
+        );
+        assert_eq!((acme.kind, &acme.traits), (plain.kind, &plain.traits));
+        assert_eq!(acme.defined_in, Some(vec!["acme/".to_owned()]));
+        // Nothing links the package to its sibling, nor the directory to anything.
+        assert!(extraction.model.edges.iter().all(|edge| {
+            let ends = [edge.from.render(ids::LANG), edge.to.render(ids::LANG)];
+            !ends.contains(&"python:acme#dir".to_owned())
+                && !(ends.contains(&"python:acme%2F__init__.py".to_owned())
+                    && ends.contains(&"python:acme%2Forder.py".to_owned()))
+        }));
+        assert!(extraction.model.entities.iter().all(|entity| {
+            entity
+                .parent
+                .as_ref()
+                .is_none_or(|key| key.render(ids::LANG) != "python:acme%2F__init__.py")
+        }));
+    }
+
+    /// The header says 1.4.0 when the file holds a directory, and keeps its version when it
+    /// holds none (every file at the root).
+    #[test]
+    fn a_model_with_a_directory_is_written_as_1_4_0_and_one_without_keeps_its_version() {
+        let header = |files: &[(&str, &str)]| {
+            let mut out = Vec::new();
+            codegraph_model::write(&extract_sources(files).model, &mut out).expect("writes");
+            let text = String::from_utf8(out).unwrap();
+            text.lines().next().unwrap().to_owned()
+        };
+        assert!(header(&[("a/b.py", "")]).starts_with(r#"{"t":"header","schemaVersion":"1.4.0","#));
+        assert!(header(&[("b.py", "")]).starts_with(r#"{"t":"header","schemaVersion":"1.0.0","#));
+        // The directory's row of the file table ends with `/` and names it alone.
+        let mut out = Vec::new();
+        codegraph_model::write(&extract_sources(&[("a/b.py", "")]).model, &mut out).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.contains(r#"{"t":"f","i":0,"path":"a/"}"#), "{text}");
+        assert!(
+            text.contains(r#""m":0,"s":"a","d":"dir","name":"a","isStub":false,"definedIn":[0]}"#),
+            "{text}"
         );
     }
 }

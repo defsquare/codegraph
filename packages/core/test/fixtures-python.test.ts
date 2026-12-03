@@ -91,7 +91,8 @@ describe("fixtures/python/expected/model.jsonl", () => {
     expect(header.extractor["typeshed"]).toMatch(/^[0-9a-f]{40}$/);
   });
 
-  it("makes the FILE the module, keyed and named by its path, parent of none (PLAN §23.3)", () => {
+  // MM-10 restates "parent of none": a file's parent is its directory, never another module.
+  it("makes the FILE the module, keyed and named by its path, parent of no module (PLAN §23.3)", () => {
     const model = loadSnapshot();
     const order = entity(model, `${PKG}orders%2Forder.py`);
     expect(order["kind"]).toBe("module");
@@ -99,9 +100,11 @@ describe("fixtures/python/expected/model.jsonl", () => {
     expect(order["definedIn"]).toEqual(["src/acme_order/orders/order.py"]);
     // A package is its __init__.py, a module like the others.
     expect(entity(model, `${PKG}__init__.py`)["kind"]).toBe("module");
+    const kinds = new Map(model.entities.map((e) => [e.id, e.kind]));
     for (const e of model.entities) {
-      if (e.kind === "module") expect((e as unknown as Bag)["parent"], e.id).toBeUndefined();
-      else expect((e as unknown as Bag)["definedIn"], e.id).toBeUndefined();
+      const parent = (e as unknown as Bag)["parent"] as string | undefined;
+      if (e.kind === "module") expect(parent === undefined ? undefined : kinds.get(parent), e.id).not.toBe("module");
+      else if (e.kind !== "directory") expect((e as unknown as Bag)["definedIn"], e.id).toBeUndefined();
     }
     // A `#` in a file name is escaped in the key, and the name keeps it.
     expect(entity(model, `${PKG}promo%232024.py`)["name"]).toBe("src/acme_order/promo#2024.py");
@@ -117,6 +120,61 @@ describe("fixtures/python/expected/model.jsonl", () => {
     // A script with no extension is Python by its shebang; a shell script beside it is not.
     expect(hasEdge(model, "import", "python:bin%2Facme-report", `${PKG}__init__.py`)).toBe(true);
     expect(model.entities.some((e) => e.id.includes("setup"))).toBe(false);
+  });
+
+  // MM-10, contract 1.4.0: whatever directories the snapshot holds, each is the shape PLAN
+  // §28.1 states, and each corpus file's parent is the directory its path names.
+  it("writes every directory as a module keyed `dir`, defined in one row ending with `/`", () => {
+    const header = JSON.parse(readFileSync(SNAPSHOT, "utf8").split("\n")[0] as string) as { schemaVersion: string };
+    expect(header.schemaVersion).toBe("1.4.0");
+    const model = loadSnapshot();
+    const directories = model.entities.filter((e) => e.kind === "directory");
+    expect(directories.length).toBeGreaterThan(0);
+    const ids = new Set(directories.map((e) => e.id));
+    for (const e of directories) {
+      const record = e as unknown as Bag;
+      expect(e.id, e.id).toMatch(/#dir$/);
+      expect(e.traits).toContain("TModule");
+      expect(record["anchor"], e.id).toBeUndefined();
+      expect(record["metrics"], e.id).toBeUndefined();
+      expect(record["definedIn"], e.id).toEqual([`${String(record["name"])}/`]);
+      if (record["parent"] !== undefined) expect(ids, e.id).toContain(record["parent"]);
+    }
+    const nameOf = new Map(model.entities.map((e) => [e.id, (e as unknown as Bag)["name"]]));
+    for (const e of model.entities) {
+      if (e.kind !== "module") continue;
+      const record = e as unknown as Bag;
+      const path = (record["definedIn"] as string[])[0];
+      const slash = path?.lastIndexOf("/") ?? -1;
+      if (isStubEntity(e) || slash < 0) {
+        expect(record["parent"], e.id).toBeUndefined();
+        continue;
+      }
+      expect(ids, e.id).toContain(record["parent"]);
+      expect(nameOf.get(record["parent"] as string), e.id).toBe(path!.slice(0, slash));
+    }
+  });
+
+  // PLAN §28.5: a directory is not a package. `src/acme_order` holds an `__init__.py`,
+  // `src/acme_plugins` none: two directories alike; the package is a child like its siblings.
+  it("makes a directory no package: the package is the directory's child beside its siblings", () => {
+    const model = loadSnapshot();
+    const order = entity(model, "python:src%2Facme_order#dir");
+    const plugins = entity(model, "python:src%2Facme_plugins#dir");
+    expect([order["kind"], order["traits"], order["parent"]]).toEqual([plugins["kind"], plugins["traits"], plugins["parent"]]);
+    expect(entity(model, `${PKG}__init__.py`)["parent"]).toBe("python:src%2Facme_order#dir");
+    expect(entity(model, `${PKG}money.py`)["parent"]).toBe("python:src%2Facme_order#dir");
+    // `src/acme.py` and the package `src/acme/__init__.py`: a file of `src`, a child of `src/acme`.
+    expect(entity(model, "python:src%2Facme.py")["parent"]).toBe("python:src#dir");
+    expect(entity(model, "python:src%2Facme%2F__init__.py")["parent"]).toBe("python:src%2Facme#dir");
+    // A file at the root has no parent; no module or directory has a package for parent (what is
+    // written IN `__init__.py` does); no edge touches a directory.
+    expect(entity(model, "python:conftest.py")["parent"]).toBeUndefined();
+    const packages = new Set(model.entities.filter((e) => e.id.endsWith("__init__.py")).map((e) => e.id));
+    for (const e of model.entities.filter((candidate) => candidate.kind === "module" || candidate.kind === "directory")) {
+      expect(packages.has(String((e as unknown as Bag)["parent"])), e.id).toBe(false);
+    }
+    expect(model.edges.filter((e) => e.from.endsWith("#dir") || e.to.endsWith("#dir"))).toEqual([]);
   });
 
   it("keys classes, functions and methods by their nesting, and accessors by the word after the dot", () => {
