@@ -87,6 +87,14 @@ recovers any entity's module as \`entities[m].s\`. Because canonical order (§6)
 puts a module before everything inside it, \`m ≤ i\` always — a reader never needs
 lookahead to resolve it.
 
+Since 1.4.0 a module may carry a \`d\`: a record whose \`m\` is its own \`i\` is a
+module **whatever its \`d\`**, and any other record's \`m\` names the
+**undisambiguated** module of its path. A directory (\`"s":"src%2Fdomain","d":"dir"\`)
+is such a module: it may share its path with an undisambiguated one (a stub
+\`assets\` beside the directory \`assets\`), it holds no keyed entity, and its
+children are modules, linked by \`parent\`. A nameless entity written straight
+in a module (\`"s":"","d":"12:3"\`) is not a module: its \`m\` is that module's.
+
 **No rendered id string appears anywhere in the file.** A display form
 (\`lang:module/symbol#disambiguator\`) may be produced for humans, but it is never
 what two consumers compare, and never what is stored.
@@ -129,6 +137,11 @@ Paths are interned the same way: \`anchor\` is \`[fileRef, startLine, endLine]\`
 \`$defs/ControlConstruct\`), \`definedIn\` is an array of file references, and
 an edge's \`sourceFile\` is one.
 Line numbers are 1-based and \`startLine ≤ endLine\`.
+
+Since 1.4.0 a file-table row may name a **directory**: its \`path\` ends with \`/\`
+(\`src/domain/\`). It is the one \`definedIn\` entry of a directory module, and
+no anchor names it — a directory has no line. A reader that opens every row as
+a file skips the rows ending with \`/\`.
 
 Closed vocabularies are indices into the header's dictionaries: \`k\` into
 \`dict.kinds\` on an entity and \`dict.edges\` on an edge, \`tr\` into \`dict.traits\`,

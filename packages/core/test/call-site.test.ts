@@ -175,8 +175,11 @@ describe("where the keys are legal", () => {
 });
 
 describe("the wire (contract 1.3.0)", () => {
-  it("states the contract version that added the keys", () => {
-    expect(SCHEMA_VERSION).toBe("1.3.0");
+  // The keys arrived in 1.3.0; a later, additive step keeps them (1.4.0: MM-10).
+  it("is 1.3.0 or later", () => {
+    const [major, minor] = SCHEMA_VERSION.split(".").map(Number);
+    expect(major).toBe(1);
+    expect(minor).toBeGreaterThanOrEqual(3);
   });
 
   it("decode → encode is the identity on both keys, the invocable a surrogate", () => {

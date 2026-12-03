@@ -1,5 +1,5 @@
 {
-  "$id": "https://codegraph.dev/schemas/header.record-1.3.0.schema.json",
+  "$id": "https://codegraph.dev/schemas/header.record-1.4.0.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "First line of the file. Carries the model's own facts and the dictionaries every other record indexes into. Exactly one per file.",
   "properties": {
@@ -151,6 +151,6 @@
     "root",
     "dict"
   ],
-  "title": "Codegraph model.jsonl \"header\" record (interchange contract 1.3.0)",
+  "title": "Codegraph model.jsonl \"header\" record (interchange contract 1.4.0)",
   "type": "object"
 }

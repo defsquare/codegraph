@@ -147,11 +147,13 @@ export function* encodeModel(model: Model): Generator<string> {
     surrogateOf.set(at, index);
   });
 
-  // 3. Modules, by path: every entity's `m` points at the module entity whose
-  //    own symbol is empty (MM-1 — a module names itself).
-  // The module is the entity whose symbol is empty AND undisambiguated; taking
-  // any empty-symbol entity would let a disambiguated oddity shadow the real
-  // module. Canonical order puts the module first, so first-wins is belt too.
+  // 3. Modules, by path (MM-1 — a module names itself; MM-10 — whatever its
+  //    disambiguator). A module writes `m` = its own `i`. Any other entity's `m`
+  //    is the UNDISAMBIGUATED module of its path, so a directory `(P, "", "dir")`
+  //    holds no keyed entity, and a nameless top-level function `(P, "", "12:3")`
+  //    — empty symbol, disambiguated, no `TModule` — is never taken for one.
+  const isModule = ({ entity, key }: Indexed): boolean =>
+    key.symbol === "" && (key.disambiguator === undefined || entity.traits.includes("TModule"));
   const moduleSurrogate = new Map<string, number>();
   indexed.forEach(({ key }, index) => {
     if (key.symbol !== "" || key.disambiguator !== undefined) return;
@@ -222,8 +224,9 @@ export function* encodeModel(model: Model): Generator<string> {
     yield JSON.stringify({ t: "f", i: index, path } satisfies FileRec);
   }
 
-  for (const [index, { entity, key }] of indexed.entries()) {
-    const moduleIndex = moduleSurrogate.get(key.module);
+  for (const [index, item] of indexed.entries()) {
+    const { entity, key } = item;
+    const moduleIndex = isModule(item) ? index : moduleSurrogate.get(key.module);
     if (moduleIndex === undefined) {
       throw new JsonlError(
         `entity ${entity.id} names module "${key.module}", which declares no module entity`,
@@ -885,6 +888,7 @@ export class ModelBuilder {
 
   #addEntity(record: EntityRec): void {
     this.#records.push(record);
+    // `m === i` is a module whatever its `d` (MM-10: a directory keeps `dir`).
     const modulePath = record.m === record.i ? record.s : this.#records[record.m]!.s;
     const key: NaturalKey = {
       lang: this.#header().lang,
