@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcState, highlightMap, type ArrowToggles } from "../src/scene/focus.js";
+import { arcState, groundArcState, highlightMap, type ArrowToggles } from "../src/scene/focus.js";
 import {
   ARROW_ALPHA_DIMMED,
   ARROW_ALPHA_FOCUS,
@@ -95,6 +95,63 @@ describe("arcState", () => {
       role: "hidden",
       alpha: 0,
     });
+  });
+});
+
+describe("groundArcState", () => {
+  it("rests VISIBLE with weight as alpha when nothing is selected", () => {
+    expect(groundArcState(arc, null, toggles())).toEqual({
+      role: "rest",
+      alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_MAX - ARROW_ALPHA_MIN),
+    });
+  });
+
+  it("turns a selection's own arrows to the direction hues at focus alpha", () => {
+    const out = groundArcState(arc, "a", toggles());
+    expect(out.role).toBe("fanOut");
+    expect(out.alpha).toBeCloseTo(
+      ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_FOCUS - ARROW_ALPHA_MIN),
+    );
+    expect(groundArcState(arc, "b", toggles()).role).toBe("fanIn");
+  });
+
+  it("dims — never hides — non-incident arrows under a selection", () => {
+    expect(groundArcState(arc, "elsewhere", toggles())).toEqual({
+      role: "rest",
+      alpha: ARROW_ALPHA_DIMMED,
+    });
+  });
+
+  it("a toggled-off direction falls back to the dimmed rest, not its hue", () => {
+    expect(groundArcState(arc, "a", toggles({ fanOut: false }))).toEqual({
+      role: "rest",
+      alpha: ARROW_ALPHA_DIMMED,
+    });
+  });
+
+  it("paints a feedback arrow as the tangle while the tangles toggle is on", () => {
+    const cut = { ...arc, feedback: true };
+    expect(groundArcState(cut, null, toggles({ tangles: true }))).toEqual({
+      role: "feedback",
+      alpha: ARROW_ALPHA_MIN + cut.weight * (ARROW_ALPHA_MAX - ARROW_ALPHA_MIN),
+    });
+    // Red outranks direction under a selection, and a switched-off direction.
+    expect(groundArcState(cut, "a", toggles({ tangles: true, fanOut: false })).role).toBe("feedback");
+    expect(groundArcState(cut, "elsewhere", toggles({ tangles: true }))).toEqual({
+      role: "feedback",
+      alpha: ARROW_ALPHA_DIMMED,
+    });
+    // Toggle off: an ordinary static arrow.
+    expect(groundArcState(cut, null, toggles()).role).toBe("rest");
+  });
+
+  it("the externals toggle hides stub arrows even at rest", () => {
+    const external = { ...arc, external: true };
+    expect(groundArcState(external, null, toggles({ externals: false }))).toEqual({
+      role: "hidden",
+      alpha: 0,
+    });
+    expect(groundArcState(external, null, toggles()).role).toBe("rest");
   });
 });
 

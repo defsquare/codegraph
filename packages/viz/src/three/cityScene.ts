@@ -7,9 +7,14 @@ import { arrowArcs, type ArrowArc } from "../scene/arrows.js";
 import { buildingBoxes, type BuildingBox } from "../scene/buildings.js";
 import { landscapeCenter } from "../scene/center.js";
 import { coChangeArcModels, type CoChangeArcModel } from "../scene/coChange.js";
-import { districtArcs, type DistrictArc } from "../scene/districtArrows.js";
+import {
+  districtGroundArrows,
+  GROUND_ARROW_SEGMENTS,
+  type DistrictArc,
+  type GroundSegment,
+} from "../scene/districtArrows.js";
 import { districtPlates, groundPlate, type Plate } from "../scene/districts.js";
-import { arcState, highlightMap, type ArrowToggles } from "../scene/focus.js";
+import { arcState, groundArcState, highlightMap, type ArrowToggles } from "../scene/focus.js";
 import type { CityPalette } from "../scene/palette.js";
 import {
   AGE_FADE_GRAY,
@@ -22,6 +27,8 @@ import {
   CO_CHANGE_DASH,
   CO_CHANGE_GAP,
   COLORS,
+  GROUND_ARROW_COLOR,
+  GROUND_ARROW_REST_WIDTH,
   HIGHLIGHT_TINT,
   INFERRED_DESATURATION,
   INFERRED_GRAY,
@@ -55,7 +62,8 @@ export interface CityScene {
    * type arrows show, per the toggles' decision table (scene/focus.ts).
    */
   setFocus(index: number | null, toggles: ArrowToggles): void;
-  /** Select a district: its plate darkens and its fan arcs show, per toggles. */
+  /** Select a district: its plate darkens and its own ground arrows turn to
+   * the direction hues while the rest of the (always-visible) land dims. */
   setDistrictFocus(districtId: string | null, toggles: ArrowToggles): void;
   setBuildingsVisible(visible: boolean): void;
   /** Show or hide stubs — buildings and plates the corpus does not declare. */
@@ -107,7 +115,7 @@ export function createCityScene(city: CityLayout, initialPalette: CityPalette): 
   const boxes = buildingBoxes(city);
   const arcs = arrowArcs(city, boxes);
   const plates = districtPlates(city);
-  const dArcs = districtArcs(city, plates, boxes);
+  const dArcs = districtGroundArrows(city, plates);
 
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
@@ -179,7 +187,11 @@ export function createCityScene(city: CityLayout, initialPalette: CityPalette): 
   // per-segment alpha and width. RGB is rewritten per selection (direction
   // hue, provenance as saturation), alpha by the table, width by direction.
   const typeArrows = buildArcLines(
-    arcs.map((arc) => ({ arc, tint: new THREE.Color(palette.arrowFanOut) })),
+    arcs.map((arc) => ({
+      segments: polylineSegments(arc.points),
+      tint: new THREE.Color(palette.arrowFanOut),
+    })),
+    ARC_SEGMENTS,
   );
   typeArrows.lines.raycast = () => undefined;
   root.add(typeArrows.lines);
@@ -209,16 +221,16 @@ export function createCityScene(city: CityLayout, initialPalette: CityPalette): 
     coChangeLines.commit();
   }
 
-  // District arrows: same construction, but RGB is rewritten per selection
-  // (fan-in vs fan-out is a property of the SELECTED district, not of the
-  // arrow), and everything rests hidden until a district is selected.
+  // District arrows: the same fat-line construction, but flat on the land and
+  // ALWAYS visible — the dependency order the layout stacks, drawn. Selection
+  // re-tints a district's own arrows by direction and dims the others.
   const districtArrows = buildArcLines(
-    dArcs.map((arc) => ({ arc, tint: new THREE.Color(palette.arrowFanOut) })),
+    dArcs.map((arc) => ({ segments: arc.segments, tint: new THREE.Color(GROUND_ARROW_COLOR) })),
+    GROUND_ARROW_SEGMENTS,
   );
   districtArrows.lines.raycast = () => undefined;
   root.add(districtArrows.lines);
   disposables.push(districtArrows.geometry, districtArrows.material);
-  districtArrows.commit();
 
   // One painter for both arc families: role from the decision table, hue by
   // direction under a selection (provenance moves to the saturation channel),
@@ -228,6 +240,7 @@ export function createCityScene(city: CityLayout, initialPalette: CityPalette): 
   const selectColor = new THREE.Color(SELECT_COLOR);
   const inferredGray = new THREE.Color(INFERRED_GRAY);
   const tangleColor = new THREE.Color(TANGLE_COLOR);
+  const groundRestColor = new THREE.Color(GROUND_ARROW_COLOR);
   function paintArcs(
     layer: ReturnType<typeof buildArcLines>,
     arcList: readonly {
@@ -262,6 +275,41 @@ export function createCityScene(city: CityLayout, initialPalette: CityPalette): 
     });
     layer.commit();
   }
+
+  // The district-arrow painter: the resting state is VISIBLE (neutral slate,
+  // weight as alpha, inferred desaturated); a selection turns its own arrows
+  // to the direction hues and dims the rest.
+  function paintDistrictArcs(selected: string | null, toggles: ArrowToggles): void {
+    dArcs.forEach((arc, i) => {
+      const state = groundArcState(arc, selected, toggles);
+      if (state.role !== "hidden") {
+        color.copy(
+          state.role === "feedback"
+            ? tangleColor
+            : state.role === "fanOut"
+              ? fanOutColor
+              : state.role === "fanIn"
+                ? fanInColor
+                : groundRestColor,
+        );
+        if (arc.inferred) color.lerp(inferredGray, INFERRED_DESATURATION);
+        districtArrows.setTint(i, color);
+        districtArrows.setWidth(
+          i,
+          state.role === "rest"
+            ? GROUND_ARROW_REST_WIDTH
+            : state.role === "fanIn"
+              ? ARROW_FAN_IN_WIDTH
+              : 1,
+        );
+      }
+      districtArrows.setAlpha(i, state.alpha);
+    });
+    districtArrows.commit();
+  }
+  // The land shows the dependency order from the first frame; applyToggles
+  // repaints with the header's live toggles right after.
+  paintDistrictArcs(null, { fanIn: true, fanOut: true, externals: true, tangles: false });
 
   // SELECTION LIGHTS UP THE NEIGHBORHOOD: the origin darkens (selected =
   // darker, the plate rule), and the far end of every VISIBLE arc tints toward
@@ -319,7 +367,7 @@ export function createCityScene(city: CityLayout, initialPalette: CityPalette): 
     }
     if (platesMesh.instanceColor) platesMesh.instanceColor.needsUpdate = true;
 
-    paintArcs(districtArrows, dArcs, districtId, toggles);
+    paintDistrictArcs(districtId, toggles);
   }
 
   // Recolor path shared by the scrub, the owner mode and the palette: repaint
@@ -442,6 +490,26 @@ export function createCityScene(city: CityLayout, initialPalette: CityPalette): 
   };
 }
 
+/** A sampled polyline as line segments, ready for the shared layer builder. */
+function polylineSegments(
+  points: readonly (readonly [number, number, number])[],
+): readonly GroundSegment[] {
+  const segments: GroundSegment[] = [];
+  for (let i = 0; i + 1 < points.length; i += 1) {
+    segments.push([
+      points[i] as readonly [number, number, number],
+      points[i + 1] as readonly [number, number, number],
+    ]);
+  }
+  return segments;
+}
+
+/** A fat-line arrow as its explicit segments: a sampled arc, or a ground arrow. */
+interface SegmentSource {
+  readonly segments: readonly GroundSegment[];
+  readonly tint: THREE.Color;
+}
+
 interface ArcSource {
   readonly arc: { readonly points: readonly (readonly [number, number, number])[] };
   readonly tint: THREE.Color;
@@ -497,23 +565,22 @@ function makeArcMaterial(): LineMaterial {
 
 /** Shared fat-line builder: one instanced geometry, per-segment color plus the
  * patched per-segment alpha and width channels, addressed in per-arc ranges. */
-function buildArcLines(sources: readonly ArcSource[]) {
+function buildArcLines(sources: readonly SegmentSource[], segmentsPerArc: number) {
   // Fat lines are one instance per SEGMENT: start xyz + end xyz.
-  const positions = new Float32Array(sources.length * ARC_SEGMENTS * 6);
-  const colors = new Float32Array(sources.length * ARC_SEGMENTS * 6);
-  const alphas = new Float32Array(sources.length * ARC_SEGMENTS);
-  const widths = new Float32Array(sources.length * ARC_SEGMENTS).fill(1);
-  sources.forEach(({ arc, tint }, arcIndex) => {
-    for (let segment = 0; segment < ARC_SEGMENTS; segment += 1) {
-      const base = (arcIndex * ARC_SEGMENTS + segment) * 6;
+  const positions = new Float32Array(sources.length * segmentsPerArc * 6);
+  const colors = new Float32Array(sources.length * segmentsPerArc * 6);
+  const alphas = new Float32Array(sources.length * segmentsPerArc);
+  const widths = new Float32Array(sources.length * segmentsPerArc).fill(1);
+  sources.forEach(({ segments, tint }, arcIndex) => {
+    segments.forEach((segment, segmentIndex) => {
+      const base = (arcIndex * segmentsPerArc + segmentIndex) * 6;
       for (let end = 0; end < 2; end += 1) {
-        const point = arc.points[segment + end] as readonly [number, number, number];
-        positions.set(point, base + end * 3);
+        positions.set(segment[end] as readonly [number, number, number], base + end * 3);
         colors[base + end * 3] = tint.r;
         colors[base + end * 3 + 1] = tint.g;
         colors[base + end * 3 + 2] = tint.b;
       }
-    }
+    });
   });
   const geometry = new LineSegmentsGeometry();
   geometry.setPositions(positions);
@@ -533,18 +600,18 @@ function buildArcLines(sources: readonly ArcSource[]) {
     geometry,
     material,
     setAlpha(arcIndex: number, alpha: number): void {
-      alphas.fill(alpha, arcIndex * ARC_SEGMENTS, (arcIndex + 1) * ARC_SEGMENTS);
+      alphas.fill(alpha, arcIndex * segmentsPerArc, (arcIndex + 1) * segmentsPerArc);
     },
     setTint(arcIndex: number, tint: THREE.Color): void {
-      const base = arcIndex * ARC_SEGMENTS * 6;
-      for (let offset = 0; offset < ARC_SEGMENTS * 6; offset += 3) {
+      const base = arcIndex * segmentsPerArc * 6;
+      for (let offset = 0; offset < segmentsPerArc * 6; offset += 3) {
         colors[base + offset] = tint.r;
         colors[base + offset + 1] = tint.g;
         colors[base + offset + 2] = tint.b;
       }
     },
     setWidth(arcIndex: number, width: number): void {
-      widths.fill(width, arcIndex * ARC_SEGMENTS, (arcIndex + 1) * ARC_SEGMENTS);
+      widths.fill(width, arcIndex * segmentsPerArc, (arcIndex + 1) * segmentsPerArc);
     },
     commit(): void {
       colorBuffer.needsUpdate = true;

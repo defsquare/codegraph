@@ -145,8 +145,8 @@ Three moves, in this order:
    is `JsonReader`, `loc` 1681, `members` 209. The tallest one in the
    `com.google.gson` plate is `Gson` itself, `loc` 1131, `members` 146.
 3. **Click a district plate.** It brightens, a card lists its buildings and
-   nested districts, and its module-level arcs appear — amber for what depends
-   on it, blue for what it depends on. Click the same plate again, or the bare
+   nested districts, and its module-level arrows on the ground turn amber for
+   what depends on it, blue for what it depends on. Click the same plate again, or the bare
    ground, to clear the selection.
 4. **Click a building, then *Open in navigator*.** The card of a selected
    building carries that button. It takes you to the Navigate tab with the same
@@ -154,11 +154,12 @@ Three moves, in this order:
    question the next tutorial is about. The City tab keeps your camera where
    you left it.
 
-Dependency arrows are hidden until you select something. That is deliberate: a
+Module dependencies are always painted on the ground. Arrows between types are
+hidden until you select something. That is deliberate: a
 corpus this size has 1409 type arcs, and all of them at once is a hairball, not
 a picture.
 
-<!-- screenshot: the com.google.gson district plate selected — plate brightened, its detail card open, amber fan-in and blue fan-out arcs lifted over the skyline -->
+<!-- screenshot: the com.google.gson district plate selected — plate brightened, its detail card open, amber fan-in and blue fan-out arrows on the ground -->
 
 ## 7. Stop the server
 

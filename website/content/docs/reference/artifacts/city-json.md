@@ -118,12 +118,14 @@ Buildings reference their district and districts list their buildings: both dire
 
 | Field | Value on the default run | Meaning |
 |---|---|---|
-| `algorithm` | `"shelf-rows"` | |
+| `algorithm` | `"shelf-rows"` | how buildings pack within their district |
 | `order` | `"area-desc,id-asc"` | |
+| `districtAlgorithm` | `"dependency-rows"` | how sibling districts place: a district stands above every district it depends on, a dependency cycle shares one row |
+| `districtOrder` | `"layer-desc,scc,id-asc"` | |
 | `buildingGap` | `2` | street kept open between two buildings of one district |
 | `districtPadding` | `3` | sidewalk between a district's border and its outermost buildings |
 | `districtGap` | `6` | avenue kept open between two districts |
-| `directoryAlgorithm` | `"skyline-bottom-left,least-area-width"` | present only when a district holds no building of its own (a directory): the ground that holds or is a directory packs its districts bottom-left on a skyline, at the strip width giving the least area within a 1:2 aspect. Buildings stay on shelves; a city with no directory lays out as before |
+| `directoryAlgorithm` | `"skyline-bottom-left,least-area-width"` | present only when a district holds no building of its own (a directory): the ground that holds or is a directory packs its districts bottom-left on a skyline, at the strip width giving the least area within a 1:2 aspect. Buildings stay on shelves. Ground packed this way does not read in dependency order |
 
 ## `replay` — `CityReplay`
 
@@ -199,6 +201,7 @@ Present in a replay city only.
     "fold": { "unfoldableEntities": 10, "droppedEdges": 11, "foldedEdges": 177 }
   },
   "layout": { "algorithm": "shelf-rows", "order": "area-desc,id-asc",
+              "districtAlgorithm": "dependency-rows", "districtOrder": "layer-desc,scc,id-asc",
               "buildingGap": 2, "districtPadding": 3, "districtGap": 6 },
   "bounds": { "x": 0, "y": 0, "width": 85.55, "depth": 96.673 }
 }

@@ -39,7 +39,13 @@ export function helpModel(city: CityLayout | null): HelpModel {
     {
       heading: "Dependencies",
       paragraphs: [
-        "Dependency arrows rest hidden until you ask for them: click a " +
+        "The landscape itself is ordered by dependency: a district stands " +
+          "above every district it depends on, and mutually dependent " +
+          "districts (a cycle) share a row side by side. The flat arrows " +
+          "painted on the land state that order — one arrow per district " +
+          "pair, aggregating every underlying dependency, pointing at what " +
+          "the source depends on. They are always visible.",
+        "Type-level arrows rest hidden until you ask for them: click a " +
           "building or a district to see exactly its fan-in (who depends on " +
           "it) and fan-out (what it depends on), direction by hue.",
         "Saturation carries provenance: a declared fact keeps its full hue, " +

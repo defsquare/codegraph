@@ -45,32 +45,74 @@ interface ArcLike {
   readonly feedback: boolean;
 }
 
+/** A feedback arc under the tangles toggle — one rule for both arc families. */
+function tangleState(arc: ArcLike, selected: string | null): ArcState {
+  if (selected === null) {
+    // The resting range: weight still reads as opacity.
+    return {
+      role: "feedback",
+      alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_MAX - ARROW_ALPHA_MIN),
+    };
+  }
+  const incident = arc.from === selected || arc.to === selected;
+  return {
+    role: "feedback",
+    alpha: incident
+      ? ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_FOCUS - ARROW_ALPHA_MIN)
+      : ARROW_ALPHA_DIMMED,
+  };
+}
+
 export function arcState(
   arc: ArcLike,
   selected: string | null,
   toggles: ArrowToggles,
 ): ArcState {
   if (arc.external && !toggles.externals) return { role: "hidden", alpha: 0 };
-  if (arc.feedback && toggles.tangles) {
-    if (selected === null) {
-      // The resting range: weight still reads as opacity.
-      return {
-        role: "feedback",
-        alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_MAX - ARROW_ALPHA_MIN),
-      };
-    }
-    const incident = arc.from === selected || arc.to === selected;
-    return {
-      role: "feedback",
-      alpha: incident
-        ? ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_FOCUS - ARROW_ALPHA_MIN)
-        : ARROW_ALPHA_DIMMED,
-    };
-  }
+  if (arc.feedback && toggles.tangles) return tangleState(arc, selected);
   if (selected === null) return { role: "hidden", alpha: 0 };
   const isOut = arc.from === selected && toggles.fanOut;
   const isIn = arc.to === selected && toggles.fanIn;
   if (!isOut && !isIn) return { role: "hidden", alpha: 0 };
+  return {
+    role: isOut ? "fanOut" : "fanIn",
+    alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_FOCUS - ARROW_ALPHA_MIN),
+  };
+}
+
+export type GroundArcRole = ArcRole | "rest";
+
+export interface GroundArcState {
+  readonly role: GroundArcRole;
+  readonly alpha: number;
+}
+
+/**
+ * The DISTRICT arrows' own decision table: unlike type arcs they are STATIC —
+ * always on the land, weight as alpha — so "nothing selected" is a visible
+ * resting state, not a hidden one. A selected district turns exactly its own
+ * arrows to the direction hues (per the fan toggles); every other arrow dims
+ * but stays, keeping the landscape's dependency order readable throughout.
+ * Two rules are shared verbatim with `arcState`: an arrow touching a stub
+ * district exists only while the externals toggle says so, and a feedback arrow
+ * under the tangles toggle wears the tangle role.
+ */
+export function groundArcState(
+  arc: ArcLike,
+  selected: string | null,
+  toggles: ArrowToggles,
+): GroundArcState {
+  if (arc.external && !toggles.externals) return { role: "hidden", alpha: 0 };
+  if (arc.feedback && toggles.tangles) return tangleState(arc, selected);
+  if (selected === null) {
+    return {
+      role: "rest",
+      alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_MAX - ARROW_ALPHA_MIN),
+    };
+  }
+  const isOut = arc.from === selected && toggles.fanOut;
+  const isIn = arc.to === selected && toggles.fanIn;
+  if (!isOut && !isIn) return { role: "rest", alpha: ARROW_ALPHA_DIMMED };
   return {
     role: isOut ? "fanOut" : "fanIn",
     alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_FOCUS - ARROW_ALPHA_MIN),

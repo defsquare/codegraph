@@ -281,14 +281,17 @@ outline and in elevation.
 
 Selection is one thing at a time, on purpose. Hovering a building shows its raw
 metrics and brightens its arrows; clicking locks it. Clicking a district plate
-brightens it and draws its module-level arcs from the artifact's own
-district arrows — amber into it, blue out of it — with a card showing its
+brightens it and turns its own module-level arrows amber (into it) and blue (out
+of it), dimming the others — with a card showing its
 buildings, nested districts and fan-in/fan-out totals. A directory plate says
 instead what it is: its kind, its full path, and how many districts and
 buildings lie below it. Those totals are sums over
-city data, not graph facts re-derived in the browser. District arcs attach at
-plate-top centres and are lifted over the skyline, so a module dependency never
-slices through the towers standing between two plates. And an orbit drag that
+city data, not graph facts re-derived in the browser. Module dependencies are
+always visible: one flat arrow per district pair, painted on the land, from the
+artifact's own district arrows. They run with the layout, where a district stands
+above what it depends on and mutually dependent districts share a row. (Ground
+that holds directories packs for compactness instead and does not read that
+way.) And an orbit drag that
 happens to end on a plate is not a click: selection changes only when the pointer
 pressed and released in place.
 
