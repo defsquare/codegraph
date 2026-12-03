@@ -19,6 +19,7 @@ import {
   createHelperViews,
   hasTrait,
   importModel,
+  isDirectoryModule,
   loadModels,
   loadSqlite,
   queryStore,
@@ -396,6 +397,7 @@ describe("branching-by-type counts each operation in the nearest type around it"
   /**
    * The same climb, in memory: from the operation's parent upward to the first
    * `TType`, stopping at the top of the chain (its module) when there is none.
+   * A directory holds files, not code (M27): a module under one is a top.
    * A lambda therefore counts in the class of the method that holds it — the
    * sum the city draws as a building's height.
    */
@@ -409,7 +411,7 @@ describe("branching-by-type counts each operation in the nearest type around it"
       while (at !== undefined) {
         const here = graph.entity(at);
         const above = graph.parentOf(at);
-        if (here === undefined || hasTrait(here, "TType") || above === undefined) break;
+        if (here === undefined || hasTrait(here, "TType") || above === undefined || isDirectoryModule(graph.entity(above)!)) break;
         at = above;
       }
       if (at === undefined) continue;
@@ -769,7 +771,9 @@ function shapeOf(lang: Language): Shape {
   }
   const owner = (id: string): string => {
     let at = id;
-    while (!isType(at) && entities.get(at)!.parent !== undefined) at = entities.get(at)!.parent!;
+    // The top of the chain is a module with no parent, or one written in a directory (M27).
+    const top = (id: string): boolean => entities.get(id)!.parent === undefined || isDirectoryModule(entities.get(entities.get(id)!.parent!)!);
+    while (!isType(at) && !top(at)) at = entities.get(at)!.parent!;
     return at;
   };
   const shape: Shape = { entities, edges, children, above, uncalled, dispatch, owner };
@@ -1043,7 +1047,7 @@ describe("residue is what nothing reachable from an entry point mentions", () =>
     }
     return [...shape.entities.values()]
       .filter((entity) => entity.isStub !== true && !touched.has(entity.id))
-      .filter((entity) => isType(entity.id) || (entity.parent === undefined && (shape.children.get(entity.id) ?? []).some((child) => child.isStub !== true && hasTrait(child, "TInvocable") && !hasTrait(child, "TType"))))
+      .filter((entity) => isType(entity.id) || ((entity.parent === undefined || isDirectoryModule(shape.entities.get(entity.parent)!)) && (shape.children.get(entity.id) ?? []).some((child) => child.isStub !== true && hasTrait(child, "TInvocable") && !hasTrait(child, "TType"))))
       .map((entity) => entity.id);
   }
 

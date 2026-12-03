@@ -73,6 +73,11 @@ One statement, beginning with `SELECT` or `WITH`. Anything else is refused.
   The same holds for a module (`TModule`) and an operation (`TInvocable`).
   `${CLAUDE_PLUGIN_ROOT}/references/capabilities.md` says which kinds carry
   which, per language.
+- **A directory is a module that holds files, not code.** Where a model has
+  them, a row of `file` whose `path` ends with `/` is a directory, and the
+  module written there is the directory itself. A question about the code's
+  modules leaves it out by that row, never by its kind's name:
+  `n.ref NOT IN (SELECT d.entity_id FROM entity_defined_in d JOIN file f ON f.id = d.file_id WHERE substr(f.path, -1) = '/')`.
 - **Bind values, never splice them.** An id holds parentheses, commas and
   sometimes quotes. Write `:id` in the statement and pass
   `--param id='java:com.acme.order/Order.discount(int)'`. A list is a JSON

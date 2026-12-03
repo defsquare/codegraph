@@ -124,7 +124,8 @@ codegraph serve "$MODEL" --height sum:cyclomatic --footprint loc --internal-only
 From the saved files, never from memory. Per main root, in this order:
 
 1. **The model in one line** (`01-summary`, the log): language, entities,
-   stubs, edges, files, and the resolution rate.
+   stubs, edges, files, directories when there are any, and the resolution
+   rate.
 2. **The kinds** (`02-kinds`): the whole table when it is short.
 3. **Size**: the top three modules with their share (`03`), the top five
    types (`04`).
@@ -149,7 +150,8 @@ The page's rules, and only those. Define each term once (`words.md`).
   about what is outside.
 - **The kinds table:** read its shape. Far more attributes than methods is
   data carriers; many lambdas is a functional style; a single module is a flat
-  codebase.
+  codebase. A `directory` is where files are written, not code: it holds
+  modules, never a type or an operation.
 - **Size:** it follows a power law everywhere; a few types holding much of the
   code is normal. Look for the **break in the curve**: the point where the
   next type is several times smaller than the one before. What is above the

@@ -21,7 +21,7 @@ import type { LookupAnswer } from "./insight-route.js";
 
 export const CARRIERS_ROUTE = "/carriers.json";
 
-const USAGE = "carriers.json needs ?term=<word>, and takes &scope=<module or type id>&class=<class>&limit=<n>";
+const USAGE = "carriers.json needs ?term=<word>, and takes &scope=<module, type or directory id>&class=<class>&limit=<n>";
 
 export interface CarriersLookup {
   handle(query: URLSearchParams): LookupAnswer;

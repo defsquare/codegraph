@@ -13,7 +13,19 @@ import {
   type ReachInference,
   type Selector,
 } from "@codegraph/analyzer";
-import { CLOSURES, DIRECTIONS, EXPLAIN_WALK_NAME, LAYERINGS, ROOTS_KEYWORDS, WALK_NAME_PATTERN, type Closure, type Direction, type Layering, type RootsSpec } from "@codegraph/insights";
+import {
+  CLOSURES,
+  DIRECTIONS,
+  EXPLAIN_WALK_NAME,
+  LAYERINGS,
+  LEVELS as WALK_LEVELS,
+  ROOTS_KEYWORDS,
+  WALK_NAME_PATTERN,
+  type Closure,
+  type Direction,
+  type Layering,
+  type RootsSpec,
+} from "@codegraph/insights";
 import { METRIC_PREFIXES, SCALES, metricNames } from "@codegraph/city";
 import { SCOPE_LEVELS, TERM_CLASSES, WEIGHT_KEYS, type ScopeLevel, type TermClass, type WeightKey } from "@codegraph/vocabulary";
 import { isModelName } from "@codegraph/dataop";
@@ -224,9 +236,22 @@ const NO_CACHE_OPTION: OptionSpec = {
 const LEVEL_OPTION: OptionSpec = {
   name: "level",
   type: "string",
-  describe: "Fold the graph to this level before reporting.",
+  describe:
+    "Fold the graph to this level before reporting. directory: every entity folds to the directory its file is written in " +
+    "(a model whose extractor writes no directory folds as at module level).",
   choices: LEVELS,
   defaultValue: DEFAULT_LEVEL,
+};
+
+/** `--depth N`: the directory fold's one knob (PLAN §28.3); refused at any other level. */
+const DEPTH_OPTION: OptionSpec = {
+  name: "depth",
+  type: "string",
+  describe:
+    "With --level directory: fold to the directory N segments below the model root; a file written higher up folds to its own directory. " +
+    "Absent: each file's own directory.",
+  placeholder: "N",
+  integer: true,
 };
 
 export const VALIDATE_SPEC: CommandSpec = {
@@ -303,6 +328,7 @@ export const ANALYZE_SPEC: CommandSpec = {
       choices: FLOW_FORMATS,
     },
     LEVEL_OPTION,
+    DEPTH_OPTION,
     ...VIEW_OPTIONS,
     NO_CACHE_OPTION,
     {
@@ -329,6 +355,7 @@ export const EXPORT_SPEC: CommandSpec = {
       required: true,
     },
     LEVEL_OPTION,
+    DEPTH_OPTION,
     ...VIEW_OPTIONS,
     NO_CACHE_OPTION,
     {
@@ -480,26 +507,28 @@ export type VocabularyClass = (typeof VOCABULARY_CLASSES)[number];
  */
 export const VOCABULARY_SPEC: CommandSpec = {
   name: "vocabulary",
-  summary: "Report the words the model's names are made of, per corpus, module or type; or drift against a glossary.",
+  summary: "Report the words the model's names are made of, per corpus, directory, module or type; or drift against a glossary.",
   positional: MODELS_POSITIONAL_DEFAULTED,
   options: [
     {
       name: "level",
       type: "string",
-      describe: "The corpus's words, or one block per module or type, ranked by distinct terms (the cognitive-load report).",
+      describe:
+        "The corpus's words, or one block per directory, module or type, ranked by distinct terms (the cognitive-load report). " +
+        "A directory's words are every name below it.",
       choices: SCOPE_LEVELS,
       defaultValue: "corpus",
     },
     {
       name: "scope",
       type: "string",
-      describe: "Report one scope: a module or type by its entity id, or an operation, counted on demand.",
+      describe: "Report one scope: a directory, module or type by its entity id, or an operation, counted on demand.",
       placeholder: "ID",
     },
     {
       name: "top",
       type: "string",
-      describe: "Show the N heaviest words: 40 by default, 10 per block under --level module|type.",
+      describe: "Show the N heaviest words: 40 by default, 10 per block under --level directory|module|type.",
       placeholder: "N",
       integer: true,
     },
@@ -877,6 +906,13 @@ const RUN_OPTIONS: readonly OptionSpec[] = [
     defaultValue: "200",
   },
   {
+    name: "no-directories",
+    type: "boolean",
+    describe:
+      "Do not show each prompt the directories above its unit (context.directories: false). " +
+      "Shown by default: adding or renaming a file then asks again every unit written below its directory.",
+  },
+  {
     name: "max-scc",
     type: "string",
     describe: "Members of a dependency cycle explained in one call; larger cycles are chunked.",
@@ -988,7 +1024,7 @@ const SELECTION_OPTIONS: readonly OptionSpec[] = [
   {
     name: "levels",
     type: "string",
-    describe: "Comma-separated levels to ask: operation, type, module (all three unless given).",
+    describe: "Comma-separated levels to ask: operation, type, module, directory. Unless given, the first three: a directory is asked only when named.",
     placeholder: "LEVELS",
   },
   {
@@ -1005,7 +1041,7 @@ const SELECTION_OPTIONS: readonly OptionSpec[] = [
     describe:
       "Ask only the units within --max-depth breadth-first steps of these roots: a selector term (rule 1, as --include), " +
       "entries (the entry term: the classified entry points, with --boundaries) or sources (the units nothing of their " +
-      "level depends on). Replaces the definition's roots. Types and modules come in through --closure containers.",
+      "level depends on). Replaces the definition's roots. Types, modules and directories come in through --closure containers.",
     placeholder: "SEL|entries|sources",
   },
   {
@@ -1172,8 +1208,8 @@ export const WALK_SPEC: CommandSpec = {
   ],
 };
 
-/** `insights --level` values: the three levels of the walk, as the side-car spells them. */
-export const INSIGHT_LEVELS = ["operation", "type", "module"] as const;
+/** `insights --level` and `--levels` values: the walk's levels, as the side-car spells them — the package's, never a copy. */
+export const INSIGHT_LEVELS = WALK_LEVELS;
 export type InsightLevel = (typeof INSIGHT_LEVELS)[number];
 
 /**
@@ -1244,7 +1280,7 @@ export const INSIGHTS_SPEC: CommandSpec = {
     {
       name: "limit",
       type: "string",
-      describe: "Stop a list after N rows (side-car order: operations, types, modules, by id).",
+      describe: "Stop a list after N rows (side-car order: operations, types, modules, directories, by id).",
       placeholder: "N",
       integer: true,
     },
@@ -1827,6 +1863,8 @@ export interface AnalyzeOptions extends ModelInputOptions, ViewOptions, CacheOpt
   /** `--max-depth N`; undefined walks to the end. */
   readonly maxDepth: number | undefined;
   readonly level: FoldLevel;
+  /** `--depth N`, only with `level: "directory"`; absent folds to each file's own directory. */
+  readonly depth?: number | undefined;
   readonly json: boolean;
   /** `--top N`; undefined means "no limit", the command picks its own default. */
   readonly top: number | undefined;
@@ -1835,6 +1873,8 @@ export interface AnalyzeOptions extends ModelInputOptions, ViewOptions, CacheOpt
 export interface ExportOptions extends ModelInputOptions, ViewOptions, CacheOptions {
   readonly format: FormatName;
   readonly level: FoldLevel;
+  /** `--depth N`, only with `level: "directory"`. */
+  readonly depth?: number | undefined;
   /** `--out FILE`; undefined means stdout. */
   readonly out: string | undefined;
 }
@@ -1872,7 +1912,7 @@ export interface NavigatorOptions extends ModelInputOptions, ViewOptions, CacheO
 
 export interface VocabularyOptions extends ModelInputOptions, ViewOptions, CacheOptions {
   readonly level: ScopeLevel;
-  /** `--scope ID`: one module, type or operation; undefined = every scope of `level`. */
+  /** `--scope ID`: one directory, module, type or operation; undefined = every scope of `level`. */
   readonly scope: string | undefined;
   /** `--top N`; undefined lets each report pick its own default. */
   readonly top: number | undefined;
@@ -1959,6 +1999,8 @@ export interface RunFlags extends ModelInputOptions, ViewOptions, CacheOptions {
   readonly maxScc: number;
   /** The context flags as TYPED, undefined when absent: they replace a definition's `context` keys. */
   readonly typed: { readonly depth: number | undefined; readonly maxLines: number | undefined };
+  /** `--no-directories` (PLAN §28.8): `context.directories: false`; absent, the definition's (or explain's `--walk` file's) stands. */
+  readonly noDirectories: boolean;
   readonly framework: string | undefined;
   readonly dryRun: boolean;
   /** `--estimate`: the token-volume report, no call. */
@@ -2412,6 +2454,20 @@ function levelOf(values: ParsedValues): FoldLevel {
 }
 
 /**
+ * `--depth N` counts directory segments below the model root, so it means
+ * nothing at another level; the spec already refused a value that is not >= 1.
+ */
+function depthOf(values: ParsedValues): number | undefined {
+  const depth = integerOf(values, "depth");
+  if (depth === undefined) return undefined;
+  const level = stringOf(values, "level");
+  if (level === "directory") return depth;
+  const hint = "--depth N picks the directory N segments below the model root: it is read with --level directory alone.";
+  if (level === undefined) throw new UsageError(`--depth ${depth} needs --level directory`, hint);
+  throw new UsageError(`--depth ${depth} does not apply with --level ${level}`, hint);
+}
+
+/**
  * `--port N`: a TCP port; 0 is allowed on purpose (the OS picks a free one).
  * The fallback comes from the SPEC's own default, so the value the help text
  * promises and the value the parser uses cannot drift apart.
@@ -2679,6 +2735,7 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           models,
           format: stringOf(values, "format") as FormatName,
           level: levelOf(values),
+          depth: depthOf(values),
           ...viewOf(values),
           noCache: flagOf(values, "no-cache"),
           out: stringOf(values, "out"),
@@ -3088,6 +3145,7 @@ function runFlagsOf(values: ParsedValues, models: readonly string[]): RunFlags {
     maxLines: maxLines ?? 200,
     maxScc: integerOf(values, "max-scc") ?? 12,
     typed: { depth, maxLines },
+    noDirectories: flagOf(values, "no-directories"),
     framework: stringOf(values, "framework"),
     ...viewOf(values),
     noCache: flagOf(values, "no-cache"),
@@ -3351,6 +3409,7 @@ function analyzeOf(values: ParsedValues): Omit<AnalyzeOptions, "models"> {
   const unread: readonly (readonly [boolean, string, string])[] = [
     [!base && boundaries !== undefined, "--boundaries", "entrypoints, outbound, reach and flow read it"],
     [base && given("level"), "--level", "it reads the base graph, not a fold"],
+    [base && given("depth"), "--depth", "it reads the base graph, not a fold"],
     [base && given("internal-only"), "--internal-only", "it reads every entity: a stub is where the code goes out"],
     [base && given("declared-only"), "--declared-only", `${report} says which inferences it takes with --via`],
     [base && given("top"), "--top", "it prints every row; --json and a pipe make them shorter"],
@@ -3383,6 +3442,7 @@ function analyzeOf(values: ParsedValues): Omit<AnalyzeOptions, "models"> {
   return {
     report,
     level: levelOf(values),
+    depth: depthOf(values),
     ...viewOf(values),
     noCache: flagOf(values, "no-cache"),
     json: flagOf(values, "json"),

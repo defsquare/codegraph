@@ -140,7 +140,7 @@ function summary(store: InsightsStore, path: string, options: InsightsOptions, i
   const lines = [`insights: ${path}`];
   const { byLevel, byOrigin } = stats;
   lines.push(
-    `  ${plural(stats.records, "record")}: ${plural(byLevel.operation, "operation")}, ${plural(byLevel.type, "type")}, ${plural(byLevel.module, "module")} ` +
+    `  ${plural(stats.records, "record")}: ${levelCounts(byLevel)} ` +
       `(${byOrigin.llm} explained, ${byOrigin.template} templated)`,
   );
   if (header !== undefined) lines.push(modelsLine(header));
@@ -154,6 +154,12 @@ function summary(store: InsightsStore, path: string, options: InsightsOptions, i
   lines.push(...openLines(ledger));
   outLine(io, lines.join("\n"));
   return EXIT.OK;
+}
+
+/** The records per level; directories only for a store that holds one (M27d), so every other summary keeps its bytes. */
+function levelCounts(byLevel: InsightStats["byLevel"]): string {
+  const counts = `${plural(byLevel.operation, "operation")}, ${plural(byLevel.type, "type")}, ${plural(byLevel.module, "module")}`;
+  return byLevel.directory === undefined ? counts : `${counts}, ${plural(byLevel.directory, "directory", "directories")}`;
 }
 
 const NOTHING_OWED = "  nothing owed: every unit asked for has a record";
@@ -184,7 +190,7 @@ function walkSummary(store: InsightsStore<WalkRecord, WalkRecordsHeader>, walk: 
   const lines = [
     `insights: ${path}`,
     header === undefined ? `  walk: ${walk}` : `  walk: ${walk}, version ${header.walk.version} (definition ${header.walk.digest.slice(0, 12)})`,
-    `  ${plural(stats.records, "record")}: ${plural(byLevel.operation, "operation")}, ${plural(byLevel.type, "type")}, ${plural(byLevel.module, "module")} ` +
+    `  ${plural(stats.records, "record")}: ${levelCounts(byLevel)} ` +
       `(${byOrigin.llm} answered${byOrigin.template === 0 ? "" : `, ${byOrigin.template} templated`})`,
   ];
   if (header !== undefined) lines.push(modelsLine(header));

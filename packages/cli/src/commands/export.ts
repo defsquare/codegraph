@@ -65,9 +65,10 @@ function plural(count: number, noun: string, plural_ = `${noun}s`): string {
 }
 
 /** What the artifact is, for the human stream only. */
-function describe(folded: FoldedGraph, format: FormatName): string {
+function describe(folded: FoldedGraph, format: FormatName, depth: number | undefined): string {
+  const at = depth === undefined ? "" : ` depth ${depth},`;
   return (
-    `${format}, ${folded.level} level, view ${folded.view.name}, ` +
+    `${format}, ${folded.level} level,${at} view ${folded.view.name}, ` +
     `${plural(folded.nodes.length, "node")}, ${plural(folded.edges.length, "edge")}`
   );
 }
@@ -139,7 +140,8 @@ export function exportCommand(options: ExportOptions, io: IoSink): ExitCode {
 /** Below the source: one renderer, whichever way the fold was computed. */
 function exportSource(source: AnalysisSource, options: ExportOptions, io: IoSink): ExitCode {
   const loaded = source;
-  const folded = source.fold({ level: options.level, view: resolveView(options) });
+  const depth = options.depth === undefined ? {} : { depth: options.depth };
+  const folded = source.fold({ level: options.level, ...depth, view: resolveView(options) });
   const artifact = RENDERERS[options.format](folded);
 
   // Warnings before the artifact: on a terminal they are then visible ahead of
@@ -155,7 +157,7 @@ function exportSource(source: AnalysisSource, options: ExportOptions, io: IoSink
     errLine(
       io,
       `wrote ${plural(Buffer.byteLength(artifact, "utf8"), "byte")} to ${options.out} ` +
-        `(${describe(folded, options.format)}).`,
+        `(${describe(folded, options.format, options.depth)}).`,
     );
   }
 

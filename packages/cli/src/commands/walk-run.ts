@@ -39,6 +39,8 @@ import {
   type InsightsFile,
   type InsightsStore,
   type Layering,
+  type ByLevel,
+  type Level,
   type LevelCounts,
   type OpenRun,
   type PlanEnv,
@@ -285,8 +287,13 @@ export interface WalkRun {
   readonly kinds: { readonly plan: string; readonly estimate: string; readonly summary: string };
   /** The `walk` key of the JSON documents; undefined: none (explain's documents keep their bytes). */
   readonly identity: Pick<WalkIdentity, "name" | "version" | "digest"> | undefined;
-  /** The context the walk resolved, flags over a definition's; `members`, a definition's opt-in (never explain's). */
-  readonly context: { readonly depth: number; readonly maxLines: number; readonly members?: true };
+  /**
+   * The context the walk resolved, flags over a definition's; `members`, a definition's opt-in (never explain's);
+   * `directories` (M27d), each prompt shows the directories above its unit: set unless the walk turned it off (PLAN §28.8).
+   */
+  readonly context: { readonly depth: number; readonly maxLines: number; readonly members?: true; readonly directories?: true };
+  /** The levels the walk names: `directory` among them collects its units (M27d); a retry keeps them, its scope aside. */
+  readonly levels: readonly Level[];
   /** `--terms`: a module's glossary cut (explain's words; a walk without them passes the default). */
   readonly terms: number;
   /** Whether the plan and the estimate price the selection (PLAN.md §22.3 rule 4), in their text. */
@@ -358,7 +365,13 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     const entriesFile = boundaries ?? entriesOnly;
     const standalone = entriesFile === undefined ? undefined : standaloneEntries(graph, entriesFile);
     const facts = buildDomainFacts(graph, { view, ...(profile === undefined ? {} : { framework: profile }), ...(standalone === undefined ? {} : { standalone }) });
-    const units = collectUnits(graph, facts, { members: walk.context.members === true, ...(standalone === undefined ? {} : { standalone }) });
+    const units = collectUnits(graph, facts, {
+      members: walk.context.members === true,
+      ...(standalone === undefined ? {} : { standalone }),
+      // The level exists only when named, or on a retry of a store that walked it: otherwise no directory unit.
+      ...(walk.levels.includes("directory") || (options.retryFailed && walkedDirectories(walk, seam)) ? { directories: true } : {}),
+      view,
+    });
     const order = buildWalk(units, graph, view);
     if (walk.entriesOnly !== undefined) {
       const stood = [...units.operations.values()].some((unit) => unit.rule === "standalone");
@@ -390,6 +403,7 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
       spec,
       ...(ordered.down === undefined ? {} : { down: ordered.down }),
       ...(quoted === undefined ? {} : { quotes: quoted.quotes }),
+      ...(walk.context.directories === true ? { directories: true as const } : {}),
     };
 
     const journal = `${out}.journal`;
@@ -534,6 +548,26 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     store?.close();
     source.close();
   }
+}
+
+/**
+ * Whether what is already answered walked the level `directory` — a directory record or failure, in the store or else
+ * in its side-car. A retry names no level (`--levels` is refused with it), so this is how its directory failures,
+ * and the directories above a failed module, are asked again; a store that never walked the level gains none.
+ */
+function walkedDirectories(walk: WalkRun, seam: WalkSeam): boolean {
+  if (seam.stores.exists(walk.storePath)) {
+    const store = openStore(walk, seam);
+    try {
+      if (!store.isEmpty()) return store.stats().byLevel.directory !== undefined || store.failures().some((failure) => failure.level === "directory");
+    } finally {
+      store.close();
+    }
+  }
+  const text = seam.fs.exists(walk.out) ? seam.fs.readFile(walk.out) : undefined;
+  if (text === undefined || text.trim() === "") return false;
+  const file = decodeSidecar(walk.out, text, walk);
+  return file.records.some((record) => record.level === "directory") || file.failures.some((failure) => failure.level === "directory");
 }
 
 /** The bottom-up walk turned over from the selection's reach (`buildDownWalk`); a down walk always has roots. */
@@ -938,8 +972,10 @@ function eofFor(
 // What is printed
 // ---------------------------------------------------------------------------
 
-const countOf = (counts: LevelCounts): number => counts.operation + counts.type + counts.module;
-const perLevel = (counts: LevelCounts): string => LEVELS.map((level) => `${level} ${counts[level]}`).join(", ");
+/** The levels a per-level record holds, in walk order: `directory` only when the walk walks it. */
+const levelsIn = <T>(byLevel: ByLevel<T>): readonly Level[] => LEVELS.filter((level) => byLevel[level] !== undefined);
+const countOf = (counts: LevelCounts): number => levelsIn(counts).reduce((sum, level) => sum + (counts[level] ?? 0), 0);
+const perLevel = (counts: LevelCounts): string => levelsIn(counts).map((level) => `${level} ${counts[level] ?? 0}`).join(", ");
 
 /**
  * The price of a selection (PLAN.md §22.3 rule 4): the dependencies of the
@@ -966,7 +1002,7 @@ function priceLines(price: SelectionPrice | undefined): string[] {
   const follows = price.closure === "dependencies" || price.closure === "all";
   if (!follows && countOf(notWalked.unselected) + (notWalked.unreached === undefined ? 0 : countOf(notWalked.unreached)) > 0) {
     const mode = price.closure === "none" ? "dependencies" : "all";
-    const adds = Object.fromEntries(LEVELS.map((level) => [level, price.added[mode][level] - price.added[price.closure][level]])) as Record<(typeof LEVELS)[number], number>;
+    const adds = Object.fromEntries(levelsIn(price.added[mode]).map((level) => [level, (price.added[mode][level] ?? 0) - (price.added[price.closure][level] ?? 0)])) as LevelCounts;
     const added = countOf(adds);
     lines.push(`  --closure ${mode} adds ${added} unit${added === 1 ? "" : "s"} (${perLevel(adds)})`);
   }
@@ -1096,15 +1132,17 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
   }
   const lines: string[] = [...notice];
   lines.push(`${walk.words.planTitle}: ${plan.steps.length} units in ${(plan.steps[plan.steps.length - 1]?.unit.layer ?? -1) + 1} layers`);
-  for (const level of ["operation", "type", "module"] as const) {
+  for (const level of levelsIn(estimates.byLevel)) {
     const e = estimates.byLevel[level];
+    if (e === undefined) continue;
     lines.push(`  ${level.padEnd(9)} ${String(e.units).padStart(6)} units ${String(e.calls).padStart(6)} calls ~${e.promptTokens} prompt tokens`);
   }
   lines.push(`  statuses: llm ${estimates.byStatus.llm}, template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skip-scope ${estimates.byStatus["skip-scope"]}, skip-budget ${estimates.byStatus["skip-budget"]}`);
   lines.push(...priced);
   lines.push(...depthLines(depths, options));
   lines.push(...coneLines(cone));
-  lines.push(`  models: ${options.model} (operations), ${options.rollupModel} (types, modules); depth ${options.depth}`);
+  lines.push(...directoriesLines(estimates));
+  lines.push(modelsLine(options, estimates));
   lines.push(`  total: ${estimates.calls} calls, ~${estimates.promptTokens} prompt tokens in, ~${estimates.completionTokens} completion tokens out`);
   lines.push("");
   for (const step of plan.steps) {
@@ -1112,6 +1150,21 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
     lines.push(`${step.status.padEnd(11)} L${step.unit.layer} ${step.unit.level.padEnd(9)} ${step.unit.id}${cycle}${step.calls === 0 ? "" : ` calls=${step.calls} ~${step.promptTokens}tok`}`);
   }
   outLine(io, lines.join("\n"));
+}
+
+/** Who answers which level: the rollup model names directories only in a walk that walks them. */
+function modelsLine(options: ResolvedOptions, estimates: RunPlan["estimates"]): string {
+  const rollup = estimates.byLevel.directory === undefined ? "types, modules" : "types, modules, directories";
+  return `  models: ${options.model} (operations), ${options.rollupModel} (${rollup}); depth ${options.depth}`;
+}
+
+/** What `context.directories` costs (M27d), already inside the totals: present exactly when a prompt to send shows it. */
+function directoriesLines(estimates: RunPlan["estimates"]): string[] {
+  const shown = estimates.directories;
+  if (shown === undefined) return [];
+  return [
+    `  directories: shown in ${shown.prompts} prompts, ~${shown.promptTokens} prompt tokens (in the totals); ${shown.reasked} of the units they ask hold a record and are asked again`,
+  ];
 }
 
 /** A thousands-grouped integer, locale-independent. */
@@ -1152,6 +1205,7 @@ function printEstimate(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
         completionTokens: estimates.completionTokens,
         byLevel: estimates.byLevel,
         byStatus: estimates.byStatus,
+        ...(estimates.directories === undefined ? {} : { directories: estimates.directories }),
         ...(options.priceIn === undefined ? {} : { priceIn: options.priceIn }),
         ...(options.priceOut === undefined ? {} : { priceOut: options.priceOut }),
         ...(cost === undefined ? {} : { cost }),
@@ -1177,16 +1231,18 @@ function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
   const lines: string[] = [];
   lines.push(`${walk.words.estimateTitle}: ${options.models.join(" ")}`);
   const b = estimates.byLevel;
-  lines.push(`  units: ${plan.steps.length} (operation ${b.operation.units}, type ${b.type.units}, module ${b.module.units}) in ${layers} layers`);
+  lines.push(`  units: ${plan.steps.length} (${levelsIn(b).map((level) => `${level} ${b[level]?.units ?? 0}`).join(", ")}) in ${layers} layers`);
   lines.push(`  calls: ${estimates.calls} (template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skipped ${estimates.byStatus["skip-scope"] + estimates.byStatus["skip-budget"]})`);
   lines.push(...priceLines(price));
   lines.push(...depthLines(depths, options));
   lines.push(...coneLines(cone));
-  lines.push(`  models: ${options.model} (operations), ${options.rollupModel} (types, modules); depth ${options.depth}`);
+  lines.push(...directoriesLines(estimates));
+  lines.push(modelsLine(options, estimates));
   lines.push("");
   lines.push(`  ${"level".padEnd(10)} ${"calls".padStart(7)} ${"input tokens".padStart(14)} ${"output tokens".padStart(14)}`);
-  for (const level of ["operation", "type", "module"] as const) {
+  for (const level of levelsIn(b)) {
     const e = b[level];
+    if (e === undefined) continue;
     lines.push(`  ${level.padEnd(10)} ${grouped(e.calls).padStart(7)} ${grouped(e.promptTokens).padStart(14)} ${grouped(e.completionTokens).padStart(14)}`);
   }
   lines.push(`  ${"total".padEnd(10)} ${grouped(estimates.calls).padStart(7)} ${grouped(estimates.promptTokens).padStart(14)} ${grouped(estimates.completionTokens).padStart(14)}`);

@@ -283,6 +283,73 @@ describe("export", () => {
   });
 });
 
+describe("--level directory and --depth N (PLAN §28.3)", () => {
+  it("offers the directory level on analyze and export, and leaves --depth unset without it", () => {
+    expect(ANALYZE_SPEC.options.find((option) => option.name === "level")?.choices).toContain("directory");
+    expect(EXPORT_SPEC.options.find((option) => option.name === "level")?.choices).toContain("directory");
+    expect(parse(["analyze", "a.json", "--level", "directory"])).toMatchObject({ options: { level: "directory", depth: undefined } });
+    expect(parse(["export", "a.json", "--format", "dot", "--level", "directory"])).toMatchObject({ options: { level: "directory", depth: undefined } });
+  });
+
+  it("parses --depth N with --level directory, on analyze and export", () => {
+    for (const report of ["deps", "coupling", "cycles", "wiring"]) {
+      expect(parse(["analyze", "a.json", "--report", report, "--level", "directory", "--depth", "2"]), report).toMatchObject({
+        command: "analyze",
+        options: { report, level: "directory", depth: 2 },
+      });
+    }
+    expect(parse(["export", "a.json", "--format", "csv", "--level", "directory", "--depth", "1"])).toMatchObject({
+      command: "export",
+      options: { level: "directory", depth: 1 },
+    });
+  });
+
+  it("refuses a depth that is not a whole number >= 1, naming the value", () => {
+    for (const command of [["analyze", "a.json"], ["export", "a.json", "--format", "dot"]]) {
+      for (const bad of ["0", "-1", "1.5", "abc"]) {
+        const error = usageErrorFor([...command, "--level", "directory", `--depth=${bad}`]);
+        expect(error.exitCode).toBe(EXIT.USAGE);
+        expect(error.message, bad).toBe(`invalid value '${bad}' for --depth`);
+        expect(error.hint).toBe("Expected a whole number >= 1.");
+      }
+      // Typed apart, a leading dash is refused by the parser before the value is read.
+      expect(usageErrorFor([...command, "--level", "directory", "--depth", "-1"]).message).toContain("--depth");
+    }
+  });
+
+  it("refuses --depth without --level directory: there is no directory to count from", () => {
+    for (const command of [["analyze", "a.json"], ["export", "a.json", "--format", "dot"]]) {
+      const bare = usageErrorFor([...command, "--depth", "2"]);
+      expect(bare.exitCode).toBe(EXIT.USAGE);
+      expect(bare.message).toBe("--depth 2 needs --level directory");
+      for (const level of ["module", "type"]) {
+        const error = usageErrorFor([...command, "--level", level, "--depth", "2"]);
+        expect(error.message).toBe(`--depth 2 does not apply with --level ${level}`);
+        expect(error.hint ?? "").toContain("--level directory");
+      }
+    }
+  });
+
+  it("refuses --depth on a report that reads the base graph, as it refuses --level", () => {
+    const error = usageErrorFor(["analyze", "a.json", "--report", "outbound", "--boundaries", "b.json", "--depth", "2"]);
+    expect(error.message).toBe("--depth does not apply with --report outbound");
+    expect(usageErrorFor(["analyze", "a.json", "--report", "outbound", "--boundaries", "b.json", "--level", "directory"]).message).toBe(
+      "--level does not apply with --report outbound",
+    );
+  });
+
+  it("says what a directory fold is in the help of --level and --depth", () => {
+    for (const spec of [ANALYZE_SPEC, EXPORT_SPEC]) {
+      const level = spec.options.find((option) => option.name === "level");
+      const depth = spec.options.find((option) => option.name === "depth");
+      expect(level?.describe, spec.name).toContain("directory");
+      expect(depth, spec.name).toMatchObject({ type: "string", integer: true, placeholder: "N" });
+      expect(depth?.describe, spec.name).toContain("--level directory");
+      expect(renderHelp(spec)).toContain("--depth N");
+    }
+  });
+});
+
 describe("profiles", () => {
   it("takes no model and defaults both options to unset", () => {
     expect(parse(["profiles"])).toEqual({
@@ -554,7 +621,7 @@ describe("walk, and the run flags it shares with explain", () => {
     expect(usageErrorFor(["walk", "a.jsonl", "--include", "edge:calls"]).message).toMatch(/^--include "edge:calls": unknown edge kind "calls"; valid: /u);
     expect(usageErrorFor(["walk", "a.jsonl", "--include", "kind"]).hint).toContain("One selector term per flag, PREFIX:VALUE");
     expect(usageErrorFor(["walk", "a.jsonl", "--levels", ""]).message).toBe("--levels needs at least one level");
-    expect(usageErrorFor(["walk", "a.jsonl", "--levels", "operation,class"]).hint).toBe("Valid levels: operation, type, module, comma-separated.");
+    expect(usageErrorFor(["walk", "a.jsonl", "--levels", "operation,class"]).hint).toBe("Valid levels: operation, type, module, directory, comma-separated.");
     expect(usageErrorFor(["walk", "a.jsonl", "--closure", "deps"]).hint).toBe("Valid values: none, dependencies, containers, all.");
   });
 
@@ -565,6 +632,46 @@ describe("walk, and the run flags it shares with explain", () => {
     expect(usageErrorFor(["explain", "a.jsonl", "--retry-failed", "--closure", "all"]).message).toBe("--retry-failed and --closure both choose what to explain");
     expect(usageErrorFor(["walk", "a.jsonl", "--export", "--import", "f"]).message).toBe("--export and --import move the same records in opposite directions");
     expect(usageErrorFor(["walk", "a.jsonl", "b.jsonl", "--src", "d"]).message).toMatch(/^--src applies to one model/u);
+  });
+
+  it("M27d: --levels takes the level directory, in walk order; the default stays the three base levels", () => {
+    expect(run(["walk", "a.jsonl", "--levels", "directory,module"])).toMatchObject({ levels: ["module", "directory"] });
+    expect(run(["explain", "a.jsonl", "--levels", "operation,type,module,directory"])).toMatchObject({ levels: ["operation", "type", "module", "directory"] });
+    expect(run(["explain", "a.jsonl"])).toMatchObject({ levels: undefined });
+    expect(usageErrorFor(["walk", "a.jsonl", "--levels", "directory,directory"]).message).toBe('--levels: "directory" is listed twice');
+    for (const spec of [WALK_SPEC, EXPLAIN_SPEC]) {
+      expect(spec.options.find((option) => option.name === "levels")?.describe).toBe(
+        "Comma-separated levels to ask: operation, type, module, directory. Unless given, the first three: a directory is asked only when named.",
+      );
+    }
+  });
+
+  it("M27d: --no-directories, a boolean both commands take; the section is shown unless given (PLAN §28.8)", () => {
+    expect(run(["walk", "a.jsonl", "--no-directories"])).toMatchObject({ noDirectories: true });
+    expect(run(["explain", "a.jsonl", "--no-directories"])).toMatchObject({ noDirectories: true });
+    expect(run(["walk", "a.jsonl"])).toMatchObject({ noDirectories: false });
+    expect(run(["explain", "a.jsonl"])).toMatchObject({ noDirectories: false });
+    for (const spec of [WALK_SPEC, EXPLAIN_SPEC]) {
+      const option = spec.options.find((candidate) => candidate.name === "no-directories");
+      expect(option?.type).toBe("boolean");
+      expect(option?.describe).toBe(
+        "Do not show each prompt the directories above its unit (context.directories: false). Shown by default: adding or renaming a file then asks again every unit written below its directory.",
+      );
+      expect(spec.options.some((candidate) => candidate.name === "directories")).toBe(false);
+    }
+    expect(usageErrorFor(["walk", "a.jsonl", "--directories"]).message).toContain("--directories");
+    expect(usageErrorFor(["walk", "--print-definition", "--no-directories"]).message).toBe("--print-definition takes no other option (got --no-directories)");
+  });
+
+  it("M27d: --roots says directories, like types and modules, come in through --closure containers", () => {
+    for (const spec of [WALK_SPEC, EXPLAIN_SPEC]) {
+      expect(spec.options.find((option) => option.name === "roots")?.describe).toContain("Types, modules and directories come in through --closure containers.");
+    }
+  });
+
+  it("M27d: insights --level directory lists a directory's records", () => {
+    const invocation = parse(["insights", "a.jsonl", "--level", "directory"]);
+    expect(invocation).toMatchObject({ kind: "run", command: "insights", options: { mode: "list", level: "directory" } });
   });
 
   it("--print-definition reads no model: none is defaulted, and only `explain` may follow it", () => {
