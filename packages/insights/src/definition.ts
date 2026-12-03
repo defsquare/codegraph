@@ -403,6 +403,7 @@ export const WalkDefinitionFile = strictObject(
           "answer.fields (an object of fields per level)",
         ).optional(),
         builtin: text("a built-in answer's name").optional(),
+        rules: z.boolean({ error: (issue) => `expected true or false, got ${describeValue(issue.input)}` }).optional(),
       },
       "answer",
     ).optional(),
@@ -680,6 +681,13 @@ function answerAt(raw: DefinitionFile["answer"], issues: Issues, levels: readonl
         raw.builtin === INSIGHTS_METAMODEL
           ? `"${INSIGHTS_METAMODEL}" is the built-in explain's answer, which the field grammar does not spell and a file may not claim. Hand this file to \`codegraph explain --walk\` to customize explain, or declare answer.fields for a walk of your own.`
           : `a file may not claim a built-in answer (the only one is explain's, "${INSIGHTS_METAMODEL}"); declare answer.fields`,
+    });
+  }
+  if (raw?.rules !== undefined) {
+    issues.push({
+      path: "answer.rules",
+      message:
+        "the rules of an operation are part of the built-in explain's answer: `answer.rules: false` turns them off in a file handed to `codegraph explain --walk`. A walk of your own declares the fields it asks (`plugin/walks/rules.json` asks rules its own way)",
     });
   }
   const fields: Record<Level, readonly FieldDeclaration[]> = { operation: [], type: [], module: [], directory: [] };
@@ -1204,6 +1212,8 @@ export interface ExplainCustomization {
   readonly entities?: readonly EntityInstruction[];
   /** `context.directories: false` (M27d): read by the identity alone; the section rides on the context env, not on the spec. */
   readonly directories?: false;
+  /** `answer.rules: false` (PLAN.md §29.2): read by the identity alone; the caller hands `customizeExplain` the base that asks no rules. */
+  readonly rules?: false;
 }
 
 /**
@@ -1256,14 +1266,16 @@ export function explainWalkIdentity(customization: ExplainCustomization): WalkId
   const entities = (customization.entities ?? []).map((entry, i) => ({ select: selectorToJson(entry.select), instructions: textAt(entry.instructions, `prompt.entities[${i}].instructions`, issues, true) }));
   if (issues.length > 0) throw new WalkDefinitionError(issues);
   const hidden = customization.directories === false;
-  if (instructions === "" && entities.length === 0 && !hidden) return undefined;
-  // `context` only when the section is turned off: every customized header written before keeps its digest.
+  const unruled = customization.rules === false;
+  if (instructions === "" && entities.length === 0 && !hidden && !unruled) return undefined;
+  // `context` only when the section is turned off, `answer` only when the rules are: every customized header written before keeps its digest.
   const digest = digestOf({
     kind: WALK_DEFINITION_KIND,
     name: EXPLAIN_WALK_NAME,
     version: PROMPT_VERSION,
     prompt: { instructions, entities },
     ...(hidden ? { context: { directories: false } } : {}),
+    ...(unruled ? { answer: { rules: false } } : {}),
   });
   return { name: EXPLAIN_WALK_NAME, version: PROMPT_VERSION, digest };
 }
@@ -1274,6 +1286,8 @@ export interface ExplainFile {
   readonly selection: Selection;
   readonly context: WalkContext;
   readonly customization: { readonly instructions: string; readonly entities: readonly EntityInstruction[] };
+  /** `answer.rules` (PLAN.md §29.2): false asks an operation no rules; absent or true, explain's default stands. */
+  readonly rules: boolean;
 }
 
 const SPECY_ANSWER = `explain answers in the Specy blocks (${INSIGHTS_METAMODEL}) its readers, the glossary and the Specy skill depend on; a file handed to explain may not change them. Declare fields in a walk of your own (\`codegraph walk --walk FILE\`).`;
@@ -1281,8 +1295,8 @@ const SPECY_ANSWER = `explain answers in the Specy blocks (${INSIGHTS_METAMODEL}
 /**
  * Check a definition file for `explain --walk`: it may set the selection
  * (`select`, `exclude`, `roots`, `reach`, `levels`, `closure`), `context`, `prompt.instructions`
- * and `prompt.entities`, and restate the built-in's `name`, `version` and
- * `answer` exactly; it is refused for `prompt.task`, `trivial`, any other answer.
+ * and `prompt.entities`, turn the rules off (`answer.rules: false`), and restate the built-in's
+ * `name`, `version` and `answer.builtin` exactly; it is refused for `prompt.task`, `trivial`, any other answer.
  */
 export function parseExplainFile(json: unknown): ExplainFile {
   const file = shapeOf(json);
@@ -1336,6 +1350,7 @@ export function parseExplainFile(json: unknown): ExplainFile {
     },
     context: common.context,
     customization: { instructions: common.instructions, entities: common.entities },
+    rules: file.answer?.rules !== false,
   };
 }
 

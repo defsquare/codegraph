@@ -1,5 +1,5 @@
 import { contextPackFor, packInputs, type ContextEnv, type ContextPack } from "./context.js";
-import { chainOf, fingerprintOf } from "./fingerprint.js";
+import { chainOf, fingerprintOf, type JsonValue } from "./fingerprint.js";
 import type { Unit, WalkPlan } from "./order.js";
 import { directoriesSection, estimateTokens, renderPrompts, type Prompt } from "./prompt.js";
 import { sourceOf, type RecordSource } from "./records.js";
@@ -153,6 +153,12 @@ function inputsOf(pack: ContextPack, model: string, depth: number, missingDepend
   };
 }
 
+/** The spec's `asks` as a fingerprint input: the key only when it gives one, so every other hash keeps its bytes. */
+function asksOf(pack: ContextPack): { readonly asks?: JsonValue } {
+  const asks = pack.spec.asks?.(pack);
+  return asks === undefined ? {} : { asks };
+}
+
 /**
  * A unit's hashes from its pack and its dependencies' hashes. It hashes a
  * dependency's whole fingerprint where its prompt shows that dependency's
@@ -173,6 +179,7 @@ export function unitHashes(
       ...inputs,
       dependencyFingerprints: dependencies.map((d) => (reads(d.level) ? d.fingerprint : d.chain)).sort(),
       words: pack.words,
+      ...asksOf(pack),
     }),
     chain: chainOf({ ...inputs, dependencyFingerprints: dependencies.map((d) => d.chain).sort() }),
   };
@@ -191,7 +198,7 @@ export function stampedBeforeSplit(
   dependencyFingerprints: readonly string[],
   missingDependencies: readonly string[],
 ): string {
-  return fingerprintOf({ ...inputsOf(pack, model, depth, missingDependencies), dependencyFingerprints: [...dependencyFingerprints].sort(), words: pack.words });
+  return fingerprintOf({ ...inputsOf(pack, model, depth, missingDependencies), dependencyFingerprints: [...dependencyFingerprints].sort(), words: pack.words, ...asksOf(pack) });
 }
 
 /**

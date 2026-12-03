@@ -1,10 +1,26 @@
 import { glossaryAsked, type MemberPack } from "./context.js";
-import { CONCEPT_DEFINITIONS, DOMAIN_CONCEPTS, ENFORCEMENTS, EVENT_KINDS, FIELD_KINDS, INTERFACE_ROLES, OPERATION_OWNERS } from "./ddd.js";
+import {
+  CONCEPT_DEFINITIONS,
+  DOMAIN_CONCEPTS,
+  ENFORCEMENTS,
+  EVENT_KINDS,
+  FIELD_KINDS,
+  INTERFACE_ROLES,
+  OPERATION_OWNERS,
+  RULE_EFFECT_KINDS,
+  RULE_EFFECT_KIND_DEFINITIONS,
+  RULE_INPUT_ROLES,
+  RULE_INPUT_ROLE_DEFINITIONS,
+  RULE_KINDS,
+  RULE_KIND_DEFINITIONS,
+} from "./ddd.js";
+import { trivialKindOf } from "./plan.js";
 import { FENCE, type Prompt } from "./prompt.js";
 import type { RecordSummary } from "./records.js";
-import { ANSWER_BLOCKS, clampConfidence, conceptLabel, type Block, type Level } from "./schema.js";
+import { ANSWER_BLOCKS, RULES_ANSWER_BLOCKS, clampConfidence, conceptLabel, type Block, type Level } from "./schema.js";
 import type { QuotedRecord, WalkSpec } from "./spec.js";
 import { templateBlock } from "./template.js";
+import type { UnitSet } from "./units.js";
 
 /**
  * EXPLAIN, THE BUILT-IN WALK: "what is this, in the Specy domain vocabulary?"
@@ -14,6 +30,11 @@ import { templateBlock } from "./template.js";
  * blocks, what is kept of them, the templates for trivial members, what a
  * dependent quotes, the completion estimate — and NOTHING is added to the
  * fingerprint, so every hash explain ever stored keeps its bytes (PLAN.md §22.1).
+ *
+ * TWO SPECS SINCE M28 (PLAN.md §29). `EXPLAIN_WALK` is the question as it was
+ * and stays what `--no-rules` asks: not a byte of its prompts, schemas or
+ * hashes moves. `explainWithRules` is what explain asks BY DEFAULT: the same,
+ * plus the rules of every operation it asks.
  */
 
 /**
@@ -167,6 +188,7 @@ export function summaryOf(record: QuotedRecord): RecordSummary {
   return { description: stringAt(block["description"]) ?? "", concept };
 }
 
+/** Explain before it asked an operation its rules, and under `--no-rules`: the base `explainWithRules` adds to. */
 export const EXPLAIN_WALK: WalkSpec = {
   system: systemPrompt,
   memberLines: wordLines,
@@ -179,3 +201,49 @@ export const EXPLAIN_WALK: WalkSpec = {
   template: templateBlock,
   words: { reads: readsWordsOf },
 };
+
+// ---------------------------------------------------------------------------
+// The rules of an operation (PLAN.md §29)
+// ---------------------------------------------------------------------------
+
+/**
+ * What an asked operation's fingerprint hashes for its rules — `WalkSpec.asks`,
+ * so no chain: a caller quotes a callee's description and owner, never its
+ * rules. Bump the value when the section below or the `Rule` shape changes:
+ * the operations asked are asked again, and nothing above them.
+ */
+export const RULES_ASKED = Object.freeze({ rules: "1" });
+
+const defined = <K extends string>(words: readonly K[], definitions: Readonly<Record<K, string>>): string => words.map((word) => `\`${word}\` — ${definitions[word]}`).join("; ");
+
+/** The section that closes an operation's system message: what a rule is, field by field. */
+export const RULES_SECTION = [
+  "## Rules",
+  "Under `rules`, list every conditional construct THIS operation holds itself — each `if`, conditional expression, `switch` clause, loop and early exit of the source shown — one item per construct, in source order. Do not repeat the rules of the operations it calls: their own answers hold them. An operation that holds no condition answers an empty list.",
+  "- `name`: the rule as the business would say it, a short phrase.",
+  `- \`kind\`: ${defined(RULE_KINDS, RULE_KIND_DEFINITIONS)}.`,
+  "- `when`: the predicate that decides the rule, in domain words, over the inputs you list.",
+  `- \`inputs\`: every name the predicate reads, exactly as the source writes it, each with its \`role\`: ${defined(RULE_INPUT_ROLES, RULE_INPUT_ROLE_DEFINITIONS)}.`,
+  `- \`effects\`: what happens when the predicate holds, one item per effect, in source order: ${defined(RULE_EFFECT_KINDS, RULE_EFFECT_KIND_DEFINITIONS)}. Write \`target\` and \`value\` in the code's own names.`,
+  "- `otherwise`: the effects of the else arm, in the same form; an empty list when there is none.",
+  "- `token`: one name or literal on the line that decides the rule, exactly as that line writes it. `at`: that line — `file` exactly as the \"Source (file:first-last)\" heading writes it, `line` the number printed before the line in its Source block.",
+  "A guard is also a precondition: give it under `preconditions` with its violation reason, and here with its line and its `raise` or `return` effect.",
+].join("\n");
+
+/**
+ * EXPLAIN AS IT ASKS BY DEFAULT: `EXPLAIN_WALK`, and of every operation it asks
+ * the rules it holds. The section closes the operation's system message, the
+ * operation's source is numbered so a rule can cite its line, the answer
+ * requires `rules`, and the asked operations hash `RULES_ASKED` outside the
+ * chain. A templated member sends no prompt: it is not asked, its record
+ * carries no `rules` key and its hashes keep their bytes.
+ */
+export function explainWithRules(units: UnitSet): WalkSpec {
+  return {
+    ...EXPLAIN_WALK,
+    system: (level, shape) => (level === "operation" ? `${systemPrompt(level, shape)}\n${RULES_SECTION}\n` : systemPrompt(level, shape)),
+    answer: RULES_ANSWER_BLOCKS,
+    numbered: (level) => level === "operation",
+    asks: (pack) => (pack.level === "operation" && trivialKindOf(pack.unit, units) === undefined ? RULES_ASKED : undefined),
+  };
+}

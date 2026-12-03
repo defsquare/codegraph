@@ -76,6 +76,45 @@ export const FIELD_KINDS = ["primitive", "valueType", "entityReference", "enum",
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
 /**
+ * THE RULES OF AN OPERATION (PLAN.md §29.1) — ours, not the domain metamodel's:
+ * what a conditional construct of the code decides, read by a language model.
+ * The effects are the guarded steps of Specy's Data & Operation flow
+ * (DATA-OPERATION-METAMODEL.md, "Level 2 — Flow": `write … when p`,
+ * `raise … when p`), plus a call or an event made only under the condition.
+ */
+export const RULE_KINDS = ["guard", "branch", "loop"] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
+
+/** What a rule's predicate reads, by where the name comes from. */
+export const RULE_INPUT_ROLES = ["parameter", "field", "local", "result", "constant"] as const;
+export type RuleInputRole = (typeof RULE_INPUT_ROLES)[number];
+
+/** What a rule does when its predicate holds. */
+export const RULE_EFFECT_KINDS = ["write", "raise", "return", "call", "emit"] as const;
+export type RuleEffectKind = (typeof RULE_EFFECT_KINDS)[number];
+
+/** The meaning the prompt gives each word, kept beside the word (as `CONCEPT_DEFINITIONS`). */
+export const RULE_KIND_DEFINITIONS: Readonly<Record<RuleKind, string>> = {
+  guard: "the construct refuses: it throws, or returns an error early",
+  branch: "the construct chooses between outcomes without refusing",
+  loop: "the construct repeats over data; `when` says what it iterates and until when",
+};
+export const RULE_INPUT_ROLE_DEFINITIONS: Readonly<Record<RuleInputRole, string>> = {
+  parameter: "an argument of the operation",
+  field: "a field of the receiver or of an object reached from it",
+  local: "a variable declared earlier in the operation",
+  result: "what an earlier call returned",
+  constant: "a constant or a literal",
+};
+export const RULE_EFFECT_KIND_DEFINITIONS: Readonly<Record<RuleEffectKind, string>> = {
+  write: "`target` is the variable or field assigned, one that exists before the construct; `value` is what it is given",
+  raise: "`target` is the error type thrown; `value` its code or message when the line writes one, else null",
+  return: "`target` is `result`; `value` is what is returned",
+  call: "`target` is the operation called only under the condition; `value` is null",
+  emit: "`target` is the event published only under the condition; `value` is null",
+};
+
+/**
  * One-line definitions the prompt hands the model, lifted from the metamodel's
  * section openings. Kept here, next to the vocabulary, so the words the model
  * is asked to use and the meaning it is given for them cannot drift apart.

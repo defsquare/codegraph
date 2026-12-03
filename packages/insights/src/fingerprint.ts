@@ -17,7 +17,9 @@ import { PROMPT_VERSION, type Level } from "./schema.js";
  * the same hash without the words asked, and is what a dependent hashes of a
  * dependency whose words its prompt never shows (the spec's `words.reads`). So a
  * lexicon correction re-explains the units whose words moved and the modules
- * that reconcile them — not every caller above them. Never stored.
+ * that reconcile them — not every caller above them. Never stored. The spec's
+ * `asks` is left out of it the same way: what a unit is asked that no
+ * dependent quotes (explain's rules, PLAN.md §29.2).
  *
  * THE WALK'S OWN INPUT (PLAN.md §22.1) is `walk`: what a spec says it asks
  * beyond the engine's inputs. Explain's spec says nothing, so the key is
@@ -52,6 +54,11 @@ export interface FingerprintInputs {
   readonly words: readonly { readonly names: readonly { readonly identifier: string; readonly words: readonly string[] }[]; readonly glossary: readonly string[] }[];
   /** The spec's fingerprint input (`WalkSpec.fingerprint`); hashed by the chain too. Absent when the spec gives none. */
   readonly walk?: JsonValue;
+  /**
+   * What the unit is asked that no dependent quotes (`WalkSpec.asks`, PLAN.md §29.2): hashed here and LEFT OUT OF THE
+   * CHAIN, as the words are, so it re-asks the unit and nothing above it. Absent when the spec gives none.
+   */
+  readonly asks?: JsonValue;
   /** A down walk's (PLAN.md §25.6): the dependents in reach it lists unquoted, by id and signature, and whether it is a hub. Absent going up. */
   readonly reaching?: JsonValue;
   /** A quoting walk's: the other walk, and each quoted record's fingerprint (null for none). Absent when it quotes none. */
@@ -89,7 +96,7 @@ export function fingerprintOf(inputs: FingerprintInputs): string {
   return digestOf({ promptVersion: PROMPT_VERSION, ...inputs });
 }
 
-/** A unit as its word-blind dependents see it: every input but the words, over its dependencies' chains. */
-export function chainOf(inputs: Omit<FingerprintInputs, "words">): string {
+/** A unit as its word-blind dependents see it: every input but the words and what only it is asked, over its dependencies' chains. */
+export function chainOf(inputs: Omit<FingerprintInputs, "words" | "asks">): string {
   return digestOf({ promptVersion: PROMPT_VERSION, chain: true, ...inputs });
 }

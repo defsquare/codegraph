@@ -7,6 +7,9 @@ import {
   FIELD_KINDS,
   INTERFACE_ROLES,
   OPERATION_OWNERS,
+  RULE_EFFECT_KINDS,
+  RULE_INPUT_ROLES,
+  RULE_KINDS,
   SYNC_PATTERNS,
 } from "./ddd.js";
 
@@ -30,6 +33,10 @@ import {
  * ONE EXCEPTION, BY VERSION: `words` and the module's `glossary` arrived with
  * prompt 2, so a RECORD may lack them (explained under prompt 1, decoded and
  * re-encoded to its own bytes) while an ANSWER may not (`ANSWER_BLOCKS`).
+ * An operation's `rules` (PLAN.md §29) likewise: a record may lack them — it
+ * was explained before, templated, or asked with `--no-rules` — and the
+ * default answer may not (`RULES_ANSWER_BLOCKS`). ABSENT IS NOT ASKED; an empty
+ * list is asked, and none found.
  */
 
 export const INSIGHTS_KIND = "codegraph.insights/1";
@@ -97,6 +104,38 @@ export type GlossaryEntry = z.infer<typeof GlossaryEntry>;
 
 const words = z.array(WordEntry).optional();
 
+/** What a rule does when its predicate holds: one guarded step, as Specy's flow writes it (ddd.ts). */
+export const RuleEffect = z.object({
+  kind: z.enum(RULE_EFFECT_KINDS),
+  /** The variable or field written, the error raised, the callee, the event; `result` for a return. */
+  target: z.string(),
+  /** What is written or returned, in the code's own names; null when the kind has none. */
+  value: z.string().nullable(),
+});
+export type RuleEffect = z.infer<typeof RuleEffect>;
+
+/**
+ * One conditional construct an operation holds ITSELF (PLAN.md §29.1): its
+ * predicate over inputs and the effects it has. A language model's reading —
+ * the code model holds no data flow — carried with the line that decides it.
+ */
+export const Rule = z.object({
+  name,
+  kind: z.enum(RULE_KINDS),
+  /** The predicate, in domain words. */
+  when: z.string(),
+  /** The names the predicate reads, as written. */
+  inputs: z.array(z.object({ name, role: z.enum(RULE_INPUT_ROLES) })),
+  effects: z.array(RuleEffect),
+  /** The else arm; empty when there is none. */
+  otherwise: z.array(RuleEffect),
+  /** A name or literal on the deciding line, exactly as written. */
+  token: z.string(),
+  /** The deciding line. */
+  at: z.object({ file: z.string(), line: z.number() }),
+});
+export type Rule = z.infer<typeof Rule>;
+
 /** Specy § Operation. */
 export const OperationBlock = z.object({
   name,
@@ -113,6 +152,8 @@ export const OperationBlock = z.object({
   invariantsEnforced: z.array(z.string()),
   /** External capabilities the operation needs (persistence, messaging, a gateway…), as SPIs. */
   usesSpi: z.array(z.object({ name, capability: z.string() })),
+  /** The conditional constructs it holds itself. Absent: not asked (see the head of this file). */
+  rules: z.array(Rule).optional(),
   domainTerms: z.array(z.string()),
   words,
   confidence,
@@ -175,12 +216,21 @@ export const BLOCKS = { operation: OperationBlock, type: TypeBlock, module: Modu
 export type Block = OperationBlock | TypeBlock | ModuleBlock;
 export type BlockOf<L extends Level> = z.infer<(typeof BLOCKS)[L]>;
 
-/** What a model must answer under this prompt: the blocks with every field prompt 2 added required. */
+/**
+ * What a model must answer under prompt 2 as it was, before an operation was asked its rules (`--no-rules`): the
+ * blocks with every field prompt 2 added required, and no `rules` key at all — the schema sent keeps its bytes.
+ */
 export const ANSWER_BLOCKS = {
-  operation: OperationBlock.required({ words: true }),
+  operation: OperationBlock.omit({ rules: true }).required({ words: true }),
   type: TypeBlock.required({ words: true }),
   module: ModuleBlock.required({ words: true, glossary: true }),
   directory: ModuleBlock.required({ words: true, glossary: true }),
+} as const;
+
+/** What a model must answer by default (PLAN.md §29.1): `ANSWER_BLOCKS`, an operation's rules required. */
+export const RULES_ANSWER_BLOCKS = {
+  ...ANSWER_BLOCKS,
+  operation: OperationBlock.required({ words: true, rules: true }),
 } as const;
 
 /** What the model returns for a unit whose members form a cycle: one block per member id. Any walk's block. */

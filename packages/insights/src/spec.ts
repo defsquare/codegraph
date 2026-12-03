@@ -76,6 +76,11 @@ export interface WalkSpec {
    * for a unit: nothing — that unit's hashes keep their bytes (a customized explain touches only what it selects).
    */
   readonly fingerprint?: (pack: ContextPack) => JsonValue | undefined;
+  /**
+   * What a unit is asked that NO DEPENDENT QUOTES (PLAN.md §29.2): hashed by the fingerprint and the pre-split stamp,
+   * never by the chain, so it re-asks that unit and nothing above it. Absent, or undefined for a unit: nothing.
+   */
+  readonly asks?: (pack: ContextPack) => JsonValue | undefined;
 }
 
 /** The schema a prompt's answer is validated against: the level's block, or a cycle's `members` of it. */

@@ -95,8 +95,16 @@ const glossaryArb = fc.record({
 });
 // Prompt 2 adds them; a record explained under prompt 1 has neither.
 const wordsArb = maybe(fc.array(wordArb, { maxLength: 3 }));
+// M28a adds them to an asked operation (PLAN.md §29); a record explained before, or templated, has none.
+const effectArb = fc.record({ kind: fc.constantFrom("write", "raise", "return", "call", "emit"), target: wild, value: fc.option(wild, { nil: null }) });
+const ruleArb = fc.record({
+  name: wild, kind: fc.constantFrom("guard", "branch", "loop"), when: wild,
+  inputs: fc.array(fc.record({ name: wild, role: fc.constantFrom("parameter", "field", "local", "result", "constant") }), { maxLength: 2 }),
+  effects: fc.array(effectArb, { maxLength: 2 }), otherwise: fc.array(effectArb, { maxLength: 2 }), token: wild, at: fc.record({ file: text, line: fc.nat() }),
+});
+const rulesArb = maybe(fc.array(ruleArb, { maxLength: 2 }));
 const blockArb = {
-  operation: fc.record({ name: wild, description: wild, confidence, domainTerms: fc.array(wild, { maxLength: 3 }), owner: fc.constantFrom("entity", "aggregate", "unknown"), words: wordsArb }).map((b) => strip({ ...OPERATION, ...b })),
+  operation: fc.record({ name: wild, description: wild, confidence, domainTerms: fc.array(wild, { maxLength: 3 }), owner: fc.constantFrom("entity", "aggregate", "unknown"), words: wordsArb, rules: rulesArb }).map((b) => strip({ ...OPERATION, ...b })),
   type: fc.record({ name: text, description: wild, confidence, identity: fc.option(text, { nil: null }), concept: fc.constantFrom("entity", "aggregate", "valueType"), words: wordsArb }).map((b) => strip({ ...TYPE, ...b })),
   module: fc.record({ name: text, description: wild, confidence, sharedKernelHint: fc.option(text, { nil: null }), boundedContextHint: fc.option(fc.record({ name: wild, rationale: wild }), { nil: null }), words: wordsArb, glossary: maybe(fc.array(glossaryArb, { maxLength: 2 })) }).map((b) => strip({ ...MODULE, ...b })),
 };
