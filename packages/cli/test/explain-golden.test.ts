@@ -75,6 +75,8 @@ const CASES: readonly GoldenCase[] = [
   // The section turned off (PLAN §28.8): the prompts, plan and fingerprints of explain before directories were shown.
   { name: "typescript-no-directories", fixture: "typescript", flags: ["--no-directories"], prompts: "sha256", sidecar: "sha256" },
   { name: "elixir", fixture: "elixir", flags: [], prompts: "sha256", sidecar: "sha256" },
+  // The same on Elixir, whose model holds directories since M27e (PLAN §28.8).
+  { name: "elixir-no-directories", fixture: "elixir", flags: ["--no-directories"], prompts: "sha256", sidecar: "sha256" },
   { name: "ruby", fixture: "ruby", flags: [], prompts: "sha256", sidecar: "sha256" },
   // Out-of-scope dependencies: skip-scope, NOT EXPLAINED, `missingDependencies` in the hashes.
   { name: "java-scope-order", fixture: "java", flags: ["--scope", "java:com.acme.order"], prompts: "sha256", sidecar: "sha256" },

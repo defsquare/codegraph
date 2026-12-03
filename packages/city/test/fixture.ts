@@ -67,7 +67,14 @@ const ELIXIR_FIXTURE = fileURLToPath(
 );
 
 export function elixirGraph(): CodeGraph {
-  const model = readModelFileSync(ELIXIR_FIXTURE);
+  return graphOfElixir(elixirModel());
+}
+
+export function elixirModel(): Model {
+  return readModelFileSync(ELIXIR_FIXTURE);
+}
+
+export function graphOfElixir(model: Model): CodeGraph {
   return buildGraph(loadModels(model, { sources: ["fixtures/elixir"] }).union);
 }
 
@@ -87,7 +94,14 @@ const PYTHON_FIXTURE = fileURLToPath(
 );
 
 export function pythonGraph(): CodeGraph {
-  const model = readModelFileSync(PYTHON_FIXTURE);
+  return graphOfPython(pythonModel());
+}
+
+export function pythonModel(): Model {
+  return readModelFileSync(PYTHON_FIXTURE);
+}
+
+export function graphOfPython(model: Model): CodeGraph {
   return buildGraph(loadModels(model, { sources: ["fixtures/python"] }).union);
 }
 

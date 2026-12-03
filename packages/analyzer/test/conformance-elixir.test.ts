@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkConformance } from "../src/conformance.js";
+import { isDirectoryModule } from "../src/fold.js";
 import { loadModels } from "../src/load.js";
 import { typeDependencyGraph } from "../src/queries.js";
 import { elixirFixture, elixirGraph } from "./fixture.js";
@@ -23,13 +24,29 @@ describe("checkConformance on the committed Elixir snapshot", () => {
 });
 
 describe("the analyzer over the Elixir snapshot", () => {
-  it("builds a graph whose containment reaches every entity from its file", () => {
+  it("builds a graph whose containment reaches every entity from its file, and every file from its directory", () => {
     const graph = elixirGraph();
     const entities = [...graph.entities.values()];
     expect(entities.length).toBeGreaterThan(150);
-    const roots = entities.filter((e) => graph.parentOf(e.id) === undefined);
-    // Only files stand without a parent — every module, function, field, attribute and parameter hangs below one.
-    for (const root of roots) expect(root.kind, root.id).toBe("file");
+    // Every module, function, field, attribute and parameter hangs below a file.
+    for (const entity of entities) {
+      if (entity.kind === "file" || isDirectoryModule(entity)) continue;
+      let at = graph.parentOf(entity.id);
+      while (at !== undefined && graph.entity(at)?.kind !== "file") at = graph.parentOf(at);
+      expect(at, entity.id).toBeDefined();
+    }
+    // Since M27e a corpus file hangs below the directory its path names, and a
+    // directory below the one above it (PLAN §28.1): the chain ends at a directory
+    // under the root or at a file at the root. The stubs `<otp>` and `<deps>` stay flat.
+    const dirOf = (path: string): string | undefined =>
+      path.includes("/") ? `ex:${path.slice(0, path.lastIndexOf("/")).replaceAll("/", "%2F")}#dir` : undefined;
+    for (const entity of entities) {
+      if (entity.kind !== "file" && !isDirectoryModule(entity)) continue;
+      const expected = graph.isStub(entity.id) ? undefined : dirOf((entity as { name?: string }).name ?? "");
+      expect(graph.parentOf(entity.id), entity.id).toBe(expected);
+    }
+    const roots = entities.filter((e) => graph.parentOf(e.id) === undefined).map((e) => e.id);
+    expect(roots.sort()).toEqual(["ex:<deps>", "ex:<otp>", "ex:config#dir", "ex:lib#dir", "ex:mix.exs", "ex:test#dir"]);
   });
 
   it("folds every edge kind to the type level, a defmodule being the type", () => {

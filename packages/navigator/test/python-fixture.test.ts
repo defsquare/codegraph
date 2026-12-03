@@ -18,14 +18,32 @@ function childrenOf(built: NavigatorModel, node: NavNode | undefined, category: 
 }
 
 describe("navigator over the python fixture", () => {
-  it("roots every file as a module named by its path — packages hold no submodules — with its classes below", () => {
+  it("nests every file, a module named by its path, under its directories — packages hold no submodules — with its classes below", () => {
     const built = model();
     for (const root of built.roots) expect(built.nodes[root]?.category).toBe("module");
+    // MM-10 (M27e): a file is written in a directory, a module itself; the chain ends at the one directly under the root.
     const order = built.nodes.find((node) => node.name === "src/acme_order/orders/order.py");
-    expect(order?.parent).toBeUndefined();
+    const chain: string[] = [];
+    for (let at = order?.parent; at !== undefined; at = built.nodes[at]?.parent) chain.push(built.nodes[at]?.name ?? "?");
+    expect(chain).toEqual(["src/acme_order/orders", "src/acme_order", "src"]);
+    // A package is its `__init__.py`, a child of the directory like its siblings, and holds no module (PLAN §28.5).
     const pricing = built.nodes.find((node) => node.name === "src/acme_order/pricing/__init__.py");
-    expect(pricing?.parent).toBeUndefined();
+    expect(built.nodes[pricing?.parent ?? -1]?.name).toBe("src/acme_order/pricing");
     expect(childrenOf(built, pricing, "module")).toEqual([]);
+    const directory = built.nodes[pricing?.parent ?? -1];
+    expect(childrenOf(built, directory, "module").sort()).toEqual(
+      [
+        "src/acme_order/pricing/__init__.py",
+        "src/acme_order/pricing/discounts.py",
+        "src/acme_order/pricing/discounts.pyi",
+        "src/acme_order/pricing/rules.py",
+      ].sort(),
+    );
+    // At the root, besides the stubs (`src/acme_order/pricing/missing.py`, a stub, among them):
+    // the three top directories and conftest.py, the one file there.
+    const corpusRoots = built.roots.map((index) => built.nodes[index] as NavNode).filter((node) => !node.isStub);
+    expect(corpusRoots.map((node) => node.name).sort()).toEqual(["bin", "conftest.py", "src", "tests"]);
+    expect(byId(built, "python:src%2Facme_order%2Fpricing%2Fmissing.py")?.parent).toBeUndefined();
     // A class written inside a class is below it.
     const type = byId(built, "python:src%2Facme_order%2Forders%2Forder.py/Order");
     expect(type?.category).toBe("type");

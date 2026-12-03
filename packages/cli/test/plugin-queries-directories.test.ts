@@ -199,9 +199,21 @@ describe("the directory the queries name is the analyzer's", () => {
   });
 });
 
-/** `summary`'s files and directories, counted from the records on every fixture: a row ending with `/` is a directory. */
+/**
+ * `summary`'s files and directories, counted from the records on every fixture: a row ending with `/` is a directory.
+ * The models that write directories (PLAN §28.1, TypeScript since M27a, Python and Elixir since M27e) hold the counts
+ * read by hand off their trees under `fixtures/<lang>/src`; the others hold none.
+ */
 describe("summary counts the file table's two kinds of row on every fixture", () => {
   const LANGS = ["java", "csharp", "typescript", "elixir", "ruby", "python", "unicode"] as const;
+  const WITH_DIRECTORIES: Partial<Record<(typeof LANGS)[number], readonly [files: number, directories: number]>> = {
+    typescript: [24, 8],
+    // config/ lib/ lib/acme_order/ {legacy,pricing,schema}/ test/ test/acme_order/; mix.exs sits at the root.
+    elixir: [23, 8],
+    // bin/ src/ src/{acme,acme_order,acme_plugins}/ src/acme_order/{_vendor,legacy,orders,pricing}/ tests/ tests/{integration,unit}/;
+    // env/, .tox/, vendor/ and __pycache__/ are not read, so no directory of theirs is written.
+    python: [51, 12],
+  };
   it.each(LANGS)("%s", (lang) => {
     const jsonl = join(REPO_ROOT, "fixtures", lang, "expected", "model.jsonl");
     const paths = [...readModelRecordsSync(jsonl)].flatMap((record) => (record.t === "f" ? [record.path] : []));
@@ -212,7 +224,7 @@ describe("summary counts the file table's two kinds of row on every fixture", ()
       const summary = QUERIES.find((file) => file.name === "summary")!;
       const [row] = queryStore(store, summary.statement).rows;
       expect(row!.slice(4)).toEqual([paths.filter((path) => !path.endsWith("/")).length, paths.filter((path) => path.endsWith("/")).length]);
-      if (lang !== "typescript") expect(row![5], "no directory before M27e").toBe(0);
+      expect(row!.slice(4), "the counts read off the tree").toEqual(WITH_DIRECTORIES[lang] ?? [row![4], 0]);
     } finally {
       store.close();
     }

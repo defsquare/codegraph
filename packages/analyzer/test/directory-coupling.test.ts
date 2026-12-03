@@ -135,8 +135,6 @@ const fixtureGraph = (fixture: string): CodeGraph =>
     }).union,
   );
 
-const typescript = fixtureGraph("typescript");
-
 function directoryNamed(graph: CodeGraph, name: string): EntityId {
   const found = [...graph.ids()].filter((id) => {
     const entity = graph.entity(id);
@@ -146,34 +144,106 @@ function directoryNamed(graph: CodeGraph, name: string): EntityId {
   return found[0] as EntityId;
 }
 
-describe("directoryCoupling, on fixtures/typescript", () => {
-  /**
-   * Counted by hand from the fixture's 22 module imports (fixtures/typescript/src):
-   * every import but three stays inside packages/order/src; the three that leave
-   * it are augment.ts → legacy-lib (ambient), ledger-adapter.ts → @megacorp/ledger
-   * (stub) and order.ts → packages/pricing/src/index.ts. Inside it, ui/order-table.tsx
-   * → order.ts leaves `ui`; legacy/acme-report.ts → legacy/acme.ts stays in `legacy`;
-   * packages/order/src/legacy/list.ts imports nothing and nothing imports it.
-   */
-  const expected: Record<string, { fanIn: number; fanOut: number; instability: number }> = {
-    legacy: { fanIn: 0, fanOut: 0, instability: 0 },
-    packages: { fanIn: 0, fanOut: 2, instability: 1 },
-    "packages/order": { fanIn: 0, fanOut: 3, instability: 1 },
-    "packages/pricing": { fanIn: 1, fanOut: 0, instability: 0 },
-    "packages/order/src": { fanIn: 0, fanOut: 3, instability: 1 },
-    "packages/pricing/src": { fanIn: 1, fanOut: 0, instability: 0 },
-    "packages/order/src/ui": { fanIn: 0, fanOut: 1, instability: 1 },
-    "packages/order/src/legacy": { fanIn: 0, fanOut: 0, instability: 0 },
-  };
-  const rows = directoryCoupling(typescript);
+type Row = { fanIn: number; fanOut: number; instability: number };
+
+/**
+ * The fixtures that write directories (TypeScript since M27a, Elixir and Python
+ * since M27e), each row counted by hand off the fixture's module imports.
+ */
+const WITH_DIRECTORIES: [fixture: string, expected: Record<string, Row>][] = [
+  [
+    "typescript",
+    /**
+     * Counted by hand from the fixture's 22 module imports (fixtures/typescript/src):
+     * every import but three stays inside packages/order/src; the three that leave
+     * it are augment.ts → legacy-lib (ambient), ledger-adapter.ts → @megacorp/ledger
+     * (stub) and order.ts → packages/pricing/src/index.ts. Inside it, ui/order-table.tsx
+     * → order.ts leaves `ui`; legacy/acme-report.ts → legacy/acme.ts stays in `legacy`;
+     * packages/order/src/legacy/list.ts imports nothing and nothing imports it.
+     */
+    {
+      legacy: { fanIn: 0, fanOut: 0, instability: 0 },
+      packages: { fanIn: 0, fanOut: 2, instability: 1 },
+      "packages/order": { fanIn: 0, fanOut: 3, instability: 1 },
+      "packages/pricing": { fanIn: 1, fanOut: 0, instability: 0 },
+      "packages/order/src": { fanIn: 0, fanOut: 3, instability: 1 },
+      "packages/pricing/src": { fanIn: 1, fanOut: 0, instability: 0 },
+      "packages/order/src/ui": { fanIn: 0, fanOut: 1, instability: 1 },
+      "packages/order/src/legacy": { fanIn: 0, fanOut: 0, instability: 0 },
+    },
+  ],
+  [
+    "elixir",
+    /**
+     * Counted by hand from the fixture's 29 imports (`alias`, `import`, `use`,
+     * `require`; fixtures/elixir/src). Eleven name a stub: config.exs, application.ex,
+     * notifier.ex (Kernel, Logger), stock.ex, mix.exs and order_test.exs reach
+     * `<otp>`; repo.ex and schema/line.ex (three) reach `<deps>`. The other
+     * eighteen stay in lib/acme_order's subtree but two, order_test.exs → order.ex
+     * and → schema/line.ex. Inside lib/acme_order, at depth 3: notifier.ex and
+     * order.ex → pricing/standard.ex; order.ex, pricing.ex, pricing/standard.ex and
+     * order_test.exs → schema/line.ex; pricing/standard.ex → money.ex; premium.ex →
+     * standard.ex stays in pricing; legacy/ imports nothing and nothing imports it.
+     */
+    {
+      config: { fanIn: 0, fanOut: 1, instability: 1 },
+      lib: { fanIn: 1, fanOut: 2, instability: 2 / 3 },
+      "lib/acme_order": { fanIn: 1, fanOut: 2, instability: 2 / 3 },
+      "lib/acme_order/legacy": { fanIn: 0, fanOut: 0, instability: 0 },
+      "lib/acme_order/pricing": { fanIn: 1, fanOut: 2, instability: 2 / 3 },
+      "lib/acme_order/schema": { fanIn: 3, fanOut: 1, instability: 0.25 },
+      test: { fanIn: 0, fanOut: 2, instability: 1 },
+      "test/acme_order": { fanIn: 0, fanOut: 2, instability: 1 },
+    },
+  ],
+  [
+    "python",
+    /**
+     * Counted by hand from the fixture's 64 imports (fixtures/python/src). Every
+     * stub module is its own node: below src/, nineteen distinct stubs are
+     * imported, all from src/acme_order's subtree (unittest, simplejson, json, sys,
+     * typing, ConfigParser, collections, enum, pallets.lib, the missing
+     * pricing/missing.py, dataclasses, hooks, importlib, django.db, sqlalchemy.orm,
+     * abc, collections.abc, vendor_a, vendor_b), and payments.py → acme_plugins/stripe.py
+     * leaves it. bin/acme-report → sys and acme_order/__init__.py. tests/ imports
+     * src (acme/__init__.py, acme_order/__init__.py, errors.py) and unittest; its
+     * conftest.py and queue.py imports stay in tests/, and `import fakes`, two
+     * roots at one distance, is dropped: integration/ and unit/ have no import.
+     * At depth 3: seven acme_order files and pricing/rules.py import orders/;
+     * orders/ imports only itself; services.py → pricing/__init__.py; rules.py →
+     * orders/__init__.py and the stub missing.py; legacy/report.py → ConfigParser
+     * (its helpers.py import stays in legacy/); _vendor/ imports nothing and nothing
+     * imports it; nothing imports src/acme.py.
+     */
+    {
+      bin: { fanIn: 0, fanOut: 2, instability: 1 },
+      src: { fanIn: 2, fanOut: 19, instability: 19 / 21 },
+      "src/acme": { fanIn: 1, fanOut: 0, instability: 0 },
+      "src/acme_order": { fanIn: 2, fanOut: 20, instability: 20 / 22 },
+      "src/acme_order/_vendor": { fanIn: 0, fanOut: 0, instability: 0 },
+      "src/acme_order/legacy": { fanIn: 0, fanOut: 1, instability: 1 },
+      "src/acme_order/orders": { fanIn: 2, fanOut: 0, instability: 0 },
+      "src/acme_order/pricing": { fanIn: 1, fanOut: 2, instability: 2 / 3 },
+      "src/acme_plugins": { fanIn: 1, fanOut: 0, instability: 0 },
+      tests: { fanIn: 0, fanOut: 2, instability: 1 },
+      "tests/integration": { fanIn: 0, fanOut: 0, instability: 0 },
+      "tests/unit": { fanIn: 0, fanOut: 0, instability: 0 },
+    },
+  ],
+];
+
+describe.each(WITH_DIRECTORIES)("directoryCoupling, on fixtures/%s", (fixture, expected) => {
+  const graph = fixtureGraph(fixture);
+  const rows = directoryCoupling(graph);
+  const count = Object.keys(expected).length;
 
   it.each(Object.keys(expected))("%s, as counted by hand", (name) => {
-    expect(pick(rows.get(directoryNamed(typescript, name)))).toEqual(expected[name]);
+    expect(pick(rows.get(directoryNamed(graph, name)))).toEqual(expected[name]);
   });
 
-  it("has a row for each of the 8 directories, and for nothing else", () => {
-    expect(rows.size).toBe(8);
-    for (const id of rows.keys()) expect(isDirectoryModule(typescript.entity(id)!), id).toBe(true);
+  it(`has a row for each of the ${count} directories, and for nothing else`, () => {
+    expect(rows.size).toBe(count);
+    for (const id of rows.keys()) expect(isDirectoryModule(graph.entity(id)!), id).toBe(true);
   });
 
   it.each<[string, View]>([
@@ -181,24 +251,24 @@ describe("directoryCoupling, on fixtures/typescript", () => {
     ["internalOnly", internalOnly],
     ["declaredOnly", declaredOnly],
   ])("equals, under %s, the coupling row of the import-layer fold at the directory's own depth", (_name, view) => {
-    const viewed = directoryCoupling(typescript, view);
-    for (const id of typescript.ids()) {
-      const depth = directoryDepth(typescript, id);
+    const viewed = directoryCoupling(graph, view);
+    for (const id of graph.ids()) {
+      const depth = directoryDepth(graph, id);
       if (depth === undefined) continue;
-      const fold = foldGraph(typescript, { level: "directory", depth, edgeKinds: ["import"], view });
+      const fold = foldGraph(graph, { level: "directory", depth, edgeKinds: ["import"], view });
       expect(viewed.get(id), id).toEqual(coupling(fold).rows.find((row) => row.id === id));
     }
   });
 
   it("directoryImportGraph is the import-layer directory fold", () => {
-    expect(directoryImportGraph(typescript).edges).toEqual(foldGraph(typescript, { level: "directory", edgeKinds: ["import"] }).edges);
-    expect(directoryImportGraph(typescript, identityView, 2).nodes).toEqual(
-      foldGraph(typescript, { level: "directory", depth: 2, edgeKinds: ["import"] }).nodes,
+    expect(directoryImportGraph(graph).edges).toEqual(foldGraph(graph, { level: "directory", edgeKinds: ["import"] }).edges);
+    expect(directoryImportGraph(graph, identityView, 2).nodes).toEqual(
+      foldGraph(graph, { level: "directory", depth: 2, edgeKinds: ["import"] }).nodes,
     );
   });
 });
 
-describe.each(["java", "csharp", "elixir", "ruby", "python", "unicode"])("on fixtures/%s, which has no directory", (fixture) => {
+describe.each(["java", "csharp", "ruby", "unicode"])("on fixtures/%s, which has no directory", (fixture) => {
   it("directoryCoupling is empty", () => {
     const graph = fixtureGraph(fixture);
     expect(directoryCoupling(graph).size).toBe(0);
