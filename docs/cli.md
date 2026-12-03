@@ -105,7 +105,7 @@ codegraph explain  [model.jsonl] [--src DIR] [--out FILE] [--dry-run]
                    [--include SEL]... [--exclude SEL]... [--levels LEVELS]
                    [--closure none|dependencies|containers|all]
                    [--instructions TEXT|@FILE] [--walk FILE] [--no-directories]
-                   [--concurrency N]
+                   [--no-rules] [--concurrency N]
                    [--max-lines N] [--max-scc N] [--terms N] [--force] [--retry-failed]
                    [--export | --import FILE] [--yes] [--json]
                    [--framework spring] [--internal-only] [--declared-only]
@@ -636,11 +636,32 @@ again for nearly every unit on its first default run (`K of the units they
 ask hold a record`); `--no-directories` keeps it whole, at the cost of one
 `note: the definition changed since this store was written: no unit it holds
 is asked again (the change moves no fingerprint); --out FILE keeps both.`
-(insights.md IN-16). `--walk FILE` reads a
+(insights.md IN-16).
+
+**Rules (PLAN.md §29).** By default every operation that is asked is also
+asked the rules it holds itself: one item of `rules` per conditional
+construct (an `if`, a conditional expression, a `switch` clause, a loop, an
+early exit), with its `kind` (`guard`, `branch`, `loop`), the predicate
+(`when`) over the `inputs` it reads, its `effects` (`write`, `raise`,
+`return`, `call`, `emit`, each with a `target` and a `value`), the effects of
+the else arm (`otherwise`) and the line that decides it (`token`, `at`). The
+operation's source is then shown with its file line numbers. A rule is the
+model's reading, never a fact of the code model. In a record, `rules` absent
+means not asked (a templated member, a record from before, `--no-rules`); an
+empty list means asked, and none found. `--no-rules` asks the question as it
+was: the plan, every fingerprint, every prompt and every response schema of
+before, and a header that says so (`answer: { rules: false }` in its `walk`
+digest). **Upgrading:** a store filled before this version asks its asked
+operations again on its first default run, and nothing above them: a type,
+a module and a directory quote an operation's description and owner, never
+its rules. A file handed to `--walk` turns the rules off with
+`answer: { rules: false }`.
+
+`--walk FILE` reads a
 `codegraph.walk/1` file that may set `select`, `exclude`, `levels`, `closure`,
-`context`, `prompt.instructions` and `prompt.entities` (instructions for the
-members a selector selects), and is refused for `prompt.task`, `answer`,
-`trivial`, another name or version; a flag replaces the file's key. Trivial
+`context`, `prompt.instructions`, `prompt.entities` (instructions for the
+members a selector selects) and `answer.rules`, and is refused for `prompt.task`,
+any other `answer` key, `trivial`, another name or version; a flag replaces the file's key. Trivial
 members stay templated whatever the selection. A customized run keeps kind
 `codegraph.insights/1` and `<model>.insights.db`; its header gains `walk: {
 name: "explain", version: "2", digest }` (the digest over the instructions,

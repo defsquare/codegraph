@@ -77,7 +77,7 @@ function answer(request: LlmRequest): unknown {
     const short = id.slice(id.lastIndexOf("/") + 1);
     const words = [...wordsAsked(request.user, id)].map(([word, identifiers]) => ({ word, in: identifiers, concern: "domain", sense: `${word} in ${short}`, meaning: `What ${word} means in ${short}.`, confidence: 0.7 }));
     if (level === "operation") {
-      return { name: short, description: `Explains ${short}.`, safe: false, idempotent: null, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], domainTerms: [], words, confidence: 0.6 };
+      return { name: short, description: `Explains ${short}.`, safe: false, idempotent: null, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], ...(JSON.stringify(request.schema.jsonSchema).includes('"rules"') ? { rules: [] } : {}), domainTerms: [], words, confidence: 0.6 };
     }
     if (level === "type") {
       return { name: short, description: `Type ${short}.`, concept: "entity", eventKind: null, interfaceRole: null, aggregateRoot: null, containedIn: null, syncPattern: null, identity: null, fields: [], invariants: [], stateMachine: null, relatesTo: [], exposes: [], dependsOn: [], domainTerms: [], words, confidence: 0.6 };
@@ -661,6 +661,66 @@ describe("explain works against the insights store; the side-car is its export (
     await expect(explainCommand(options(["--out", OUT]), captureIo(), seam)).rejects.toThrow(/needs SQLite/u);
     expect(client.calls).toHaveLength(0);
     expect(questions).toEqual([]);
+  });
+});
+
+describe("explain asks an operation its rules (PLAN.md §29)", () => {
+  const systemsOf = (calls: readonly LlmRequest[], schema: string): Set<string> => new Set(calls.filter((call) => call.schema.name === schema).map((call) => call.system));
+  const asksRules = (call: LlmRequest): boolean => "rules" in ((call.schema.jsonSchema as { properties?: object }).properties ?? {});
+
+  it("by default: a Rules section and a required `rules` in every operation prompt, numbered source, and in no other level", async () => {
+    const machine = seamWith({ OPENROUTER_API_KEY: KEY });
+    expect(await explainCommand(options(["--out", OUT]), captureIo(), machine.seam)).toBe(EXIT.OK);
+    const operations = machine.client.calls.filter((call) => call.schema.name === "codegraph_operation");
+    expect(operations.length).toBeGreaterThan(0);
+    for (const call of operations) {
+      expect(call.system).toContain("\n## Rules\n");
+      expect(asksRules(call)).toBe(true);
+      expect(call.user).toMatch(/\n\s*\d+ \| /u);
+    }
+    for (const call of machine.client.calls.filter((call) => !call.schema.name.startsWith("codegraph_operation"))) {
+      expect(call.system).not.toContain("## Rules");
+      expect(asksRules(call)).toBe(false);
+    }
+    const file = decodeInsights(machine.disk.get(OUT)!);
+    expect(file.header.walk).toBeUndefined();
+    const asked = file.records.filter((record) => record.level === "operation" && record.origin === "llm");
+    expect(asked.every((record) => Array.isArray((record.block as { rules?: unknown }).rules))).toBe(true);
+    // A templated member was not asked: no key, never an empty list.
+    const templated = file.records.filter((record) => record.origin === "template");
+    expect(templated.length).toBeGreaterThan(0);
+    expect(templated.every((record) => !("rules" in record.block))).toBe(true);
+  });
+
+  it("--no-rules asks the question as it was, and the header says so", async () => {
+    const machine = seamWith({ OPENROUTER_API_KEY: KEY });
+    expect(await explainCommand(options(["--out", OUT, "--no-rules"]), captureIo(), machine.seam)).toBe(EXIT.OK);
+    for (const call of machine.client.calls) {
+      expect(call.system).not.toContain("## Rules");
+      expect(asksRules(call)).toBe(false);
+    }
+    const file = decodeInsights(machine.disk.get(OUT)!);
+    expect(file.header.walk).toMatchObject({ name: "explain", version: "2" });
+    expect(file.records.every((record) => !("rules" in record.block))).toBe(true);
+    // The two questions differ in the operation's system message alone.
+    const byDefault = seamWith({ OPENROUTER_API_KEY: KEY });
+    await explainCommand(options(["--out", OUT]), captureIo(), byDefault.seam);
+    expect(systemsOf(byDefault.client.calls, "codegraph_type")).toEqual(systemsOf(machine.client.calls, "codegraph_type"));
+    expect(systemsOf(byDefault.client.calls, "codegraph_operation")).not.toEqual(systemsOf(machine.client.calls, "codegraph_operation"));
+  });
+
+  it("a store explained with --no-rules, run again by default, asks its asked operations again and nothing above them", async () => {
+    const first = seamWith({ OPENROUTER_API_KEY: KEY });
+    await explainCommand(options(["--out", OUT, "--no-rules"]), captureIo(), first.seam);
+    const operations = first.client.calls.filter((call) => call.schema.name.startsWith("codegraph_operation")).length;
+    const second = seamWith({ OPENROUTER_API_KEY: KEY }, new Map([[OUT, first.disk.get(OUT)!]]));
+    expect(await explainCommand(options(["--out", OUT]), captureIo(), second.seam)).toBe(EXIT.OK);
+    expect(second.client.calls.map((call) => call.schema.name).filter((name) => !name.startsWith("codegraph_operation"))).toEqual([]);
+    expect(second.client.calls).toHaveLength(operations);
+    // And back: the rules stay in the store, nothing is asked.
+    const third = seamWith({ OPENROUTER_API_KEY: KEY }, new Map([[OUT, second.disk.get(OUT)!]]));
+    expect(await explainCommand(options(["--out", OUT]), captureIo(), third.seam)).toBe(EXIT.OK);
+    expect(third.client.calls).toHaveLength(0);
   });
 });
 

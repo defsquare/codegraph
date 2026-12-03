@@ -1,4 +1,4 @@
-{"t":"header","kind":"codegraph.insights/1","generatedBy":"@codegraph/insights","promptVersion":"2","metamodel":"specy.domain/3","models":{"leaf":"openai/gpt-5.6-luna","rollup":"openai/gpt-5.6-luna"},"provider":"openrouter","depth":1,"source":{"paths":["fixtures/typescript/expected/model.jsonl"],"langs":["ts"],"view":{"name":"all","filters":[]}}}
+{"t":"header","kind":"codegraph.insights/1","walk":{"name":"explain","version":"2","digest":"3b6091fa95c167518e116e8ecea950bf0624a10732f9ecad6fc118d4fcfc0a3f"},"generatedBy":"@codegraph/insights","promptVersion":"2","metamodel":"specy.domain/3","models":{"leaf":"openai/gpt-5.6-luna","rollup":"openai/gpt-5.6-luna"},"provider":"openrouter","depth":1,"source":{"paths":["fixtures/typescript/expected/model.jsonl"],"langs":["ts"],"view":{"name":"all","filters":[]}}}
 i operation ts:legacy%2Facme-report.ts/Acme.Order.Report.render sha256=3c348c82f330713be25f9d176b2bfb2dafad240ffe26c883a2cb68d0aaa3f268
 i operation ts:legacy-lib/Thing.describe sha256=0d4340e8cb53fe9cfd793f5b8a27531539225af16580d0397408621fbd99170f
 i operation ts:legacy-lib/Thing.extra sha256=adb1478f7b24643f2e125d61c22ccd00a9b86ba4fa8b8c3d2cb14ac9bce346ea

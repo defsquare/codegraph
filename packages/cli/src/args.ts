@@ -1097,6 +1097,14 @@ export const EXPLAIN_SPEC: CommandSpec = {
       defaultValue: "60",
     },
     {
+      name: "no-rules",
+      type: "boolean",
+      describe:
+        "Do not ask an operation the rules it holds (answer.rules: false): the question as it was before rules were asked. " +
+        "Asked by default: each branch, loop and guard as a predicate over its inputs with its effects. A store explained " +
+        "before then asks its operations again, and nothing above them.",
+    },
+    {
       name: "scope",
       type: "string",
       describe:
@@ -2047,6 +2055,8 @@ export interface ExplainOptions extends RunFlags, SelectionFlags {
   readonly instructions: string | undefined;
   /** `--walk FILE`: a definition customizing explain. */
   readonly walkFile: string | undefined;
+  /** `--no-rules` (PLAN §29.2): `answer.rules: false`; absent, the `--walk` file's stands, else rules are asked. */
+  readonly noRules: boolean;
 }
 
 export interface WalkOptions extends RunFlags, SelectionFlags {
@@ -2856,6 +2866,7 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           scope: metricList(stringOf(values, "scope")),
           instructions: stringOf(values, "instructions"),
           walkFile: stringOf(values, "walk"),
+          noRules: flagOf(values, "no-rules"),
         },
       };
     }

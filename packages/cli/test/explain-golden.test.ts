@@ -11,6 +11,7 @@ import {
   contextPackFor,
   createSourceReader,
   decodeInsights,
+  explainWithRules,
   memoryBook,
   planRun,
   renderPrompts,
@@ -26,6 +27,7 @@ import {
   type RunPlan,
   type Unit,
   type WalkPlan,
+  type WalkSpec,
 } from "@codegraph/insights";
 import { fakeLlmClient, promptOverhead, type LlmRequest } from "@codegraph/llm";
 import { buildVocabulary, definitionSpeller, rankedWords, type VocabularyArtifact } from "@codegraph/vocabulary";
@@ -68,19 +70,31 @@ interface GoldenCase {
   readonly sidecar: Pin;
 }
 
+/**
+ * THE M28a GATE (PLAN.md §29.2). Every case pinned before an operation was asked its rules now runs with `--no-rules`
+ * and its files were NOT regenerated: the plan, the hashes, every prompt and the side-car of explain as it was, byte
+ * for byte. What explain asks by default is pinned by the `-rules` cases below, in files of their own.
+ */
+const BEFORE_RULES = ["--no-rules"] as const;
+
 const CASES: readonly GoldenCase[] = [
-  { name: "java", fixture: "java", flags: [], prompts: "full", sidecar: "full" },
-  { name: "csharp", fixture: "csharp", flags: [], prompts: "sha256", sidecar: "sha256" },
-  { name: "typescript", fixture: "typescript", flags: [], prompts: "sha256", sidecar: "sha256" },
+  { name: "java", fixture: "java", flags: [...BEFORE_RULES], prompts: "full", sidecar: "full" },
+  { name: "csharp", fixture: "csharp", flags: [...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
+  { name: "typescript", fixture: "typescript", flags: [...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
   // The section turned off (PLAN §28.8): the prompts, plan and fingerprints of explain before directories were shown.
-  { name: "typescript-no-directories", fixture: "typescript", flags: ["--no-directories"], prompts: "sha256", sidecar: "sha256" },
-  { name: "elixir", fixture: "elixir", flags: [], prompts: "sha256", sidecar: "sha256" },
-  { name: "ruby", fixture: "ruby", flags: [], prompts: "sha256", sidecar: "sha256" },
+  { name: "typescript-no-directories", fixture: "typescript", flags: ["--no-directories", ...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
+  { name: "elixir", fixture: "elixir", flags: [...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
+  { name: "ruby", fixture: "ruby", flags: [...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
   // Out-of-scope dependencies: skip-scope, NOT EXPLAINED, `missingDependencies` in the hashes.
-  { name: "java-scope-order", fixture: "java", flags: ["--scope", "java:com.acme.order"], prompts: "sha256", sidecar: "sha256" },
+  { name: "java-scope-order", fixture: "java", flags: ["--scope", "java:com.acme.order", ...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
   // A cycle wider than --max-scc: one prompt per chunk, the rest shown by signature.
-  { name: "java-max-scc-1", fixture: "java", flags: ["--max-scc", "1"], prompts: "sha256", sidecar: "sha256" },
+  { name: "java-max-scc-1", fixture: "java", flags: ["--max-scc", "1", ...BEFORE_RULES], prompts: "sha256", sidecar: "sha256" },
+  // Explain as it asks by default: an operation's rules, its source numbered, `asks` in its fingerprint and in no chain.
+  { name: "java-rules", fixture: "java", flags: [], prompts: "full", sidecar: "sha256" },
+  { name: "typescript-rules", fixture: "typescript", flags: [], prompts: "sha256", sidecar: "sha256" },
 ];
+
+const asksRules = (golden: GoldenCase): boolean => !golden.flags.includes("--no-rules");
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("./golden/explain/", import.meta.url));
@@ -261,12 +275,14 @@ function glossaryAsked(section: readonly string[]): string[] {
 
 /** A valid block from the prompt alone, so the answers — and the side-car — are a function of the prompts. */
 function answer(parsed: ParsedRequest): unknown {
+  // Asked exactly when the schema sent holds the key: an operation's, by default.
+  const rules = JSON.stringify(parsed.request.schema.jsonSchema).includes('"rules"') ? { rules: [] } : {};
   const blockOf = (id: string, section: readonly string[]): unknown => {
     const short = id.slice(id.lastIndexOf("/") + 1);
     const words = [...wordsAsked(section)].map(([word, identifiers]) => ({ word, in: identifiers, concern: "domain", sense: word, meaning: `${word} in ${short}.`, confidence: 0.5 }));
     switch (parsed.level) {
       case "operation":
-        return { name: short, description: `Operation ${short}.`, safe: true, idempotent: null, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], domainTerms: [], words, confidence: 0.5 };
+        return { name: short, description: `Operation ${short}.`, safe: true, idempotent: null, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], ...rules, domainTerms: [], words, confidence: 0.5 };
       case "type":
         return { name: short, description: `Type ${short}.`, concept: "entity", eventKind: null, interfaceRole: null, aggregateRoot: null, containedIn: null, syncPattern: null, identity: null, fields: [], invariants: [], stateMachine: null, relatesTo: [], exposes: [], dependsOn: [], domainTerms: [], words, confidence: 0.5 };
       case "module": {
@@ -318,8 +334,10 @@ function apiPlan(options: ExplainOptions, models: CliPlan["models"]): ApiPlan {
     });
     let vocabulary: VocabularyArtifact | undefined;
     const speller = { words: definitionSpeller(graph), ranked: (id: string) => rankedWords((vocabulary ??= buildVocabulary(graph, { view })), id) };
+    // Rules are asked unless turned off (PLAN §29.2), as explain.ts chooses its spec.
+    const spec: WalkSpec = options.noRules ? EXPLAIN_WALK : explainWithRules(units);
     // The section is shown unless turned off (PLAN §28.8), as explain.ts sets it.
-    const env: PlanEnv = { graph, facts, units, reader, unitOf: walk.unitOf, speller, spec: EXPLAIN_WALK, ...(options.noDirectories ? {} : { directories: true as const }) };
+    const env: PlanEnv = { graph, facts, units, reader, unitOf: walk.unitOf, speller, spec, ...(options.noDirectories ? {} : { directories: true as const }) };
     const planOptions: PlanOptions = {
       models,
       depth: options.depth,
@@ -332,7 +350,7 @@ function apiPlan(options: ExplainOptions, models: CliPlan["models"]): ApiPlan {
       promptOverhead: promptOverhead("openrouter"),
     };
     const plan = planRun(walk, new Map(), env, planOptions);
-    const contextEnv: ContextEnv = { ...env, records: memoryBook([], EXPLAIN_WALK), depth: options.depth, maxLines: options.maxLines, terms: options.terms };
+    const contextEnv: ContextEnv = { ...env, records: memoryBook([], spec), depth: options.depth, maxLines: options.maxLines, terms: options.terms };
     const planned = plan.steps
       .filter((step) => step.status === "llm")
       .map((step) => ({ unit: step.unit, prompts: renderPrompts(contextPackFor(step.unit, contextEnv), options.maxScc) }));
@@ -538,9 +556,13 @@ describe.each(CASES)("explain golden: $name", (golden) => {
   }
 });
 
-describe("explain golden: what every case shares", () => {
+// Two questions, two sets of shared files: the ones of before (untouched by M28a), and the default's.
+describe.each([
+  { asked: "before rules were asked (--no-rules)", rules: false, suffix: "" },
+  { asked: "by default, rules asked", rules: true, suffix: "-rules" },
+])("explain golden: what every case shares, $asked", ({ rules, suffix }) => {
   it("the system messages and response schemas sent are the committed ones", { timeout: 300_000 }, async () => {
-    const all = await Promise.all(CASES.map(resultOf));
+    const all = await Promise.all(CASES.filter((golden) => asksRules(golden) === rules).map(resultOf));
     const systems = new Map<string, string>();
     const schemas = new Map<string, string>();
     for (const { requests, api } of all) {
@@ -555,10 +577,10 @@ describe("explain golden: what every case shares", () => {
     const sorted = <T>(map: ReadonlyMap<string, T>): [string, T][] => [...map].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
     // The digest closes its block, so a changed sentence is the first differing line, not the heading.
     expectGolden(
-      join(GOLDEN, "system-prompts.txt"),
+      join(GOLDEN, `system-prompts${suffix}.txt`),
       sorted(systems).map(([key, text]) => `=== ${key.split(" ")[0]}\n${text}--- sha256=${key.split(" ")[1]}\n`).join(""),
       (line) => line.startsWith("=== "),
     );
-    expectGolden(join(GOLDEN, "response-schemas.jsonl"), `${sorted(schemas).map(([, line]) => line).join("\n")}\n`);
+    expectGolden(join(GOLDEN, `response-schemas${suffix}.jsonl`), `${sorted(schemas).map(([, line]) => line).join("\n")}\n`);
   });
 });

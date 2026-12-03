@@ -3,6 +3,7 @@ import {
   COMPLETION_TOKENS_PER_GLOSSARY_ENTRY,
   COMPLETION_TOKENS_PER_WORD,
   EXPLAIN_WALK,
+  explainWithRules,
   EXPLAIN_WALK_NAME,
   INSIGHTS_GENERATOR,
   INSIGHTS_KIND,
@@ -45,8 +46,10 @@ import { realSeam, runWalk, type HeaderInputs, type RunWords, type WalkRun, type
  * CUSTOMIZED, IT STAYS EXPLAIN: `--instructions`, the selection flags and
  * `--walk FILE` (a definition that may not change the task nor the answer)
  * add to its prompt or narrow what it asks; its kind, its store and its
- * blocks are explain's. With nothing to carry, the spec IS `EXPLAIN_WALK` and
- * the header gains no key, so a plain explain's bytes never move.
+ * blocks are explain's. With nothing to carry, the spec is explain's default
+ * (`explainWithRules`: `EXPLAIN_WALK` plus the rules of an asked operation,
+ * PLAN.md §29) and the header gains no key; `--no-rules` asks `EXPLAIN_WALK`
+ * itself, whose prompts, schemas and hashes are those of before.
  */
 
 export type { WalkFs as ExplainFs, WalkSeam as ExplainSeam, WalkStores as ExplainStores } from "./walk-run.js";
@@ -73,7 +76,8 @@ const EXPLAIN_WORDS: RunWords = {
 /** What customizes explain, from `explain`'s flags or from `walk --walk explain`'s. */
 export type ExplainInputs = Pick<RunFlags, "models" | "out" | "typed" | "noDirectories"> &
   SelectionFlags &
-  Pick<ExplainOptions, "scope" | "terms" | "instructions" | "walkFile">;
+  Pick<ExplainOptions, "scope" | "terms" | "instructions" | "walkFile"> &
+  Partial<Pick<ExplainOptions, "noRules">>;
 
 /** How a command other than explain presents explain's run: its kinds and titles (`walk --walk explain`). */
 export interface ExplainAs {
@@ -92,10 +96,13 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
   const flagInstructions = instructionsOf(inputs.instructions, seam.fs);
   // Shown unless turned off, by the flag or the --walk file: off, explain is customized and its header says so.
   const hidden = inputs.noDirectories || file?.context.directories === false;
-  const customization: { readonly instructions: string; readonly entities: readonly EntityInstruction[]; readonly directories?: false } = {
+  // Asked unless turned off, by the flag or the --walk file (PLAN §29.2): off, explain asks what it asked before and its header says so.
+  const ruled = inputs.noRules !== true && file?.rules !== false;
+  const customization: { readonly instructions: string; readonly entities: readonly EntityInstruction[]; readonly directories?: false; readonly rules?: false } = {
     instructions: flagInstructions ?? file?.customization.instructions ?? "",
     entities: file?.customization.entities ?? [],
     ...(hidden ? { directories: false } : {}),
+    ...(ruled ? {} : { rules: false }),
   };
   let identity: WalkIdentity | undefined;
   try {
@@ -154,7 +161,7 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
     boundaries,
     entriesOnly: given.entriesOnly,
     ...(concepts === undefined ? {} : { concepts }),
-    spec: (env) => customizeExplain(EXPLAIN_WALK, customization, env),
+    spec: (env) => customizeExplain(ruled ? explainWithRules(env.units) : EXPLAIN_WALK, customization, env),
     selection: (env): Selection | undefined => {
       // With nothing that filters, no predicate at all: the plan every explain before M21 made. Naming `directory`
       // filters nothing either: its units exist only because it is named.

@@ -592,7 +592,7 @@ describe("walk, and the run flags it shares with explain", () => {
   };
 
   it("takes every run flag explain takes, through one table, in the same order", () => {
-    const own = { explain: ["terms", "scope", "include", "exclude", "levels", "closure", "instructions", "walk"], walk: ["walk", "prompt", "prompt-file", "instructions", "name", "direction", "layering", "max-dependents", "quotes", "print-definition", "include", "exclude", "levels", "closure"] };
+    const own = { explain: ["terms", "no-rules", "scope", "include", "exclude", "levels", "closure", "instructions", "walk"], walk: ["walk", "prompt", "prompt-file", "instructions", "name", "direction", "layering", "max-dependents", "quotes", "print-definition", "include", "exclude", "levels", "closure"] };
     const shared = (spec: typeof WALK_SPEC, mine: readonly string[]) => spec.options.map((o) => o.name).filter((name) => !mine.includes(name));
     expect(shared(WALK_SPEC, own.walk)).toEqual(shared(EXPLAIN_SPEC, own.explain));
     expect(shared(WALK_SPEC, own.walk)).toEqual(expect.arrayContaining(["src", "provider", "model", "rollup-model", "depth", "max-calls", "max-tokens", "concurrency", "max-lines", "max-scc", "internal-only", "declared-only", "dry-run", "estimate", "price-in", "price-out", "force", "retry-failed", "export", "import", "yes", "json"]));
@@ -661,6 +661,13 @@ describe("walk, and the run flags it shares with explain", () => {
     }
     expect(usageErrorFor(["walk", "a.jsonl", "--directories"]).message).toContain("--directories");
     expect(usageErrorFor(["walk", "--print-definition", "--no-directories"]).message).toBe("--print-definition takes no other option (got --no-directories)");
+  });
+
+  it("M28a: --no-rules is explain's alone; rules are asked unless given (PLAN §29.2)", () => {
+    expect(run(["explain", "a.jsonl", "--src", "."])).toMatchObject({ noRules: false });
+    expect(run(["explain", "a.jsonl", "--src", ".", "--no-rules"])).toMatchObject({ noRules: true });
+    expect(renderHelp(EXPLAIN_SPEC)).toContain("--no-rules");
+    expect(WALK_SPEC.options.map((option) => option.name)).not.toContain("no-rules");
   });
 
   it("M27d: --roots says directories, like types and modules, come in through --closure containers", () => {
