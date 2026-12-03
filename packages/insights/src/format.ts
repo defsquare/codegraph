@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WALK_BLOCK_KEYS } from "./definition.js";
 import { digestOf } from "./fingerprint.js";
 import {
   EXPLAIN_WALK_NAME,
@@ -11,6 +12,7 @@ import {
   WalkRecordsHeader,
   strictJsonSchema,
   walkRecordSchema,
+  type ByLevel,
   type Level,
   type StoreHeader,
   type WalkIdentity,
@@ -93,16 +95,24 @@ export interface WalkOfRecords {
   readonly direction?: "up" | "down";
 }
 
+/** Whether a block holds a field beyond a generic block's own keys (`WALK_BLOCK_KEYS`). */
+function declaresFields(block: z.ZodType): boolean {
+  const properties = strictJsonSchema(block)["properties"];
+  return Object.keys(typeof properties === "object" && properties !== null ? properties : {}).some((key) => !(WALK_BLOCK_KEYS as readonly string[]).includes(key));
+}
+
 /**
  * sha256 of each level's block schema as it is SENT (strict JSON Schema), keys sorted: the shape of a walk's blocks
- * and nothing else — not a task, a label nor how a field was spelled.
+ * and nothing else — not a task, a label nor how a field was spelled. The `directory` block (M27d) is hashed only when
+ * it declares a field: every store written before opens, and so does a walk that names the level without one.
  */
-export function answerDigestOf(answer: Readonly<Record<Level, z.ZodType>>): string {
-  return digestOf(Object.fromEntries(LEVELS.map((level) => [level, strictJsonSchema(answer[level])])));
+export function answerDigestOf(answer: ByLevel<z.ZodType>): string {
+  const levels = LEVELS.filter((level) => level !== "directory" || (answer.directory !== undefined && declaresFields(answer.directory)));
+  return digestOf(Object.fromEntries(levels.map((level) => [level, strictJsonSchema(answer[level] as z.ZodType)])));
 }
 
 /** A walk's record as read back from its store: the envelope, the block any object. */
-const STORED_RECORD = walkRecordSchema({ operation: STORED_BLOCK, type: STORED_BLOCK, module: STORED_BLOCK });
+const STORED_RECORD = walkRecordSchema({ operation: STORED_BLOCK, type: STORED_BLOCK, module: STORED_BLOCK, directory: STORED_BLOCK });
 
 /** A defined walk's: its compiled blocks, `codegraph.walkRecords/1`, its identity — answer digest included — in the header. */
 export function walkRecords(walk: WalkOfRecords): RecordFormat<WalkRecord, WalkRecordsHeader> {

@@ -25,7 +25,7 @@ import { planRun, trivialKindOf, type PlanEnv, type PlanOptions, type RunPlan } 
 import { renderPrompts } from "../src/prompt.js";
 import { memoryBook } from "../src/records.js";
 import { executeRun, type Completer, type CompletionRequest } from "../src/run.js";
-import { LEVELS, type Level } from "../src/schema.js";
+import { BASE_LEVELS, LEVELS, type BaseLevel, type Level } from "../src/schema.js";
 import {
   CLOSURES,
   TRIVIAL_POLICIES,
@@ -278,9 +278,10 @@ function referenceClosure(resolved: ResolvedSelection, closure: Closure): Readon
 
 const ids = (p: RunPlan, status: string): Set<string> => new Set(p.steps.filter((step) => step.status === status).map((step) => step.unit.id));
 
-function byLevel(p: RunPlan, status: string): Record<Level, number> {
-  const counts: Record<Level, number> = { operation: 0, type: 0, module: 0 };
-  for (const step of p.steps) if (step.status === status) counts[step.unit.level] += 1;
+/** Per level of a walk collected without directories: the three base levels. */
+function byLevel(p: RunPlan, status: string): Record<BaseLevel, number> {
+  const counts: Record<BaseLevel, number> = { operation: 0, type: 0, module: 0 };
+  for (const step of p.steps) if (step.status === status) counts[step.unit.level as BaseLevel] += 1;
   return counts;
 }
 
@@ -499,7 +500,7 @@ describe.each(LANGS)("the selection on the %s fixture", (lang) => {
     for (const corpus of corpora) {
       const resolved = resolve(corpus, EXPLAIN, UNFILTERED_SELECTION);
       const cone = coneOf(corpus.walk);
-      const rank: Record<Level, number> = { operation: 0, type: 1, module: 2 };
+      const rank: Record<Level, number> = { operation: 0, type: 1, module: 2, directory: 3 };
       for (const unit of corpus.walk.units) {
         for (const id of resolved.containersOf(unit)) {
           const above = corpus.walk.unitOf.get(id) as Unit;
@@ -538,7 +539,7 @@ describe.each(LANGS)("the selection on the %s fixture", (lang) => {
         for (const closure of CLOSURES) {
           const none = byLevel(plans.none, "skip-scope");
           const other = byLevel(plans[closure], "skip-scope");
-          for (const level of LEVELS) expect(none[level] - other[level], `${closure} ${level}`).toBe(price.added[closure][level]);
+          for (const level of BASE_LEVELS) expect(none[level] - other[level], `${closure} ${level}`).toBe(price.added[closure][level]);
         }
         const own = plans[selection.closure];
         expect(price.asked).toEqual(byLevel(own, "llm"));
@@ -546,10 +547,10 @@ describe.each(LANGS)("the selection on the %s fixture", (lang) => {
         expect(price.templated).toEqual(byLevel(own, "template"));
         const skipped = ids(own, "skip-scope");
         const shown = new Set(own.steps.filter((step) => step.status === "llm").flatMap((step) => step.unit.deps.filter((dep) => skipped.has(dep))));
-        const counted: Record<Level, number> = { operation: 0, type: 0, module: 0 };
-        for (const id of shown) counted[(corpus.walk.unitOf.get(id) as Unit).level] += 1;
+        const counted: Record<BaseLevel, number> = { operation: 0, type: 0, module: 0 };
+        for (const id of shown) counted[(corpus.walk.unitOf.get(id) as Unit).level as BaseLevel] += 1;
         const { notWalked } = price;
-        for (const level of LEVELS) {
+        for (const level of BASE_LEVELS) {
           expect(notWalked.unselected[level] + notWalked.excluded[level] + notWalked.outsideLevels[level] + notWalked.trivial[level], level).toBe(counted[level]);
           expect(price.selected[level] + price.added[selection.closure][level], level).toBe(price.asked[level]);
         }

@@ -43,8 +43,21 @@ export const INSIGHTS_METAMODEL = "specy.domain/3";
 /** Bump whenever the prompt or a block shape changes: every fingerprint includes it. */
 export const PROMPT_VERSION = "2";
 
-export const LEVELS = ["operation", "type", "module"] as const;
+/** What every walk walks: the default of every selection, definition and flag. */
+export const BASE_LEVELS = ["operation", "type", "module"] as const;
+export type BaseLevel = (typeof BASE_LEVELS)[number];
+/**
+ * Every level a unit may have. A store encodes a level as its index here, so `directory` (M27d) is appended and every
+ * stored row keeps its meaning. A walk walks it only when it names it (`collectUnits`'s `directories`).
+ */
+export const LEVELS = [...BASE_LEVELS, "directory"] as const;
 export type Level = (typeof LEVELS)[number];
+
+/**
+ * A per-level record that keeps its bytes when serialized: the three base levels always, `directory` exactly when the
+ * walk walks it (a store's stats: when it holds a directory record).
+ */
+export type ByLevel<T> = Readonly<Record<BaseLevel, T>> & { readonly directory?: T };
 
 const name = z.string();
 const description = z.string();
@@ -157,7 +170,8 @@ export const ModuleBlock = z.object({
 });
 export type ModuleBlock = z.infer<typeof ModuleBlock>;
 
-export const BLOCKS = { operation: OperationBlock, type: TypeBlock, module: ModuleBlock } as const;
+/** A directory answers a module's block: a Specy Module made of the files and directories below it. */
+export const BLOCKS = { operation: OperationBlock, type: TypeBlock, module: ModuleBlock, directory: ModuleBlock } as const;
 export type Block = OperationBlock | TypeBlock | ModuleBlock;
 export type BlockOf<L extends Level> = z.infer<(typeof BLOCKS)[L]>;
 
@@ -166,6 +180,7 @@ export const ANSWER_BLOCKS = {
   operation: OperationBlock.required({ words: true }),
   type: TypeBlock.required({ words: true }),
   module: ModuleBlock.required({ words: true, glossary: true }),
+  directory: ModuleBlock.required({ words: true, glossary: true }),
 } as const;
 
 /** What the model returns for a unit whose members form a cycle: one block per member id. Any walk's block. */
@@ -190,6 +205,7 @@ export function conceptLabel(level: Level, block: { owner?: string | undefined; 
     case "type":
       return block.concept;
     case "module":
+    case "directory":
       return block.context === undefined ? undefined : `context: ${block.context}`;
   }
 }
@@ -247,6 +263,7 @@ export const InsightRecord = z.discriminatedUnion("level", [
   recordShape("operation", OperationBlock),
   recordShape("type", TypeBlock),
   recordShape("module", ModuleBlock),
+  recordShape("directory", ModuleBlock),
 ]);
 export type InsightRecord = z.infer<typeof InsightRecord>;
 
@@ -255,7 +272,12 @@ export type WalkRecord = z.output<ReturnType<typeof recordShape<Level, z.ZodType
 
 /** A walk's record schema: the same envelope, each level's block checked by the walk's own (compiled) schema. */
 export function walkRecordSchema(blocks: Readonly<Record<Level, z.ZodType<AnswerBlock>>>): z.ZodType<WalkRecord> {
-  return z.discriminatedUnion("level", [recordShape("operation", blocks.operation), recordShape("type", blocks.type), recordShape("module", blocks.module)]);
+  return z.discriminatedUnion("level", [
+    recordShape("operation", blocks.operation),
+    recordShape("type", blocks.type),
+    recordShape("module", blocks.module),
+    recordShape("directory", blocks.directory),
+  ]);
 }
 
 /** Any JSON object, its keys in the order they were written: a block read back under no particular definition. */

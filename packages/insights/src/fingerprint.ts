@@ -56,6 +56,8 @@ export interface FingerprintInputs {
   readonly reaching?: JsonValue;
   /** A quoting walk's: the other walk, and each quoted record's fingerprint (null for none). Absent when it quotes none. */
   readonly quotes?: JsonValue;
+  /** `context.directories` (M27d): each directory the prompt shows, with what it holds. Absent when it shows none. */
+  readonly directories?: JsonValue;
 }
 
 /** JSON with object keys sorted at every level, so equal values hash equal. */

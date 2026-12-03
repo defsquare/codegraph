@@ -238,6 +238,8 @@ export async function executeRun<R extends WalkRecord = InsightRecord>(
     if (op !== undefined) return { kind: op.fact.kind, name: op.fact.name, file: op.fact.anchor?.file };
     const type = env.units.types.get(id);
     if (type !== undefined) return { kind: type.kind, name: type.name, file: type.anchor?.file };
+    const directory = env.units.directories.get(id);
+    if (directory !== undefined) return { kind: directory.kind, name: directory.name, file: undefined };
     const module = env.units.modules.get(id);
     return { kind: env.graph.entity(id)?.kind ?? "module", name: module?.name, file: undefined };
   };

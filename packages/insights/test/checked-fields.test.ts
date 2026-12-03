@@ -19,7 +19,7 @@ import { renderPrompts, shownBy } from "../src/prompt.js";
 import { contextPackFor } from "../src/context.js";
 import { memoryBook } from "../src/records.js";
 import { executeRun, type Completer, type CompletionRequest } from "../src/run.js";
-import { INSIGHTS_GENERATOR, LEVELS, PROMPT_VERSION, WALK_RECORDS_KIND, strictJsonSchema, type WalkRecord, type WalkRecordsHeader } from "../src/schema.js";
+import { BASE_LEVELS, INSIGHTS_GENERATOR, PROMPT_VERSION, WALK_RECORDS_KIND, strictJsonSchema, type WalkRecord, type WalkRecordsHeader } from "../src/schema.js";
 import { resolveSelection } from "../src/selection.js";
 import { decodeRecords, encodeRecordsToString } from "../src/sidecar.js";
 import { shownLine } from "../src/source.js";
@@ -38,7 +38,7 @@ const K = { kind: WALK_DEFINITION_KIND } as const;
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 const systemsDigest = (json: unknown): string => {
   const compiled = compileDefinition(parseWalkDefinition(json));
-  return sha256(LEVELS.flatMap((level) => [compiled.system(level, "block"), compiled.system(level, "scc")]).join("\u0000"));
+  return sha256(BASE_LEVELS.flatMap((level) => [compiled.system(level, "block"), compiled.system(level, "scc")]).join("\u0000"));
 };
 
 /** Two definitions from before M24d, with what they digested to on the build before it (measured, then pinned). */

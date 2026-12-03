@@ -15,7 +15,7 @@ import { EXPLAIN_WALK, systemPrompt } from "../src/explain-spec.js";
 import { planRun, stampedBeforeSplit, trivialKindOf, type RunPlan } from "../src/plan.js";
 import { renderPrompts, type Prompt } from "../src/prompt.js";
 import { memoryBook } from "../src/records.js";
-import { INSIGHTS_METAMODEL, LEVELS, PROMPT_VERSION } from "../src/schema.js";
+import { BASE_LEVELS, INSIGHTS_METAMODEL, PROMPT_VERSION } from "../src/schema.js";
 import { UNFILTERED_SELECTION } from "../src/selection.js";
 import type { WalkSpec } from "../src/spec.js";
 import { WALK_OPTIONS, dependentsClosure, javaWalk, moved, ruleOne, unitsWith } from "./definition-fixture.js";
@@ -158,7 +158,7 @@ function explainIssues(json: unknown): readonly DefinitionIssue[] {
 describe("a definition file handed to explain (`explain --walk FILE`)", () => {
   it("explain's printable form is accepted, and changes nothing", () => {
     const file = parseExplainFile(EXPLAIN_WALK_DEFINITION);
-    expect(file.selection).toEqual({ ...UNFILTERED_SELECTION, levels: [...LEVELS] });
+    expect(file.selection).toEqual({ ...UNFILTERED_SELECTION, levels: [...BASE_LEVELS] });
     expect(file.context).toEqual({ depth: 1, maxLines: 200, source: true });
     expect(file.customization).toEqual({ instructions: "", entities: [] });
     expect(customized(file.customization)).toBe(EXPLAIN_WALK);

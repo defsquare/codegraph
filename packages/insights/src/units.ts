@@ -1,16 +1,23 @@
 import { getProfile, type EdgeMultiplicity, type EntityId } from "@codegraph/core";
 import {
+  directoryDepth,
+  directoryImportGraph,
   entityName,
   hasTrait,
+  identityView,
+  isDirectoryModule,
   type BoundaryResult,
   type CodeGraph,
   type DomainFacts,
+  type FoldedGraph,
   type ModuleFact,
+  type ModuleImportFact,
   type OperationFact,
   type TypeDossier,
+  type View,
 } from "@codegraph/analyzer";
 import { sortIds } from "@codegraph/analyzer";
-import type { Level } from "./schema.js";
+import { BASE_LEVELS, LEVELS, type Level } from "./schema.js";
 
 /**
  * WHAT GETS EXPLAINED. A unit is one thing the walk asks the model about:
@@ -27,6 +34,9 @@ import type { Level } from "./schema.js";
  *              domain-facts dossier, and its source sits inside that span.
  *   type       every non-stub corpus type the dossier covers.
  *   module     every non-stub corpus module the dossier covers.
+ *   directory  (M27d, only when the walk names the level) every directory
+ *              module with a module or directory unit below it: a directory is
+ *              never a module unit, and is one of its own only when asked.
  *
  * All three come from the domain-facts artifact, so "kept by the view" and
  * "internal vs external" are decided once, there, and never re-derived here.
@@ -60,11 +70,28 @@ export interface OperationUnit {
   readonly template: TemplateKind | undefined;
 }
 
+/** A directory module asked as a unit (M27d): what is written directly in it, and what it imports. */
+export interface DirectoryUnit {
+  readonly id: EntityId;
+  readonly kind: string;
+  readonly name: string | undefined;
+  /** The directory units whose `parent` it is, sorted. */
+  readonly directories: readonly EntityId[];
+  /** The module units whose `parent` it is, sorted. */
+  readonly modules: readonly EntityId[];
+  /** The directory with its whole subtree against its peers: its node's edges in the import layer folded at its own depth. */
+  readonly imports: readonly ModuleImportFact[];
+}
+
 export interface UnitSet {
   /** Sorted by id. */
   readonly operations: ReadonlyMap<EntityId, OperationUnit>;
   readonly types: ReadonlyMap<EntityId, TypeDossier>;
   readonly modules: ReadonlyMap<EntityId, ModuleFact>;
+  /** Sorted by id; empty unless collected with `directories`. */
+  readonly directories: ReadonlyMap<EntityId, DirectoryUnit>;
+  /** The levels this set was collected for: `BASE_LEVELS`, and `directory` when asked — what every per-level count is keyed by. */
+  readonly levels: readonly Level[];
   levelOf(id: EntityId): Level | undefined;
   /**
    * The operation units a type or module holds beyond a type's own members
@@ -189,6 +216,10 @@ export interface CollectOptions {
    * unit too. Absent: none.
    */
   readonly standalone?: ReadonlySet<EntityId>;
+  /** The walk names the level `directory` (M27d): collect its units. Absent: none, and nothing else differs. */
+  readonly directories?: boolean;
+  /** The view the facts were built under: what a directory's imports are folded through. Absent: `identityView`. */
+  readonly view?: View;
 }
 
 /**
@@ -298,13 +329,77 @@ export function collectUnits(graph: CodeGraph, facts: DomainFacts, options: Coll
     return found;
   };
 
+  const directories = options.directories === true ? collectDirectories(graph, sortedModules, options.view ?? identityView) : new Map<EntityId, DirectoryUnit>();
+
   return {
     operations: sortedOperations,
     types: sortedTypes,
     modules: sortedModules,
+    directories,
+    levels: options.directories === true ? LEVELS : BASE_LEVELS,
     heldBy: (id) => heldBy.get(id) ?? [],
     levelOf: (id) =>
-      sortedOperations.has(id) ? "operation" : sortedTypes.has(id) ? "type" : sortedModules.has(id) ? "module" : undefined,
+      sortedOperations.has(id)
+        ? "operation"
+        : sortedTypes.has(id)
+          ? "type"
+          : sortedModules.has(id)
+            ? "module"
+            : directories.has(id)
+              ? "directory"
+              : undefined,
     enclosingOperation,
   };
+}
+
+/**
+ * The directory units, bottom-up: a directory module the view keeps is one when a module unit or a directory unit
+ * stands directly below it (its `parent`). Told by `isDirectoryModule` alone, never by a kind or a path.
+ */
+function collectDirectories(graph: CodeGraph, modules: ReadonlyMap<EntityId, ModuleFact>, view: View): ReadonlyMap<EntityId, DirectoryUnit> {
+  const below = new Map<EntityId, { directories: EntityId[]; modules: EntityId[] }>();
+  const isDirectory = (id: EntityId): boolean => {
+    const entity = graph.entity(id);
+    return entity !== undefined && isDirectoryModule(entity) && view.entity(entity, graph);
+  };
+  // Memoized, cycle-guarded: a directory on a malformed parent cycle holds what its children hold, once.
+  const holds = new Map<EntityId, boolean>();
+  const visit = (id: EntityId): boolean => {
+    const known = holds.get(id);
+    if (known !== undefined) return known;
+    holds.set(id, false);
+    const found = { directories: [] as EntityId[], modules: [] as EntityId[] };
+    for (const child of graph.childrenOf(id)) {
+      if (modules.has(child)) found.modules.push(child);
+      else if (isDirectory(child) && visit(child)) found.directories.push(child);
+    }
+    const unit = found.modules.length > 0 || found.directories.length > 0;
+    holds.set(id, unit);
+    if (unit) below.set(id, { directories: sortIds(found.directories), modules: sortIds(found.modules) });
+    return unit;
+  };
+  for (const id of graph.ids()) if (isDirectory(id)) visit(id);
+
+  const folds = new Map<number, FoldedGraph>();
+  const importsOf = (id: EntityId): ModuleImportFact[] => {
+    const depth = directoryDepth(graph, id);
+    if (depth === undefined) return [];
+    let folded = folds.get(depth);
+    if (folded === undefined) folds.set(depth, (folded = directoryImportGraph(graph, view, depth)));
+    const imports = folded;
+    // A self-loop is an import between two files of its subtree: written in it, not a dependency of it.
+    return imports.outgoing(id).flatMap((edge) => {
+      if (edge.selfLoop) return [];
+      const target = imports.node(edge.to);
+      return [{ to: edge.to, ...(target?.name === undefined ? {} : { name: target.name }), count: edge.count, external: target?.isStub ?? true }];
+    });
+  };
+
+  const out = new Map<EntityId, DirectoryUnit>();
+  for (const id of sortIds([...below.keys()])) {
+    const entity = graph.entity(id)!;
+    const { directories, modules: files } = below.get(id)!;
+    out.set(id, { id, kind: entity.kind, name: entityName(entity), directories, modules: files, imports: importsOf(id) });
+  }
+  return out;
 }

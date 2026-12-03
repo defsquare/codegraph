@@ -164,3 +164,26 @@ describe("the side-car round-trips and stays sorted", () => {
     expect(() => decodeInsights(`${JSON.stringify(HEADER)}\n{"t":"f","id":"x"}\n`)).toThrow(/invalid failure record/);
   });
 });
+
+describe("a directory record (M27d)", () => {
+  const DIRECTORY = {
+    name: "Orders", description: "The order package.", apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null,
+    sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.5,
+  };
+  const directory = (id: string): InsightRecord => ({ t: "i", id, level: "directory", kind: "directory", name: id, origin: "llm", fingerprint: "1".repeat(64), block: DIRECTORY });
+
+  it("is decoded and encoded to its bytes, after every other level, with no file", () => {
+    const text = encodeInsightsToString(HEADER, [directory("ts:src#dir"), op("z")], eof(2), [{ t: "f", id: "ts:lib#dir", level: "directory", members: ["ts:lib#dir"], model: "m", reason: { kind: "error", message: "x" }, attempts: 1, calls: 1 }]);
+    const decoded = decodeInsights(text);
+    expect(decoded.records.map((r) => [r.level, r.id])).toEqual([["operation", "z"], ["directory", "ts:src#dir"]]);
+    expect(decoded.records[1]).toEqual(directory("ts:src#dir"));
+    expect(decoded.failures.map((f) => f.level)).toEqual(["directory"]);
+    expect(encodeInsightsToString(decoded.header, decoded.records, decoded.eof!, decoded.failures)).toBe(text);
+    expect(sortRecords([directory("a"), op("b")]).map((r) => r.level)).toEqual(["operation", "directory"]);
+  });
+
+  it("a block that is no module block is refused", () => {
+    const text = encodeInsightsToString(HEADER, [op("z")], eof(1)).replace('"level":"operation"', '"level":"directory"');
+    expect(() => decodeInsights(text)).toThrow(/line 2: invalid insight record/u);
+  });
+});

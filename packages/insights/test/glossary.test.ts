@@ -62,7 +62,7 @@ const MODULE: ModuleBlock = {
 const key = (module: string, symbol = "", disambiguator?: string): RecordKey => ({ lang: "java", module, symbol, ...(disambiguator === undefined ? {} : { disambiguator }) });
 const word = (w: string, concern: WordConcern, sense: string, ins: string[] = [w], confidence = 0.8): WordEntry => ({ word: w, in: ins, concern, sense, meaning: `${sense}, here.`, confidence });
 const gloss = (w: string, concern: WordConcern, sense: string, senses: GlossaryEntry["senses"] = []): GlossaryEntry => ({ word: w, concern, sense, meaning: `${sense}, reconciled.`, polysemous: senses.length > 0, senses });
-const KINDS: Record<Level, string> = { operation: "method", type: "class", module: "package" };
+const KINDS: Record<Level, string> = { operation: "method", type: "class", module: "package", directory: "directory" };
 const record = (id: string, level: Level, k: RecordKey | undefined, block: object, extra: Partial<InsightRecord> = {}): InsightRecord =>
   ({ t: "i", id, ...(k === undefined ? {} : { key: k }), level, kind: KINDS[level], name: id.slice(id.lastIndexOf("/") + 1), origin: "llm", block, fingerprint: "a".repeat(64), model: "m", ...extra }) as InsightRecord;
 

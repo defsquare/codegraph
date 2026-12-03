@@ -777,3 +777,58 @@ describe("insightsStorePathFor", () => {
     expect(insightsStorePathFor("/x/custom.out")).toBe("/x/custom.out.db");
   });
 });
+
+describe("directory records (M27d): the fourth level, stored as index 3", () => {
+  const DIRECTORY: ModuleBlock = { ...MODULE, name: "Orders", boundedContextHint: { name: "Ordering", rationale: "its own words" }, words: [], glossary: [] };
+  const directory = (id: string): InsightRecord => ({ t: "i", id, level: "directory", kind: "directory", name: id, origin: "llm", block: DIRECTORY, fingerprint: FP }) as InsightRecord;
+  const moduleRecord = (id: string): InsightRecord => ({ t: "i", id, level: "module", kind: "module", origin: "llm", block: MODULE, fingerprint: FP });
+
+  const withDirectories = fc
+    .tuple(ids, ids)
+    .chain(([recordIds, directoryIds]) =>
+      fc.tuple(
+        fc.tuple(...recordIds.map(recordArb)),
+        fc.tuple(...directoryIds.filter((id) => !recordIds.includes(id)).map((id) => ENVELOPES.module.map((r) => strip({ t: "i", id, level: "directory", ...r }) as unknown as InsightRecord))),
+        fc.tuple(...directoryIds.filter((id) => !recordIds.includes(id)).map((id) => failureArb(`${id}-failed`).map((f) => ({ ...f, level: "directory" }) as FailureRecord))),
+      ),
+    )
+    .map(([records, directories, failures]) => encodeInsightsToString(HEADER, [...records, ...directories], eof(records.length + directories.length, failures.length), failures));
+
+  it("decode → import → export is the identity with directory records and failures among the others", () => {
+    fc.assert(
+      fc.property(withDirectories, (sidecar) => {
+        const store = memory();
+        try {
+          store.importFile(decodeInsights(sidecar));
+          expect(exportOf(store)).toBe(sidecar);
+        } finally {
+          store.close();
+        }
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  it("sorts after every module, in the side-car and in the store", () => {
+    const sidecar = encodeInsightsToString(HEADER, [directory("a/dir"), moduleRecord("z/module"), op("z/op")], eof(3));
+    expect(decodeInsights(sidecar).records.map((r) => r.level)).toEqual(["operation", "module", "directory"]);
+    const store = memory();
+    store.importFile(decodeInsights(sidecar));
+    expect(store.records().map((r) => r.id)).toEqual(["z/op", "z/module", "a/dir"]);
+    expect(exportOf(store)).toBe(sidecar);
+    store.close();
+  });
+
+  it("a store counts the level only when it holds a directory record; a query reads it, its label a module's", () => {
+    const before = memory();
+    before.importFile(decodeInsights(encodeInsightsToString(HEADER, [op("o/a"), moduleRecord("m")], eof(2))));
+    expect(before.stats().byLevel).toEqual({ operation: 1, type: 0, module: 1 });
+    before.close();
+    const store = memory();
+    store.importFile(decodeInsights(encodeInsightsToString(HEADER, [op("o/a"), moduleRecord("m"), directory("d"), directory("e")], eof(4))));
+    expect(store.stats()).toMatchObject({ records: 4, byLevel: { operation: 1, type: 0, module: 1, directory: 2 } });
+    expect(store.query({ level: "directory" }).map((r) => [r.id, r.level, r.concept])).toEqual([["d", "directory", "context: Ordering"], ["e", "directory", "context: Ordering"]]);
+    expect(store.summary("d")).toEqual({ description: "A module.", concept: "context: Ordering" });
+    store.close();
+  });
+});

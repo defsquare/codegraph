@@ -10,7 +10,18 @@ import { FENCE, type Prompt } from "./prompt.js";
 import { ROOTS_KEYWORDS, UNBOUNDED_REACH, type ReachBound, type RootsSpec } from "./reach.js";
 import type { RecordSummary } from "./records.js";
 import type { SampleSpec } from "./sample.js";
-import { EXPLAIN_WALK_NAME, INSIGHTS_METAMODEL, LEVELS, PROMPT_VERSION, clampConfidence, strictJsonSchema, type Level, type WalkIdentity } from "./schema.js";
+import {
+  BASE_LEVELS,
+  EXPLAIN_WALK_NAME,
+  INSIGHTS_METAMODEL,
+  LEVELS,
+  PROMPT_VERSION,
+  clampConfidence,
+  strictJsonSchema,
+  type ByLevel,
+  type Level,
+  type WalkIdentity,
+} from "./schema.js";
 import {
   CLOSURES,
   TRIVIAL_POLICIES,
@@ -41,7 +52,8 @@ import type { AnswerBlock, QuotedRecord, WalkSpec } from "./spec.js";
  * `closure`, `trivial` nor `name`: a filter moves a fingerprint only through
  * `missingDependencies`. So a task or fields given for a level outside
  * `levels` are KEPT, not refused nor dropped: dropping them would let `levels`
- * reach that level's hashes.
+ * reach that level's hashes. The `directory` level (M27d) is the exception: it
+ * has units only when named, so its task or fields without it are refused.
  *
  * EXPLAIN IS NOT A FILE. Its answer is the Specy blocks, which the grammar does
  * not spell and a file may not claim; a file handed to explain may add a
@@ -65,7 +77,7 @@ export const CHECKED_FIELD_TYPES = ["anchor", "entity"] as const;
  * Completion tokens one generic block costs, per level: operation and type are the means of the PetClinic live run
  * (PLAN.md §22.6 step 8: sonnet through claude-code, a walk declaring no field); no module was asked there, so module takes the type's.
  */
-export const WALK_COMPLETION_TOKENS_PER_BLOCK: Readonly<Record<Level, number>> = { operation: 500, type: 620, module: 620 };
+export const WALK_COMPLETION_TOKENS_PER_BLOCK: Readonly<Record<Level, number>> = { operation: 500, type: 620, module: 620, directory: 620 };
 
 /** The heading that closes a member's section when entity instructions select it. */
 export const MEMBER_INSTRUCTIONS = "Instructions for this member:";
@@ -157,6 +169,8 @@ export interface WalkContext {
   readonly maxDependents?: number;
   /** Another walk whose store a prompt quotes, read-only: its description of the unit and of its callees. */
   readonly quotes?: string;
+  /** A prompt shows each directory above its unit, with the names written directly in it (M27d). On unless `false`: the key is present exactly when a definition turns it off. */
+  readonly directories?: false;
 }
 
 export const DEFAULT_WALK_CONTEXT: WalkContext = Object.freeze({ depth: 1, maxLines: 200, source: true });
@@ -196,7 +210,8 @@ export interface WalkDefinition {
   readonly trivial: TrivialPolicy;
   readonly context: WalkContext;
   readonly prompt: {
-    readonly task: Readonly<Record<Level, string>>;
+    /** `directory` present exactly when `levels` names it. */
+    readonly task: ByLevel<string>;
     /** "" = none. */
     readonly instructions: string;
     readonly entities: readonly EntityInstruction[];
@@ -204,7 +219,8 @@ export interface WalkDefinition {
   readonly answer: {
     /** A scalar field quoted beside a dependency's description, where its level declares it. */
     readonly label: string | undefined;
-    readonly fields: Readonly<Record<Level, readonly FieldDeclaration[]>>;
+    /** `directory` present exactly when `levels` names it. */
+    readonly fields: ByLevel<readonly FieldDeclaration[]>;
   };
 }
 
@@ -218,6 +234,8 @@ export const DEFAULT_TASKS: Readonly<Record<Level, string>> = Object.freeze({
   type: "Answer this walk's instructions about this type, the general ones and any given for it in the prompt, from its source, its fields and what its members and the types it uses are said to do. Where none applies, say what it is for.",
   module:
     "Answer this walk's instructions about this module, the general ones and any given for it in the prompt, from what its types are said to do and what it imports. Where none applies, say what it is about.",
+  directory:
+    "Answer this walk's instructions about this directory, the general ones and any given for it in the prompt, from what the files and directories written in it are said to do and what it imports. Where none applies, say what it is about.",
 });
 
 /** The rules every generic walk's system message opens with. */
@@ -232,6 +250,10 @@ export const GENERIC_RULES: readonly string[] = Object.freeze([
   "Answer with the JSON document only, following the schema you were given exactly: every field is required, null where the schema allows it and nothing applies.",
 ]);
 
+/** A directory's rule in place of what the unit is (`GENERIC_RULES[1]`, M27d): the other levels keep their system bytes. */
+export const DIRECTORY_UNIT_RULE =
+  "You are shown ONE directory of the codebase: the files and directories written directly in it, each by what was already answered about it, and what the code below it imports from elsewhere.";
+
 /** A down walk's rule in place of the dependencies' (`GENERIC_RULES[4]`): what reaches a unit is what it is shown answered. */
 export const DOWN_RULE =
   "The operations that reach this unit, already answered, are shown under 'What reaches this' by the `description` written for each: they say what this code is used for. One listed by its signature alone is not answered yet. What this unit calls is shown by its facts and, when another walk answered it, by that walk's description; one marked NOT EXPLAINED is unknown to you: do not invent its behaviour, and say so when your answer depends on it.";
@@ -240,9 +262,9 @@ export const DOWN_RULE =
 export const QUOTES_RULE = (walk: string): string =>
   `Lines under 'What the walk \`${walk}\` says' were written by another walk, about the same code, to its own question: read them as context, and answer this walk's task.`;
 
-/** The rules a walk's system message opens with, per direction; an up walk's are `GENERIC_RULES`, byte for byte. */
-function rulesOf(direction: Direction, quotes: string | undefined): readonly string[] {
-  const rules = direction === "down" ? GENERIC_RULES.map((rule, i) => (i === 4 ? DOWN_RULE : rule)) : GENERIC_RULES;
+/** The rules a walk's system message opens with, per direction and level; an up walk's below a directory are `GENERIC_RULES`, byte for byte. */
+function rulesOf(direction: Direction, quotes: string | undefined, level: Level): readonly string[] {
+  const rules = GENERIC_RULES.map((rule, i) => (i === 4 && direction === "down" ? DOWN_RULE : i === 1 && level === "directory" ? DIRECTORY_UNIT_RULE : rule));
   return quotes === undefined ? rules : [...rules.slice(0, 5), QUOTES_RULE(quotes), ...rules.slice(5)];
 }
 
@@ -357,6 +379,7 @@ export const WalkDefinitionFile = strictObject(
         members: z.boolean({ error: (issue) => `expected true or false, got ${describeValue(issue.input)}` }).optional(),
         maxDependents: positive.optional(),
         quotes: text("a walk name").optional(),
+        directories: z.boolean({ error: (issue) => `expected true or false, got ${describeValue(issue.input)}` }).optional(),
       },
       "context",
     ).optional(),
@@ -375,7 +398,10 @@ export const WalkDefinitionFile = strictObject(
     answer: strictObject(
       {
         label: text("a field name").optional(),
-        fields: strictObject({ operation: fieldsObject.optional(), type: fieldsObject.optional(), module: fieldsObject.optional() }, "answer.fields (an object of fields per level)").optional(),
+        fields: strictObject(
+          { operation: fieldsObject.optional(), type: fieldsObject.optional(), module: fieldsObject.optional(), directory: fieldsObject.optional() },
+          "answer.fields (an object of fields per level)",
+        ).optional(),
         builtin: text("a built-in answer's name").optional(),
       },
       "answer",
@@ -428,7 +454,7 @@ function selectorAt(raw: unknown, path: string, issues: Issues): Selector | unde
 }
 
 function levelsAt(raw: readonly Level[] | undefined, issues: Issues): readonly Level[] {
-  if (raw === undefined) return LEVELS;
+  if (raw === undefined) return BASE_LEVELS;
   if (raw.length === 0) issues.push({ path: "levels", message: `must name at least one level (${LEVELS.join(", ")})` });
   raw.forEach((level, i) => {
     if (raw.indexOf(level) !== i) issues.push({ path: `levels[${i}]`, message: `"${level}" is listed twice` });
@@ -447,27 +473,38 @@ function contextAt(raw: DefinitionFile["context"], issues: Issues): WalkContext 
     ...(raw?.members === true ? { members: true } : {}),
     ...(raw?.maxDependents === undefined ? {} : { maxDependents: raw.maxDependents }),
     ...(raw?.quotes === undefined ? {} : { quotes: raw.quotes.trim() }),
+    ...(raw?.directories === false ? { directories: false } : {}),
   };
 }
 
-function tasksAt(raw: unknown, issues: Issues, defaults: Readonly<Record<Level, string>> = DEFAULT_TASKS): Readonly<Record<Level, string>> {
-  if (raw === undefined) return defaults;
+/** What a key for the level `directory` needs, said where a file gives one without naming the level. */
+const DIRECTORY_UNNAMED = 'the level "directory" has units only when the walk names it: add "directory" to levels';
+
+/** Per level, `directory` only when `levels` names it (`ByLevel`). */
+function byLevelOf<T>(levels: readonly Level[], value: (level: Level) => T): ByLevel<T> {
+  const base = { operation: value("operation"), type: value("type"), module: value("module") };
+  return levels.includes("directory") ? { ...base, directory: value("directory") } : base;
+}
+
+function tasksAt(raw: unknown, issues: Issues, levels: readonly Level[], defaults: Readonly<Record<Level, string>> = DEFAULT_TASKS): ByLevel<string> {
+  if (raw === undefined) return byLevelOf(levels, (level) => defaults[level]);
   if (typeof raw === "string") {
     const task = textAt(raw, "prompt.task", issues, true);
-    return { operation: task, type: task, module: task };
+    return byLevelOf(levels, () => task);
   }
   if (!isPlainObject(raw)) {
-    issues.push({ path: "prompt.task", message: `a task is a string (every level's) or an object of strings by level { operation?, type?, module? }; got ${describeValue(raw)}` });
-    return DEFAULT_TASKS;
+    issues.push({ path: "prompt.task", message: `a task is a string (every level's) or an object of strings by level { operation?, type?, module?, directory? }; got ${describeValue(raw)}` });
+    return byLevelOf(levels, (level) => DEFAULT_TASKS[level]);
   }
   const tasks: Record<Level, string> = { ...defaults };
   for (const [key, value] of Object.entries(raw)) {
     const path = `prompt.task.${key}`;
     if (!(LEVELS as readonly string[]).includes(key)) issues.push({ path, message: `unknown key "${key}"; valid keys: ${LEVELS.join(", ")}` });
     else if (typeof value !== "string") issues.push({ path, message: `expected a task string, got ${describeValue(value)}` });
+    else if (key === "directory" && !levels.includes("directory")) issues.push({ path, message: DIRECTORY_UNNAMED });
     else tasks[key as Level] = textAt(value, path, issues, true);
   }
-  return tasks;
+  return byLevelOf(levels, (level) => tasks[level]);
 }
 
 function entitiesAt(raw: NonNullable<DefinitionFile["prompt"]>["entities"], issues: Issues): EntityInstruction[] {
@@ -635,7 +672,7 @@ function fieldsAt(raw: unknown, path: string, issues: Issues, inList: boolean): 
   return out;
 }
 
-function answerAt(raw: DefinitionFile["answer"], issues: Issues): WalkDefinition["answer"] {
+function answerAt(raw: DefinitionFile["answer"], issues: Issues, levels: readonly Level[]): WalkDefinition["answer"] {
   if (raw?.builtin !== undefined) {
     issues.push({
       path: "answer.builtin",
@@ -645,21 +682,26 @@ function answerAt(raw: DefinitionFile["answer"], issues: Issues): WalkDefinition
           : `a file may not claim a built-in answer (the only one is explain's, "${INSIGHTS_METAMODEL}"); declare answer.fields`,
     });
   }
-  const fields: Record<Level, readonly FieldDeclaration[]> = { operation: [], type: [], module: [] };
+  const fields: Record<Level, readonly FieldDeclaration[]> = { operation: [], type: [], module: [], directory: [] };
   for (const level of LEVELS) {
     const declared = raw?.fields?.[level];
-    if (declared !== undefined) fields[level] = fieldsAt(declared, `answer.fields.${level}`, issues, false) ?? [];
+    if (declared === undefined) continue;
+    if (level === "directory" && !levels.includes("directory")) issues.push({ path: "answer.fields.directory", message: DIRECTORY_UNNAMED });
+    else fields[level] = fieldsAt(declared, `answer.fields.${level}`, issues, false) ?? [];
   }
   const label = raw?.label;
   if (label !== undefined) labelAt(label, fields, issues);
-  return { label, fields };
+  return { label, fields: byLevelOf(levels, (level) => fields[level]) };
 }
 
+/** A level's fields: none for `directory` when the walk does not name it. */
+const fieldsOf = (fields: ByLevel<readonly FieldDeclaration[]>, level: Level): readonly FieldDeclaration[] => fields[level] ?? [];
+
 /** A label is a scalar field (an enum counts) declared at one level at least; a level that lacks it quotes no label. */
-function labelAt(label: string, fields: Readonly<Record<Level, readonly FieldDeclaration[]>>, issues: Issues): void {
-  const declaring = LEVELS.flatMap((level) => fields[level].filter((field) => field.name === label).map((field) => [level, field] as const));
+function labelAt(label: string, fields: ByLevel<readonly FieldDeclaration[]>, issues: Issues): void {
+  const declaring = LEVELS.flatMap((level) => fieldsOf(fields, level).filter((field) => field.name === label).map((field) => [level, field] as const));
   if (declaring.length === 0) {
-    const declared = LEVELS.flatMap((level) => fields[level].map((field) => `${level}.${field.name}`));
+    const declared = LEVELS.flatMap((level) => fieldsOf(fields, level).map((field) => `${level}.${field.name}`));
     issues.push({ path: "answer.label", message: `names no declared field (${JSON.stringify(label)}); ${declared.length === 0 ? "no level declares a field" : `declared: ${declared.join(", ")}`}` });
     return;
   }
@@ -776,8 +818,8 @@ export function parseWalkDefinition(json: unknown): WalkDefinition {
   const common = commonAt(file, issues);
   const down = downAt(file, common.levels, common.closure, issues);
   quotesAt(common.context.quotes, name, issues);
-  const task = tasksAt(file.prompt?.task, issues, down.direction === "down" ? DOWN_TASKS : DEFAULT_TASKS);
-  const answer = answerAt(file.answer, issues);
+  const task = tasksAt(file.prompt?.task, issues, common.levels, down.direction === "down" ? DOWN_TASKS : DEFAULT_TASKS);
+  const answer = answerAt(file.answer, issues, common.levels);
   if (issues.length > 0) throw new WalkDefinitionError(issues);
   return {
     kind: WALK_DEFINITION_KIND,
@@ -833,6 +875,7 @@ function fieldsJson(fields: readonly FieldDeclaration[], inList: boolean): JsonV
  */
 export function definitionToJson(definition: WalkDefinition): WalkDefinitionJson {
   const { prompt, answer, context } = definition;
+  const named = definition.levels.includes("directory");
   return {
     kind: definition.kind,
     name: definition.name,
@@ -848,7 +891,7 @@ export function definitionToJson(definition: WalkDefinition): WalkDefinitionJson
     ...(definition.sample === undefined ? {} : { sample: { perRule: definition.sample.perRule } }),
     closure: definition.closure,
     trivial: definition.trivial,
-    // `members`, `maxDependents` and `quotes` absent unless set: a definition without them keeps the bytes it digested to before.
+    // `members`, `maxDependents` and `quotes` absent unless set, `directories` unless turned off: a definition without them keeps the bytes it digested to before.
     context: {
       depth: context.depth,
       maxLines: context.maxLines,
@@ -856,15 +899,27 @@ export function definitionToJson(definition: WalkDefinition): WalkDefinitionJson
       ...(context.members === true ? { members: true } : {}),
       ...(context.maxDependents === undefined ? {} : { maxDependents: context.maxDependents }),
       ...(context.quotes === undefined ? {} : { quotes: context.quotes }),
+      ...(context.directories === false ? { directories: false } : {}),
     },
+    // A directory's task and fields only when the level is named: every other definition keeps its bytes (M27d).
     prompt: {
-      task: { operation: prompt.task.operation, type: prompt.task.type, module: prompt.task.module },
+      task: {
+        operation: prompt.task.operation,
+        type: prompt.task.type,
+        module: prompt.task.module,
+        ...(named ? { directory: prompt.task.directory ?? DEFAULT_TASKS.directory } : {}),
+      },
       instructions: prompt.instructions,
       entities: prompt.entities.map((entry) => ({ select: selectorToJson(entry.select), instructions: entry.instructions })),
     },
     answer: {
       ...(answer.label === undefined ? {} : { label: answer.label }),
-      fields: { operation: fieldsJson(answer.fields.operation, false), type: fieldsJson(answer.fields.type, false), module: fieldsJson(answer.fields.module, false) },
+      fields: {
+        operation: fieldsJson(answer.fields.operation, false),
+        type: fieldsJson(answer.fields.type, false),
+        module: fieldsJson(answer.fields.module, false),
+        ...(named ? { directory: fieldsJson(fieldsOf(answer.fields, "directory"), false) } : {}),
+      },
     },
   };
 }
@@ -1048,17 +1103,18 @@ export interface CompileOptions {
 }
 
 export function compileDefinition(definition: WalkDefinition, options: CompileOptions = {}): CompiledWalk {
-  const answer = Object.fromEntries(LEVELS.map((level) => [level, blockSchema(definition.answer.fields[level])])) as Record<Level, z.ZodObject>;
+  const answer = Object.fromEntries(LEVELS.map((level) => [level, blockSchema(fieldsOf(definition.answer.fields, level))])) as Record<Level, z.ZodObject>;
   const systems = new Map<string, string>();
   const system = (level: Level, shape: Prompt["shape"]): string => {
     const key = `${level}/${shape}`;
     let found = systems.get(key);
     if (found === undefined) {
       const cycle = shape === "scc" ? `\n${CYCLE_RULE}` : "";
-      const evidence = evidenceRules(definition.answer.fields[level]);
+      const evidence = evidenceRules(fieldsOf(definition.answer.fields, level));
       const checked = evidence.length === 0 ? "" : `\n\n## Evidence\n${evidence.join("\n")}`;
       const instructions = definition.prompt.instructions === "" ? "" : `\n\n## Instructions\n${definition.prompt.instructions}`;
-      systems.set(key, (found = `${rulesOf(definition.direction, definition.context.quotes).join("\n")}\n\n## Your task\n${definition.prompt.task[level]}${cycle}${checked}${instructions}\n`));
+      const task = definition.prompt.task[level] ?? DEFAULT_TASKS[level];
+      systems.set(key, (found = `${rulesOf(definition.direction, definition.context.quotes, level).join("\n")}\n\n## Your task\n${task}${cycle}${checked}${instructions}\n`));
     }
     return found;
   };
@@ -1092,8 +1148,8 @@ export function compileDefinition(definition: WalkDefinition, options: CompileOp
 
 function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.ZodObject>>, system: CompiledWalk["system"], env: EntityEnv): WalkSpec {
   const { label } = definition.answer;
-  const labelled = new Set(LEVELS.filter((level) => definition.answer.fields[level].some((field) => field.name === label)));
-  const numberedLevels = new Set(LEVELS.filter((level) => definition.answer.fields[level].some((field) => checkedKinds(field.type).includes("anchor"))));
+  const labelled = new Set(LEVELS.filter((level) => fieldsOf(definition.answer.fields, level).some((field) => field.name === label)));
+  const numberedLevels = new Set(LEVELS.filter((level) => fieldsOf(definition.answer.fields, level).some((field) => checkedKinds(field.type).includes("anchor"))));
   const digests = new Map<string, string>();
   const digest = (key: string, make: () => string): string => {
     let found = digests.get(key);
@@ -1108,7 +1164,7 @@ function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.Z
     memberLines: (member: MemberPack) => instructionLines(instructionsFor(member.id)),
     answer,
     keep: (block, _member, shown) => {
-      const kept = checkBlock(clampConfidence(block as AnswerBlock & { confidence: number }), definition.answer.fields[shown.level], shown);
+      const kept = checkBlock(clampConfidence(block as AnswerBlock & { confidence: number }), fieldsOf(definition.answer.fields, shown.level), shown);
       return kept.metadata === undefined ? { block: kept.block } : { block: kept.block, metadata: kept.metadata };
     },
     quote: (record: QuotedRecord): RecordSummary => {
@@ -1146,6 +1202,8 @@ function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.Z
 export interface ExplainCustomization {
   readonly instructions?: string;
   readonly entities?: readonly EntityInstruction[];
+  /** `context.directories: false` (M27d): read by the identity alone; the section rides on the context env, not on the spec. */
+  readonly directories?: false;
 }
 
 /**
@@ -1189,15 +1247,24 @@ export function customizeExplain(base: WalkSpec, customization: ExplainCustomiza
  * What a customized explain's header records as `walk` (PLAN.md §22.4): explain's name and prompt version, and the
  * digest of what it adds to explain's prompt — the text `customizeExplain` reads, trimmed alike. Undefined with nothing
  * to carry, so a plain explain's header gains no key. The selection and the context are not in it: they move no
- * record's meaning, and a plain explain with `--scope` or `--depth` must keep its header's bytes.
+ * record's meaning, and a plain explain with `--scope` or `--depth` must keep its header's bytes. One key of the
+ * context is (M27d): `directories: false` takes a section out of explain's prompt and the header has no other place to say so.
  */
 export function explainWalkIdentity(customization: ExplainCustomization): WalkIdentity | undefined {
   const issues: Issues = [];
   const instructions = textAt(customization.instructions ?? "", "prompt.instructions", issues, false);
   const entities = (customization.entities ?? []).map((entry, i) => ({ select: selectorToJson(entry.select), instructions: textAt(entry.instructions, `prompt.entities[${i}].instructions`, issues, true) }));
   if (issues.length > 0) throw new WalkDefinitionError(issues);
-  if (instructions === "" && entities.length === 0) return undefined;
-  const digest = digestOf({ kind: WALK_DEFINITION_KIND, name: EXPLAIN_WALK_NAME, version: PROMPT_VERSION, prompt: { instructions, entities } });
+  const hidden = customization.directories === false;
+  if (instructions === "" && entities.length === 0 && !hidden) return undefined;
+  // `context` only when the section is turned off: every customized header written before keeps its digest.
+  const digest = digestOf({
+    kind: WALK_DEFINITION_KIND,
+    name: EXPLAIN_WALK_NAME,
+    version: PROMPT_VERSION,
+    prompt: { instructions, entities },
+    ...(hidden ? { context: { directories: false } } : {}),
+  });
   return { name: EXPLAIN_WALK_NAME, version: PROMPT_VERSION, digest };
 }
 
@@ -1296,7 +1363,7 @@ export const EXPLAIN_WALK_DEFINITION: WalkDefinitionJson = deepFreeze({
   kind: WALK_DEFINITION_KIND,
   name: "explain",
   version: PROMPT_VERSION,
-  levels: [...LEVELS],
+  levels: [...BASE_LEVELS],
   closure: "none",
   context: { depth: DEFAULT_WALK_CONTEXT.depth, maxLines: DEFAULT_WALK_CONTEXT.maxLines, source: DEFAULT_WALK_CONTEXT.source },
   prompt: { instructions: "", entities: [] },

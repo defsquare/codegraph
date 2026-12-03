@@ -7,6 +7,7 @@ import {
   type InsightRecord,
   type InsightsEof,
   type InsightsHeader,
+  type ByLevel,
   type Level,
   type Origin,
   type RecordKey,
@@ -141,7 +142,8 @@ export interface InsightRow {
 export interface InsightStats {
   readonly records: number;
   readonly failures: number;
-  readonly byLevel: Readonly<Record<Level, number>>;
+  /** `directory` only for a store that holds a directory record. */
+  readonly byLevel: ByLevel<number>;
   readonly byOrigin: Readonly<Record<Origin, number>>;
   /** Types only, by the block's `concept`; sorted by key. */
   readonly byConcept: Readonly<Record<string, number>>;

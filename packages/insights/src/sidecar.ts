@@ -36,7 +36,8 @@ import {
  * The `…Insights` functions are explain's instance of it.
  */
 
-export const LEVEL_RANK: Readonly<Record<Level, number>> = { operation: 0, type: 1, module: 2 };
+/** A record's place in the side-car, and a level's index in the store: `LEVELS` order, `directory` last. */
+export const LEVEL_RANK: Readonly<Record<Level, number>> = { operation: 0, type: 1, module: 2, directory: 3 };
 
 export interface InsightsFile<R extends WalkRecord = InsightRecord, H extends StoreHeader = InsightsHeader> {
   readonly header: H;
