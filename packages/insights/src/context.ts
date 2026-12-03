@@ -1,4 +1,4 @@
-import type { EntityId, Literal, NamedArgument } from "@codegraph/core";
+import type { EntityId, Literal, NamedArgument, SourceAnchor } from "@codegraph/core";
 import {
   directoriesAbove,
   entityName,
@@ -147,6 +147,12 @@ export interface MemberPack {
   readonly calls: readonly CallFact[];
   readonly accesses: readonly AccessSummary[];
   readonly throws: readonly { readonly name: string; readonly external: boolean }[];
+  /**
+   * An operation's: the anchors of the CONDITIONAL constructs its call and throw sites are written under (MM-9), each
+   * once, in source order; empty where the extractor does not say. What a rule's line is counted against (rules.ts):
+   * never rendered, never hashed.
+   */
+  readonly constructs: readonly SourceAnchor[];
   readonly fields: readonly FieldSummary[];
   readonly supertypes: readonly { readonly name: string; readonly relation: string; readonly external: boolean }[];
   readonly injectionPoints: readonly { readonly name: string; readonly declaredType: string | undefined; readonly candidates: readonly string[] }[];
@@ -438,6 +444,38 @@ function glossaryOf(env: ContextEnv, types: readonly TypeDossier[], moduleId: En
   }));
 }
 
+/** The constructs a rule may sit on: a test that decides. A `try`, a `catch` and a `finally` decide nothing. */
+const CONDITIONAL_CONSTRUCTS: ReadonlySet<string> = new Set(["if", "conditional", "and", "or", "nullish", "switch", "for", "forOf", "forIn", "while", "doWhile"]);
+
+/**
+ * The conditional constructs the sites of an operation are written under, read off its `invocation` and `throws` edges
+ * and those of what is written inside it (a lambda, a local function) short of a type or an operation asked on its own
+ * — the sources the analyzer reads an operation's facts from.
+ */
+function constructsOf(env: Pick<ContextEnv, "graph" | "units">, id: EntityId): SourceAnchor[] {
+  const found = new Map<string, SourceAnchor>();
+  const seen = new Set<EntityId>();
+  const queue: EntityId[] = [id];
+  for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
+    if (seen.has(current)) continue;
+    seen.add(current);
+    for (const edge of env.graph.outgoing(current)) {
+      if (edge.edge !== "invocation" && edge.edge !== "throws") continue;
+      for (const construct of edge.under ?? []) {
+        if (!CONDITIONAL_CONSTRUCTS.has(construct.k)) continue;
+        const { file, span } = construct.anchor;
+        found.set(`${file}\u0000${span[0]}\u0000${span[1]}`, { file, span: [span[0], span[1]] });
+      }
+    }
+    for (const child of env.graph.childrenOf(current)) {
+      const entity = env.graph.entity(child);
+      if (entity === undefined || hasTrait(entity, "TType") || env.units.operations.has(child)) continue;
+      queue.push(child);
+    }
+  }
+  return [...found.values()].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.span[0] - b.span[0] || a.span[1] - b.span[1]));
+}
+
 /** `dossier`: the type above it; undefined for an operation no type holds (M26: a module's function). */
 function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossier: TypeDossier | undefined): MemberPack {
   const folder = folderFor(env.graph);
@@ -473,6 +511,7 @@ function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossi
       ...(a.member === undefined ? {} : { member: a.member }),
     })),
     throws: fact.throws.map((t) => ({ name: t.name ?? t.to, external: t.external })),
+    constructs: constructsOf(env, id),
     fields: [],
     supertypes: [],
     injectionPoints: [],
@@ -515,6 +554,7 @@ function typePack(env: ContextEnv, dossier: TypeDossier): MemberPack {
     calls: [],
     accesses: [],
     throws: [],
+    constructs: [],
     fields: dossier.fields.map((f) => ({
       name: f.name ?? f.id,
       type: f.declaredTypeName,
@@ -561,6 +601,7 @@ function modulePack(env: ContextEnv, module: ModuleFact): MemberPack {
     calls: [],
     accesses: [],
     throws: [],
+    constructs: [],
     fields: [],
     supertypes: [],
     injectionPoints: [],
@@ -602,6 +643,7 @@ function directoryPack(env: ContextEnv, directory: DirectoryUnit): MemberPack {
     calls: [],
     accesses: [],
     throws: [],
+    constructs: [],
     fields: [],
     supertypes: [],
     injectionPoints: [],

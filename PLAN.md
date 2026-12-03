@@ -10128,6 +10128,31 @@ them, and `--estimate` says so.
   chain moves. TypeScript, 99 units — 48 asked operations, 3 templated, the
   same. The checks, the `matched` mark and the estimate are M28b and M28c: a
   rule answered now is stored unchecked.
+- **M28b — the checks** (2026-12-03). `rules.ts`: `keepRules`, called by
+  `explainWithRules`'s `keep` after explain's own. **The line** is
+  `checkBlock` handed the member's own slice as all that was shown, so a
+  line of another cycle member fails; a member the prompt did not show in
+  full, or whose source is missing, loses every rule. **`matched`** is on
+  the record's effect (`RuleEffect`), absent from the answer's: the response
+  schema did not move. As built it is narrower than §29.3 wrote it, in what
+  it calls `false`: only where the member's language profile licenses the
+  edge kind (`access`, `throws`, `invocation`); a `write` is `false` when
+  the facts name the field and hold no write, or when the target is written
+  as the object's own state (`this.x`, `self.x`, `@x`), and `null` for a
+  bare name no fact knows; a `call` is `null`, not `false`, when the
+  operation holds a call into a stub that names no member (explain folds
+  `member` away, IN-12). Names are compared as written: the last name of a
+  target, a callee before its `(`, a constructed type through the call's
+  target type. **The count:** `MemberPack.constructs`, read in `context.ts`
+  off the `under` of the operation's `invocation` and `throws` edges (and
+  of what is written inside it short of a type or an operation asked on its
+  own), the conditional kinds only (`try`, `catch`, `finally` decide
+  nothing); never rendered, never hashed. Metadata
+  `rules.under.constructs` and `rules.under.matched`, written only where
+  there is a construct. **Moved:** the two default goldens' side-cars
+  (records gain their `checks.*` metadata); every plan, prompt, system
+  message and response schema, and the eight `--no-rules` cases, untouched.
+  `RULES_ASKED` stays `1`: no build between M28a and M28b was released.
 
 ## 30. Milestones
 
@@ -10211,8 +10236,8 @@ them, and `--estimate` says so.
 | M27c | Directories — the views | built on `docs/m27-directory-entities` (§28.9 as built): navigator rows, nested city districts, the Graph tab's third mode, a vocabulary scope per directory |
 | M27d | Directories — explain and walk | built on `docs/m27-directory-entities` (§28.9 as built), its live run made and read (2026-12-03); `context.directories` on by default since, the level opt-in, both priced: `context.directories` in a prompt, a `directory` level asked after its files; fingerprints byte-identical on a model without directories |
 | M27e | Directories — Python, Ruby, Elixir | planned: the same kind and rule through `extractors/model-rs`, Elixir's key and the metrics pass's reader; a Python directory is not a package |
-| M28a | Rules — the answer and the fingerprint | planned (§29): `rules` on explain's operation block (`kind`, `when`, `inputs`, `effects`, `otherwise`, a line), hashed outside the chain; with `--no-rules` every golden byte-identical, by default a pre-M28 store re-asks its asked operations and nothing above them |
-| M28b | Rules — the checks | planned: the line shown of the member and holding its token, else dropped; `matched` restated on each effect from the write, throw and call facts; the `under` count where the model writes it |
+| M28a | Rules — the answer and the fingerprint | built on `worktree-explain-walk` (§29.10 as built): `rules` on explain's operation block (`kind`, `when`, `inputs`, `effects`, `otherwise`, a line), hashed outside the chain; with `--no-rules` every golden plan, prompt and schema byte-identical (the side-car header gains its `walk` line), by default a pre-M28 store re-asks its asked operations and nothing above them |
+| M28b | Rules — the checks | built on `worktree-explain-walk` (§29.10 as built): the line shown of the member and holding its token, else dropped; `matched` restated on each effect from the write, throw and call facts; the `under` count where the model writes it |
 | M28c | Rules — the estimate | planned: a figure per expected rule, from `cyclomatic` where measured |
 | M28d | Rules — the readers and the docs | planned: `insights --rules`, the side-car identity, IN-17, the CLI and website pages, the skill |
 | M28e | Rules — two live runs | planned: PetClinic and one bounded context of the back office, 20 rules of each read against their source by the owner; the token figures fitted |

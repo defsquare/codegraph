@@ -34,7 +34,7 @@ const RULE: Rule = {
   kind: "branch",
   when: "the customer has more than ten orders",
   inputs: [{ name: "customer.orders", role: "field" }, { name: "threshold", role: "parameter" }],
-  effects: [{ kind: "write", target: "total", value: "total * 0.9" }, { kind: "call", target: "audit.record", value: null }],
+  effects: [{ kind: "write", target: "total", value: "total * 0.9", matched: true }, { kind: "call", target: "audit.record", value: null, matched: null }],
   otherwise: [],
   token: "orders",
   at: { file: "src/Order.java", line: 12 },

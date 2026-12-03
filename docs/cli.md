@@ -646,7 +646,21 @@ early exit), with its `kind` (`guard`, `branch`, `loop`), the predicate
 `return`, `call`, `emit`, each with a `target` and a `value`), the effects of
 the else arm (`otherwise`) and the line that decides it (`token`, `at`). The
 operation's source is then shown with its file line numbers. A rule is the
-model's reading, never a fact of the code model. In a record, `rules` absent
+model's reading, never a fact of the code model. **What is kept is checked on
+receipt:** a rule whose `at` is not a line of that operation's own shown
+source, or whose line does not hold `token`, is dropped, and the record's
+metadata counts it (`checks.field.rules.lost`). Each effect then carries
+`matched`, written by codegraph from the operation's facts and never asked of
+the model: `true` when they hold it (a `write` to a field it writes, a `raise`
+of a type it throws, a `call` to a callee it invokes), `false` when the
+language's extractor writes such sites and none matches, `null` when no fact
+could say (a local, a parameter, a call into an external type, a `return`, an
+`emit`). Nothing is dropped on `false`: an extractor may have missed the
+site. Where the model holds `under` (the TypeScript extractor), the metadata
+also counts the conditional constructs the operation's sites are written
+under and the kept rules that sit on one (`rules.under.constructs`,
+`rules.under.matched`). A check proves the line and the name, never that the
+effect happens under that condition. In a record, `rules` absent
 means not asked (a templated member, a record from before, `--no-rules`); an
 empty list means asked, and none found. `--no-rules` asks the question as it
 was: the plan, every fingerprint, every prompt and every response schema of

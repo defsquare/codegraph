@@ -96,7 +96,7 @@ const glossaryArb = fc.record({
 // Prompt 2 adds them; a record explained under prompt 1 has neither.
 const wordsArb = maybe(fc.array(wordArb, { maxLength: 3 }));
 // M28a adds them to an asked operation (PLAN.md §29); a record explained before, or templated, has none.
-const effectArb = fc.record({ kind: fc.constantFrom("write", "raise", "return", "call", "emit"), target: wild, value: fc.option(wild, { nil: null }) });
+const effectArb = fc.record({ kind: fc.constantFrom("write", "raise", "return", "call", "emit"), target: wild, value: fc.option(wild, { nil: null }), matched: fc.option(fc.boolean(), { nil: null }) });
 const ruleArb = fc.record({
   name: wild, kind: fc.constantFrom("guard", "branch", "loop"), when: wild,
   inputs: fc.array(fc.record({ name: wild, role: fc.constantFrom("parameter", "field", "local", "result", "constant") }), { maxLength: 2 }),

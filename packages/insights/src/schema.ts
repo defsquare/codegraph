@@ -104,14 +104,21 @@ export type GlossaryEntry = z.infer<typeof GlossaryEntry>;
 
 const words = z.array(WordEntry).optional();
 
-/** What a rule does when its predicate holds: one guarded step, as Specy's flow writes it (ddd.ts). */
-export const RuleEffect = z.object({
+/** What a rule does when its predicate holds, as the model ANSWERS it: one guarded step, as Specy's flow writes it (ddd.ts). */
+const AnsweredEffect = z.object({
   kind: z.enum(RULE_EFFECT_KINDS),
   /** The variable or field written, the error raised, the callee, the event; `result` for a return. */
   target: z.string(),
   /** What is written or returned, in the code's own names; null when the kind has none. */
   value: z.string().nullable(),
 });
+
+/**
+ * An effect as the RECORD holds it: the answer, and `matched`, restated by the engine from the operation's facts
+ * (rules.ts) and never asked — true when they hold it, false when they could have and do not, null when no fact
+ * could say.
+ */
+export const RuleEffect = AnsweredEffect.extend({ matched: z.boolean().nullable() });
 export type RuleEffect = z.infer<typeof RuleEffect>;
 
 /**
@@ -119,22 +126,26 @@ export type RuleEffect = z.infer<typeof RuleEffect>;
  * predicate over inputs and the effects it has. A language model's reading —
  * the code model holds no data flow — carried with the line that decides it.
  */
-export const Rule = z.object({
-  name,
-  kind: z.enum(RULE_KINDS),
-  /** The predicate, in domain words. */
-  when: z.string(),
-  /** The names the predicate reads, as written. */
-  inputs: z.array(z.object({ name, role: z.enum(RULE_INPUT_ROLES) })),
-  effects: z.array(RuleEffect),
-  /** The else arm; empty when there is none. */
-  otherwise: z.array(RuleEffect),
-  /** A name or literal on the deciding line, exactly as written. */
-  token: z.string(),
-  /** The deciding line. */
-  at: z.object({ file: z.string(), line: z.number() }),
-});
+const ruleOf = <E extends z.ZodType>(effect: E) =>
+  z.object({
+    name,
+    kind: z.enum(RULE_KINDS),
+    /** The predicate, in domain words. */
+    when: z.string(),
+    /** The names the predicate reads, as written. */
+    inputs: z.array(z.object({ name, role: z.enum(RULE_INPUT_ROLES) })),
+    effects: z.array(effect),
+    /** The else arm; empty when there is none. */
+    otherwise: z.array(effect),
+    /** A name or literal on the deciding line, exactly as written. */
+    token: z.string(),
+    /** The deciding line. */
+    at: z.object({ file: z.string(), line: z.number() }),
+  });
+export const Rule = ruleOf(RuleEffect);
 export type Rule = z.infer<typeof Rule>;
+/** A rule as the model answers it: its effects carry no `matched`. */
+const AnsweredRule = ruleOf(AnsweredEffect);
 
 /** Specy § Operation. */
 export const OperationBlock = z.object({
@@ -230,7 +241,7 @@ export const ANSWER_BLOCKS = {
 /** What a model must answer by default (PLAN.md §29.1): `ANSWER_BLOCKS`, an operation's rules required. */
 export const RULES_ANSWER_BLOCKS = {
   ...ANSWER_BLOCKS,
-  operation: OperationBlock.required({ words: true, rules: true }),
+  operation: OperationBlock.required({ words: true }).extend({ rules: z.array(AnsweredRule) }),
 } as const;
 
 /** What the model returns for a unit whose members form a cycle: one block per member id. Any walk's block. */

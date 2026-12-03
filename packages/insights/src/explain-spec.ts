@@ -17,6 +17,7 @@ import {
 import { trivialKindOf } from "./plan.js";
 import { FENCE, type Prompt } from "./prompt.js";
 import type { RecordSummary } from "./records.js";
+import { keepRules } from "./rules.js";
 import { ANSWER_BLOCKS, RULES_ANSWER_BLOCKS, clampConfidence, conceptLabel, type Block, type Level } from "./schema.js";
 import type { QuotedRecord, WalkSpec } from "./spec.js";
 import { templateBlock } from "./template.js";
@@ -235,7 +236,9 @@ export const RULES_SECTION = [
  * the rules it holds. The section closes the operation's system message, the
  * operation's source is numbered so a rule can cite its line, the answer
  * requires `rules`, and the asked operations hash `RULES_ASKED` outside the
- * chain. A templated member sends no prompt: it is not asked, its record
+ * chain. What is answered is checked on receipt (rules.ts): a rule whose line
+ * the member's source did not show is dropped, each effect is marked against
+ * the facts. A templated member sends no prompt: it is not asked, its record
  * carries no `rules` key and its hashes keep their bytes.
  */
 export function explainWithRules(units: UnitSet): WalkSpec {
@@ -244,6 +247,10 @@ export function explainWithRules(units: UnitSet): WalkSpec {
     system: (level, shape) => (level === "operation" ? `${systemPrompt(level, shape)}\n${RULES_SECTION}\n` : systemPrompt(level, shape)),
     answer: RULES_ANSWER_BLOCKS,
     numbered: (level) => level === "operation",
+    keep: (block, member, shown) => {
+      const kept = EXPLAIN_WALK.keep(block, member, shown);
+      return shown.level === "operation" ? keepRules(kept.block, member, shown) : kept;
+    },
     asks: (pack) => (pack.level === "operation" && trivialKindOf(pack.unit, units) === undefined ? RULES_ASKED : undefined),
   };
 }

@@ -686,10 +686,12 @@ describe("explain asks an operation its rules (PLAN.md §29)", () => {
     expect(file.header.walk).toBeUndefined();
     const asked = file.records.filter((record) => record.level === "operation" && record.origin === "llm");
     expect(asked.every((record) => Array.isArray((record.block as { rules?: unknown }).rules))).toBe(true);
+    // Checked on receipt (§29.3): the record says its rules were, and how many it lost.
+    expect(asked.every((record) => record.metadata?.["checks.field.rules"] === "anchor" && record.metadata["checks.field.rules.lost"] === "0")).toBe(true);
     // A templated member was not asked: no key, never an empty list.
     const templated = file.records.filter((record) => record.origin === "template");
     expect(templated.length).toBeGreaterThan(0);
-    expect(templated.every((record) => !("rules" in record.block))).toBe(true);
+    expect(templated.every((record) => !("rules" in record.block) && record.metadata === undefined)).toBe(true);
   });
 
   it("--no-rules asks the question as it was, and the header says so", async () => {
