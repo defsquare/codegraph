@@ -54,6 +54,31 @@ is true before it does:
   (`python:src%2Facme%2Forder.py`, named `src/acme/order.py`); a package is its
   `__init__.py`. The dotted name is no key: it depends on which directory is
   taken for a root, which is an inference.
+- **Directories** (MM-10, schema 1.4.0). Every directory between the model
+  root and a corpus file is an entity of kind `directory`, the ones that hold
+  only directories included: `TNamed + TModule + TWithChildren`, plus
+  `TChildOf` with `parent` = the directory above (none directly under the
+  root). Its `name` is the path from the root (`src/acme`); its key is that
+  path escaped as a file's is, an empty symbol and the disambiguator `dir`
+  (`python:src%2Facme#dir`). Its one `definedIn` entry is a file-table row
+  ending in `/` (`{"t":"f","i":3,"path":"src/acme/"}`), which no anchor names:
+  a directory has no line and no metrics. A corpus file's module gains
+  `TChildOf` and `parent` = its directory; a file at the root has none. **A
+  directory is not a package**: `acme/` is a directory whether or not it holds
+  an `__init__.py`, and `acme/__init__.py` stays the package, a file module, a
+  child of the directory `acme` like `acme/order.py` beside it; nothing links
+  the package to its siblings. Read off the walked paths alone: stub modules
+  (`<builtins>`, `<stdlib>`, `<site>`, a missing file's path) stay flat, with
+  no `parent`. No key of a file, a class or a member changes.
+
+  The model root is the one every file's key is a path from: the `--src`
+  directory, or the common ancestor of several (`--src app/src --src app/tests`
+  is rooted at `app`, and `src` and `tests` are then directories like any
+  other). The root itself is no entity, so `--src src` and `--src .` give
+  different directory sets by design, as they give different file keys. An
+  `--import-root` changes how imports resolve and never a directory. No walked
+  file lies outside the root (paths are taken below it, and a symlinked
+  directory is not followed), so no corpus file stays flat for that reason.
 - **An import names a file, in the order Python tries.** An absolute import is
   looked up in the roots the layout implies — a regular package names its own
   (climb while the directory holds an `__init__.py`) — plus the corpus root and
@@ -407,8 +432,9 @@ Each is current behaviour, measured; none is a promise either way.
 ./bin/codegraph serve model.jsonl
 ```
 
-The module layer is the **file**: the city draws one building per class in a
-district per directory. A consumer that wants written facts only filters on
+The module layer is the **file**, and the directories that hold the files
+nest it: the city draws one building per class in a district per file, inside
+a district per directory. A consumer that wants written facts only filters on
 `declared`; `derived`, `generated` and `dynamic-candidate` each say what they
 are.
 

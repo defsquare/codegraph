@@ -7,7 +7,7 @@ import { executeRun, type Completer, type CompletionRequest } from "../src/run.j
 import { ANSWER_BLOCKS, BASE_LEVELS, InsightRecord, LEVELS, responseSchemaName, type ModuleBlock, type WalkRecord } from "../src/schema.js";
 import { LEVEL_RANK } from "../src/sidecar.js";
 import { EXPLAIN } from "./fixture.js";
-import { FIXTURE_LANGS, OPTIONS, SYN, filledBy, loadFixture, loadSynthetic, planned } from "./directory-fixture.js";
+import { FIXTURE_LANGS, NO_DIRECTORY_LANGS, OPTIONS, SYN, filledBy, loadFixture, loadSynthetic, planned, type FixtureLang } from "./directory-fixture.js";
 
 /**
  * M27d, the level `directory` (PLAN.md §28.4): a directory module with a unit
@@ -28,6 +28,42 @@ const DIRS = [
   "ts:packages%2Fpricing%2Fsrc#dir",
 ];
 const SRC = "ts:packages%2Forder%2Fsrc#dir";
+
+/**
+ * The directory units of every fixture, read by hand off its tree under `fixtures/<lang>/src`: each directory there
+ * holds a file with a unit, at some depth, so each is one. Elixir's `mix.exs` and Python's `conftest.py` sit at the
+ * root, under none; Python's `env/`, `.tox/`, `vendor/` and `__pycache__/` are not read, so none of theirs is written.
+ */
+const DIRECTORY_UNITS: Readonly<Record<FixtureLang, readonly string[]>> = {
+  typescript: DIRS,
+  elixir: [
+    "ex:config#dir",
+    "ex:lib#dir",
+    "ex:lib%2Facme_order#dir",
+    "ex:lib%2Facme_order%2Flegacy#dir",
+    "ex:lib%2Facme_order%2Fpricing#dir",
+    "ex:lib%2Facme_order%2Fschema#dir",
+    "ex:test#dir",
+    "ex:test%2Facme_order#dir",
+  ],
+  python: [
+    "python:bin#dir",
+    "python:src#dir",
+    "python:src%2Facme#dir",
+    "python:src%2Facme_order#dir",
+    "python:src%2Facme_order%2F_vendor#dir",
+    "python:src%2Facme_order%2Flegacy#dir",
+    "python:src%2Facme_order%2Forders#dir",
+    "python:src%2Facme_order%2Fpricing#dir",
+    "python:src%2Facme_plugins#dir",
+    "python:tests#dir",
+    "python:tests%2Fintegration#dir",
+    "python:tests%2Funit#dir",
+  ],
+  java: [],
+  csharp: [],
+  ruby: [],
+};
 
 describe("the levels", () => {
   it("are the three every walk walks, then directory, appended: a stored level index keeps its meaning", () => {
@@ -73,8 +109,27 @@ describe("directory units", () => {
     expect(asked.levelOf(SYN.img)).toBeUndefined();
   });
 
+  for (const [lang, one] of [
+    ["elixir", { id: "ex:test#dir", directories: ["ex:test%2Facme_order#dir"], modules: ["ex:test%2Ftest_helper.exs"], name: "test" }],
+    ["python", { id: "python:src#dir", directories: ["python:src%2Facme#dir", "python:src%2Facme_order#dir", "python:src%2Facme_plugins#dir"], modules: ["python:src%2Facme.py"], name: "src" }],
+  ] as const) {
+    it(`on ${lang}, asked for, every directory module is one, holding what is written directly in it`, () => {
+      const loaded = loadFixture(lang);
+      const asked = planned(loaded, { collect: { directories: true } }).units;
+      expect([...asked.directories.keys()]).toEqual(DIRECTORY_UNITS[lang]);
+      expect(loaded.graph.ids().filter((id) => isDirectoryModule(loaded.graph.entity(id)!))).toEqual(DIRECTORY_UNITS[lang]);
+      for (const id of DIRECTORY_UNITS[lang]) expect(asked.levelOf(id)).toBe("directory");
+      expect(asked.directories.get(one.id)).toMatchObject({ directories: one.directories, modules: one.modules, kind: "directory", name: one.name });
+      const plain = planned(loaded).units;
+      expect(plain.directories.size).toBe(0);
+      expect([...asked.operations.keys()]).toEqual([...plain.operations.keys()]);
+      expect([...asked.types.keys()]).toEqual([...plain.types.keys()]);
+      expect([...asked.modules.keys()]).toEqual([...plain.modules.keys()]);
+    });
+  }
+
   it("a model without directories has none, asked or not", () => {
-    for (const lang of FIXTURE_LANGS.filter((l) => l !== "typescript")) {
+    for (const lang of NO_DIRECTORY_LANGS) {
       const loaded = loadFixture(lang);
       expect(loaded.graph.ids().some((id) => isDirectoryModule(loaded.graph.entity(id)!)), lang).toBe(false);
       expect(planned(loaded, { collect: { directories: true } }).units.directories.size, lang).toBe(0);
@@ -120,7 +175,7 @@ describe("naming the level changes no other unit", () => {
       expect(base.map((s) => [s.unit.id, s.status, s.fingerprint, s.calls, s.promptTokens, s.completionTokens])).toEqual(
         off.steps.map((s) => [s.unit.id, s.status, s.fingerprint, s.calls, s.promptTokens, s.completionTokens]),
       );
-      expect(on.steps.filter((step) => step.unit.level === "directory")).toHaveLength(lang === "typescript" ? 8 : 0);
+      expect(sortIds(on.steps.filter((step) => step.unit.level === "directory").map((step) => step.unit.id))).toEqual(sortIds(DIRECTORY_UNITS[lang]));
       for (const level of BASE_LEVELS) expect(on.estimates.byLevel[level]).toEqual(off.estimates.byLevel[level]);
     });
   }

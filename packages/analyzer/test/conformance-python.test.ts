@@ -1,6 +1,7 @@
 import type { Entity } from "@codegraph/core";
 import { describe, expect, it } from "vitest";
 import { checkConformance } from "../src/conformance.js";
+import { isDirectoryModule } from "../src/fold.js";
 import type { CodeGraph } from "../src/graph.js";
 import { loadModels } from "../src/load.js";
 import { importGraph, typeDependencyGraph } from "../src/queries.js";
@@ -11,12 +12,10 @@ const PKG = "python:src%2Facme_order%2F";
 const ORDER = `${PKG}orders%2Forder.py/Order`;
 const SERVICE = `${PKG}services.py/Service`;
 
-/** The module an entity is written in: its root, following `parent`. */
-function rootOf(graph: CodeGraph, entity: Entity): Entity {
+/** The module an entity is written in: the nearest module on its `parent` chain, itself if it is one. */
+function moduleOf(graph: CodeGraph, entity: Entity): Entity {
   let at = entity;
-  for (let parent = graph.parentOf(at.id); parent !== undefined; parent = graph.parentOf(at.id)) {
-    at = graph.entity(parent) as Entity;
-  }
+  while (!at.traits.includes("TModule")) at = graph.entity(graph.parentOf(at.id)!) as Entity;
   return at;
 }
 
@@ -48,25 +47,44 @@ describe("checkConformance on the committed Python snapshot", () => {
 });
 
 describe("the analyzer over the Python snapshot", () => {
-  it("roots every entity in a module that IS a file, named by its path, packages unlinked", () => {
+  it("writes every entity in a module that IS a file, named by its path, packages unlinked", () => {
     const graph = pythonGraph();
     const entities = [...graph.entities.values()];
     expect(entities.length).toBeGreaterThan(300);
-    // Only modules stand without a parent: no package holds its submodules (a
-    // namespace package has no `__init__` to be one), so every module is a root.
+    // Only modules stand without a parent; since M27e a file's module hangs below
+    // the directory its path names, and a directory below the one above it (PLAN
+    // §28.1): the chain ends at a directory under the root or at a file at the root.
     for (const entity of entities) {
       const isRoot = graph.parentOf(entity.id) === undefined;
-      expect(isRoot, entity.id).toBe(entity.kind === "module");
+      if (isRoot) expect(entity.traits, entity.id).toContain("TModule");
+    }
+    const dirOf = (path: string): string | undefined =>
+      path.includes("/") ? `python:${path.slice(0, path.lastIndexOf("/")).replaceAll("/", "%2F")}#dir` : undefined;
+    for (const entity of entities.filter((e) => e.kind === "module" || isDirectoryModule(e))) {
+      const expected = graph.isStub(entity.id) ? undefined : dirOf(field(entity, "name") as string);
+      expect(graph.parentOf(entity.id), entity.id).toBe(expected);
     }
     for (const module of entities.filter((e) => e.kind === "module" && !graph.isStub(e.id))) {
       expect(field(module, "definedIn"), module.id).toEqual([field(module, "name")]);
     }
+    // No package holds its submodules (PLAN §28.5): the package `acme_order/__init__.py`
+    // is a child of the directory like its sibling `money.py`, and no module is the
+    // parent of a module. A namespace package (`acme_plugins`, no `__init__`) is
+    // the same directory shape.
     expect(graph.entity(`${PKG}__init__.py`)?.kind).toBe("module");
+    expect(graph.parentOf(`${PKG}__init__.py`)).toBe("python:src%2Facme_order#dir");
+    expect(graph.parentOf(`${PKG}money.py`)).toBe("python:src%2Facme_order#dir");
+    expect(graph.parentOf(`${PKG}orders%2Forder.py`)).toBe("python:src%2Facme_order%2Forders#dir");
+    expect(graph.parentOf("python:src%2Facme_plugins%2Fstripe.py")).toBe("python:src%2Facme_plugins#dir");
+    for (const entity of entities.filter((e) => e.traits.includes("TModule"))) {
+      const parent = graph.parentOf(entity.id);
+      if (parent !== undefined) expect(isDirectoryModule(graph.entity(parent)!), entity.id).toBe(true);
+    }
     // Whatever is written in a file is anchored in that file.
     for (const entity of entities) {
       const anchor = field(entity, "anchor") as { file: string } | undefined;
       if (anchor === undefined) continue;
-      expect(anchor.file, entity.id).toBe((field(rootOf(graph, entity), "definedIn") as string[])[0]);
+      expect(anchor.file, entity.id).toBe((field(moduleOf(graph, entity), "definedIn") as string[])[0]);
     }
   });
 
@@ -79,7 +97,7 @@ describe("the analyzer over the Python snapshot", () => {
     expect(stubs.length).toBeGreaterThan(0);
     for (const stub of stubs) {
       expect(field(stub, "anchor"), stub.id).toBeUndefined();
-      const module = rootOf(graph, stub);
+      const module = moduleOf(graph, stub);
       expect(graph.isStub(module.id), stub.id).toBe(true);
       const name = field(module, "name") as string;
       // `<builtins>`, `<stdlib>%2F…`, `<site>%2F…`, or a relative import's missing file.

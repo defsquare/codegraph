@@ -6,7 +6,7 @@ import fc from "fast-check";
 import { afterAll, describe, expect, it } from "vitest";
 import { encodeModelToString, readModelFileSync, type EntityId, type Model } from "@codegraph/core";
 
-import { buildGraph, type CodeGraph } from "../src/graph.js";
+import { buildGraph, hasTrait, type CodeGraph } from "../src/graph.js";
 import { loadDecodedModels, loadModels } from "../src/load.js";
 import {
   containingDirectory,
@@ -445,8 +445,175 @@ describe("the TypeScript fixture, folded by directory", () => {
   });
 });
 
+describe("the Elixir fixture, folded by directory", () => {
+  const graph = corpora.find((c) => c.name === "elixir")!.graph;
+
+  /**
+   * Counted by hand from `fixtures/elixir/src` (`find -type f`): 23 corpus files,
+   * every `.ex` and `.exs` (PLAN §28.1, M27e):
+   *
+   *   config/                     depth 1: config.exs
+   *   lib/                        depth 1: no file
+   *     acme_order/               depth 2: 14 files (application … two_modules, pricing.ex included)
+   *       legacy/                 depth 3: atom_module.ex, broken.ex
+   *       pricing/                depth 3: premium.ex, standard.ex
+   *       schema/                 depth 3: line.ex
+   *   test/                       depth 1: test_helper.exs
+   *     acme_order/               depth 2: order_test.exs
+   *
+   * and three modules outside every directory, each its own node: `mix.exs`, the
+   * one file at the root, and the stubs `<otp>` and `<deps>`.
+   */
+  const OUTSIDE = ["ex:mix.exs", "ex:<otp>", "ex:<deps>"];
+  const dirs = (paths: string[]): string[] => paths.map((path) => `ex:${path.replaceAll("/", "%2F")}#dir`);
+  const deepestDirs = dirs([
+    "config",
+    "lib/acme_order",
+    "lib/acme_order/legacy",
+    "lib/acme_order/pricing",
+    "lib/acme_order/schema",
+    "test",
+    "test/acme_order",
+  ]);
+
+  const expected: [number | undefined, string[]][] = [
+    [undefined, deepestDirs],
+    [1, dirs(["config", "lib", "test"])],
+    [2, dirs(["config", "lib/acme_order", "test", "test/acme_order"])],
+    [3, deepestDirs],
+    [4, deepestDirs],
+  ];
+
+  it("has 8 directories, the deepest at depth 3 (else the cases below say nothing)", () => {
+    expect(graph.ids().filter((id) => isDirectoryModule(graph.entity(id)!))).toHaveLength(8);
+    expect(deepest(graph)).toBe(3);
+  });
+
+  for (const [depth, directories] of expected) {
+    it(`has ${directories.length} directory nodes + 3 outside at depth ${depth ?? "none"}`, () => {
+      const folded = foldGraph(graph, at(depth));
+      expect(folded.nodes.map((n) => n.id).sort()).toEqual([...directories, ...OUTSIDE].sort());
+      const inside = foldGraph(graph, at(depth, { view: internalOnly }));
+      expect(inside.nodes.map((n) => n.id).sort()).toEqual([...directories, "ex:mix.exs"].sort());
+    });
+  }
+
+  it("folds the 22 files below a directory into it: 1 + 14 + 2 + 2 + 1 + 1 + 1", () => {
+    expect(filesPerDirectory(graph)).toEqual({
+      "ex:config#dir": 1,
+      "ex:lib%2Facme_order#dir": 14,
+      "ex:lib%2Facme_order%2Flegacy#dir": 2,
+      "ex:lib%2Facme_order%2Fpricing#dir": 2,
+      "ex:lib%2Facme_order%2Fschema#dir": 1,
+      "ex:test#dir": 1,
+      "ex:test%2Facme_order#dir": 1,
+    });
+  });
+});
+
+describe("the Python fixture, folded by directory", () => {
+  const graph = corpora.find((c) => c.name === "python")!.graph;
+
+  /**
+   * Counted by hand from `fixtures/python/src` (`find -type f`): 51 walked files,
+   * `.py`, `.pyi` and the script `bin/acme-report` (its shell neighbour
+   * `bin/setup` is not walked, nor `env/`, `.tox/`, `__pycache__/`,
+   * `vendor/site-packages/`; the fixture's README). Every directory holds a file:
+   *
+   *   bin/                        depth 1: acme-report
+   *   src/                        depth 1: acme.py
+   *     acme/                     depth 2: __init__.py
+   *     acme_order/               depth 2: 23 files (__init__.py and _speedups.pyi included)
+   *       _vendor/                depth 3: __init__.py, tinyjson.py
+   *       legacy/                 depth 3: 7 files
+   *       orders/                 depth 3: __init__.py, base.py, order.py
+   *       pricing/                depth 3: __init__.py, discounts.py, discounts.pyi, rules.py
+   *     acme_plugins/             depth 2: stripe.py
+   *   tests/                      depth 1: 5 files
+   *     integration/              depth 2: fakes.py
+   *     unit/                     depth 2: fakes.py
+   *
+   * Outside every directory, each its own node: `conftest.py`, the one file at
+   * the root, and every stub module, `src/acme_order/pricing/missing.py` (a
+   * relative import no file answers) included: a stub stays flat.
+   */
+  const dirs = (paths: string[]): string[] => paths.map((path) => `python:${path.replaceAll("/", "%2F")}#dir`);
+  const all = dirs([
+    "bin",
+    "src",
+    "src/acme",
+    "src/acme_order",
+    "src/acme_order/_vendor",
+    "src/acme_order/legacy",
+    "src/acme_order/orders",
+    "src/acme_order/pricing",
+    "src/acme_plugins",
+    "tests",
+    "tests/integration",
+    "tests/unit",
+  ]);
+  const stubModules = graph.ids().filter((id) => graph.isStub(id) && hasTrait(graph.entity(id)!, "TModule"));
+  const OUTSIDE = ["python:conftest.py", ...stubModules];
+
+  const expected: [number | undefined, string[]][] = [
+    [undefined, all],
+    [1, dirs(["bin", "src", "tests"])],
+    [2, dirs(["bin", "src", "src/acme", "src/acme_order", "src/acme_plugins", "tests", "tests/integration", "tests/unit"])],
+    [3, all],
+    [4, all],
+  ];
+
+  it("has 12 directories, the deepest at depth 3, and the flat stub missing.py among the stubs", () => {
+    expect(graph.ids().filter((id) => isDirectoryModule(graph.entity(id)!))).toHaveLength(12);
+    expect(deepest(graph)).toBe(3);
+    expect(stubModules).toContain("python:src%2Facme_order%2Fpricing%2Fmissing.py");
+  });
+
+  for (const [depth, directories] of expected) {
+    it(`has ${directories.length} directory nodes + conftest.py + the stub modules at depth ${depth ?? "none"}`, () => {
+      const folded = foldGraph(graph, at(depth));
+      expect(folded.nodes.map((n) => n.id).sort()).toEqual([...directories, ...OUTSIDE].sort());
+      const inside = foldGraph(graph, at(depth, { view: internalOnly }));
+      expect(inside.nodes.map((n) => n.id).sort()).toEqual([...directories, "python:conftest.py"].sort());
+    });
+  }
+
+  it("folds the 50 files below a directory into it: 1 + 1 + 1 + 23 + 2 + 7 + 3 + 4 + 1 + 5 + 1 + 1", () => {
+    expect(filesPerDirectory(graph)).toEqual({
+      "python:bin#dir": 1,
+      "python:src#dir": 1,
+      "python:src%2Facme#dir": 1,
+      "python:src%2Facme_order#dir": 23,
+      "python:src%2Facme_order%2F_vendor#dir": 2,
+      "python:src%2Facme_order%2Flegacy#dir": 7,
+      "python:src%2Facme_order%2Forders#dir": 3,
+      "python:src%2Facme_order%2Fpricing#dir": 4,
+      "python:src%2Facme_plugins#dir": 1,
+      "python:tests#dir": 5,
+      "python:tests%2Fintegration#dir": 1,
+      "python:tests%2Funit#dir": 1,
+    });
+  });
+});
+
+/** Each file module whose parent is a directory, counted under the node it folds to (no depth). */
+function filesPerDirectory(graph: CodeGraph): Record<string, number> {
+  const folded = foldGraph(graph, { level: "directory" });
+  const files = new Map<string, number>();
+  for (const id of graph.ids()) {
+    const entity = graph.entity(id)!;
+    if (isDirectoryModule(entity) || graph.parentOf(id) === undefined) continue;
+    if (!isDirectoryModule(graph.entity(graph.parentOf(id)!)!)) continue;
+    const container = containingDirectory(graph, id)!;
+    expect(folded.node(container), id).toBeDefined();
+    files.set(container, (files.get(container) ?? 0) + 1);
+  }
+  return Object.fromEntries(files);
+}
+
 describe("(a) a model with no directory: the directory fold IS the module fold", () => {
-  for (const corpus of corpora.filter((c) => c.name !== "typescript")) {
+  // TypeScript (M27a), Python and Elixir (M27e) write directories; these four do not.
+  for (const corpus of corpora.filter((c) => ["java", "csharp", "ruby", "unicode"].includes(c.name))) {
     it(`on ${corpus.name}, at every depth and under every view`, () => {
       expect(deepest(corpus.graph)).toBe(0);
       for (const [name, view] of VIEWS) {

@@ -9460,7 +9460,7 @@ nothing to the model.
 > same message: a module's functions as operation units. §27.5 built that the
 > same day, and this phase adds no unit rule. Started 2026-12-02 on
 > `docs/m27-directory-entities`: M27a to M27d are built (§28.9), M27d's live
-> run is made and read; M27e is owed.
+> run is made and read; M27e is built for Python and Elixir, Ruby is owed.
 
 In TypeScript, Python, Ruby and Elixir the module is the file (§14, §16, §19,
 §23). Nothing in a model says that two files share a directory. On the back
@@ -9891,8 +9891,54 @@ loop of `buildDomainFacts` and the TypeScript explain golden.
     - not compared: no run without the section was made on the same scope,
       so what the section adds to an answer is not measured.
 
+- **M27e — Python and Elixir.** Built 2026-12-03 on
+  `feat/m27e-directories-python-elixir`, asked for these two languages
+  only: Ruby is owed.
+  - *The writers.* `extractors/model-rs` and Elixir's writer take core's
+    rule: an empty-symbol `TModule` names itself whatever its
+    disambiguator, and every other record's `m` is the undisambiguated
+    module of its path. The shared writer states 1.4.0 exactly when a file
+    holds a directory, so Ruby's output keeps every byte (its binary
+    reproduces its snapshot). Elixir's header says 1.4.0.
+  - *The extractors.* Read off the corpus files' paths, as in TypeScript.
+    Python: 12 directories on the fixture, 376 entities become 388, 50
+    file modules gain `parent` and `TChildOf`, 227 edges of 227 equal.
+    Elixir: 8 directories, 212 become 220, 22 files gain a parent
+    (`mix.exs` sits at the root and has none), 178 edges of 178 equal.
+    No key moved, read on the decoded snapshots.
+  - *Decided while building (design, open to the owner).* The model root
+    is the common ancestor of the `--src` roots, the one every file key
+    already starts from: with `--src apps/a/lib --src apps/b/lib` the
+    directories are `a`, `a/lib`, `b`, `b/lib`. Python's `--import-root`
+    adds and removes none. Elixir's `--deps` makes no entity, so no
+    directory; a trace touches none. Both lexicons gain `directory: "/"`.
+  - *A Python directory is not a package* (§28.5), pinned in the extractor
+    and in the analyzer: `acme_order/__init__.py` and `money.py` are
+    children of the same directory and nothing else links them.
+  - *Downstream, no source changed*: nothing in the analyzer, the views or
+    the walk tells a directory by language. 30 tests were red. Those that
+    said "the Python and the Elixir fixtures hold no directory" moved to
+    the family of models that hold them, with expectations counted by
+    hand on the fixtures' trees (fold nodes, coupling rows, the city's
+    districts, the units and what each directory holds). The vocabulary's
+    hand counts were recounted before the snapshots were regenerated:
+    Elixir's `pricing` weighs 36 over 10 carriers (28 over 9), Python's 12
+    over 5 (4 over 4), the directory of that name carrying the word.
+  - *What moved for explain and walk*, under the default ruled in
+    M27d: Python's and Elixir's plans, prompts and fingerprints (20 of the
+    170 captured outputs; Java, C#, Ruby, `unicode`, TypeScript and both
+    printed definitions keep their bytes). The Elixir explain goldens were
+    regenerated: the same 106 units, the section in 100 prompts; a case
+    `elixir-no-directories` keeps the earlier ones. A Python or an Elixir
+    store filled before is asked again on its first run, as a TypeScript
+    one; `--no-directories` keeps it.
+  - *The website's profiles page* was regenerated, and with it TypeScript's
+    part, stale since M27a.
+
 **Owed.** (1) The measure of what the section adds to an answer (the same
-scope, with `--no-directories`, into another file). (2) The completion
+scope, with `--no-directories`, into another file). Ruby's directories: its
+extractor, its profile and its snapshots, on the writer that already takes
+the rule. (2) The completion
 figure of a directory is still the borrowed one (530 under explain, 620 in a
 walk): two blocks measured, both near 1,290, too few to restate it. `insights`
 names "types, modules" on its models line for a store that holds
@@ -9908,9 +9954,8 @@ last two should read the first. (7) A file that holds no type has no building
 and so no district, and a directory that holds only such files is no district
 either: the rule the city already had, more visible on a functional codebase.
 (8) A building's tooltip prints its id escaped (`packages%2Forder…`), and the
-page logs one 404, both from before this phase. (9) The website's generated
-profiles page; `pnpm -r build` stops on the website's Hugo step, as before
-this phase. (10) No Rust test pins that `--history` opens no directory row:
+page logs one 404, both from before this phase. (9) `pnpm -r build` stops on
+the website's Hugo step on this machine, as before this phase. (10) No Rust test pins that `--history` opens no directory row:
 the property is read in the code. (11) An ambient `declare module` block is
 no stub, so `--internal-only` keeps it among the directories (`vitest` on the
 back office); that is M13's rule, seen again here. (12) Tests with a 5 s
@@ -9998,7 +10043,7 @@ limit time out when the machine is loaded (`scale.test.ts`, the end-to-end
 | M27b | Directories — the analyzer | built on `docs/m27-directory-entities` (§28.9 as built): `--level directory [--depth N]` on `deps`, `coupling`, `cycles`, in `fold.ts` and `fold-sql.ts`; every report byte-identical without it |
 | M27c | Directories — the views | built on `docs/m27-directory-entities` (§28.9 as built): navigator rows, nested city districts, the Graph tab's third mode, a vocabulary scope per directory |
 | M27d | Directories — explain and walk | built on `docs/m27-directory-entities` (§28.9 as built), its live run made and read (2026-12-03); `context.directories` on by default since, the level opt-in, both priced: `context.directories` in a prompt, a `directory` level asked after its files; fingerprints byte-identical on a model without directories |
-| M27e | Directories — Python, Ruby, Elixir | planned: the same kind and rule through `extractors/model-rs`, Elixir's key and the metrics pass's reader; a Python directory is not a package |
+| M27e | Directories — Python, Ruby, Elixir | Python and Elixir built on `feat/m27e-directories-python-elixir` (§28.9 as built), Ruby owed: the same kind and rule through `extractors/model-rs`, Elixir's key and the metrics pass's reader; a Python directory is not a package |
 
 ## 30. Decisions made in this plan (deltas vs. the design doc)
 

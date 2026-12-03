@@ -235,9 +235,10 @@ directory that holds no file at the chosen depth is not a node.
 
 Two limits:
 
-- Only the TypeScript extractor writes directories today. Java and C# models
-  have packages and namespaces, which nest already, and no directory: there
-  `--level directory` gives the module fold's nodes and edges.
+- The TypeScript, Python and Elixir extractors write directories; the Ruby,
+  Java and C# ones do not. Java and C# models have packages and namespaces,
+  which nest already, and a Ruby model files only: on a model without
+  directories `--level directory` gives the module fold's nodes and edges.
 - The root is not an entity, and a directory's key is its path from the root.
   A model extracted with `--src src` and one extracted with `--src .` hold
   different directories: in the second, `src` is one, and every depth counts
@@ -625,13 +626,15 @@ shows the directories above it, with the names written directly in each
 (`context.directories`); the plan and the estimate then print `directories:
 shown in N prompts, ~T prompt tokens (in the totals); K of the units they ask
 hold a record and are asked again`, a line absent when no prompt to send shows
-the section (a model without directories, Java's or C#'s, moves not a byte).
+the section (a model without directories, Ruby's, Java's or C#'s, moves not
+a byte).
 `--no-directories` turns the section off: adding, removing or renaming a file
 asks again every unit written below its directory, and what depends on them,
 which a codebase whose files move may not want to pay. A store keeps the
 choice it was filled with, either way: switching asks again every unit that
 shows the section. **Upgrading:** a store filled before this version, on a
-model that now holds directories (a TypeScript model re-extracted), is asked
+model that now holds directories (a TypeScript, Python or Elixir model
+re-extracted), is asked
 again for nearly every unit on its first default run (`K of the units they
 ask hold a record`); `--no-directories` keeps it whole, at the cost of one
 `note: the definition changed since this store was written: no unit it holds

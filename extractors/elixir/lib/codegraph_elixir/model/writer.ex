@@ -10,8 +10,10 @@ defmodule CodegraphElixir.Model.Writer do
   alias CodegraphElixir.Model
   alias CodegraphElixir.Model.{Edge, Entity, Json, Key}
 
-  # 1.1.0: edges to stubs name their member (MM-6).
-  @schema_version "1.1.0"
+  # 1.1.0: edges to stubs name their member (MM-6). 1.4.0: a directory is a
+  # module keyed `(<path>, "", "dir")` (MM-10). (1.2.0's and 1.3.0's keys this
+  # extractor does not write.)
+  @schema_version "1.4.0"
 
   defmodule WriteError do
     defexception [:message]
@@ -35,7 +37,10 @@ defmodule CodegraphElixir.Model.Writer do
         Map.put(acc, at, index)
       end)
 
-    # 2. A module names itself: the entity with an empty, undisambiguated symbol.
+    # 2. A module names itself (`m` is its own `i`) whatever its disambiguator:
+    # a directory `(P, "", "dir")` does. Any other record's `m` names the
+    # UNdisambiguated module of its path, so a directory `<deps>` is never
+    # taken for the reserved stub module `<deps>`, nor the reverse.
     module_surrogate =
       entities
       |> Enum.with_index()
@@ -111,7 +116,10 @@ defmodule CodegraphElixir.Model.Writer do
       |> Enum.with_index()
       |> Enum.map(fn {%Entity{} = entity, index} ->
         module_index =
-          case Map.fetch(module_surrogate, entity.key.module) do
+          case if(names_itself?(entity),
+                 do: {:ok, index},
+                 else: Map.fetch(module_surrogate, entity.key.module)
+               ) do
             {:ok, at} ->
               at
 
@@ -219,6 +227,12 @@ defmodule CodegraphElixir.Model.Writer do
 
   defp literal(%{k: "null"}, _ref_of, _from), do: {:object, [{"k", "null"}]}
   defp literal(%{k: k, v: v}, _ref_of, _from), do: {:object, [{"k", k}, {"v", v}]}
+
+  # Contract 1.4.0, as core's encoder states it: an empty symbol undisambiguated,
+  # or an empty symbol on a TModule (a directory).
+  defp names_itself?(%Entity{key: %Key{symbol: "", d: nil}}), do: true
+  defp names_itself?(%Entity{key: %Key{symbol: ""}, traits: traits}), do: "TModule" in traits
+  defp names_itself?(%Entity{}), do: false
 
   defp sorted_distinct(values) do
     values |> Enum.uniq() |> Enum.sort_by(&Key.utf16/1)

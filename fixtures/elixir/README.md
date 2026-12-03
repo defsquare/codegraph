@@ -18,6 +18,14 @@ line. `--src fixtures/elixir/src` is the analysis root, so a file's key is
 `lib%2Facme_order%2Forder.ex` — the root-relative path, escaped — and its
 `name` the path as written.
 
+Every directory between that root and a file is a `directory` entity
+(MM-10, schema 1.4.0), keyed by its path with the disambiguator `dir`
+(`ex:lib%2Facme_order#dir`) and defined in a file-table row ending in `/`:
+eight here — `config`, `lib`, `lib/acme_order`, its `legacy`, `pricing` and
+`schema`, `test`, `test/acme_order` — of which `lib` and `test` hold no
+source file directly. Each file but `mix.exs`, which sits at the root, is
+its directory's child; the stub modules `<otp>` and `<deps>` stay flat.
+
 ## This corpus does not compile, on purpose
 
 `mix compile` would fail at the first `use Ecto.Schema`: `ecto_sql` and
@@ -72,6 +80,7 @@ vocabulary's tests:
 | name | kind | role | weight |
 |---|---|---|---|
 | `lib/acme_order/pricing.ex` | file | module | 8 |
+| `lib/acme_order/pricing` | directory | module | 8 |
 | `AcmeOrder.Pricing` | module | type | 8 |
 | `pricing` (`AcmeOrder.Order`'s struct field) | field | attribute | 4 |
 | `pricing_for` | function | operation | 3 |
@@ -79,6 +88,29 @@ vocabulary's tests:
 | `lib/acme_order/pricing/premium.ex`, `…/standard.ex` | file | qualifier | 2 × 1 |
 | `AcmeOrder.Pricing.Premium`, `AcmeOrder.Pricing.Standard` | module | qualifier | 2 × 1 |
 
-**`pricing`: weight 28, 9 occurrences, 9 carriers.** A module's dots and a
+**`pricing`: weight 36, 10 occurrences, 10 carriers.** A module's dots and a
 file's slashes both qualify: `AcmeOrder.Pricing.Premium` speaks `premium` at 8
-and `acme`, `order`, `pricing` at 1.
+and `acme`, `order`, `pricing` at 1. A directory is a module whose last segment
+is its own word (MM-10): `lib/acme_order/pricing` speaks `pricing` at 8, its
+leading segments at 1, like a file's. No directory lies below `pricing/`, so it
+qualifies nothing more. Before the directories were entities (M27e) `pricing`
+weighed 28 over 9 carriers.
+
+## The vocabulary of a directory: `pricing` in `lib/acme_order/pricing`, counted by hand
+
+A directory is a scope of its own: the words of every name below it, each
+entity counted once at the weight it has in its own scope, plus the
+directory's own name. In `lib/acme_order/pricing/`, the names that carry
+`pricing` are the directory's and the four that qualify by it:
+
+| name | kind | role | weight |
+|---|---|---|---|
+| `lib/acme_order/pricing` | directory | module | 8 |
+| `lib/acme_order/pricing/premium.ex`, `…/standard.ex` | file | qualifier | 2 × 1 |
+| `AcmeOrder.Pricing.Premium`, `AcmeOrder.Pricing.Standard` | module | qualifier | 2 × 1 |
+
+**`pricing` in `lib/acme_order/pricing`: weight 12, 5 occurrences, 5
+carriers.** `@behaviour AcmeOrder.Pricing` and `@impl AcmeOrder.Pricing` name
+the module, they are not names; `lib/acme_order/pricing.ex` and
+`AcmeOrder.Pricing` are written beside the directory, not in it, and count in
+the corpus only.

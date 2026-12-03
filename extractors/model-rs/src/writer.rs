@@ -9,11 +9,20 @@ use crate::model::{Anchor, Edge, Entity, Key, Literal, Model, utf16_cmp};
 use std::collections::HashMap;
 use std::io::{self, Write};
 
-/// The contract version a file states: 1.1.0 added the edge `member` (MM-6).
-/// A model that names no member is written as 1.0.0, byte for byte what it
-/// was, so an extractor's snapshot moves only when it starts naming members.
+/// The contract version a file states follows what it holds: 1.1.0 added the
+/// edge `member` (MM-6), 1.4.0 a module with a disambiguator, a directory
+/// (MM-10). A model that holds neither is written as 1.0.0, byte for byte what
+/// it was, so an extractor's snapshot moves only when it starts writing one.
 const SCHEMA_VERSION: &str = "1.0.0";
 const SCHEMA_VERSION_MEMBER: &str = "1.1.0";
+const SCHEMA_VERSION_DIRECTORY: &str = "1.4.0";
+
+/// A module names itself (`m` is its own `i`) whatever its disambiguator: a
+/// directory `(P, "", "dir")` does (MM-10). An empty-symbol entity that is no
+/// `TModule`, a nameless `(P, "", "12:3")`, is not one: its `m` is P's module.
+fn names_itself(entity: &Entity) -> bool {
+    entity.key.symbol.is_empty() && (entity.key.d.is_none() || entity.traits.contains(&"TModule"))
+}
 
 #[derive(Debug)]
 pub enum WriteError {
@@ -89,7 +98,8 @@ pub fn write(model: &Model, out: &mut dyn Write) -> Result<Counts, WriteError> {
         if surrogate_of.insert(&entity.key, index).is_some() {
             return Err(WriteError::DuplicateKey(entity.key.render(lang)));
         }
-        // 2. A module names itself: the entity with an empty, undisambiguated symbol.
+        // 2. Any other record's `m` names the UNdisambiguated module of its path,
+        // so a directory `acme` is never taken for the stub `acme` an import names.
         if entity.key.is_module() {
             module_surrogate.insert(&*entity.key.module, index);
         }
@@ -136,9 +146,14 @@ pub fn write(model: &Model, out: &mut dyn Write) -> Result<Counts, WriteError> {
 
     line.push_str("{\"t\":\"header\",\"schemaVersion\":");
     let names_a_member = model.edges.iter().any(|edge| edge.member.is_some());
+    let holds_a_disambiguated_module = entities
+        .iter()
+        .any(|entity| entity.key.d.is_some() && names_itself(entity));
     json::string(
         &mut line,
-        if names_a_member {
+        if holds_a_disambiguated_module {
+            SCHEMA_VERSION_DIRECTORY
+        } else if names_a_member {
             SCHEMA_VERSION_MEMBER
         } else {
             SCHEMA_VERSION
@@ -174,9 +189,13 @@ pub fn write(model: &Model, out: &mut dyn Write) -> Result<Counts, WriteError> {
     }
 
     for (index, entity) in entities.iter().enumerate() {
-        let module_index = *module_surrogate
-            .get(&*entity.key.module)
-            .ok_or_else(|| WriteError::NoModule(entity.key.render(lang)))?;
+        let module_index = if names_itself(entity) {
+            index
+        } else {
+            *module_surrogate
+                .get(&*entity.key.module)
+                .ok_or_else(|| WriteError::NoModule(entity.key.render(lang)))?
+        };
         line.clear();
         line.push_str(&format!(
             "{{\"t\":\"e\",\"i\":{index},\"k\":{},\"tr\":",
@@ -623,6 +642,97 @@ mod tests {
             forward.starts_with(r#"{"t":"header","schemaVersion":"1.1.0","#),
             "{forward}"
         );
+    }
+
+    /// MM-10 (contract 1.4.0): a module names itself whatever its disambiguator, so a
+    /// directory `(acme, "", "dir")` and the stub `acme` an import names are two modules;
+    /// every other record's `m` is the UNdisambiguated module of its path, a nameless
+    /// `(P, "", "12:3")` that is no module included.
+    #[test]
+    fn a_directory_names_itself_beside_a_stub_of_its_path_and_holds_no_keyed_entity() {
+        let mut directory = Entity::new(
+            Key::module("acme").disambiguated("dir"),
+            "directory",
+            &["TNamed", "TModule", "TWithChildren"],
+        );
+        directory.name = Some("acme".into());
+        directory.is_stub = Some(false);
+        directory.defined_in = Some(vec!["acme/".into()]);
+        let mut stub = Entity::new(Key::module("acme"), "module", &["TNamed", "TModule", "TWithChildren"]);
+        stub.is_stub = Some(true);
+        stub.defined_in = Some(Vec::new());
+        let mut below_stub = Entity::new(Key::module("acme").member("Order"), "class", &["TNamed", "TChildOf"]);
+        below_stub.parent = Some(stub.key.clone());
+        let mut order = file("acme%2Forder.py");
+        order.traits = vec!["TNamed", "TModule", "TWithChildren", "TChildOf"];
+        order.defined_in = Some(vec!["acme/order.py".into()]);
+        order.parent = Some(directory.key.clone());
+        let mut nameless = Entity::new(
+            Key::module("acme%2Forder.py").disambiguated("12:3"),
+            "function",
+            &["TNamed"],
+        );
+        nameless.name = Some("<lambda>".into());
+        let text = written(&model(vec![order, nameless, below_stub, stub, directory], vec![]));
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(
+            lines[..5],
+            [
+                r#"{"t":"header","schemaVersion":"1.4.0","lang":"rb","extractor":{"name":"codegraph-ruby","version":"0.0.0"},"root":"src","dict":{"kinds":["class","directory","file","function","module"],"traits":["TChildOf","TModule","TNamed","TWithChildren"],"edges":[],"provenance":[]}}"#,
+                r#"{"t":"f","i":0,"path":"acme/"}"#,
+                r#"{"t":"f","i":1,"path":"acme/order.py"}"#,
+                // canonical order: the stub (no `d`) before the directory, the class below the stub after both.
+                r#"{"t":"e","i":0,"k":4,"tr":[2,1,3],"m":0,"s":"acme","isStub":true,"definedIn":[]}"#,
+                r#"{"t":"e","i":1,"k":1,"tr":[2,1,3],"m":1,"s":"acme","d":"dir","name":"acme","isStub":false,"definedIn":[0]}"#,
+            ]
+        );
+        assert_eq!(
+            lines[5..9],
+            [
+                r#"{"t":"e","i":2,"k":0,"tr":[2,0],"m":0,"s":"Order","parent":0}"#,
+                r#"{"t":"e","i":3,"k":2,"tr":[2,1,3,0],"m":3,"s":"acme%2Forder.py","name":"acme%2Forder.py","isStub":false,"parent":1,"definedIn":[1]}"#,
+                r#"{"t":"e","i":4,"k":3,"tr":[2],"m":3,"s":"","d":"12:3","name":"<lambda>"}"#,
+                r#"{"t":"eof","counts":{"files":2,"entities":5,"edges":0}}"#,
+            ]
+        );
+    }
+
+    /// The header states the version of what the file holds: a disambiguated module is
+    /// 1.4.0 whether or not an edge names a member; without one the bytes stay 1.0.0's
+    /// or 1.1.0's, so an extractor that writes no directory keeps its snapshot.
+    #[test]
+    fn a_file_that_holds_a_disambiguated_module_says_1_4_0_and_no_other_does() {
+        let mut directory = Entity::new(
+            Key::module("lib").disambiguated("dir"),
+            "directory",
+            &["TNamed", "TModule", "TWithChildren"],
+        );
+        directory.defined_in = Some(vec!["lib/".into()]);
+        let a = file("a.rb");
+        let member = Edge {
+            kind: "invocation",
+            from: a.key.clone(),
+            to: a.key.member("x"),
+            provenance: "declared",
+            anchor: Anchor {
+                file: "a.rb".into(),
+                start: 1,
+                end: 1,
+            },
+            access: None,
+            candidates: None,
+            arguments: None,
+            member: Some("y".into()),
+        };
+        let x = Entity::new(a.key.member("x"), "method", &["TNamed"]);
+        let version = |model: &Model| written(model).split('"').nth(7).map(str::to_owned).unwrap();
+        assert_eq!(version(&model(vec![a.clone()], vec![])), "1.0.0");
+        assert_eq!(
+            version(&model(vec![a.clone(), x.clone()], vec![member.clone()])),
+            "1.1.0"
+        );
+        assert_eq!(version(&model(vec![a.clone(), directory.clone()], vec![])), "1.4.0");
+        assert_eq!(version(&model(vec![a, x, directory], vec![member])), "1.4.0");
     }
 
     #[test]

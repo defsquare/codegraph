@@ -72,8 +72,8 @@ never decided by a name prefix. The header names the versions the table was
 made from (`extractor.elixir`, `extractor.otp`).
 
 A stub has no member entities, so an edge to one names the member its site
-writes (MM-6, `docs/model-metamodel.md`; the header says `schemaVersion`
-1.1.0): `"member":"lookup/2"` on the invocation `:ets.lookup(t, k)` makes,
+writes (MM-6, `docs/model-metamodel.md`, contract 1.1.0):
+`"member":"lookup/2"` on the invocation `:ets.lookup(t, k)` makes,
 `name/arity` with the arity the site really has. Remote calls and macros
 (`Logger.info/1`), piped calls (the left side counts), captures (`&M.f/2`, a
 `reference`), a local call an import of the stub provides (`config/2` under
@@ -95,6 +95,33 @@ The one thing it cannot see is code that exists only after macro expansion:
 what `use Ecto.Schema` injects, a Phoenix router's routes. Those are counted
 on stderr (`local_injected`) and recovered by the `--trace` enrichment
 (M15c), never guessed.
+
+**Directories** (MM-10, the header says `schemaVersion` 1.4.0). Every
+directory between the model root and a corpus file is an entity of kind
+`directory`, the ones that hold only directories included: `TNamed +
+TModule + TWithChildren`, plus `TChildOf` with `parent` = the directory above
+(none directly under the root). Its `name` is the path from the root
+(`lib/acme_order`); its key is that path escaped as a file's is, an empty
+symbol and the disambiguator `dir` (`ex:lib%2Facme_order#dir`). Its one
+`definedIn` entry is a file-table row ending in `/`
+(`{"t":"f","i":3,"path":"lib/acme_order/"}`), which no anchor names: a
+directory has no line and no metrics. On the wire it names itself (`m` is
+its own `i`, `s` its path, `d` `"dir"`), and every other record's `m` is the
+undisambiguated module of its path. A corpus file gains `TChildOf` and
+`parent` = its directory; a `defmodule` keeps its file as its parent, and
+no key of a file, a module or a function changes.
+
+The root is the one every file key already is a path from: the `--src`
+root, or the deepest common ancestor of several (`--src apps/a/lib --src
+apps/b/lib` keys `a/lib/a.ex` and makes the directories `a`, `a/lib`, `b`,
+`b/lib`). It is no entity itself, so `mix.exs` at the root has no `parent`,
+and `--src lib` and `--src .` give different directory sets by design. Read
+off the corpus files' paths alone: the reserved stub modules `<otp>` and
+`<deps>` stay flat; `deps/` and `_build/` are never walked and `--deps`
+reads exports only, so no directory comes from a dependency; `--trace` adds
+edges, never an entity, so a traced model has the same directories. The
+fixture has eight (`config`, `lib`, `lib/acme_order`, …, `test/acme_order`);
+`lib` and `test` hold no source file directly.
 
 ## 3. Options and exit codes
 

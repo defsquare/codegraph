@@ -42,7 +42,7 @@ One word in one class. A word two languages class differently (Go reserves `type
 
 A type's words are those of everything that folds into it (`containingType`), a module's likewise, the corpus's every kept entity's. A nested type is its own scope. A stub never speaks.
 
-A directory's words are those of every name below it: its own, its subdirectories', and every file's under it at any depth with all the file holds, each entity once. Each counts at the weight its own scope gives it, so a directory is a sum over its subtree, not a new weighting. Only a model whose extractor writes directories (TypeScript today) has this level.
+A directory's words are those of every name below it: its own, its subdirectories', and every file's under it at any depth with all the file holds, each entity once. Each counts at the weight its own scope gives it, so a directory is a sum over its subtree, not a new weighting. Only a model whose extractor writes directories (TypeScript, Python and Elixir) has this level.
 
 | Field | Type | Meaning |
 |---|---|---|

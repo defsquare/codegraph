@@ -193,9 +193,9 @@ TypeAdapter**; click **gson** for the whole corpus, whose heaviest words are
 <!-- screenshot: the Vocabulary tab on TypeAdapter, tree picked, its three carriers listed -->
 
 **Directories.** gson is Java: a package is already a module over several
-files, and the model holds no directory. A TypeScript model does: its files
-hang under their directories, marked `D` in the tree, each row showing its
-path under its directory. Select one and every tab follows it. Graph gains a
+files, and the model holds no directory. A TypeScript, Python or Elixir model
+does: its files hang under their directories, marked `D` in the tree, each row
+showing its path under its directory. Select one and every tab follows it. Graph gains a
 **Directories** mode with a **depth** control: at depth 1, a node per
 directory under the root, the links summing the rows between what lies below
 each; deeper, the same files split finer. Cycles and Coupling gain a

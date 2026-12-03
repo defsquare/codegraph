@@ -4,6 +4,7 @@ defmodule CodegraphElixir.Ids do
   `(module, symbol, disambiguator?)`:
 
       module (file)      lib%2Facme_order%2Forder.ex            root-relative path, escaped
+      directory          lib%2Facme_order#dir                   its path, escaped, the disambiguator `dir`
       external           <otp> / Enum     <deps> / Ecto%2EChangeset   reserved modules, the atom as a name
       module (defmodule) …/Acme%2EOrder                          the atom, its dots escaped
       function / macro   …/Acme%2EOrder.total#1                  name, then ARITY — always present
@@ -43,6 +44,9 @@ defmodule CodegraphElixir.Ids do
 
   @doc "The module of a corpus file: its root-relative path, escaped."
   def file_key(rel), do: Key.module(escape_path(rel))
+
+  @doc "The directory a corpus file is written in (MM-10): its path, escaped, an empty symbol, `dir`."
+  def directory_key(rel), do: %Key{module: escape_path(rel), symbol: "", d: "dir"}
 
   @doc "A `defmodule` below its file."
   def module_key(rel, module) when is_atom(module) do
