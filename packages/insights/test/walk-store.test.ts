@@ -451,11 +451,10 @@ describe("a store opened by a walk of another name is refused, its bytes untouch
     refused(path, undefined, ["risk-review", "explain"]);
   });
 
-  it("keeps the store at version 2: a walk's store needs no migration", () => {
+  it("is at the one ladder's version: a walk's store has no table of its own, so no rung of its own", () => {
     const path = storeFile(join(scratch(), "model.tx-boundaries.walk.db"), txSidecar, walkRecords(tx));
     const db = open(path);
     expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: INSIGHTS_DB_VERSION });
-    expect(INSIGHTS_DB_VERSION).toBe(2);
     db.close();
   });
 });

@@ -25,6 +25,7 @@ import { LEVEL_RANK, sortFailures, sortRecords, type InsightsFile } from "./side
 import type { QuotedRecord } from "./spec.js";
 import {
   INSIGHTS_APPLICATION_ID,
+  INSIGHTS_DB_READS_FROM,
   INSIGHTS_DB_VERSION,
   InsightsStoreError,
   WalkMismatchError,
@@ -169,6 +170,9 @@ INSERT INTO insight_word (id, entry)
   SELECT insight.id, json_remove(entry.value, '$.meaning') FROM insight, json_each(insight.block, '$.words') AS entry
   ORDER BY insight.rowid, entry.key;
 `,
+  // Version 3 (M28) moves no table. The stamp alone is the change: a build that reads up to 2 drops an operation's
+  // `rules` on read, so it must refuse a store that may hold them. One statement, so the rung is not empty.
+  "SELECT 1;",
 ];
 
 const INSIGHT_COLUMNS =
@@ -228,11 +232,11 @@ function migrate(db: SqliteDatabase, readOnly: boolean, format: RecordFormat): v
     throw new InsightsStoreError("this SQLite file is not an insights store (it holds other tables and carries no insights application id)");
   }
   if (readOnly) {
-    // A reader brings nothing up to date: an empty file is not a store, and an older one waits for a run to migrate it.
+    // A reader brings nothing up to date: an empty file is not a store, and one older than it can read waits for a run to migrate it.
     if (tables === 0) throw new InsightsStoreError("this file is not an insights store (it is empty)");
-    if (version < INSIGHTS_DB_VERSION) {
+    if (version < INSIGHTS_DB_READS_FROM) {
       throw new InsightsStoreError(
-        `this insights store is at version ${version} and this build reads ${INSIGHTS_DB_VERSION}: a reader never migrates it, and any 'codegraph explain' on it does, '--dry-run' included, which calls no model`,
+        `this insights store is at version ${version} and this build reads ${INSIGHTS_DB_READS_FROM} to ${INSIGHTS_DB_VERSION}: a reader never migrates it, and any 'codegraph explain' on it does, '--dry-run' included, which calls no model`,
       );
     }
   }

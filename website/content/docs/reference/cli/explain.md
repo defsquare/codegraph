@@ -141,6 +141,8 @@ An operation is expected to answer its cyclomatic complexity less one where the 
 
 **Upgrading.** A store filled before rules were asked asks its asked operations again on its first default run — the `rules:` line counts them, *K of them hold a record and are asked again* — and nothing above them: a type, a module and a directory quote an operation's description and owner, never its rules. To keep such a store as it is, run it with `--no-rules`.
 
+**Older versions of codegraph.** A store this version has opened for a run is at store version 3, and a codegraph from before rules were asked refuses it (*written by a newer codegraph … left untouched*): it would otherwise read each operation without its rules and export a side-car that has lost them. The other way costs nothing: `insights`, `serve` and `--insights FILE` read a store the previous version wrote as it is. The side-car carries no such number, so do not `--import` one that holds rules into an older codegraph.
+
 ## Exit codes
 
 `0` ok · `1` internal error (a bug) · `2` usage error · `3` findings.

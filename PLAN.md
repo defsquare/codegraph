@@ -10085,6 +10085,8 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
    it was (as `context.directories` was ruled, §28.8).
 2. **Guards.** A guard is in `rules` and in `preconditions`.
 3. **The `rules` walk.** Kept: the cheaper purchase behind entry points.
+4. **The store's version** (same day, after M28d). Bumped to 3: a build from
+   before rules refuses a store that may hold them (§29.10).
 
 ### 29.9 Deferred, explicitly
 
@@ -10203,7 +10205,7 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   store filled before. `capabilities.md` is generated from the profiles,
   which did not move: nothing to regenerate. The `--walk` option's help said
   a file never holds `answer`; it now names `answer.rules: false`.
-  **Known limit, stated in IN-17:** the store's version did not move, so a
+  **Known limit, stated in IN-17 (closed by store version 3, below):** the store's version did not move, so a
   build older than M28 opens a store that holds rules, drops the key on
   read (its block schema does not know it) and exports a side-car without
   them. Read off the code, not run. To bump the version or not is the
@@ -10239,6 +10241,19 @@ until the live runs of M28e fitted them (265, and 1: §29.10), and
   builder's reading (2026-12-03). **Owed:** the Cloudflare call. The runs, the sheets and
   the October store are kept outside the repository (the back office is
   private source).
+- **Store version 3** (2026-12-03, ruled by the owner on reading the limit
+  M28d stated). `INSIGHTS_DB_VERSION` 2 → 3, migration 2: no table moves, the
+  stamp is the change. A build that reads up to 2 dropped an operation's
+  `rules` on read and showed a directory record wrongly (§28's item 4); it
+  now refuses the store as a newer one. What held the bump back in §28 —
+  every existing store refused to `insights` and `serve` until an explain
+  migrates it — is not paid: `INSIGHTS_DB_READS_FROM` (2) is the oldest
+  version a reader reads as it is, since no table moved. A writer stamps 3
+  on its first open, `--dry-run` and `--no-rules` included, walks' stores
+  too (one ladder). **Tests:** red first — a store stamped back to 2 is read
+  whole by a reader and stays at 2; a writer stamps it 3 and exports the
+  same bytes, rules included; the version-1 fixture climbs both rungs.
+  **Not covered:** a side-car with rules imported by an older build.
 
 ## 30. Milestones
 

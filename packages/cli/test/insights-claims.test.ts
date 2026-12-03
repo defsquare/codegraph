@@ -230,7 +230,7 @@ describe("codegraph insights --claims: no store, a store it must refuse, a quest
       const before = sha256(older);
       const { code, err } = insights("--claims", "--json");
       expect(code).toBe(EXIT.USAGE);
-      expect(err).toContain(`${older}: this insights store is at version 1 and this build reads 2: a reader never migrates it`);
+      expect(err).toContain(`${older}: this insights store is at version 1 and this build reads 2 to 3: a reader never migrates it`);
       expect(sha256(older)).toBe(before);
     } finally {
       rmSync(older, { force: true });

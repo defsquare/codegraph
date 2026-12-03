@@ -273,6 +273,28 @@ and its tests start from one the version-1 build wrote
 and export stamp come through intact, the export is the same bytes, a reader
 refuses the file untouched, and a migration that fails leaves it at version 1.
 
+**Version 3: a stamp, no table (M28, ruled by the owner on 2026-12-03).**
+Since M27d a store may hold directory records, and since M28 an operation's
+block may hold `rules`. Neither needed a table, and a build that reads up to
+version 2 opened such a store without a word: it showed a directory record
+wrongly, dropped `rules` on read (its block schema does not know the key)
+and exported a side-car without them. Version 3 is the refusal: migration 2
+changes nothing but the number, and that build now answers *written by a
+newer codegraph … left untouched*. A writer stamps a store 3 the first time
+it opens it, `--dry-run` and `--no-rules` included, whatever it holds: the
+ladder is one, for explain's store and every walk's.
+
+The cost the bump was first held back for (IN-16) is not paid: **a reader
+reads from version 2** (`INSIGHTS_DB_READS_FROM`). No table moved, so
+`insights`, `serve`, `--claims` and `--insights FILE` read a version-2 store
+as it is and leave it at 2; only a store older than that waits for an
+explain to migrate it. The constant rises with the first migration that
+changes what a reader's SQL sees. Tests: a store stamped back to 2 is read
+whole by a reader and stays at 2; a writer stamps it 3 and exports the same
+bytes, rules included. **What it does not cover:** the side-car has no such
+number, so a build that reads up to 2, handed a side-car with rules through
+`--import`, still stores it without them.
+
 A `run` table is the one thing the store holds that the side-car does not: one
 row per run — when, which models and provider, counts, usage, why it aborted.
 The trailer only ever knew the last run. It is declared losable: delete the
@@ -1966,10 +1988,10 @@ half of what it will cost.
 - A store written before M27d holds no directory row: it opens as before,
   explain's and every walk's. On a model without directories it plans as
   before; on a model with them, see the upgrade above.
-- **Known limit: the store's version did not move.** A build older than M27d
-  that opens a store holding a directory record does not refuse it: it reads
-  the level index 3 as no level, and its `insights` and `serve` show that
-  record wrongly. Whether to bump the store version is the owner's decision.
+- **A build older than M27d** read a store holding a directory record without
+  refusing it: the level index 3 as no level, the record shown wrongly. Store
+  version 3 closes it (IN-4, "Version 3"): that build now refuses a store
+  this one has written.
 
 ### Left open
 
@@ -2182,15 +2204,14 @@ Not built: the navigator's panel, and any reader that joins a rule to the
 - **The side-car** carries `rules` inside the operation block. `decode →
   import → export` stays the identity: the property generates rules with all
   three values of `matched` (`store.test.ts`).
-- **Known limit: the store's version did not move.** `rules` is a key of the
-  block, read with `json_type(block, '$.rules')`, not a column, so no
-  migration was needed. The cost: a build older than M28 does not refuse a
-  store that holds rules. Its record schema does not know the key and drops
-  it on read, so its `insights --id` shows the operation without its rules
-  and a side-car it exports from that store carries none. The store's own
-  bytes are not rewritten by a read. This is read off the code (the block
-  schemas are not strict), not run against an older build. Whether to bump
-  the store version, as for IN-16's directory level, is the owner's decision.
+- **The store is at version 3.** `rules` is a key of the block, read with
+  `json_type(block, '$.rules')`, not a column, so no table moved. But a build
+  older than M28 does not know the key: it would drop it on read, show the
+  operation without its rules and export a side-car that carries none (read
+  off the code, the block schemas are not strict; not run against an older
+  build). The owner ruled the bump on 2026-12-03: that build now refuses the
+  store, and a reader of this one still reads a version-2 store as it is
+  (IN-4, "Version 3"). A side-car handed to an older build is not covered.
 - **`RULES_ASKED` is `1`.** A change to what a rule asks bumps it, and then
   re-asks the asked operations and nothing else.
 

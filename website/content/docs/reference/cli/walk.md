@@ -81,7 +81,7 @@ codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-
 
 | File | What it holds |
 |---|---|
-| `<model>.N.walk.db` | the walk's store, the working copy: every finished unit committed as it arrives. A SQLite file of the same schema as explain's store (version 2); not a cache — never rebuilt |
+| `<model>.N.walk.db` | the walk's store, the working copy: every finished unit committed as it arrives. A SQLite file of the same schema as explain's store (version 3); not a cache — never rebuilt |
 | `<model>.N.walk.jsonl` | its export, written when a run ends: a header of kind `codegraph.walkRecords/1`, then one record (`t:"i"`) per answered entity, the failures (`t:"f"`) and the trailer (`t:"eof"`), as in [insights.jsonl](/docs/reference/artifacts/insights-jsonl/) |
 
 The header's `walk` is `{ name, version, digest, answerDigest }`, plus `direction: "down"` for a down walk: the definition's name and version, the digest of the effective definition, and the digest of the answer schemas as sent. **A store is only opened by the walk that wrote it.** A store of another name — explain's included — is refused with its bytes untouched, and so is a store of this name written under other answer fields, or walking the other way: every unit would be asked again anyway, and its records could never be exported beside the new ones. `--name OTHER` keeps both. A changed task, instructions or version is not refused: fingerprints decide what is asked again, and the run says so first, on the first line of a dry run or an estimate and before the confirmation's question:

@@ -18,6 +18,7 @@ import {
   sqliteInsightsStore,
   type InsightRecord,
   type InsightsStore,
+  INSIGHTS_DB_VERSION,
 } from "@codegraph/insights";
 import { CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_SCAFFOLD_TOKENS, LlmError, PROVIDERS, fakeLlmClient, type LlmClient, type LlmRequest, type Provider } from "@codegraph/llm";
 import { EXIT, UsageError } from "../src/exit.js";
@@ -196,7 +197,7 @@ describe("explain --dry-run", () => {
       const seam: ExplainSeam = { ...realSeam(), env: {}, clientFor: () => { throw new Error("a dry run asks for no client"); } };
       expect(await explainCommand(options(["--out", join(dir, "model.insights.jsonl"), "--dry-run"]), captureIo(), seam)).toBe(EXIT.OK);
       const after = loadSqlite().open(path);
-      expect(after.prepare("PRAGMA user_version").get()).toEqual({ user_version: 2 });
+      expect(after.prepare("PRAGMA user_version").get()).toEqual({ user_version: INSIGHTS_DB_VERSION });
       expect(after.prepare("SELECT count(*) AS n FROM insight").get()).toEqual({ n: 6 });
       after.close();
       expect(readdirSync(dir)).toEqual(["model.insights.db"]);

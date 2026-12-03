@@ -16,11 +16,12 @@ import {
   type InsightsHeader,
   type ModuleBlock,
   type OperationBlock,
+  type Rule,
   type TypeBlock,
   type WordEntry,
 } from "../src/schema.js";
 import { decodeInsights, encodeInsightsToString } from "../src/sidecar.js";
-import { INSIGHTS_APPLICATION_ID, INSIGHTS_DB_VERSION, INSIGHT_ANSWER_KIND, InsightsStoreError, answerInsight, insightsStorePathFor } from "../src/store.js";
+import { INSIGHTS_APPLICATION_ID, INSIGHTS_DB_READS_FROM, INSIGHTS_DB_VERSION, INSIGHT_ANSWER_KIND, InsightsStoreError, answerInsight, insightsStorePathFor } from "../src/store.js";
 import { summaryOf } from "../src/explain-spec.js";
 import { memoryBook, storeBook } from "../src/records.js";
 import { sqliteInsightsStore } from "../src/store-sqlite.js";
@@ -685,7 +686,7 @@ describe("version 2 (M19c): insight_word, a projection of every record's words",
     it("migrates with its records, failures, ledger and stamps intact, and exports the bytes the version-1 build did", () => {
       const path = v1Store();
       const { db, store } = open(path);
-      expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 2 });
+      expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: INSIGHTS_DB_VERSION });
       expect(store.stats()).toMatchObject({ records: 6, failures: 2, byLevel: { operation: 3, type: 2, module: 1 }, byOrigin: { llm: 5, template: 1 } });
       expect(store.runs()).toMatchObject([{ id: 1, startedAt: "2026-10-27T10:00:00.000Z", finishedAt: "2026-10-27T10:05:00.000Z", counts: { llm: 2, calls: 2 } }]);
       expect(store.exported()).toEqual({ path: "model.insights.jsonl", size: 4321, mtimeMs: 1760950800000 });
@@ -694,7 +695,7 @@ describe("version 2 (M19c): insight_word, a projection of every record's words",
       expect(projected(db)).toEqual(wordsOf(decodeInsights(V1_EXPORT).records));
       expect(projected(db).size).toBe(2);
       store.close();
-      // Migrated once: reopened, it is version 2 and the same store.
+      // Migrated once: reopened, it is this build's version and the same store.
       const again = open(path);
       expect(exportOf(again.store)).toBe(V1_EXPORT);
       expect(projected(again.db).size).toBe(2);
@@ -705,7 +706,7 @@ describe("version 2 (M19c): insight_word, a projection of every record's words",
     it("a reader refuses it, names the way to migrate without a call, and leaves its bytes alone", () => {
       const path = v1Store();
       const before = readFileSync(path);
-      expect(() => open(path, true)).toThrow(/at version 1 and this build reads 2.*--dry-run/u);
+      expect(() => open(path, true)).toThrow(/at version 1 and this build reads 2 to 3.*--dry-run/u);
       expect(readFileSync(path).equals(before)).toBe(true);
     });
 
@@ -721,6 +722,75 @@ describe("version 2 (M19c): insight_word, a projection of every record's words",
       expect(after.prepare("SELECT count(*) AS n FROM insight").get()).toEqual({ n: 6 });
       after.close();
     });
+  });
+});
+
+/* ── version 3 (M28): no table moved; the number says what a block may hold ── */
+
+describe("version 3 (M28): an operation's block may hold rules, and a build that reads 2 must not open it", () => {
+  /*
+   * A build that reads version 2 parses a block with a schema that does not know `rules` and drops the key on
+   * read: its export of a store that was PAID for would lose them without a word. Version 3 is the refusal. It
+   * changes no table, so a store this build wrote, stamped back to 2, IS a version-2 store.
+   */
+  const RULE: Rule = {
+    name: "A negative quantity is refused", kind: "guard", when: "the quantity is negative", inputs: [{ name: "quantity", role: "parameter" }],
+    effects: [{ kind: "raise", target: "EmptyBasket", value: null, matched: true }], otherwise: [], token: "quantity", at: { file: "src/Order.java", line: 12 },
+  };
+  const ruled = { ...op("o/place"), block: { ...OPERATION, rules: [RULE] } } as InsightRecord;
+  let dir: string | undefined;
+  afterEach(() => {
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+  const v2Store = (): string => {
+    dir = mkdtempSync(join(tmpdir(), "insights-v2-"));
+    const path = join(dir, "model.insights.db");
+    const db = loadSqlite().open(path);
+    const store = sqliteInsightsStore(db);
+    const run = store.beginRun({ header: HEADER, startedAt: "t" });
+    store.putUnit(run, "o/place", [ruled]);
+    store.putUnit(run, "t/Order", [type("t/Order")]);
+    store.close();
+    const stamp = loadSqlite().open(path);
+    stamp.exec("PRAGMA user_version = 2");
+    stamp.close();
+    return path;
+  };
+  const versionOf = (path: string): unknown => {
+    const db = loadSqlite().open(path);
+    try {
+      return db.prepare("PRAGMA user_version").get()?.["user_version"];
+    } finally {
+      db.close();
+    }
+  };
+
+  it("is this build's version, and a reader reads from 2: version 3 moved no table", () => {
+    expect(INSIGHTS_DB_VERSION).toBe(3);
+    expect(INSIGHTS_DB_READS_FROM).toBe(2);
+  });
+
+  it("a reader reads a version-2 store as it is and leaves it at 2", () => {
+    const path = v2Store();
+    const db = loadSqlite().open(path);
+    const store = sqliteInsightsStore(db, { readOnly: true });
+    expect(store.records().map((r) => r.id)).toEqual(["o/place", "t/Order"]);
+    expect(store.ruleHits()).toEqual([{ id: "o/place", name: undefined, file: undefined, model: undefined, rules: [RULE] }]);
+    store.close();
+    expect(versionOf(path)).toBe(2);
+  });
+
+  it("a writer stamps it 3 and exports the bytes it held", () => {
+    const path = v2Store();
+    const reader = sqliteInsightsStore(loadSqlite().open(path), { readOnly: true });
+    const before = exportOf(reader);
+    reader.close();
+    const store = sqliteInsightsStore(loadSqlite().open(path));
+    expect(exportOf(store)).toBe(before);
+    expect(before).toContain('"rules":[{');
+    store.close();
+    expect(versionOf(path)).toBe(3);
   });
 });
 

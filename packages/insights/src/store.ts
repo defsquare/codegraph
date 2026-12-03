@@ -44,8 +44,19 @@ import type { QuotedRecord } from "./spec.js";
  * keeps `<model>.insights.db`.
  */
 
-/** Bumped with every migration appended to the adapter's ladder — never regenerated. 2: `insight_word` (M19c). */
-export const INSIGHTS_DB_VERSION = 2;
+/**
+ * Bumped with every migration appended to the adapter's ladder — never regenerated. 2: `insight_word` (M19c).
+ * 3 (M28): no table moves; the number says an operation's block may hold `rules`, which a build that reads 2
+ * would drop on read and export without. That build now refuses the store instead.
+ */
+export const INSIGHTS_DB_VERSION = 3;
+
+/**
+ * The oldest version a READER of this build reads as it is. A reader never migrates, and version 3 moved no
+ * table: a version-2 store is read whole, so upgrading costs no page its explanations. Raise it with the first
+ * migration that changes what a reader's SQL sees.
+ */
+export const INSIGHTS_DB_READS_FROM = 2;
 
 /** `PRAGMA application_id`: "CGI1". A SQLite file that is not ours is refused, not migrated. */
 export const INSIGHTS_APPLICATION_ID = 0x43474931;
