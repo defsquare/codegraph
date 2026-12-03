@@ -1,5 +1,8 @@
 # The acceptance gate, on GitHub Actions (PLAN.md §13.7, M12c).
 #
+#   changes         which toolchains a push or a PR touches: every job below
+#                   runs only when its inputs changed; a tag or a manual run
+#                   (workflow_dispatch) runs them all
 #   verify          the TypeScript workspace: build, typecheck, tests, schemas/ drift
 #   java            the Spoon extractor's own suite
 #   java-native     the GraalVM binary — ONE JOB PER OS, because native-image
@@ -40,6 +43,7 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -50,8 +54,111 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
 
 jobs:
+  # Which jobs a change needs. An extractor's suite reads its own folder, its
+  # fixtures/<lang>/ and schemas/ (Ruby and Python also the shared writer in
+  # extractors/model-rs; the metrics pass every fixture), so each one is a
+  # positive list. The TypeScript workspace reads far more (every fixture,
+  # docs/, plugin/, website/content/, extractors/metrics' sources), so it is
+  # gated the other way round: it runs unless EVERY changed file lies in another
+  # toolchain's folder. A job skipped here skips its `needs` chain with it.
+  # A tag builds everything: the release needs every binary.
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ts:         ${{ steps.full.outputs.all == 'true' || steps.ts.outputs.ts == 'true' }}
+      ts-smoke:   ${{ steps.full.outputs.all == 'true' || steps.paths.outputs.ts-smoke == 'true' }}
+      desktop:    ${{ steps.full.outputs.all == 'true' || steps.paths.outputs.desktop == 'true' }}
+      java:       ${{ steps.full.outputs.all == 'true' || steps.paths.outputs.java == 'true' }}
+      csharp:     ${{ steps.full.outputs.all == 'true' || steps.paths.outputs.csharp == 'true' }}
+      ruby:       ${{ steps.full.outputs.all == 'true' || steps.paths.outputs.ruby == 'true' }}
+      python:     ${{ steps.full.outputs.all == 'true' || steps.paths.outputs.python == 'true' }}
+      elixir:     ${{ steps.full.outputs.all == 'true' || steps.paths.outputs.elixir == 'true' }}
+      metrics:    ${{ steps.full.outputs.all == 'true' || steps.paths.outputs.metrics == 'true' }}
+      website:    ${{ steps.full.outputs.all == 'true' || steps.paths.outputs.website == 'true' }}
+    steps:
+      - id: full
+        run: echo "all=${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}" >> "$GITHUB_OUTPUT"
+      # A pull request's changed files come from the API; a push needs the history.
+      - if: steps.full.outputs.all != 'true' && github.event_name == 'push'
+        uses: actions/checkout@v4
+      # `shared` is what every toolchain's gate reads: the workflow, the two
+      # scripts CI calls, and the contract the extractors validate against.
+      - id: paths
+        if: steps.full.outputs.all != 'true'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            shared: &shared
+              - .github/workflows/ci.yml
+              - build.sh
+              - test.sh
+              - scripts/lib.sh
+              - schemas/**
+            ts-smoke:
+              - *shared
+              - extractors/typescript/**
+              - fixtures/typescript/**
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+            desktop:
+              - *shared
+              - apps/desktop/**
+            java:
+              - *shared
+              - extractors/java/**
+              - fixtures/java/**
+            csharp:
+              - *shared
+              - extractors/csharp/**
+              - fixtures/csharp/**
+            ruby:
+              - *shared
+              - extractors/ruby/**
+              - extractors/model-rs/**
+              - fixtures/ruby/**
+            python:
+              - *shared
+              - extractors/python/**
+              - extractors/model-rs/**
+              - fixtures/python/**
+            elixir:
+              - *shared
+              - extractors/elixir/**
+              - fixtures/elixir/**
+            metrics:
+              - *shared
+              - extractors/metrics/**
+              - fixtures/**
+            website:
+              - *shared
+              - website/**
+      # `every`: a file counts only if it matches ALL the patterns, i.e. it lies
+      # outside each excluded folder. website.yml builds the site on its own.
+      - id: ts
+        if: steps.full.outputs.all != 'true'
+        uses: dorny/paths-filter@v3
+        with:
+          predicate-quantifier: every
+          filters: |
+            ts:
+              - '**'
+              - '!extractors/java/**'
+              - '!extractors/csharp/**'
+              - '!extractors/ruby/**'
+              - '!extractors/python/**'
+              - '!extractors/elixir/**'
+              - '!extractors/model-rs/**'
+              - '!.github/workflows/website.yml'
+
   verify:
     name: typescript workspace
+    needs: changes
+    if: needs.changes.outputs.ts == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,6 +182,8 @@ jobs:
   # Hugo version a developer runs locally. Independent of the Node toolchain.
   website:
     name: website (hugo)
+    needs: changes
+    if: needs.changes.outputs.website == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -94,6 +203,8 @@ jobs:
 
   java:
     name: java extractor
+    needs: changes
+    if: needs.changes.outputs.java == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -172,6 +283,8 @@ jobs:
   # builds itself — so a shallow checkout is all it needs.
   metrics:
     name: metrics pass
+    needs: changes
+    if: needs.changes.outputs.metrics == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -231,6 +344,8 @@ jobs:
   # provides; running needs nothing, least of all Ruby.
   ruby-test:
     name: ruby extractor
+    needs: changes
+    if: needs.changes.outputs.ruby == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -298,6 +413,8 @@ jobs:
   # growth), which the runner has; running needs nothing, least of all Python.
   python-test:
     name: python extractor
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -357,6 +474,8 @@ jobs:
 
   csharp-test:
     name: csharp extractor
+    needs: changes
+    if: needs.changes.outputs.csharp == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -426,7 +545,8 @@ jobs:
 
   typescript-smoke:
     name: typescript extractor on ${{ matrix.os }}
-    needs: verify
+    needs: [changes, verify]
+    if: needs.changes.outputs.ts-smoke == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -457,6 +577,8 @@ jobs:
 
   elixir-test:
     name: elixir extractor
+    needs: changes
+    if: needs.changes.outputs.elixir == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -590,7 +712,8 @@ jobs:
   # has WebKit). Not a bundle, not a signature: that is M14d's `desktop` job.
   desktop:
     name: desktop shell on ${{ matrix.os }}
-    needs: sea
+    needs: [changes, sea]
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
