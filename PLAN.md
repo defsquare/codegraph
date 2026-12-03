@@ -2736,7 +2736,7 @@ under one command-line contract (§13.5, schemas/README.md §8) exactly so
 this could be true: the app needs to know nothing about them but that
 contract and the file extensions they claim.
 
-Locked decisions, each with its reason (the delta table in §30 repeats them):
+Locked decisions, each with its reason (the delta table in §31 repeats them):
 
 - **Tauri is the shell, not a runtime.** Window, native menu, folder dialog,
   drag-and-drop, sidecar lifecycle, bundling, signing and notarization. No
@@ -3642,7 +3642,7 @@ file without one of them lying, so they do not share one:
 | will not open | degrade to the `.jsonl`, silently | a usage error naming the file; never overwritten |
 | committed / shared | never | never — the JSONL export is what is committed, diffed and handed to Specy |
 
-Locked decisions, each with its reason (the delta table in §30 repeats them):
+Locked decisions, each with its reason (the delta table in §31 repeats them):
 
 - **The db is the working copy; the JSONL becomes its deterministic export.**
   `<model>.insights.jsonl` keeps its format, its byte-determinism and its
@@ -9917,7 +9917,219 @@ back office); that is M13's rule, seen again here. (12) Tests with a 5 s
 limit time out when the machine is loaded (`scale.test.ts`, the end-to-end
 `explain` and `walk` runs): every suite passes run alone.
 
-## 29. Milestones
+## 29. Phase 26 — Rules: what an operation decides, in explain (M28)
+
+> Asked by the owner on 2026-12-03: explain should give, beside the meaning of
+> every code element, the rules of the code — wherever a branch or a loop has
+> a condition, the condition as a predicate over inputs and what it does as
+> effects on variables that exist — and they should be explain's, not a
+> separate walk's. Planned on `worktree-explain-walk`. The three questions of
+> §29.8 were ruled the same day: rules on by default, a guard in `rules` and
+> in `preconditions`, the `rules` walk kept. M28a started.
+
+Explain asks an operation for its `preconditions` (guards that reject, with a
+reason), its `postconditions` and the invariants it enforces (IN-3). A
+branch that does not reject has no place in the answer: a discount applied
+above a threshold, a `switch` that picks a tariff, a loop that accumulates a
+total. Nothing says what a condition changes. `plugin/walks/rules.json`
+(§27.7) asks a nearby question — `kind`, `when`, `then`, `error`, a line —
+but only behind entry points, in a store of its own, with `then` as prose.
+
+**The rule of the phase: a rule is a claim with a line, and each of its
+effects says whether a fact of the model holds it.** The predicate is the
+language model's reading: the code model holds no data flow (MM-9, "where a
+site is written, not what was checked before it"). The line is checked on
+receipt as IN-10 checks an anchor. A write, a raise and a call are also
+facts of the code model (`accesses`, `throws`, `invocations`), so the engine
+restates on each effect whether one matches. Nothing here enters
+`model.jsonl`.
+
+### 29.1 The answer: `rules` on the operation block
+
+One item per conditional construct the operation holds ITSELF (an `if`, a
+conditional expression, a `switch` clause, a loop, a guard that exits early).
+The rules of its callees are their own answers.
+
+```
+rules: [{
+  name,                       // ubiquitous-language name of the rule
+  kind:    guard | branch | loop,
+  when,                       // the predicate, in domain words
+  inputs:  [{ name, role: parameter | field | local | result | constant }],
+  effects: [{ kind: write | raise | return | call | emit, target, value }],
+  otherwise: [ …effects ],    // the else arm; [] when there is none
+  token, at: { file, line }   // a name or literal on the deciding line, and that line
+}]
+```
+
+- **`kind`** is three words. `guard`: the construct refuses (a throw, an
+  early error return). `branch`: it chooses between outcomes. `loop`: it
+  repeats over data; `when` then says what it iterates and until when. The
+  `rules` walk's other words (`validation`, `authorization`, `state change`,
+  `computation`) are either a guard's purpose or not conditional, and stay
+  that walk's.
+- **`inputs`** are the names the predicate reads, as written: the "predicate
+  over inputs" asked for. `result` is what an earlier call returned.
+- **`effects`** mirror Specy's flow steps (`write target = value when p`,
+  `raise E when p`, DATA-OPERATION-METAMODEL "Level 2 — Flow"), with `call`
+  and `emit` for a call made only under the condition. `target` is the
+  variable or field written, the error raised, the callee, the event;
+  `value` is what is written or returned, as an expression in the code's own
+  names, `null` when the kind has none. A write targets something that exists
+  before the construct: a field, a parameter, a local declared earlier.
+- **A guard is also a precondition.** `preconditions` keeps its Specy
+  meaning (the caller's obligation and the reason given); the rule adds the
+  line and the effect. Ruled (§29.8); what the duplication costs is counted
+  in M28e.
+- **`PROMPT_VERSION` stays `"2"`.** The record schema takes `rules` as
+  optional, as it took `words`; the answer schema requires it. **Absent means
+  not asked** (a record from before, a templated member, `--no-rules`);
+  `[]` means asked and none found. Readers keep the two apart.
+- **Trivial members are not asked** (IN-7): the template rule already
+  requires no branch and no throw. Their records keep their bytes.
+
+### 29.2 What moves, and what a store pays
+
+Rules are on by default; `--no-rules` on `explain` asks the question as it
+was (§29.8). A definition file handed to explain says the same with one
+key, emitted only when set (IN-10, "what a later definition key must
+respect"); the header's `walk` digest records it, as it records
+`directories: false`.
+
+- **A new fingerprint input, outside the chain.** What a unit is asked beyond
+  what its dependents quote is hashed in the fingerprint and left out of the
+  chain, as the words are (IN-5). A caller quotes a callee's description and
+  owner, never its rules, so turning rules on re-asks the asked operations and
+  nothing above them: every type, module and directory plans `reuse`.
+- **With `--no-rules`, nothing moves** but one line: plans, prompts,
+  response schemas, fingerprints and every record byte for byte as before
+  the phase. The side-car's header gains its `walk` key (the digest holds
+  `answer: { rules: false }`), as it does under `--no-directories`.
+- **Numbered source.** The operation level declares an anchor, so its shown
+  source carries file line numbers (IN-10). The slices hashed are unchanged.
+  Built with M28a, not M28b: a question that asks for a line must show one.
+- The estimate and the `[y/N]` stand before any call, so an existing store
+  is never re-asked unseen.
+
+### 29.3 What is kept: two checks and a count, on receipt
+
+1. **The line** (`checks.ts`, reused). `at` must be a line the prompt showed
+   OF THIS MEMBER (in a cycle's prompt, a line of another member fails) and
+   that line must hold `token`. A rule that fails is dropped; the record's
+   metadata counts it (`checks.dropped`, `checks.field.rules.lost`).
+2. **The facts** (new, in explain's `keep`). The engine restates `matched` on
+   each effect, as it restates a word's `in`: `true` when the member's facts
+   hold it — a `write` whose target is a field the operation has a write
+   access to, a `raise` whose target is a type it throws, a `call` whose
+   target is a callee it invokes; `false` when the kind and the role could
+   have matched and nothing does; `null` when no fact could say (a local, a
+   parameter, a `return`, an `emit`). Nothing is dropped on `false`: an
+   extractor may have missed the site. The model is not asked for `matched`.
+3. **Where the model writes `under`** (the TypeScript extractor, MM-9): a
+   rule whose line is the anchor of a construct some site of the operation is
+   under is counted (`rules.under.matched` in the metadata). A count, not a
+   filter: a branch that holds only an assignment has no site and no `under`.
+
+A check proves the line was shown and holds the name, and that a write or a
+raise exists somewhere in the operation; it does not prove the write happens
+under that condition. What passes is still a claim (§25.8).
+
+### 29.4 The estimate
+
+`COMPLETION_TOKENS_PER_BLOCK.operation` was fitted without rules. The
+estimate adds a figure per expected rule: `cyclomatic − 1` where an
+operation's `cyclomatic` is measured (the metrics pass, §18), a flat mean
+where it is not. `Prompt.asked` gains the count, beside `words` and
+`glossary`. Both figures are assumptions until the live run of M28e fits
+them, and `--estimate` says so.
+
+### 29.5 The readers
+
+- `codegraph insights model.jsonl --rules [--kind K] [--unmatched] [--json]`:
+  every rule of the store, per operation, with its line and its effects'
+  marks. `--id` shows an operation's rules with the rest of its block. The
+  summary counts the asked operations that hold no `rules` key (explained
+  before the phase): what a run would re-ask.
+- The side-car carries `rules` inside the operation block. `decode → import →
+  export` stays the identity; the property generates rules.
+- Docs: `docs/insights.md` IN-17, `docs/cli.md`, the website's explain and
+  insights pages, `CLAUDE.md`, the `discover-5-meaning` skill and
+  `capabilities.md`.
+
+### 29.6 Milestone split — five steps, each with its verification
+
+| Step | What | Verification |
+|---|---|---|
+| M28a | The answer and the fingerprint: `rules` in the operation block (answer schema required, record schema optional), the three closed vocabularies in `ddd.ts`, the task text, the input hashed outside the chain, `--no-rules` and its definition key, the header digest | red first: a block with a rule round-trips; one without `rules` still decodes to its bytes. With `--no-rules`, every golden of every fixture byte-identical to the build before. By default, a pre-M28 store of the Java fixture plans its asked operations and zero types, modules and directories. The side-car identity property with generated rules |
+| M28b | The checks: numbered operation source, the line check on the member's own slice, `matched` restated from the facts, the `under` count | a fabricating fake client: a rule on an unshown line, on another cycle member's line, with a token the line does not hold — each dropped and counted; a write to a field with no write access `false`, to a local `null`; a templated member untouched |
+| M28c | The estimate: the per-rule figure, `asked.rules` from `cyclomatic` | `--estimate` on a fixture with metrics and on one without; the plan `--json` carries the count; `--no-rules` prints the estimate of before |
+| M28d | The readers and the docs (§29.5) | `insights --rules` over a fixture store built by the fake client, text and JSON pinned; the read-only handle test of M16c; `plugin-commands.test.ts` parses every command the skill writes |
+| M28e | Two live runs, read by the owner: Spring PetClinic (Java, no `under`) and one bounded context of the back office (TypeScript, with `under`) | 20 rules of each read against their source: predicate right, effects right, line right. Figures kept: rules per operation, dropped, `matched` true / false / null, the `under` count, tokens per rule (the fit of §29.4), the cost against the run of before |
+
+### 29.7 Hazards, each with the test that pins it
+
+| Hazard | Test |
+|---|---|
+| an existing store is re-explained whole | M28a's plan count: zero types, modules, directories; `--no-rules` byte-identical |
+| a rule invented for a line of another cycle member | M28b: the check reads the member's slice, not the prompt's |
+| a strict-schema provider refuses the nested lists | `response-schemas.jsonl` regenerated and validated by each adapter's fake transport; a live call per provider in M28e |
+| a long operation yields forty rules and the answer is cut at `--max-tokens` | the failure record names the cut (IN-6, a failure is a record); the estimate's count is the warning. Measured in M28e |
+| `matched: false` read as "the rule is wrong" | the reader prints the three states with their meaning; docs say an extractor may miss a site |
+| a guard told twice (precondition and rule) drifts apart | counted in M28e: guards whose rule and precondition name different reasons |
+| a walk definition's digests move | `checked-fields.test.ts` pinned digests untouched: the new fingerprint input is absent for every spec that does not give it |
+
+### 29.8 Decided by the owner (2026-12-03)
+
+1. **Default.** Rules are on by default; `--no-rules` asks the question as
+   it was (as `context.directories` was ruled, §28.8).
+2. **Guards.** A guard is in `rules` and in `preconditions`.
+3. **The `rules` walk.** Kept: the cheaper purchase behind entry points.
+
+### 29.9 Deferred, explicitly
+
+- **A header that says rules were asked.** A plain header means rules asked
+  since this phase and not asked before it; the record tells them apart
+  (`rules` absent or present), the header does not.
+
+- **`under` on `accesses` edges.** A write site under its constructs would
+  make "this field is written under this `if`" a FACT, for every extractor
+  that writes `under`; the language model would then only name the predicate
+  in domain words. It is a contract change (MM-9 covers `invocation` and
+  `throws`) and the stronger route; this phase is the reading without it.
+- **`under` and `arguments` from the five other extractors** (§27.8, owed 3).
+- **The roll-up.** A type's prompt quoting its operations' rules, to ask for
+  its state machine and invariants from them. It puts rules in the chain: a
+  rule change would then re-ask the types above.
+- **The behaviour page.** Explain's rules beside the raise-site rules of
+  `behaviour.json`, handed by the CLI as a projection the way boundary
+  `concepts` are; `@codegraph/behaviour` keeps reading no store.
+- **`.dataop`.** The lowering states what the code model holds (§26); a
+  guard read by a language model is not that.
+- **The navigator panel.** A type's panel listing its operations' rules.
+
+### 29.10 As built
+
+- **M28a — the answer and the fingerprint** (2026-12-03, on
+  `worktree-explain-walk`). `Rule` and `RuleEffect` in `schema.ts`, the three
+  vocabularies and their definitions in `ddd.ts`; `ANSWER_BLOCKS` is the answer
+  of before (no `rules` key), `RULES_ANSWER_BLOCKS` the default's.
+  `WalkSpec.asks` and `FingerprintInputs.asks`: hashed by the fingerprint and
+  the pre-split stamp, left out of `chainOf`. `EXPLAIN_WALK` is untouched and
+  is what `--no-rules` asks; `explainWithRules(units)` is the default: the
+  `## Rules` section closing the operation's system message, numbered
+  operation source, `RULES_ASKED` (`{ rules: "1" }`) on every asked operation.
+  `--no-rules` on `explain` alone; `answer.rules: false` in a file handed to
+  `explain --walk`, refused in a walk of one's own; the header digest.
+  **The gate:** the eight golden cases of before run with `--no-rules`
+  against their committed files: plan, hashes, prompts, system messages and
+  response schemas untouched; one line moves per case, the side-car's header.
+  **Counted on the goldens:** Java, 77 units — 48 asked operations move their
+  fingerprint, 9 templated members and every type and module keep theirs, no
+  chain moves. TypeScript, 99 units — 48 asked operations, 3 templated, the
+  same. The checks, the `matched` mark and the estimate are M28b and M28c: a
+  rule answered now is stored unchecked.
+
+## 30. Milestones
 
 | # | Milestone | Definition of done |
 |---|---|---|
@@ -9999,8 +10211,13 @@ limit time out when the machine is loaded (`scale.test.ts`, the end-to-end
 | M27c | Directories — the views | built on `docs/m27-directory-entities` (§28.9 as built): navigator rows, nested city districts, the Graph tab's third mode, a vocabulary scope per directory |
 | M27d | Directories — explain and walk | built on `docs/m27-directory-entities` (§28.9 as built), its live run made and read (2026-12-03); `context.directories` on by default since, the level opt-in, both priced: `context.directories` in a prompt, a `directory` level asked after its files; fingerprints byte-identical on a model without directories |
 | M27e | Directories — Python, Ruby, Elixir | planned: the same kind and rule through `extractors/model-rs`, Elixir's key and the metrics pass's reader; a Python directory is not a package |
+| M28a | Rules — the answer and the fingerprint | planned (§29): `rules` on explain's operation block (`kind`, `when`, `inputs`, `effects`, `otherwise`, a line), hashed outside the chain; with `--no-rules` every golden byte-identical, by default a pre-M28 store re-asks its asked operations and nothing above them |
+| M28b | Rules — the checks | planned: the line shown of the member and holding its token, else dropped; `matched` restated on each effect from the write, throw and call facts; the `under` count where the model writes it |
+| M28c | Rules — the estimate | planned: a figure per expected rule, from `cyclomatic` where measured |
+| M28d | Rules — the readers and the docs | planned: `insights --rules`, the side-car identity, IN-17, the CLI and website pages, the skill |
+| M28e | Rules — two live runs | planned: PetClinic and one bounded context of the back office, 20 rules of each read against their source by the owner; the token figures fitted |
 
-## 30. Decisions made in this plan (deltas vs. the design doc)
+## 31. Decisions made in this plan (deltas vs. the design doc)
 
 | Topic | Decision | Rationale |
 |---|---|---|
