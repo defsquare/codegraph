@@ -154,7 +154,8 @@ Three moves, in this order:
    question the next tutorial is about. The City tab keeps your camera where
    you left it.
 
-Module dependencies are always painted on the ground. Arrows between types are
+Module dependencies are painted on the ground (the **Module arrows** toggle;
+a city with more than 500 of them opens with it off). Arrows between types are
 hidden until you select something. That is deliberate: a
 corpus this size has 1409 type arcs, and all of them at once is a hairball, not
 a picture.

@@ -163,7 +163,7 @@ export function legendModel(city: CityLayout): readonly LegendEntry[] {
       swatch: null,
       label: "district arrows",
       detail:
-        "module dependencies painted flat on the land, always visible — a " +
+        "module dependencies painted flat on the land ('Module arrows' toggle) — a " +
         "district stands above what it depends on; cycles share a row",
     });
   }

@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { arcState, groundArcState, highlightMap, type ArrowToggles } from "../src/scene/focus.js";
+import {
+  arcState,
+  groundArcState,
+  highlightMap,
+  moduleArrowsOnByDefault,
+  type ArrowToggles,
+} from "../src/scene/focus.js";
 import {
   ARROW_ALPHA_DIMMED,
   ARROW_ALPHA_FOCUS,
   ARROW_ALPHA_MAX,
   ARROW_ALPHA_MIN,
+  MODULE_ARROWS_REST_LIMIT,
 } from "../src/theme.js";
 
 /**
@@ -20,6 +27,7 @@ const toggles = (overrides: Partial<ArrowToggles> = {}): ArrowToggles => ({
   fanOut: true,
   externals: true,
   tangles: false,
+  modules: true,
   ...overrides,
 });
 
@@ -145,6 +153,17 @@ describe("groundArcState", () => {
     expect(groundArcState(cut, null, toggles()).role).toBe("rest");
   });
 
+  it("with module arrows off, hides the resting land but still shows a selection's own", () => {
+    const off = toggles({ modules: false });
+    expect(groundArcState(arc, null, off)).toEqual({ role: "hidden", alpha: 0 });
+    expect(groundArcState(arc, "elsewhere", off)).toEqual({ role: "hidden", alpha: 0 });
+    expect(groundArcState(arc, "a", off).role).toBe("fanOut");
+    expect(groundArcState(arc, "b", off).role).toBe("fanIn");
+    // The tangles toggle is the feedback arrows' own gate.
+    expect(groundArcState({ ...arc, feedback: true }, null, toggles({ modules: false, tangles: true })).role)
+      .toBe("feedback");
+  });
+
   it("the externals toggle hides stub arrows even at rest", () => {
     const external = { ...arc, external: true };
     expect(groundArcState(external, null, toggles({ externals: false }))).toEqual({
@@ -152,6 +171,14 @@ describe("groundArcState", () => {
       alpha: 0,
     });
     expect(groundArcState(external, null, toggles()).role).toBe("rest");
+  });
+});
+
+describe("moduleArrowsOnByDefault", () => {
+  it("shows the land's arrows up to the limit and starts a denser city with them off", () => {
+    expect(moduleArrowsOnByDefault(0)).toBe(true);
+    expect(moduleArrowsOnByDefault(MODULE_ARROWS_REST_LIMIT)).toBe(true);
+    expect(moduleArrowsOnByDefault(MODULE_ARROWS_REST_LIMIT + 1)).toBe(false);
   });
 });
 

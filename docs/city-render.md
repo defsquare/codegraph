@@ -127,7 +127,7 @@ Selection is one thing at a time, on purpose:
   amber (into it) / blue (out of it), each direction toggleable, while every
   other arrow dims to a trace. Clicking the same plate (or empty ground)
   clears it.
-- **Module dependencies are STATIC, painted flat on the land, always visible** —
+- **Module dependencies are STATIC, painted flat on the land, visible at rest** —
   one arrow per district pair, straight from the source plate's curb to the
   target's, arrowhead at the target. They aggregate what the artifact's
   `districtArrows` already aggregated (never a renderer-made sum), and they run
@@ -136,6 +136,10 @@ Selection is one thing at a time, on purpose:
   nothing: a pair where one district CONTAINS the other (the child stands on
   its ancestor — there is no land between them; the card still counts it), and
   a mutual pair slides each direction to its own side so a cycle stays legible.
+  The **Module arrows** toggle hides them at rest; a city with more than
+  `MODULE_ARROWS_REST_LIMIT` (500) drawn arrows opens with it OFF, because past
+  a few hundred the arrows cover the land (Broadleaf: 6854). Off, the land is
+  bare and a selected district shows its own arrows alone, like type arcs.
 - **A directory plate** (M27c: a district with no building of its own and
   districts below it) is drawn like a nested package: ground that holds its
   children, one thickness lower, same tint rule. Hovering it reads

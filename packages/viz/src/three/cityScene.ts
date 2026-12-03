@@ -222,7 +222,8 @@ export function createCityScene(city: CityLayout, initialPalette: CityPalette): 
   }
 
   // District arrows: the same fat-line construction, but flat on the land and
-  // ALWAYS visible — the dependency order the layout stacks, drawn. Selection
+  // visible at rest (the 'Module arrows' toggle) — the dependency order the
+  // layout stacks, drawn. Selection
   // re-tints a district's own arrows by direction and dims the others.
   const districtArrows = buildArcLines(
     dArcs.map((arc) => ({ segments: arc.segments, tint: new THREE.Color(GROUND_ARROW_COLOR) })),
@@ -309,7 +310,7 @@ export function createCityScene(city: CityLayout, initialPalette: CityPalette): 
   }
   // The land shows the dependency order from the first frame; applyToggles
   // repaints with the header's live toggles right after.
-  paintDistrictArcs(null, { fanIn: true, fanOut: true, externals: true, tangles: false });
+  paintDistrictArcs(null, { fanIn: true, fanOut: true, externals: true, tangles: false, modules: true });
 
   // SELECTION LIGHTS UP THE NEIGHBORHOOD: the origin darkens (selected =
   // darker, the plate rule), and the far end of every VISIBLE arc tints toward

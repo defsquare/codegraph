@@ -1,4 +1,5 @@
 import type { CityLayout, ReplayCityLayout } from "@codegraph/city";
+import { MODULE_ARROWS_REST_LIMIT } from "../theme.js";
 import { legendModel, type LegendEntry } from "./legend.js";
 
 /**
@@ -34,7 +35,9 @@ function dependencyOrderParagraph(city: CityLayout | null): string {
   return (
     `${order} The flat arrows painted on the land carry the dependencies — one ` +
     "arrow per district pair, aggregating every underlying dependency, " +
-    "pointing at what the source depends on. They are always visible."
+    "pointing at what the source depends on. 'Module arrows' shows or " +
+    `hides them at rest; a city with more than ${MODULE_ARROWS_REST_LIMIT} ` +
+    "starts with them hidden, and a selected district always shows its own."
   );
 }
 

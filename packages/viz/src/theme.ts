@@ -124,6 +124,13 @@ export const GROUND_ARROW_PAIR_OFFSET = 1.2;
  * district pair is on screen at once, so at full width a large corpus turns into
  * a solid mat. Selected and tangle arrows keep the full widths. */
 export const GROUND_ARROW_REST_WIDTH = 1 / 3;
+/**
+ * Above this many drawn ground arrows, a city opens with the 'Module arrows'
+ * toggle OFF: past a few hundred, every district pair at once covers the land
+ * (Broadleaf: 6854 arrows over 854 districts) and hides the buildings it
+ * should explain. Selection still shows a district's own arrows either way.
+ */
+export const MODULE_ARROWS_REST_LIMIT = 500;
 /** Line segments per ground arrow: the shaft plus two arrowhead strokes. */
 export const GROUND_ARROW_SEGMENTS = 3;
 

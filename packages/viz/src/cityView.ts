@@ -14,7 +14,7 @@ import {
   type DetailRow,
   type DistrictDetails,
 } from "./scene/details.js";
-import type { ArrowToggles } from "./scene/focus.js";
+import { moduleArrowsOnByDefault, type ArrowToggles } from "./scene/focus.js";
 import { framingRadius } from "./scene/center.js";
 import { HELP_SEEN_KEY, helpModel } from "./scene/help.js";
 import { buildingLabel, districtTooltip } from "./scene/labels.js";
@@ -30,7 +30,14 @@ import {
 import { sourceUrl } from "./scene/source.js";
 import { createCityScene, type CityScene } from "./three/cityScene.js";
 import { BuildingPicker } from "./three/picking.js";
-import { AGE_FADE_GRAY, CO_CHANGE_COLOR, COLORS, REPLAY_HEAT_COLOR, TANGLE_COLOR } from "./theme.js";
+import {
+  AGE_FADE_GRAY,
+  CO_CHANGE_COLOR,
+  COLORS,
+  MODULE_ARROWS_REST_LIMIT,
+  REPLAY_HEAT_COLOR,
+  TANGLE_COLOR,
+} from "./theme.js";
 import "./style.css";
 
 /**
@@ -94,6 +101,7 @@ const TEMPLATE = `
     <label><input type="checkbox" class="cv-toggle-fan-out" checked /> Show fan-out</label>
     <label><input type="checkbox" class="cv-toggle-externals" checked /> Show externals</label>
     <label><input type="checkbox" class="cv-toggle-tangles" /> Tangles</label>
+    <label class="cv-modules-label"><input type="checkbox" class="cv-toggle-modules" checked /> Module arrows</label>
     <label class="cv-cochange-label" hidden><input type="checkbox" class="cv-toggle-cochange" checked /> Show co-change</label>
     <label class="cv-color-mode-label" hidden>Colors
       <select class="cv-color-mode">
@@ -176,6 +184,8 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
   const toggleFanOut = must<HTMLInputElement>(".cv-toggle-fan-out");
   const toggleExternals = must<HTMLInputElement>(".cv-toggle-externals");
   const toggleTangles = must<HTMLInputElement>(".cv-toggle-tangles");
+  const toggleModules = must<HTMLInputElement>(".cv-toggle-modules");
+  const modulesLabel = must<HTMLElement>(".cv-modules-label");
   const toggleCoChange = must<HTMLInputElement>(".cv-toggle-cochange");
   const coChangeLabel = must<HTMLElement>(".cv-cochange-label");
   const colorMode = must<HTMLSelectElement>(".cv-color-mode");
@@ -286,6 +296,7 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
       fanOut: toggleFanOut.checked,
       externals: toggleExternals.checked,
       tangles: toggleTangles.checked,
+      modules: toggleModules.checked,
     };
   }
 
@@ -306,7 +317,14 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
     cityScene.setFocus(buildings ? locked : null, fanToggles());
     cityScene.setDistrictFocus(selectedDistrict, fanToggles());
   }
-  for (const toggle of [toggleBuildings, toggleFanIn, toggleFanOut, toggleExternals, toggleTangles]) {
+  for (const toggle of [
+    toggleBuildings,
+    toggleFanIn,
+    toggleFanOut,
+    toggleExternals,
+    toggleTangles,
+    toggleModules,
+  ]) {
     toggle.addEventListener("change", applyToggles);
   }
 
@@ -386,6 +404,14 @@ export function mountCityView(host: HTMLElement, options: CityViewOptions = {}):
     // `corpus` arrived with this feature; older artifacts fall back to the view.
     const corpus = (city as { corpus?: { name?: string } }).corpus;
     corpusName.textContent = corpus?.name ?? city.view.name ?? "city.json";
+    // Each city opens with its own default: a dense land starts bare.
+    const drawn = cityScene.districtArcs.length;
+    toggleModules.checked = moduleArrowsOnByDefault(drawn);
+    modulesLabel.title =
+      `${drawn} module arrows on the land` +
+      (toggleModules.checked
+        ? ""
+        : ` — more than ${MODULE_ARROWS_REST_LIMIT}, so they start hidden; a selected district still shows its own`);
     renderHelp(city);
     applyToggles();
     loader.hidden = true;

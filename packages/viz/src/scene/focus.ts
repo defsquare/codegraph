@@ -3,6 +3,7 @@ import {
   ARROW_ALPHA_FOCUS,
   ARROW_ALPHA_MAX,
   ARROW_ALPHA_MIN,
+  MODULE_ARROWS_REST_LIMIT,
 } from "../theme.js";
 
 /** The header's arrow controls, as the decision table reads them. */
@@ -15,6 +16,13 @@ export interface ArrowToggles {
   readonly externals: boolean;
   /** Show the minimum feedback set — the cycle-breaking cuts — at rest. */
   readonly tangles: boolean;
+  /** Show the module (district) arrows at rest — the land's dependency overview. */
+  readonly modules: boolean;
+}
+
+/** Whether a city with this many drawn ground arrows opens with them shown. */
+export function moduleArrowsOnByDefault(arrowCount: number): boolean {
+  return arrowCount <= MODULE_ARROWS_REST_LIMIT;
 }
 
 export type ArcRole = "fanIn" | "fanOut" | "feedback" | "hidden";
@@ -89,10 +97,13 @@ export interface GroundArcState {
 
 /**
  * The DISTRICT arrows' own decision table: unlike type arcs they are STATIC —
- * always on the land, weight as alpha — so "nothing selected" is a visible
+ * on the land, weight as alpha — so "nothing selected" is a visible
  * resting state, not a hidden one. A selected district turns exactly its own
  * arrows to the direction hues (per the fan toggles); every other arrow dims
  * but stays, keeping the landscape's dependency order readable throughout.
+ * With the 'Module arrows' toggle off the resting land is bare, as type arcs
+ * are: nothing selected shows nothing, and a selection shows its own arrows
+ * alone (non-incident ones hide instead of dimming).
  * Two rules are shared verbatim with `arcState`: an arrow touching a stub
  * district exists only while the externals toggle says so, and a feedback arrow
  * under the tangles toggle wears the tangle role.
@@ -105,6 +116,7 @@ export function groundArcState(
   if (arc.external && !toggles.externals) return { role: "hidden", alpha: 0 };
   if (arc.feedback && toggles.tangles) return tangleState(arc, selected);
   if (selected === null) {
+    if (!toggles.modules) return { role: "hidden", alpha: 0 };
     return {
       role: "rest",
       alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_MAX - ARROW_ALPHA_MIN),
@@ -112,7 +124,9 @@ export function groundArcState(
   }
   const isOut = arc.from === selected && toggles.fanOut;
   const isIn = arc.to === selected && toggles.fanIn;
-  if (!isOut && !isIn) return { role: "rest", alpha: ARROW_ALPHA_DIMMED };
+  if (!isOut && !isIn) {
+    return toggles.modules ? { role: "rest", alpha: ARROW_ALPHA_DIMMED } : { role: "hidden", alpha: 0 };
+  }
   return {
     role: isOut ? "fanOut" : "fanIn",
     alpha: ARROW_ALPHA_MIN + arc.weight * (ARROW_ALPHA_FOCUS - ARROW_ALPHA_MIN),
