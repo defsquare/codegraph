@@ -12,6 +12,7 @@ import {
   unwrap,
 } from "./ids.js";
 import { literalOf, valueOf } from "./literals.js";
+import { TypeExprs } from "./type-exprs.js";
 import { cyclomatic, sloc } from "./measures.js";
 import { disambiguated, escapePath, keyIndex, moduleKey, renderKey, type Key } from "./model/keys.js";
 import type { Anchor, Entity, Kind, Literal, Space, Trait } from "./model/model.js";
@@ -162,6 +163,7 @@ const INVOCABLE_TRAITS: readonly Trait[] = [
 
 class FileVisitor {
   readonly #relative: string;
+  readonly #typeExprs: TypeExprs;
 
   constructor(
     private readonly corpus: Corpus,
@@ -171,6 +173,7 @@ class FileVisitor {
     private readonly source: ts.SourceFile,
   ) {
     this.#relative = corpus.relative(source.fileName);
+    this.#typeExprs = new TypeExprs(ids, source);
   }
 
   // ----------------------------------------------------------------- files ----
@@ -296,10 +299,8 @@ class FileVisitor {
     };
     if (ts.isTypeAliasDeclaration(node)) {
       const aliased = this.typeKeyOfNode(node.type);
-      if (aliased !== undefined) {
-        entity.declaredType = aliased;
-        (entity.traits as Trait[]).push("TTypedEntity");
-      }
+      if (aliased !== undefined) entity.declaredType = aliased;
+      this.withTypeExpr(node.type, entity);
     }
     this.withComments(node, entity);
     this.table.add(entity, this.ids.position(node));
@@ -456,10 +457,15 @@ class FileVisitor {
 
   withReturnType(node: ts.SignatureDeclaration, entity: Entity): void {
     const declared = node.type === undefined ? undefined : this.typeKeyOfNode(node.type);
-    if (declared !== undefined) {
-      entity.declaredType = declared;
-      (entity.traits as Trait[]).push("TTypedEntity");
-    }
+    if (declared !== undefined) entity.declaredType = declared;
+    this.withTypeExpr(node.type, entity);
+  }
+
+  /** MM-7: the written type, `?:` read as nullable; marks TTypedEntity once the entity carries a type. */
+  withTypeExpr(node: ts.TypeNode | undefined, entity: Entity, optional = false): void {
+    if (node !== undefined) entity.typeExpr = this.#typeExprs.of(node, optional);
+    const typed = entity.declaredType !== undefined || entity.typeExpr !== undefined;
+    if (typed && !entity.traits.includes("TTypedEntity")) (entity.traits as Trait[]).push("TTypedEntity");
   }
 
   // ------------------------------------------------------------ structural ----
@@ -490,6 +496,7 @@ class FileVisitor {
       anchor: this.anchorOf(node),
     };
     this.withDeclaredType(node, entity);
+    if (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node)) this.withTypeExpr(node.type, entity, node.questionToken !== undefined);
     const readonly = ts.isPropertyDeclaration(node) && (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Readonly) !== 0;
     const initializer = ts.isPropertyDeclaration(node) || ts.isPropertyAssignment(node) ? node.initializer : undefined;
     if (readonly && initializer !== undefined) this.withValue(initializer, entity);
@@ -524,6 +531,7 @@ class FileVisitor {
       anchor: this.anchorOf(node),
     };
     this.withDeclaredType(node, entity);
+    this.withTypeExpr(node.type, entity);
     const isConst = (ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const) !== 0;
     if (isConst && node.initializer !== undefined) this.withValue(node.initializer, entity);
     this.withComments(node.parent?.parent ?? node, entity);
@@ -550,6 +558,7 @@ class FileVisitor {
       anchor: this.anchorOf(node),
     };
     this.withDeclaredType(node, entity);
+    this.withTypeExpr(node.type, entity, node.questionToken !== undefined);
     if (node.initializer !== undefined) this.withValue(node.initializer, entity);
     const added = this.table.add(entity, this.ids.position(node.name));
     this.noteParameter(parent, added.key);
@@ -568,6 +577,7 @@ class FileVisitor {
           anchor: this.anchorOf(node),
         };
         this.withDeclaredType(node, property);
+        this.withTypeExpr(node.type, property, node.questionToken !== undefined);
         this.table.add(property, this.ids.position(node.name));
       }
     }

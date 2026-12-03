@@ -1,5 +1,5 @@
 import { compareKeys, compareText, isModuleKey, keyIndex, renderKey, type Key } from "./keys.js";
-import type { Anchor, ControlConstruct, Edge, Entity, Literal, Model, NamedArgument } from "./model.js";
+import type { Anchor, ControlConstruct, Edge, Entity, Literal, Model, NamedArgument, TypeExpr } from "./model.js";
 
 /**
  * The JSONL writer (schemas/README.md): one record per line in canonical
@@ -13,15 +13,17 @@ import type { Anchor, ControlConstruct, Edge, Entity, Literal, Model, NamedArgum
  * 1.1.0: edges to stubs name the member they reach (MM-6). 1.3.0: a call or
  * throw site carries its arguments and the constructs it sits under (MM-9).
  * 1.4.0: a directory is a module keyed `(<path>, "", "dir")` (MM-10).
- * (1.2.0's keys, `typeExpr` and `receiver`, this extractor does not write.)
+ * 1.5.0: a type expression may be a `literal` (MM-11); this extractor writes
+ * 1.2.0's `typeExpr` since (M28), and still no `receiver`.
  */
-const SCHEMA_VERSION = "1.4.0";
+const SCHEMA_VERSION = "1.5.0";
 
 /** The key order every entity record is written in (core's ENTITY_KEY_ORDER). */
 const ENTITY_KEY_ORDER = [
   "name",
   "signature",
   "declaredType",
+  "typeExpr",
   "isStub",
   "parent",
   "attachedTo",
@@ -235,6 +237,8 @@ export function* encode(model: Model): Generator<string> {
       }
       case "value":
         return encodeLiteral(value as Literal, `${owner}.value`);
+      case "typeExpr":
+        return encodeTypeExpr(value as TypeExpr, `${owner}.typeExpr`);
       case "declaredType":
       case "parent":
       case "attachedTo":
@@ -244,6 +248,34 @@ export function* encode(model: Model): Generator<string> {
         return (value as Key[]).map((ref) => refOf(ref, `${owner}.${key}`));
       default:
         return value;
+    }
+  }
+
+  /** Core's `mapTypeExpr`: surrogates inside, each node's keys `k` first, then the form's in table order. */
+  function encodeTypeExpr(expr: TypeExpr, from: string): unknown {
+    switch (expr.k) {
+      case "named":
+        return expr.args === undefined
+          ? { k: "named", type: refOf(expr.type, from) }
+          : { k: "named", type: refOf(expr.type, from), args: expr.args.map((arg) => encodeTypeExpr(arg, from)) };
+      case "primitive":
+        return { k: "primitive", name: expr.name };
+      case "array":
+        return { k: "array", of: encodeTypeExpr(expr.of, from) };
+      case "nullable":
+        return { k: "nullable", of: encodeTypeExpr(expr.of, from) };
+      case "function": {
+        const params = expr.params.map((param) => encodeTypeExpr(param, from));
+        return expr.returns === undefined ? { k: "function", params } : { k: "function", params, returns: encodeTypeExpr(expr.returns, from) };
+      }
+      case "union":
+        return { k: "union", of: expr.of.map((member) => encodeTypeExpr(member, from)) };
+      case "variable":
+        return { k: "variable", name: expr.name };
+      case "literal":
+        return { k: "literal", value: { k: expr.value.k, v: expr.value.v } };
+      case "unevaluated":
+        return { k: "unevaluated", source: expr.source };
     }
   }
 

@@ -270,7 +270,7 @@ describe("the writer (contract 1.3.0)", () => {
   };
   const out = [...encode(small)];
 
-  // MM-9 arrived in 1.3.0; a later, additive step keeps it (1.4.0: MM-10).
+  // MM-9 arrived in 1.3.0; later, additive steps keep it (1.4.0: MM-10; 1.5.0: MM-11).
   it("writes schema version 1.3.0 or later", () => {
     const [major, minor] = (JSON.parse(out[0] as string).schemaVersion as string).split(".").map(Number);
     expect(major).toBe(1);
