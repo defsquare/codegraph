@@ -83,7 +83,7 @@ dependencies
   ts:packages#dir -> ts:legacy-lib          weight=1  kinds=import  provenance=declared
 ```
 
-Two limits. Only the TypeScript extractor writes directories today; Java and C# models have packages and namespaces instead, and there `--level directory` gives the module fold. The root is not an entity and a directory's key is its path from the root, so a model extracted with `--src src` and one extracted with `--src .` hold different directories.
+Two limits. The TypeScript, Python and Elixir extractors write directories; the Ruby, Java and C# ones do not (Java and C# models have packages and namespaces instead), and on a model without directories `--level directory` gives the module fold. The root is not an entity and a directory's key is its path from the root, so a model extracted with `--src src` and one extracted with `--src .` hold different directories.
 
 ## Exit codes
 

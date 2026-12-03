@@ -53,7 +53,7 @@ See [City metrics](/docs/reference/city-metrics/).
 
 ## `districts[]` — `District`
 
-A district is a module that a building stands in, or a **directory** (a module written as a path ending with `/` in the file table, TypeScript today) with at least one district below it. A directory district holds districts and no building, and no arrow of `districtArrows` starts or ends on it: there are no directory-level arrows. A directory with nothing below it in the view is no district. A model without directories gives the same bytes as before they existed.
+A district is a module that a building stands in, or a **directory** (a module written as a path ending with `/` in the file table: TypeScript, Python and Elixir models hold them) with at least one district below it. A directory district holds districts and no building, and no arrow of `districtArrows` starts or ends on it: there are no directory-level arrows. A directory with nothing below it in the view is no district. A model without directories gives the same bytes as before they existed.
 
 | Field | Type | Meaning |
 |---|---|---|

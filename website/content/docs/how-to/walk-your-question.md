@@ -165,7 +165,7 @@ Declined, nothing is written. Change the answer fields and the store is refused 
 
 ## Ask about directories
 
-On a model whose files are written in directories (the TypeScript fixture, or any TypeScript model since M27), every prompt shows by default where its unit is written: the directories above it, with the names written directly in each. A walk can also ask each directory as a unit of its own:
+On a model whose files are written in directories (the TypeScript fixture, or any TypeScript, Python or Elixir model), every prompt shows by default where its unit is written: the directories above it, with the names written directly in each. A walk can also ask each directory as a unit of its own:
 
 ```bash
 codegraph walk fixtures/typescript/expected/model.jsonl --src fixtures/typescript/src \
@@ -181,7 +181,7 @@ codegraph walk fixtures/typescript/expected/model.jsonl --src fixtures/typescrip
 ```
 
 - `--levels …,directory` asks each directory after the files and directories written in it, shown what was answered of each. Name it when the question is about the parts of the system rather than the code in them. Nothing depends on a directory, so adding the level to a walk that already ran asks the directories alone.
-- The `directories:` line prices the section. What it shows is part of what each answer is computed from: adding, removing or renaming a file asks again every unit written below its directory. `--no-directories` turns it off, for a codebase whose files move between runs. Choose once per walk: a store keeps the choice it was filled with, and switching asks those units again, under the notice that the definition changed. A walk store filled before this version, on a re-extracted TypeScript model, was filled without the section: keep it with `--no-directories`, or let the first default run ask it again.
+- The `directories:` line prices the section. What it shows is part of what each answer is computed from: adding, removing or renaming a file asks again every unit written below its directory. `--no-directories` turns it off, for a codebase whose files move between runs. Choose once per walk: a store keeps the choice it was filled with, and switching asks those units again, under the notice that the definition changed. A walk store filled before this version, on a re-extracted TypeScript, Python or Elixir model, was filled without the section: keep it with `--no-directories`, or let the first default run ask it again.
 
 In a file, the same is `"levels": [..., "directory"]`, `"context": { "directories": false }` to turn the section off, and a directory's own task and fields under `prompt.task.directory` and `answer.fields.directory`; see [directories](/docs/reference/walk-definition/#directories-where-a-unit-is-written-and-a-level-of-their-own).
 
