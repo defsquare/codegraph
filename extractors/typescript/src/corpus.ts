@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import ts from "typescript";
+import { ancestorGitignores, IgnoreStack, readGitignore } from "./gitignore.js";
 import { absolute, commonRoot, display, isUnder, relativeOrOutside, relativeTo, slashes } from "./paths.js";
 
 /**
@@ -19,6 +20,8 @@ export interface CorpusOptions {
   readonly tsconfig: string | undefined;
   readonly allowJs: boolean;
   readonly ignoreNodeModules: boolean;
+  /** Leave out what the `.gitignore` files at, below and above (to the repository top) each root exclude. */
+  readonly gitignore: boolean;
 }
 
 export interface WorkspacePackage {
@@ -35,6 +38,8 @@ export interface Corpus {
   readonly rootDisplay: string;
   /** Absolute corpus files, sorted by root-relative path (code-unit order). */
   readonly files: readonly string[];
+  /** Directories and source files the walk left out because a `.gitignore` excludes them. */
+  readonly gitignored: number;
   readonly program: ts.Program;
   readonly checker: ts.TypeChecker;
   readonly configPath: string | undefined;
@@ -95,7 +100,7 @@ export function loadCorpus(options: CorpusOptions): Corpus {
       ? display(options.sources[0] as string)
       : display(relativeOrOutside(slashes(options.cwd), root) || ".");
 
-  const walked = walk(rootsFull, options.allowJs);
+  const walked = walk(rootsFull, options.allowJs, options.gitignore);
   const files = walked.files.sort((a, b) => {
     const ra = relativeTo(root, a);
     const rb = relativeTo(root, b);
@@ -157,6 +162,7 @@ export function loadCorpus(options: CorpusOptions): Corpus {
     root,
     rootDisplay,
     files,
+    gitignored: walked.gitignored,
     program,
     checker: program.getTypeChecker(),
     configPath: config.path,
@@ -176,34 +182,50 @@ export function loadCorpus(options: CorpusOptions): Corpus {
 interface Walked {
   readonly files: string[];
   readonly packages: WorkspacePackage[];
+  readonly gitignored: number;
 }
 
-function walk(roots: readonly string[], allowJs: boolean): Walked {
+/**
+ * An excluded directory is never entered, so nothing below it can be
+ * re-included — git's own rule. An excluded package.json declares no
+ * workspace package: what the repository does not track is not corpus.
+ */
+function walk(roots: readonly string[], allowJs: boolean, gitignore: boolean): Walked {
   const extensions: readonly string[] = allowJs ? [...TS_EXTENSIONS, ...JS_EXTENSIONS] : TS_EXTENSIONS;
   const files = new Set<string>();
   const packages = new Map<string, WorkspacePackage>();
+  const gitignored = new Set<string>();
 
-  const visit = (directory: string): void => {
+  const visit = (directory: string, inherited: IgnoreStack): void => {
+    const ignores = gitignore ? inherited.with(readGitignore(directory)) : inherited;
     const entries = readdirSync(directory, { withFileTypes: true }).sort((a, b) =>
       a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
     );
     for (const entry of entries) {
       const path = `${directory}/${entry.name}`;
       if (entry.isDirectory()) {
-        if (!SKIPPED_DIRECTORIES.has(entry.name)) visit(path);
+        if (SKIPPED_DIRECTORIES.has(entry.name)) continue;
+        if (ignores.ignored(path, true)) gitignored.add(path);
+        else visit(path, ignores);
       } else if (entry.isFile()) {
-        if (entry.name === "package.json") {
+        const source = extensions.some((extension) => entry.name.endsWith(extension));
+        if ((source || entry.name === "package.json") && ignores.ignored(path, false)) {
+          if (source) gitignored.add(path);
+        } else if (entry.name === "package.json") {
           const pkg = readPackage(path, directory);
           // First in ordinal order wins; a second package of one name is a corpus oddity, not a choice.
           if (pkg !== undefined && !packages.has(pkg.name)) packages.set(pkg.name, pkg);
-        } else if (extensions.some((extension) => entry.name.endsWith(extension))) {
+        } else if (source) {
           files.add(path);
         }
       }
     }
   };
-  for (const root of roots) visit(root);
-  return { files: [...files], packages: [...packages.values()] };
+  for (const root of roots) {
+    const above = gitignore ? ancestorGitignores(root) : [];
+    visit(root, above.reduce((stack, file) => stack.with(file), IgnoreStack.empty()));
+  }
+  return { files: [...files], packages: [...packages.values()], gitignored: gitignored.size };
 }
 
 function readPackage(path: string, directory: string): WorkspacePackage | undefined {

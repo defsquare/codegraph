@@ -16,6 +16,8 @@ export interface Options {
   readonly tsconfig: string | undefined;
   readonly allowJs: boolean;
   readonly ignoreNodeModules: boolean;
+  /** Honour `.gitignore` files when walking the roots (`--no-gitignore` turns it off). */
+  readonly gitignore: boolean;
   readonly help: boolean;
   readonly version: boolean;
 }
@@ -39,6 +41,7 @@ export function parseOptions(args: readonly string[], cwd: string): Options {
   let tsconfig: string | undefined;
   let allowJs = false;
   let ignoreNodeModules = false;
+  let gitignore = true;
   let help = false;
   let version = false;
 
@@ -89,6 +92,9 @@ export function parseOptions(args: readonly string[], cwd: string): Options {
       case "--ignore-node-modules":
         ignoreNodeModules = true;
         break;
+      case "--no-gitignore":
+        gitignore = false;
+        break;
       case "--help":
       case "-h":
         help = true;
@@ -135,6 +141,7 @@ export function parseOptions(args: readonly string[], cwd: string): Options {
     tsconfig,
     allowJs,
     ignoreNodeModules,
+    gitignore,
     help,
     version,
   };
@@ -161,6 +168,9 @@ OPTIONS
   --allow-js            also walk *.js/*.jsx/*.mjs/*.cjs (JSDoc types feed declaredType)
   --ignore-node-modules never read node_modules, even when present: every external
                         package is an unresolved stub module
+  --no-gitignore        walk what .gitignore files exclude too (default: leave out
+                        what the .gitignore files at and below each root, and above
+                        it up to the repository top, exclude — as git does)
   --repo-remote <url>   normalized https clone URL, no .git suffix
   --repo-commit <sha>   the sha this tree is at — a permalink, not a branch
   --repo-root <path>    repo-relative path of the analyzed root ("" at the repo root)
@@ -168,8 +178,8 @@ OPTIONS
   --version             print the extractor version
   --help                this text
 
-Nothing is built: every *.ts/*.tsx/*.mts/*.cts under the roots (node_modules, .git
-and dist excluded) goes into ONE program; a tsconfig is read for resolution options
+Nothing is built: every *.ts/*.tsx/*.mts/*.cts under the roots (node_modules, .git,
+dist and what .gitignore excludes left out) goes into ONE program; a tsconfig is read for resolution options
 only; a package that is not installed is a stub. Exit codes: 0 ok, 1 failure,
 2 usage, 3 unimplemented.
 `;
