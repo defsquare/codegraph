@@ -458,6 +458,9 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
         return expr.of.map(renderTypeExpr).join(" | ");
       case "variable":
         return expr.name;
+      case "literal":
+        // A string as a quoted string, apostrophes escaped: `'it\'s'` stays one literal.
+        return expr.value.k === "string" ? `'${expr.value.v.replace(/[\\']/gu, (char) => `\\${char}`)}'` : String(expr.value.v);
       case "unevaluated":
         return expr.source;
     }
@@ -465,6 +468,10 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
   const opaque = (text: string): DataOpType => ({ k: "opaque", text: isOneLine(text) ? text : "?" });
   const nullable = (of: DataOpType): DataOpType =>
     of.k === "nullable" ? of : of.k === "function" ? opaque(`${typeKey(of)}?`) : { k: "nullable", of };
+
+  /** A written return that says "no value" (TypeScript's `void`), by the language's table. */
+  const saysNoValue = (expr: TypeExpr, lang: string): boolean =>
+    expr.k === "primitive" && typeTableOf(lang).noValue.includes(expr.name);
 
   const lowerTypeExpr = (expr: TypeExpr, lang: string): DataOpType => {
     switch (expr.k) {
@@ -493,7 +500,7 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
         return {
           k: "function",
           params: expr.params.map((param) => lowerTypeExpr(param, lang)),
-          returns: expr.returns === undefined ? undefined : lowerTypeExpr(expr.returns, lang),
+          returns: expr.returns === undefined || saysNoValue(expr.returns, lang) ? undefined : lowerTypeExpr(expr.returns, lang),
         };
       default:
         return opaque(renderTypeExpr(expr));
@@ -843,6 +850,7 @@ export function lower(graph: CodeGraph, options: LowerOptions = {}): DataOpModel
       const expr = keyOf<TypeExpr>(entity, "typeExpr");
       const declared = keyOf<EntityId>(entity, "declaredType");
       if (expr === undefined && declared === undefined && typedModel(id) && tableOf(id).returnAlwaysWritten) returns = undefined;
+      else if (expr !== undefined && saysNoValue(expr, langOf(id))) returns = undefined;
       else returns = typeOf(entity);
     }
     const attached = constructor ? undefined : standalone !== undefined ? standaloneAttachment(entity) : attachmentOf(entity);

@@ -533,6 +533,47 @@ read it and no query can use it.
 - `model.db` gains no table and no column, and `dbVersion` stays 7: the store
   copies `m`, `s`, `d` and the file table as the wire writes them.
 
+## MM-11 A type expression may be a literal type
+
+Status: **accepted 2026-12-03, core and the TypeScript extractor shipped in
+M28** (PLAN.md §29, contract 1.5.0).
+
+MM-7's eight forms could not say `type AcquisitionLevel = 'acquis' |
+'en_cours' | 'non_acquis'`: a literal type is neither a `primitive` nor a
+`named` type, so the union's members would have been `unevaluated` text — the
+enumeration a TypeScript domain model writes most, kept only as a string.
+
+- **The form.** `{k: "literal", value: Literal}`, the ninth of METAMODEL §1.7.
+  The value is one of the value door's scalar forms (§1.6), so a literal type
+  and a literal value are spelled alike: `string`, `number` (canonical decimal
+  text: `0x10` is `"16"`), `boolean`. `null` and `undefined` stay `primitive`
+  (the language's word for a type, and what `nullable` folds); a bigint
+  literal, an enum member used as a type and a template literal type are
+  `unevaluated` — a later form may structure them.
+- **No id inside.** A literal holds no reference: closure and the surrogate
+  walk (`typeExprReferences`, `mapTypeExpr`) pass over it; the encoder writes
+  `{"k":"literal","value":{"k":"string","v":"acquis"}}`, keys in canonical
+  order whatever order the producer built them in.
+- **`void`, restated.** MM-7's "no `typeExpr` on a `void` return" holds where
+  the language writes every return (Java). Where a return may go unwritten
+  (TypeScript), absence means "not written", so a WRITTEN `void` on a
+  declaration is `{k: "primitive", name: "void"}`. Inside a function TYPE,
+  `=> void` is core's own "returns no value": `returns` absent.
+- **Version.** 1.4.0 → **1.5.0**, additive: a 1.4.0 to 1.0.0 file decodes
+  unchanged. An OLDER reader refuses a `literal` node (its schema does not
+  know the tag); a file that holds none decodes there unchanged. `model.db`
+  gains no column (`entity.type_expr` is the JSON tree) and `dbVersion` stays.
+
+### As built (M28a)
+
+- `packages/core/src/literal.ts` exports `SCALAR_LITERAL_FORMS` and
+  `canonicalScalar`; `type-expr.ts` adds the form to `TYPE_EXPR_FORMS`, the
+  schema (`$defs/TypeExpr` in `schemas/e.record.schema.json`) and
+  `mapTypeExpr`. The value's schema is the same three objects Literal uses, so
+  a number's canonical-decimal rule is stated once.
+- `@codegraph/dataop` prints a literal inside `opaque "…"` as the type writes
+  it (`'acquis' | 'en_cours'`, `-2`, `true`): `.dataop` has no literal type.
+
 ## Task list (metamodel track)
 
 - [x] METAMODEL.md: restate identity as the natural key (MM-1, §1.1), extend the

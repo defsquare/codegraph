@@ -50,7 +50,7 @@ A Go method with receiver `(o *Order)` is a *child* of its file/package and *att
 
 ### Type expressions
 
-`typeExpr` is the type a declaration **writes**, as a tree: `List<OrderLine>` is a `named` type with one argument, `int[]` an `array` of a `primitive`, `T?` a `nullable`. Eight forms, a closed vocabulary:
+`typeExpr` is the type a declaration **writes**, as a tree: `List<OrderLine>` is a `named` type with one argument, `int[]` an `array` of a `primitive`, `T?` a `nullable`, `'acquis'` a `literal`. Nine forms, a closed vocabulary:
 
 | Form | Shape | Notes |
 |---|---|---|
@@ -61,9 +61,10 @@ A Go method with receiver `(o *Order)` is a *child* of its file/package and *att
 | `function` | `{k: "function", params: TypeExpr[], returns?: TypeExpr}` | `returns` absent = no value |
 | `union` | `{k: "union", of: TypeExpr[]}` | at least two, in written order |
 | `variable` | `{k: "variable", name: string}` | a type parameter |
+| `literal` | `{k: "literal", value: Literal}` | a literal type (`'acquis'`, `42`, `true`; contract 1.5.0): a `string`, `number` or `boolean` [Literal](/docs/reference/metamodel/measures-literals/) |
 | `unevaluated` | `{k: "unevaluated", source: string}` | a written type the extractor did not structure (a wildcard); the text is still a fact |
 
-It is what is written, never what is inferred: no `typeExpr` on a `var` or a `void` return. The ids inside count for closure, exactly like an edge's ends, and the `reference` edges a written type emits are still emitted. No extractor writes it yet; the Java extractor is next.
+It is what is written, never what is inferred: no `typeExpr` on a `var` or an unannotated parameter. A `void` return carries none in Java, where every return is written; in TypeScript, where a return may go unwritten, a written `void` is the `primitive` `void`. The ids inside count for closure, exactly like an edge's ends, and the `reference` edges a written type emits are still emitted. The Java and TypeScript extractors write it.
 
 ## Behavior
 

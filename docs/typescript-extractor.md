@@ -194,6 +194,19 @@ The full rules live in the profile's `notes`
   directories (`legacy`, `packages`, `packages/order`, …), three of which,
   `packages`, `packages/order` and `packages/pricing`, hold no source file
   directly.
+- **Written types** (MM-7, MM-11, schema 1.5.0). A declaration that writes a
+  type carries it as a tree, `typeExpr`, beside the erased `declaredType`:
+  properties, variables, parameters, written returns and type aliases.
+  `amount: number` is `primitive number`, `level?: Level` is `nullable` of
+  `named Level`, `type Level = 'acquis' | 'en_cours'` a `union` of two
+  `literal`s, `items: Line[]` an `array`, `Array<Line>` a `named` `<lib>`
+  stub with one argument, `T` a `variable`. `?:`, `T | undefined` and
+  `T | null` are the `nullable` TypeScript writes; a written `: void` return is
+  `primitive void`. Object type literals, intersections, tuples, `keyof`,
+  `typeof` and mapped or conditional types are `unevaluated`, their text kept.
+  Nothing inferred is written: `const x = 1`, an unannotated parameter and an
+  arrow's unwritten return carry no `typeExpr` (PLAN.md §29 plans an inferred
+  type beside it).
 - **Declaration merging is one entity per declaring file**, the strongest
   kind owning the key (class > enum > function > variable > interface >
   alias > namespace). A reference to a merged symbol lands on the

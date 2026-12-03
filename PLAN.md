@@ -2736,7 +2736,7 @@ under one command-line contract (§13.5, schemas/README.md §8) exactly so
 this could be true: the app needs to know nothing about them but that
 contract and the file extensions they claim.
 
-Locked decisions, each with its reason (the delta table in §30 repeats them):
+Locked decisions, each with its reason (the delta table in §31 repeats them):
 
 - **Tauri is the shell, not a runtime.** Window, native menu, folder dialog,
   drag-and-drop, sidecar lifecycle, bundling, signing and notarization. No
@@ -3642,7 +3642,7 @@ file without one of them lying, so they do not share one:
 | will not open | degrade to the `.jsonl`, silently | a usage error naming the file; never overwritten |
 | committed / shared | never | never — the JSONL export is what is committed, diffed and handed to Specy |
 
-Locked decisions, each with its reason (the delta table in §30 repeats them):
+Locked decisions, each with its reason (the delta table in §31 repeats them):
 
 - **The db is the working copy; the JSONL becomes its deterministic export.**
   `<model>.insights.jsonl` keeps its format, its byte-determinism and its
@@ -9304,8 +9304,8 @@ next phase, not this one.
 
 - The walk definition that writes flows, contracts, states and descriptions.
 - Candidate lineage (`derives from { X? }`) inferred from writes.
-- `typeExpr` and the receiver in the C#, TypeScript, Elixir, Ruby and Python
-  extractors.
+- `typeExpr` in the C#, Elixir, Ruby and Python extractors (TypeScript writes
+  it since M28, §29), and the receiver in all five.
 - Supertype operations: a struct does not list what it inherits, only its own.
 - A `.dataop` parser and validator: Specy's.
 - The Java extractor folding a call on a corpus type to a member that only a
@@ -9962,7 +9962,179 @@ back office); that is M13's rule, seen again here. (12) Tests with a 5 s
 limit time out when the machine is loaded (`scale.test.ts`, the end-to-end
 `explain` and `walk` runs): every suite passes run alone.
 
-## 29. Milestones
+## 29. Phase 26 — Types in TypeScript: written, literal, then inferred (M28, M29)
+
+> Decisions taken by the owner on 2026-12-03, after the `.dataop` of the back
+> office of §27 printed `opaque "?"` 7,170 times: (1) the TypeScript extractor
+> writes MM-7's `typeExpr`, lifting it out of §26.10; (2) a literal type is a
+> form of the metamodel (MM-11), not `unevaluated` text; (3) `?:` is the
+> `nullable` the language writes; (4) the types the checker INFERS are planned
+> as an addition beside the written ones (§29.5), not folded into `typeExpr`.
+> M28 is built on `feat/m28-ts-type-expr` (§29.4); M29 is planned.
+
+Measured on the back office before M28, with a script over the TypeScript
+checker (production code, declarations that name no single declaration):
+2,747 values and 421 returns WRITE a type that `declaredType` cannot hold
+(1,840 primitives, 474 unions, 168 literal types), and 1,789 values and 1,017
+returns write none (973 inferred primitives, 560 unions, 133 object types).
+M28 takes the first group. M29 is for the second.
+
+### 29.1 What the model gains (MM-11, and MM-7 in TypeScript)
+
+- **The form `literal`.** `{k: "literal", value: Literal}`, a scalar of the
+  value door: `string`, `number` (canonical decimal text), `boolean`. `null`
+  and `undefined` stay `primitive`. Contract 1.4.0 → 1.5.0, additive. The
+  decision record is `docs/model-metamodel.md` MM-11.
+- **TypeScript writes `typeExpr`.** On a property, variable or parameter that
+  writes a type, a written return, and a type alias. The rules are the
+  profile's note: the written node only, a `named` target is the key the
+  `reference` edge reaches, `?:` / `| undefined` / `| null` are `nullable`
+  once, a written `: void` return is `primitive void` (absence there means
+  "not written"), and what is not structured is `unevaluated` with its text.
+- **dataop has a TypeScript table.** `string`, `number`, `bigint`, `boolean`;
+  `<lib>`'s `Array`, `ReadonlyArray`, `Set`, `ReadonlySet` are sequences; the
+  table's `noValue` words (`void`) make a written return no return. A literal
+  prints inside `opaque "…"` as the type writes it.
+
+### 29.2 What must not move
+
+- Every entity key and edge: the type walk resolves through the same
+  `typeKeyOfSymbol` the edges use and registers no stub they do not.
+- Every other extractor's bytes, and every decoded fixture of another
+  language: an entity without a `typeExpr` writes what it wrote.
+
+### 29.3 Milestone split (M28)
+
+| Step | What | Verification |
+|---|---|---|
+| M28a | MM-11 in core: the form, `SCALAR_LITERAL_FORMS`, `canonicalScalar`, 1.5.0, `schemas/`; the dataop rendering | `type-expr.test.ts`: the nine forms, the literal's value refused outside the three scalars, canonical key order on the wire, the round-trip property with literals; every committed fixture re-encodes byte for byte |
+| M28b | The TypeScript extractor: `src/type-exprs.ts`, the writer, the profile note, the snapshot | `type-expr.test.ts` (extractor): one claim per form on a small corpus, nothing inferred, a decoded model closed in core; the fixture decoded before and after: same 225 entities, same edges, 93 typed |
+| M28c | dataop's TypeScript table, `noValue` | `types.test.ts`: the scalars, the four sequences, `Promise` not one, a written void returns nothing, the header |
+
+### 29.4 As built (M28, 2026-12-03)
+
+On the back office's current source, extracted by `main` and by this branch,
+lowered by the same build:
+
+| | before | after |
+|---|---|---|
+| `opaque "?"` in the `.dataop` | 8,372 | 4,469 |
+| every `opaque` type | 8,410 | 6,570 |
+| entities, edges | 32,026, 71,528 | the same, edges byte-identical |
+| `model.jsonl` | 14.93 MB | 15.46 MB (+3.5%) |
+| entities with a `typeExpr` | — | 8,622 |
+
+`formatDureeFr(hours: opaque "?"): opaque "?"` now reads
+`formatDureeFr(hours: number): string`; 2,450 types print `string`, 332
+`number`, 129 `boolean`, 404 `array<…>`. What stays `opaque` with text is
+mostly a generic the table does not say (`Promise<…>` 612, `Record`, `Pick`,
+`Partial`, `Readonly`), a type alias (`Ulid` 348, see §29.6), an object type
+literal (179), a literal union (143) and `this` (124).
+
+### 29.5 Planned: the inferred type (MM-12, M29)
+
+**The gap.** What remains `opaque "?"` is what the code does not write: a
+`const x = await repo.load(id)`, a callback parameter typed by its context
+(`app.get("/x", (c) => …)`, `c: Context`), an arrow's return. In production
+code that is 1,789 values and 1,017 returns. The checker knows each type;
+MM-7 forbids `typeExpr` to say it, rightly: a reader that needs what the
+author committed to must be able to tell the two apart.
+
+**The key.** `TTypedEntity` gains an optional `inferredType: TypeExpr`: the
+type the language's own checker gives a declaration that writes none. Same
+nine forms, same closure. Never both: an entity with a `typeExpr` carries no
+`inferredType`, so a consumer reads `typeExpr ?? inferredType` and knows which
+it got. One key per meaning, as for edges, where `derived` sits beside
+`declared` and never replaces it (invariant 2).
+
+Rejected: a provenance flag on `typeExpr` (one key, two meanings; every
+consumer written before reads an inference as written), and filling
+`declaredType` more widely (it is an erased head, it cannot say `string`).
+
+**What the extractor writes (TypeScript).**
+
+1. **Where.** A variable, parameter, binding element, property assignment of
+   a bound object literal, and an invocable whose return is not written. Not
+   on an entity that writes its type, and not where the checker's type is
+   `any` (an implicit `any` or an error type says nothing).
+2. **Which type.** The declared type of the symbol (`getTypeOfSymbol`), which
+   applies the language's widening (`const s = "a"` is `"a"`, `let s = "a"`
+   is `string`); for a return, `getReturnTypeOfSignature`. A `Promise` stays
+   `Promise<T>`.
+3. **The walk is over `ts.Type`, not a node.** `boolean` (the checker's
+   `true | false`) is `primitive boolean`; a union containing `undefined` or
+   `null` is `nullable` of the rest; literal types are `literal`; an array or
+   readonly array is `array`; a type parameter is `variable`; an object type
+   with a symbol is `named` with its type arguments; an anonymous function
+   type is `function`. Anything else, and anything past a budget, is
+   `unevaluated` with `typeToString`'s text.
+4. **A budget, because inferred types can be enormous.** A Hono app's or a Zod
+   schema's type runs to kilobytes. At most 32 nodes per tree and 200 code
+   units per `unevaluated` text (MM-9's bound for an argument's text); past
+   either, the subtree is `unevaluated` with its text cut at 200 code units
+   and ending in `…`. The cut is part of the contract and is tested.
+5. **An inferred type never creates an entity.** A `named` target is written
+   only when its key already exists once the edge pass is done, a corpus type
+   or a stub an edge made; otherwise `unevaluated`. So the walk runs as a
+   post-pass over the recorded declarations, after the edges. The gate: every
+   key and every edge byte-identical to a run without inference.
+6. **Determinism.** The checker orders a union's members by internal type id,
+   which follows the order it checked things in. An inferred union is written
+   in canonical order (by the member's encoded JSON), so two runs over the
+   corpus in different file orders give the same bytes.
+
+**The contract.** 1.5.0 → 1.6.0, additive. On the record `inferredType`
+follows `typeExpr` (`ENTITY_KEY_ORDER`); the closure walk and the surrogate
+mapping cover it as `typeExpr`; `model.db` gains `entity.inferred_type` and
+`dbVersion` goes up by one (a cache, rebuilt). Java (`var`, Spoon resolves
+it), C# (`var`) and Rust may fill it later; no other extractor moves.
+
+**The lowering.** `typeOf` reads `typeExpr`, then `inferredType`, then
+`declaredType`, then `opaque "?"`. The header says which models carry inferred
+types (`types (ts): … inferred by the checker where none is written`), and
+`--written-types-only` restores M28's output exactly. A `// inferred` comment
+per declaration was considered and rejected: on the back office it would be
+thousands of lines saying what the header says once.
+
+**Milestone split.**
+
+| Step | What | Verification |
+|---|---|---|
+| M29a | MM-12 in core: the key, the record order, closure, 1.6.0, `schemas/`, `model.db` | a 1.5.0 file decodes unchanged; every fixture re-encodes byte for byte; a dangling id inside `inferredType` is unwritable; an entity carrying both keys is refused by `validateModel` (rule `inferred-type`) |
+| M29b | The TypeScript extractor's post-pass | a corpus per hazard below; the fixture's keys and edges byte-identical with and without inference; the self-hosting and determinism suites with the corpus files read in reverse order |
+| M29c | dataop: the fallback, the header, `--written-types-only` | `types.test.ts`: the fallback order; `--written-types-only` reproduces M28's text exactly |
+| M29d | The back office, measured | `opaque "?"` below 1,000 in the `.dataop` (what remains: `any`, error types, budget cuts); model growth and extraction time reported, and the time stays under +50%; if the growth is over +25%, the budget is lowered before anything is merged |
+
+**Hazards, each with the test that pins it.**
+
+| Hazard | Test |
+|---|---|
+| a widened literal read as a literal (`let s = "a"`) | `let` gives `primitive string`, `const` gives `literal "a"` |
+| `boolean` written as `true \| false` | an inferred boolean is `primitive boolean` |
+| an inferred type that creates a stub | entity count and keys equal with and without the post-pass |
+| union order following check order | two extractions, files read in opposite orders, byte-identical |
+| a giant type (Hono, Zod) | a 2,000-character inferred type is cut at 32 nodes and 200 code units, ending `…` |
+| an error type or implicit `any` | an unresolved import's value and an untyped parameter carry no `inferredType` |
+| both keys on one entity | `validateModel` refuses it |
+
+**Open for the owner before M29a.** The key's name (`inferredType`); the
+budget (32 nodes, 200 code units); whether `.dataop` prints inferred types by
+default (planned: yes, `--written-types-only` to turn them off).
+
+### 29.6 Deferred, explicitly
+
+- **A type alias in `.dataop`.** `Ulid` (348 prints) is `string & {__brand}`;
+  `AcquisitionLevel` is `(typeof ACQUISITION_LEVELS)[number]`. dataop lowers
+  no alias, so a field typed by one prints `opaque "Ulid"`. Expanding an
+  alias's own `typeExpr` at its use, or lowering a literal union as a Specy
+  enumeration if the language gains one, is a lowering change, not a model one.
+- **An enum member as a literal type** (`Kind.A` in type position), a bigint
+  literal and a template literal type: `unevaluated` until a form says them.
+- **MM-8 in TypeScript** (`TWithReceiver`, `receiver`): still §26.10.
+- **`Promise<T>` in `.dataop`**: 612 prints. Whether an operation's
+  asynchrony belongs in its return type is Specy's call, not the table's.
+
+## 30. Milestones
 
 | # | Milestone | Definition of done |
 |---|---|---|
@@ -10044,8 +10216,12 @@ limit time out when the machine is loaded (`scale.test.ts`, the end-to-end
 | M27c | Directories — the views | built on `docs/m27-directory-entities` (§28.9 as built): navigator rows, nested city districts, the Graph tab's third mode, a vocabulary scope per directory |
 | M27d | Directories — explain and walk | built on `docs/m27-directory-entities` (§28.9 as built), its live run made and read (2026-12-03); `context.directories` on by default since, the level opt-in, both priced: `context.directories` in a prompt, a `directory` level asked after its files; fingerprints byte-identical on a model without directories |
 | M27e | Directories — Python, Ruby, Elixir | Python and Elixir built on `feat/m27e-directories-python-elixir` (§28.9 as built), Ruby owed: the same kind and rule through `extractors/model-rs`, Elixir's key and the metrics pass's reader; a Python directory is not a package |
+| M28a | Types — the literal form | built on `feat/m28-ts-type-expr` (§29.4): MM-11, `{k: "literal", value}` with a scalar Literal; contract 1.5.0; dataop prints it inside `opaque "…"` |
+| M28b | Types — TypeScript writes `typeExpr` | built (§29.4): the written type node as a tree, `?:` nullable, a written `void` return `primitive void`; fixture keys and edges unchanged, 93 of 225 entities typed; on the back office `opaque "?"` 8,372 → 4,469 |
+| M28c | Types — dataop's TypeScript table | built (§29.4): `string`, `number`, `bigint`, `boolean`; `<lib>` arrays and sets as sequences; `noValue` |
+| M29 | Types — inferred (MM-12) | planned (§29.5): `inferredType` beside `typeExpr`, a post-pass that creates no entity, a budget, canonical union order; contract 1.6.0 |
 
-## 30. Decisions made in this plan (deltas vs. the design doc)
+## 31. Decisions made in this plan (deltas vs. the design doc)
 
 | Topic | Decision | Rationale |
 |---|---|---|
@@ -10186,3 +10362,6 @@ limit time out when the machine is loaded (`scale.test.ts`, the end-to-end
 | Directory key (M27) | the path plus the disambiguator `dir`; a record whose `m` is its own `i` is a module whatever its `d` | owner ruling: a stub is keyed by its import specifier, so a bare path can be a stub's key (`assets`). No key written before moves, and the insights stores are keyed by them |
 | Directory in the file table (M27) | one `f` row per directory, ending with `/`, the directory's single `definedIn` entry | owner ruling for the row: `definedIn` stays non-empty for what the corpus holds, and empty keeps meaning external. The trailing `/` tells a directory from a file with no extension |
 | Directory module (M27) | defined by its `definedIn` row, never by its kind's name nor by "all its children are modules"; not a unit, not a report row, unless asked | a C# outer namespace can have only modules for children and is a module unit today; and a directory that became a unit by accident would be an accidental charge |
+| Literal types (M28) | a ninth `TypeExpr` form, `literal`, whose value is a scalar Literal; `null` and `undefined` stay `primitive` | owner ruling: a TypeScript domain model writes its enumerations as literal unions; as `unevaluated` text they could not be read as values |
+| A written `void` (M28) | `primitive void` where a return may go unwritten (TypeScript); none where every return is written (Java) | absence must keep one meaning per language: "not written" in TypeScript, "returns nothing" in Java |
+| Inferred types (M29, planned) | a separate key, `inferredType`, never on an entity that writes its type | owner ruling to plan them; MM-7's "written, never inferred" keeps its meaning, as `derived` sits beside `declared` on an edge |

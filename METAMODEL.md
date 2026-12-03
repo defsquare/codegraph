@@ -185,12 +185,16 @@ closed core-owned vocabulary (MM-3), built as Literal is:
 | `function` | `{k: "function", params: TypeExpr[], returns?: TypeExpr}` | `returns` absent = the function returns no value |
 | `union` | `{k: "union", of: TypeExpr[]}` | written alternatives, in written order; at least two |
 | `variable` | `{k: "variable", name: string}` | a type parameter |
+| `literal` | `{k: "literal", value: Literal}` | a literal type (`'acquis'`, `42`, `true`; contract 1.5.0, MM-11). The value is one of Literal's scalar forms (§1.6): `string`, `number` (canonical decimal text), `boolean`. `null` and `undefined` are `primitive` |
 | `unevaluated` | `{k: "unevaluated", source: string}` | a written type the extractor did not structure (a wildcard, an intersection). The source text is still a fact, as for a Literal |
 
 Three rules:
 
 - **A type expression is what is written, never what is inferred.** No
-  `typeExpr` on a `var`, on an untyped parameter, on a `void` return.
+  `typeExpr` on a `var`, on an untyped parameter. A `void` return carries none
+  where the language writes every return (Java: absence says it); where a
+  return may go unwritten (TypeScript), a written `void` is the `primitive`
+  `void`, since absence there means "not written" (MM-11).
 - **Ids inside count for closure** (§8a), exactly as a Literal's: a `named`
   type resolves to a declared entity or a stub, and in the M6 encoding it is a
   file-scoped surrogate, so a dangling one is unwritable. A type the extractor
