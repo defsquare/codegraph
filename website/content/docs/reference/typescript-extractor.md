@@ -22,7 +22,7 @@ The package and the launcher both run the bundle at `dist/cli.js`. The bundle le
 
 ```
 codegraph-typescript [--src <dir>]… [--out <file>] [--progress auto|plain|none] [--no-progress]
-                     [--tsconfig <file>|none] [--allow-js] [--ignore-node-modules]
+                     [--tsconfig <file>|none] [--allow-js] [--ignore-node-modules] [--no-gitignore]
                      [--repo-remote <url>] [--repo-commit <sha>] [--repo-root <path>] [--repo-provider <p>]
                      [--version] [--help]
 ```
@@ -31,13 +31,14 @@ codegraph-typescript [--src <dir>]… [--out <file>] [--progress auto|plain|none
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--src <dir>` | source root; repeatable. With several roots, anchors are relative to their deepest common ancestor, which becomes the model's `root`. `node_modules`, `.git` and `dist` are skipped: dependencies and build output are never sources | the current directory |
+| `--src <dir>` | source root; repeatable. With several roots, anchors are relative to their deepest common ancestor, which becomes the model's `root`. `node_modules`, `.git` and `dist` are skipped: dependencies and build output are never sources; so is what a `.gitignore` excludes (see `--no-gitignore`) | the current directory |
 | `--out <file>` | where to write the model | `<current-dir>-codegraph.jsonl` |
 | `--progress <m>` | `auto` (one line per phase when stderr is a terminal, nothing when piped), `plain`, `none` | `auto` |
 | `--no-progress` | same as `--progress none` | — |
 | `--tsconfig <file>` | the `tsconfig.json` whose **resolution** options apply (`paths`, `baseUrl`, `rootDirs`, `jsx`, `lib`, `target`, `allowJs`, decorators, module suffixes) — never its `files`/`include`, never its project `references`; `none` for the synthesized defaults (`target esnext`, `moduleResolution bundler`, `lib esnext + dom`, `jsx preserve`) | the nearest `tsconfig.json` at or above each root; with several roots the first root's wins and the others are named on stderr |
 | `--allow-js` | also walk `*.js`, `*.jsx`, `*.mjs`, `*.cjs`; JSDoc types feed `declaredType`; the model still claims `lang: "ts"` | — |
 | `--ignore-node-modules` | never read `node_modules`, even when present: every external package becomes an unresolved stub module and every call into it is dropped and counted | — |
+| `--no-gitignore` | walk what `.gitignore` files exclude too. By default the walk leaves it out as git does: the `.gitignore` of each directory walked and those above each root up to the repository top, a deeper file overriding a shallower one, `!` re-including, an excluded directory never entered. An import of an excluded file stays, on a stub module keyed by its path. `.git/info/exclude` and `core.excludesFile` are not read | — |
 | `--version` | print the extractor version | — |
 | `--help` | print the help and exit | — |
 

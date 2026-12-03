@@ -40,6 +40,15 @@ inlined it would bind no standard library and every `Array` would become an
 - **Every `*.ts`, `*.tsx`, `*.mts`, `*.cts` under the roots** goes into ONE
   program (`*.js` and friends too with `--allow-js`). `node_modules`, `.git`
   and `dist` are skipped: dependencies and build output are never sources.
+  So is what a **`.gitignore`** excludes, read as git reads it: the file in
+  each directory walked, and those above each root up to the repository top
+  (the nearest directory holding `.git`; outside a repository, none above).
+  A deeper file overrides a shallower one, the last matching line wins, `!`
+  re-includes, and an excluded directory is never entered. An import of an
+  excluded file is kept: it lands on a stub module keyed by the file's path,
+  as a file outside the roots does. `--no-gitignore` walks everything again
+  (generated code that is gitignored but wanted). `.git/info/exclude` and
+  `core.excludesFile` are not read.
   Point `--src` at a source tree, not at one package: one run over a
   monorepo covers every package in it, and the model's modules are its files.
 - **A `tsconfig.json` is read for its RESOLUTION options only** — `paths`,
@@ -92,6 +101,7 @@ codegraph-typescript [--src <dir>]… [--out <file>] [--progress auto|plain|none
 | `--tsconfig <file>` | the tsconfig whose resolution options apply; `none` for the defaults |
 | `--allow-js` | also walk JavaScript files; JSDoc types feed `declaredType`; the model still claims `lang: "ts"` |
 | `--ignore-node-modules` | never read `node_modules`, even when present |
+| `--no-gitignore` | walk what `.gitignore` files exclude too (by default it is left out, as git does) |
 | `--repo-remote`, `--repo-commit`, `--repo-root`, `--repo-provider` | repository facts copied verbatim into the header, so the city and navigator can link a building to its line on the host. `codegraph snapshots` passes them. |
 
 Exit codes: `0` success · `1` failure · `2` bad usage · `3` an extraction

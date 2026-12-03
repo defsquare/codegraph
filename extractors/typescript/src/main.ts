@@ -49,6 +49,7 @@ export function run(args: readonly string[], io: Io, cwd: string): number {
         tsconfig: options.tsconfig,
         allowJs: options.allowJs,
         ignoreNodeModules: options.ignoreNodeModules,
+        gitignore: options.gitignore,
       },
       progress,
       VERSION,

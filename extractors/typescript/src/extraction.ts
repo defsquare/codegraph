@@ -16,6 +16,8 @@ export interface ExtractOptions {
   readonly tsconfig: string | undefined;
   readonly allowJs: boolean;
   readonly ignoreNodeModules: boolean;
+  /** Honour `.gitignore` files in the walk; default true (`--no-gitignore` is false). */
+  readonly gitignore?: boolean;
 }
 
 export interface Extraction {
@@ -39,8 +41,9 @@ export function extract(options: ExtractOptions, progress: Progress, version: st
         tsconfig: options.tsconfig,
         allowJs: options.allowJs,
         ignoreNodeModules: options.ignoreNodeModules,
+        gitignore: options.gitignore ?? true,
       }),
-    (c) => `${c.files.length} files, tsconfig ${c.configPath ?? "none"}`,
+    (c) => `${c.files.length} files${c.gitignored > 0 ? `, ${c.gitignored} ${c.gitignored === 1 ? "path" : "paths"} left out by .gitignore` : ""}, tsconfig ${c.configPath ?? "none"}`,
   );
   const stubs = new Stubs();
   const ids = new Ids(corpus, stubs);
