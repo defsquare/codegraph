@@ -6,7 +6,7 @@ import type {
   Provenance,
   SourceAnchor,
 } from "@codegraph/core";
-import { folderFor } from "./fold.js";
+import { folderFor, isDirectoryModule } from "./fold.js";
 import { entityName, hasTrait, type CodeGraph } from "./graph.js";
 import { compareIds, sortIds } from "./order.js";
 import { importGraph } from "./queries.js";
@@ -536,7 +536,8 @@ export function buildDomainFacts(
   for (const id of graph.ids()) {
     const entity = graph.entity(id)!;
     // A module that IS a type (an Elixir `defmodule`) holds its invocables as the type's members.
-    if (!hasTrait(entity, "TModule") || hasTrait(entity, "TType") || graph.isStub(id) || !view.entity(entity, graph)) continue;
+    // A directory holds files, never an invocable (§28.3).
+    if (!hasTrait(entity, "TModule") || hasTrait(entity, "TType") || isDirectoryModule(entity) || graph.isStub(id) || !view.entity(entity, graph)) continue;
     const top = topLevelOf(id);
     if (top.length > 0) operationsByModule.set(id, top);
     for (const op of top) standing.add(op);
@@ -565,7 +566,8 @@ export function buildDomainFacts(
   const modules: ModuleFact[] = [];
   for (const id of graph.ids()) {
     const entity = graph.entity(id)!;
-    if (!hasTrait(entity, "TModule") || graph.isStub(id) || !view.entity(entity, graph)) continue;
+    // A directory is where files are written: no fact, so no module unit (§28.2).
+    if (!hasTrait(entity, "TModule") || isDirectoryModule(entity) || graph.isStub(id) || !view.entity(entity, graph)) continue;
     const name = entityName(entity);
     const operations = operationsByModule.get(id);
     const placed = typeIds.has(id) ? undefined : standaloneBy.get(id);

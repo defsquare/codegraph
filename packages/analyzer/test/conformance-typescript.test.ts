@@ -28,8 +28,10 @@ describe("the analyzer over the TypeScript snapshot", () => {
     const entities = [...graph.entities.values()];
     expect(entities.length).toBeGreaterThan(150);
     const roots = entities.filter((e) => graph.parentOf(e.id) === undefined);
-    // Only modules stand without a parent — every type, member, local and arrow hangs below one.
-    for (const root of roots) expect(root.kind, root.id).toBe("module");
+    // Only modules stand without a parent — every type, member, local and arrow hangs below one. Since M27 a
+    // corpus file hangs below its directory, itself a module (PLAN §28.1), so a root is a file at the model
+    // root, a directory directly under it, a stub or an ambient module: a TModule whatever its kind.
+    for (const root of roots) expect(root.traits, root.id).toContain("TModule");
   });
 
   it("folds every edge kind to the type level, nameless invocables and parameter properties included", () => {

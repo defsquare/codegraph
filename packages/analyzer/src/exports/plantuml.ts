@@ -1,5 +1,5 @@
 import type { EntityId } from "@codegraph/core";
-import type { FoldedEdge, FoldedGraph, FoldedNode, FoldLevel } from "../fold.js";
+import { foldLevelLabel, type FoldedEdge, type FoldedGraph, type FoldedNode, type FoldLevel } from "../fold.js";
 import { sortIds } from "../order.js";
 
 /**
@@ -11,6 +11,9 @@ import { sortIds } from "../order.js";
  *   module level   `package`   every node carries TModule; it IS a package, and
  *                              drawing it as a class would assert a type that
  *                              the model never declared
+ *   directory      `package`   every node is a directory, or a module outside
+ *                              every directory (a file at the root, a stub):
+ *                              a coarser module, never a type
  *   type level     `class`     every node carries TType
  *
  * So a module-level diagram contains no `class` statement at all: the boxes are
@@ -116,7 +119,14 @@ function keptStereotypes(
 
 /** The PlantUML element a node of this fold level is. */
 function elementFor(level: FoldLevel): "class" | "package" {
-  return level === "module" ? "package" : "class";
+  return level === "type" ? "class" : "package";
+}
+
+/** What one box is, in the legend: it must not say "module" of a directory. */
+function boxLegend(level: FoldLevel): string {
+  if (level === "type") return "  a box | one type of the model";
+  if (level === "directory") return "  a box | one directory, or a module outside every directory; nothing below it is drawn";
+  return "  a box | one module of the model; nothing below module level is drawn";
 }
 
 /**
@@ -155,7 +165,7 @@ export function toPlantUml(folded: FoldedGraph, options?: PlantUmlOptions): stri
     const diagnostics = folded.diagnostics;
     lines.push(
       "' codegraph — rendering of a FOLDED ANALYSIS GRAPH. Not a model.jsonl.",
-      `' level: ${escapeComment(folded.level)}`,
+      `' level: ${escapeComment(foldLevelLabel(folded))}`,
       `' view: ${escapeComment(folded.view.name)}`,
       `' nodes: ${folded.nodes.length}, edges: ${folded.edges.length}`,
       `' base edges folded: ${diagnostics.foldedEdges}, dropped: ${diagnostics.droppedEdges},` +
@@ -165,7 +175,8 @@ export function toPlantUml(folded: FoldedGraph, options?: PlantUmlOptions): stri
 
   // The level and the view must survive into the RENDERED image, where the
   // comments above do not: an analysis picture without its view is not a fact.
-  lines.push(`title codegraph — ${folded.level}-level dependencies, view ${escapePlantUmlLabel(folded.view.name)}`);
+  const depth = folded.depth === undefined ? "" : `, depth ${folded.depth}`;
+  lines.push(`title codegraph — ${folded.level}-level dependencies${depth}, view ${escapePlantUmlLabel(folded.view.name)}`);
   if (element === "class") {
     // Cosmetic-only directives, and class-only: a folded type is not an OO
     // class, so the empty attribute compartments and the circled-C icon carry
@@ -222,9 +233,7 @@ export function toPlantUml(folded: FoldedGraph, options?: PlantUmlOptions): stri
       "legend",
       "  how to read this diagram",
       "  ==",
-      element === "package"
-        ? "  a box | one module of the model; nothing below module level is drawn"
-        : "  a box | one type of the model",
+      boxLegend(folded.level),
       "  A --> B : n | n base edges, all provenance declared",
       "  A ..> B : n | at least one base edge is an inference (derived / dynamic-candidate / generated)",
       ...(stubsShown ? ["  <<stub>> | external entity, not corpus-declared"] : []),

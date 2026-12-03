@@ -31,7 +31,8 @@ import type { EdgeKind, Provenance } from "@codegraph/core";
 
 import {
   assembleFoldedGraph,
-  type FoldLevel,
+  checkFoldDepth,
+  type TraitLevel,
   type FoldOptions,
   type FoldedEdge,
   type FoldedGraph,
@@ -44,10 +45,46 @@ import { renderStoreIds, storeLang } from "./ids.js";
 import type { SqliteDatabase, SqliteValue } from "./sqlite.js";
 
 /** The trait that makes an entity a container at each level — mirrors `fold.ts`. */
-const LEVEL_TRAIT: Readonly<Record<FoldLevel, string>> = {
+const LEVEL_TRAIT: Readonly<Record<TraitLevel, string>> = {
   type: "TType",
   module: "TModule",
 };
+
+/**
+ * `isDirectoryModule`, in SQL: a predicate over an `entity` row bound to
+ * `alias` — it carries TModule and one of its `definedIn` rows is a file-table
+ * path ending with `/`. Never a guess from the kind's name.
+ */
+export function directoryModuleSql(db: SqliteDatabase, alias: string): string {
+  const moduleSets = traitSetsWith(db, "TModule");
+  if (moduleSets.length === 0) return "0";
+  return (
+    `(${alias}.trait_set_id IN (${moduleSets.join(",")}) AND EXISTS (` +
+    `SELECT 1 FROM entity_defined_in dd JOIN file df ON df.id = dd.file_id` +
+    ` WHERE dd.entity_id = ${alias}.id AND substr(df.path, -1) = '/'))`
+  );
+}
+
+/** The surrogates of the store's directory modules (`isDirectoryModule`'s twin). */
+export function directoryModuleIds(db: SqliteDatabase): ReadonlySet<number> {
+  return new Set(
+    db
+      .prepare(`SELECT e.id FROM entity e WHERE ${directoryModuleSql(db, "e")}`)
+      .all()
+      .map((row) => row.id as number),
+  );
+}
+
+/** The interned trait sets that carry `trait`. */
+function traitSetsWith(db: SqliteDatabase, trait: string): number[] {
+  return db
+    .prepare(
+      "SELECT DISTINCT m.trait_set_id AS s FROM trait_set_member m" +
+        " JOIN trait t ON t.id = m.trait_id WHERE t.name = ?",
+    )
+    .all(trait)
+    .map((row) => row.s as number);
+}
 
 /**
  * A view translated to SQL, or the reason it could not be.
@@ -129,14 +166,8 @@ function scalar(db: SqliteDatabase, sql: string): number {
  * filters afterwards, so an internal class inside a stub package must still
  * resolve to that package before the view rejects it.
  */
-function resolveContainers(db: SqliteDatabase, level: FoldLevel): void {
-  const traitSets = db
-    .prepare(
-      "SELECT DISTINCT m.trait_set_id AS s FROM trait_set_member m" +
-        " JOIN trait t ON t.id = m.trait_id WHERE t.name = ?",
-    )
-    .all(LEVEL_TRAIT[level])
-    .map((row) => row.s as number);
+function resolveContainers(db: SqliteDatabase, level: TraitLevel): void {
+  const traitSets = traitSetsWith(db, LEVEL_TRAIT[level]);
 
   db.exec("DROP TABLE IF EXISTS temp.container");
   db.exec("CREATE TEMP TABLE container(id INTEGER PRIMARY KEY, container_id INTEGER NOT NULL)");
@@ -166,22 +197,120 @@ function resolveContainers(db: SqliteDatabase, level: FoldLevel): void {
  * `undefined` when the view names a filter this module cannot translate.
  */
 export function foldFromStore(db: SqliteDatabase, options: FoldOptions): FoldedGraph | undefined {
+  checkFoldDepth(options);
   const view = options.view ?? identityView;
   const sql = translateView(db, view.descriptor);
   if (sql === undefined) return undefined;
 
-  resolveContainers(db, options.level);
+  const directory = options.level === "directory";
+  resolveContainers(db, directory ? "module" : options.level);
   try {
+    if (directory) resolveDirectoryContainers(db, options.depth);
     return foldResolved(db, options, sql, storeLang(db));
   } finally {
-    dropScratch(db);
+    dropScratch(db, directory);
   }
 }
 
-/** Drop the per-fold scratch tables. Named, because two entry points share them. */
-function dropScratch(db: SqliteDatabase): void {
+/** The directory level's scratch tables, beside `container` and `placed`. */
+const DIRECTORY_SCRATCH = ["module_container", "dir", "near_dir", "dir_up", "dir_depth", "dir_target"] as const;
+
+/**
+ * Drop the per-fold scratch tables. Named, because two entry points share them.
+ * The directory level's are dropped only after a directory fold, so the other
+ * levels and the import graph issue the statements they always did.
+ */
+function dropScratch(db: SqliteDatabase, directory = false): void {
   db.exec("DROP TABLE IF EXISTS temp.placed");
   db.exec("DROP TABLE IF EXISTS temp.container");
+  if (directory) for (const table of DIRECTORY_SCRATCH) db.exec(`DROP TABLE IF EXISTS temp.${table}`);
+}
+
+/** Run `insert` until a pass adds no row to `table`: `resolveContainers`'s loop, for the directory level. */
+function fixpoint(db: SqliteDatabase, table: string, insert: string): void {
+  for (;;) {
+    const before = scalar(db, `SELECT count(*) FROM ${table}`);
+    db.exec(insert);
+    if (scalar(db, `SELECT count(*) FROM ${table}`) === before) return;
+  }
+}
+
+/**
+ * `containingDirectory`, in SQL: rewrite `temp.container`, which holds every
+ * entity's MODULE (`resolveContainers(db, "module")`), into the directory
+ * level's container. Fixpoints, as there and for the same measured reason; a
+ * malformed parent cycle never resolves, which is the in-memory answer too.
+ *
+ *   near_dir    each entity's nearest self-or-ancestor directory module
+ *   dir_up      each directory's nearest directory strictly above it
+ *   dir_depth   directories on the chain, from the top (depth 1 has none above)
+ *   dir_target  the directory itself when its depth is <= N, else its ancestor at N;
+ *               without a depth, the directory itself
+ *   container   the module when no directory holds it, else its directory's target;
+ *               an entity whose directory has no target (a cycle) has no row
+ */
+function resolveDirectoryContainers(db: SqliteDatabase, depth: number | undefined): void {
+  for (const table of DIRECTORY_SCRATCH) db.exec(`DROP TABLE IF EXISTS temp.${table}`);
+
+  db.exec("CREATE TEMP TABLE dir(id INTEGER PRIMARY KEY)");
+  db.exec(`INSERT INTO temp.dir SELECT e.id FROM entity e WHERE ${directoryModuleSql(db, "e")}`);
+
+  db.exec("CREATE TEMP TABLE near_dir(id INTEGER PRIMARY KEY, dir_id INTEGER NOT NULL)");
+  db.exec("INSERT INTO temp.near_dir SELECT id, id FROM temp.dir");
+  fixpoint(
+    db,
+    "temp.near_dir",
+    `INSERT OR IGNORE INTO temp.near_dir(id, dir_id)
+       SELECT e.id, n.dir_id
+         FROM entity e JOIN temp.near_dir n ON n.id = e.parent_id
+        WHERE e.id NOT IN (SELECT id FROM temp.near_dir)`,
+  );
+
+  db.exec("CREATE TEMP TABLE dir_up(id INTEGER PRIMARY KEY, up_id INTEGER)");
+  db.exec(
+    `INSERT INTO temp.dir_up
+       SELECT d.id, n.dir_id
+         FROM temp.dir d JOIN entity e ON e.id = d.id
+         LEFT JOIN temp.near_dir n ON n.id = e.parent_id`,
+  );
+
+  db.exec("CREATE TEMP TABLE dir_target(id INTEGER PRIMARY KEY, target_id INTEGER NOT NULL)");
+  if (depth === undefined) {
+    db.exec("INSERT INTO temp.dir_target SELECT id, id FROM temp.dir");
+  } else {
+    db.exec("CREATE TEMP TABLE dir_depth(id INTEGER PRIMARY KEY, depth INTEGER NOT NULL)");
+    db.exec("INSERT INTO temp.dir_depth SELECT id, 1 FROM temp.dir_up WHERE up_id IS NULL");
+    fixpoint(
+      db,
+      "temp.dir_depth",
+      `INSERT OR IGNORE INTO temp.dir_depth(id, depth)
+         SELECT u.id, d.depth + 1
+           FROM temp.dir_up u JOIN temp.dir_depth d ON d.id = u.up_id
+          WHERE u.id NOT IN (SELECT id FROM temp.dir_depth)`,
+    );
+    db.prepare("INSERT INTO temp.dir_target SELECT id, id FROM temp.dir_depth WHERE depth <= ?").run(depth);
+    fixpoint(
+      db,
+      "temp.dir_target",
+      `INSERT OR IGNORE INTO temp.dir_target(id, target_id)
+         SELECT u.id, t.target_id
+           FROM temp.dir_up u
+           JOIN temp.dir_target t ON t.id = u.up_id
+           JOIN temp.dir_depth d ON d.id = u.id
+          WHERE u.id NOT IN (SELECT id FROM temp.dir_target)`,
+    );
+  }
+
+  db.exec("ALTER TABLE temp.container RENAME TO module_container");
+  db.exec("CREATE TEMP TABLE container(id INTEGER PRIMARY KEY, container_id INTEGER NOT NULL)");
+  db.exec(
+    `INSERT INTO temp.container
+       SELECT m.id, CASE WHEN n.dir_id IS NULL THEN m.container_id ELSE t.target_id END
+         FROM temp.module_container m
+         LEFT JOIN temp.near_dir n ON n.id = m.container_id
+         LEFT JOIN temp.dir_target t ON t.id = n.dir_id
+        WHERE n.dir_id IS NULL OR t.target_id IS NOT NULL`,
+  );
 }
 
 /**
@@ -200,6 +329,10 @@ function foldResolved(
 
   // Entities the view keeps, mapped to containers the view also keeps. An
   // entity whose container is excluded is UNFOLDABLE, not folded onto itself.
+  // A directory module is neither placed nor unfoldable, as in `foldGraph`; it
+  // is a container at the `directory` level alone.
+  const directory = (alias: string): string => `NOT ${directoryModuleSql(db, alias)}`;
+  const containerIsNoDirectory = options.level === "directory" ? "" : ` AND ${directory("ce")}`;
   db.exec("DROP TABLE IF EXISTS temp.placed");
   db.exec(
     `CREATE TEMP TABLE placed(id INTEGER PRIMARY KEY, container_id INTEGER NOT NULL);
@@ -208,7 +341,7 @@ function foldResolved(
          FROM temp.container c
          JOIN entity e ON e.id = c.id
          JOIN entity ce ON ce.id = c.container_id
-        WHERE ${sql.entity("e")} AND ${sql.entity("ce")};`,
+        WHERE ${sql.entity("e")} AND ${sql.entity("ce")} AND ${directory("e")}${containerIsNoDirectory};`,
   );
 
   const kinds =
@@ -328,14 +461,21 @@ function foldResolved(
   const unfoldableIds = renderStoreIds(
     db,
     lang,
-    `${sql.entity("e")} AND e.id NOT IN (SELECT id FROM temp.placed)`,
+    `${sql.entity("e")} AND ${directory("e")} AND e.id NOT IN (SELECT id FROM temp.placed)`,
   );
 
-  return assembleFoldedGraph(options.level, view.descriptor, nodes, edges, {
-    unfoldableEntities: [...unfoldableIds.values()],
-    droppedEdges: inViewTotal - placedTotal,
-    foldedEdges: edges.reduce((sum, edge) => sum + edge.count, 0),
-  });
+  return assembleFoldedGraph(
+    options.level,
+    view.descriptor,
+    nodes,
+    edges,
+    {
+      unfoldableEntities: [...unfoldableIds.values()],
+      droppedEdges: inViewTotal - placedTotal,
+      foldedEdges: edges.reduce((sum, edge) => sum + edge.count, 0),
+    },
+    options.depth,
+  );
 }
 
 /** `id → name` for one of the interned vocabularies. */

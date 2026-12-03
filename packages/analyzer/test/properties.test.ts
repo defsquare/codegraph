@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { couplingToCsv, cyclesToCsv, foldedGraphToCsv } from "../src/exports/csv.js";
 import { toDot } from "../src/exports/dot.js";
 import { couplingToJson, cyclesToJson, foldedGraphToJson, toJsonString } from "../src/exports/json.js";
-import { foldGraph, folderFor, type FoldedGraph, type FoldLevel } from "../src/fold.js";
+import { foldGraph, folderFor, type FoldedGraph, type TraitLevel } from "../src/fold.js";
 import { buildGraph, type CodeGraph } from "../src/graph.js";
 import { loadModels } from "../src/load.js";
 import { coupling } from "../src/metrics/coupling.js";
@@ -125,11 +125,15 @@ const edgesArb = fc.array(
   { maxLength: 20 },
 );
 
-const LEVELS: readonly FoldLevel[] = ["type", "module"];
+/**
+ * The levels a TRAIT decides. The `directory` level is decided over the module's
+ * container instead, and holds its own properties (directory-fold.test.ts).
+ */
+const LEVELS: readonly TraitLevel[] = ["type", "module"];
 
 /** The trait that defines each fold level — a container must carry its level's. */
 const LEVEL_TRAIT_OF = { type: "TType", module: "TModule" } as const satisfies Record<
-  FoldLevel,
+  TraitLevel,
   string
 >;
 
@@ -323,7 +327,7 @@ const chainArb = fc
   );
 
 describe("folding is total and closed", () => {
-  const check = (graph: CodeGraph, level: FoldLevel, view: View): void => {
+  const check = (graph: CodeGraph, level: TraitLevel, view: View): void => {
     const folded = foldGraph(graph, { level, view });
     const ids = new Set(folded.nodes.map((node) => node.id));
     for (const e of folded.edges) {
@@ -355,7 +359,7 @@ describe("folding is total and closed", () => {
  * audits. Returns the count per (container, container) pair — exactly what
  * `foldGraph` should have produced.
  */
-function witnesses(graph: CodeGraph, level: FoldLevel, view: View): Map<string, number> {
+function witnesses(graph: CodeGraph, level: TraitLevel, view: View): Map<string, number> {
   const folder = folderFor(graph);
   const out = new Map<string, number>();
   for (const e of graph.edges) {
@@ -374,7 +378,7 @@ function witnesses(graph: CodeGraph, level: FoldLevel, view: View): Map<string, 
 }
 
 describe("folding never invents a dependency", () => {
-  const check = (graph: CodeGraph, level: FoldLevel, view: View): void => {
+  const check = (graph: CodeGraph, level: TraitLevel, view: View): void => {
     const folded = foldGraph(graph, { level, view });
     const expected = witnesses(graph, level, view);
     for (const e of folded.edges) {
@@ -736,7 +740,7 @@ describe("views and folding: what commutes and what does not", () => {
    * survivor keeps the same container, and filtering stubs out of the identity
    * fold gives the same graph as folding under the view.
    */
-  const assertCommutes = (graph: CodeGraph, level: FoldLevel): void => {
+  const assertCommutes = (graph: CodeGraph, level: TraitLevel): void => {
     const base = foldGraph(graph, { level });
     const viewFirst = foldGraph(graph, { level, view: internalOnly });
     const isStub = (id: EntityId): boolean => base.node(id)?.isStub ?? true;

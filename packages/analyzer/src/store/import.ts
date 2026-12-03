@@ -53,6 +53,7 @@ const TYPED_EDGE_KEYS = new Set<string>(["t", ...Object.keys(EDGE_KEY_STORAGE)])
 export interface ImportResult {
   /** The database that now exists. */
   path: string;
+  /** Records read, as the trailer counts them: `files` is the `f` records, directory rows included (MM-10). */
   counts: { files: number; entities: number; edges: number };
   /** Size of the written database, for reporting against the source. */
   bytes: number;

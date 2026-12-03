@@ -53,6 +53,8 @@ export interface FoldedGraphJson {
   /** Always `@codegraph/analyzer`. */
   readonly generatedBy: string;
   readonly level: FoldLevel;
+  /** The `directory` level's depth; the key is absent when the fold had none. */
+  readonly depth?: number;
   readonly view: ViewDescriptor;
   readonly nodes: readonly FoldedNodeJson[];
   readonly edges: readonly FoldedEdgeJson[];
@@ -68,11 +70,17 @@ export interface JsonExportOptions {
   readonly indent?: number;
 }
 
+/** `{ depth }` beside the level when there is one, nothing otherwise: the other levels' bytes do not move. */
+function depthOf(source: { readonly depth?: number | undefined }): { depth?: number } {
+  return source.depth === undefined ? {} : { depth: source.depth };
+}
+
 export function foldedGraphToJson(folded: FoldedGraph): FoldedGraphJson {
   return {
     kind: FOLDED_GRAPH_ARTEFACT_KIND,
     generatedBy: ARTEFACT_GENERATOR,
     level: folded.level,
+    ...depthOf(folded),
     view: { name: folded.view.name, filters: [...folded.view.filters] },
     nodes: folded.nodes.map((node) => {
       // `name` is optional here, so an unnamed node omits the key rather than
@@ -109,6 +117,7 @@ export function foldedGraphToJson(folded: FoldedGraph): FoldedGraphJson {
 export function couplingToJson(table: CouplingTable): CouplingTable {
   return {
     level: table.level,
+    ...depthOf(table),
     view: { name: table.view.name, filters: [...table.view.filters] },
     rows: table.rows.map((row) => ({
       id: row.id,
@@ -144,6 +153,7 @@ export function cyclesToJson(report: CycleReport): CycleReport {
   });
   return {
     level: report.level,
+    ...depthOf(report),
     view: { name: report.view.name, filters: [...report.view.filters] },
     components: report.components.map((component) => ({
       members: [...component.members],

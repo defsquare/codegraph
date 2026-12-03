@@ -48,6 +48,7 @@ export * from "./views.js";
 
 // Stage 4: folding to type/module level, with aggregated weighted edges.
 export * from "./fold.js";
+export * from "./directories.js";
 
 // Selectors (PLAN §22.3): which entities a filter names, in core's vocabulary.
 // One AST, a text term and a JSON form; compiled over a graph and a view, and

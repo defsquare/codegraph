@@ -52,6 +52,8 @@ export interface CouplingRow {
 
 export interface CouplingTable {
   readonly level: FoldLevel;
+  /** The `directory` level's depth, present only when the fold had one. */
+  readonly depth?: number;
   readonly view: ViewDescriptor;
   /** One row per folded node, sorted by id. */
   readonly rows: readonly CouplingRow[];
@@ -133,7 +135,12 @@ export function coupling(folded: FoldedGraph, options: CouplingOptions = {}): Co
   // (decision 6) and must not depend on an upstream promise.
   rows.sort((a, b) => compareIds(a.id, b.id));
 
-  return { level: folded.level, view: folded.view, rows: Object.freeze(rows) };
+  return {
+    level: folded.level,
+    ...(folded.depth === undefined ? {} : { depth: folded.depth }),
+    view: folded.view,
+    rows: Object.freeze(rows),
+  };
 }
 
 /** The row for one node, or undefined when the fold level has no such node. */
