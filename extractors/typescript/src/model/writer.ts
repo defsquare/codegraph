@@ -12,9 +12,10 @@ import type { Anchor, ControlConstruct, Edge, Entity, Literal, Model, NamedArgum
 /**
  * 1.1.0: edges to stubs name the member they reach (MM-6). 1.3.0: a call or
  * throw site carries its arguments and the constructs it sits under (MM-9).
+ * 1.4.0: a directory is a module keyed `(<path>, "", "dir")` (MM-10).
  * (1.2.0's keys, `typeExpr` and `receiver`, this extractor does not write.)
  */
-const SCHEMA_VERSION = "1.3.0";
+const SCHEMA_VERSION = "1.4.0";
 
 /** The key order every entity record is written in (core's ENTITY_KEY_ORDER). */
 const ENTITY_KEY_ORDER = [
@@ -53,13 +54,18 @@ export function* encode(model: Model): Generator<string> {
     surrogateOf.set(at, index);
   });
 
-  // 2. A module names itself: the entity with an empty, undisambiguated symbol.
+  // 2. A module names itself (`m` is its own `i`), whatever its disambiguator:
+  // a directory `(P, "", "dir")` does. Any other record's `m` names the
+  // UNdisambiguated module of its path, so a nameless top-level function
+  // `(P, "", "12:3")` is never taken for one, and a directory `assets` never
+  // for the stub an unresolved `import "assets"` makes.
   const moduleSurrogate = new Map<string, number>();
   entities.forEach((entity, index) => {
     if (isModuleKey(entity.key) && !moduleSurrogate.has(entity.key.module)) {
       moduleSurrogate.set(entity.key.module, index);
     }
   });
+  const namesItself = (entity: Entity): boolean => entity.key.symbol === "" && entity.traits.includes("TModule");
 
   const refOf = (key: Key, from: string): number => {
     const surrogate = surrogateOf.get(keyIndex(key));
@@ -124,7 +130,7 @@ export function* encode(model: Model): Generator<string> {
   }
 
   for (const [index, entity] of entities.entries()) {
-    const moduleIndex = moduleSurrogate.get(entity.key.module);
+    const moduleIndex = namesItself(entity) ? index : moduleSurrogate.get(entity.key.module);
     if (moduleIndex === undefined) {
       throw new ModelWriteError(
         `entity ${renderKey(entity.key)} names module "${entity.key.module}", which declares no module entity`,

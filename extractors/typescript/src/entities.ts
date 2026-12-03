@@ -13,7 +13,7 @@ import {
 } from "./ids.js";
 import { literalOf, valueOf } from "./literals.js";
 import { cyclomatic, sloc } from "./measures.js";
-import { disambiguated, keyIndex, renderKey, type Key } from "./model/keys.js";
+import { disambiguated, escapePath, keyIndex, moduleKey, renderKey, type Key } from "./model/keys.js";
 import type { Anchor, Entity, Kind, Literal, Space, Trait } from "./model/model.js";
 import type { ResolutionStats } from "./stats.js";
 
@@ -108,7 +108,45 @@ export function extractEntities(corpus: Corpus, ids: Ids, stats: ResolutionStats
     if (source === undefined) throw new Error(`the program lost a corpus file: ${file}`);
     new FileVisitor(corpus, ids, table, stats, source).visitFile();
   }
+  addDirectories(corpus, table);
   return table;
+}
+
+/**
+ * MM-10 (PLAN §28.1): every directory between the model root and a corpus
+ * file is an entity, the ones holding only directories included; the root is
+ * none. A corpus file's module becomes its directory's child. Read off the
+ * corpus paths alone: stub, ambient, lib and package modules stay flat.
+ */
+function addDirectories(corpus: Corpus, table: EntityTable): void {
+  for (const file of corpus.files) {
+    const relative = corpus.relative(file);
+    const segments = relative.split("/");
+    let parent: Key | undefined;
+    for (let depth = 1; depth < segments.length; depth += 1) {
+      const path = segments.slice(0, depth).join("/");
+      const key: Key = { module: escapePath(path), symbol: "", disambiguator: "dir" };
+      if (table.get(key) === undefined) {
+        const directory: Entity = {
+          key,
+          kind: "directory",
+          traits: parent === undefined ? ["TNamed", "TModule", "TWithChildren"] : ["TNamed", "TModule", "TWithChildren", "TChildOf"],
+          name: path,
+          isStub: false,
+          definedIn: [`${path}/`],
+        };
+        if (parent !== undefined) directory.parent = parent;
+        table.add(directory);
+      }
+      parent = key;
+    }
+    if (parent === undefined) continue;
+    const module = table.get(moduleKey(escapePath(relative)));
+    if (module === undefined || module.kind !== "module" || module.parent !== undefined) continue;
+    module.parent = parent;
+    const traits = module.traits as Trait[];
+    traits.splice(traits.indexOf("TWithChildren") + 1, 0, "TChildOf");
+  }
 }
 
 const INVOCABLE_TRAITS: readonly Trait[] = [

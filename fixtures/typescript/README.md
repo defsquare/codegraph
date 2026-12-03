@@ -70,12 +70,23 @@ bare checkout on any machine.
 type references : 41   resolved : 40   unresolved : 1   (LedgerClient)
 any-typed receivers (dropped) : 1                        (this.send in LedgerAdapter.post)
 imports : 22 (unresolved: 1, workspace-resolved: 1)      (@megacorp/ledger; @acme/pricing)
-entities : 217 (stubs: 17 — lib 13, packages 0, <unresolved> 1, modules 3)
+entities : 225 (stubs: 17 — lib 13, packages 0, <unresolved> 1, modules 3)
 edges : 159 (self-edges dropped: 1, indirect calls dropped: 2, computed imports dropped: 1, throw sites dropped: 1)
 ```
 
 Every dropped thing is counted: the model is a lower bound that says where it
 stopped, never a guess.
+
+## The directories, counted by hand
+
+Eight `directory` entities (MM-10), one per directory between the root and a
+source file: `legacy`, `packages`, `packages/order`, `packages/order/src`,
+`packages/order/src/legacy`, `packages/order/src/ui`, `packages/pricing`,
+`packages/pricing/src`. `packages`, `packages/order` and `packages/pricing`
+hold no source file directly (a `package.json` is not one) and are entities
+all the same. Every one of the 24 files has a directory `parent`; none sits at
+the root, so the root-level case is pinned on a scratch corpus instead
+(`extractors/typescript/test/directories.test.ts`).
 
 ## The vocabulary: `legacy`, counted by hand
 
@@ -91,8 +102,31 @@ vocabulary's tests:
 | name | kind | role | weight |
 |---|---|---|---|
 | `legacy-lib` | module | module | 8 |
+| `legacy`, `packages/order/src/legacy` | directory | module | 2 × 8 |
 | `legacy/acme-report.ts`, `legacy/acme.ts`, `packages/order/src/legacy/list.ts` | module | qualifier | 3 × 1 |
 
-**`legacy`: weight 11, 4 occurrences, 4 carriers.** A module is named by its
-path: the directories qualify the file, so `packages` (22 modules) weighs 22,
-not 176.
+**`legacy`: weight 27, 6 occurrences, 6 carriers.** A module is named by its
+path: the directories qualify the file, and a directory is a module whose last
+segment is its own word (MM-10). So `packages` weighs 36 over 29 carriers: 8
+for the directory `packages`, and 1 for each of the 22 files and 6 directories
+below it. Before the directories were entities it weighed 22, and `legacy` 11.
+
+## The vocabulary of a directory: `acme` in `legacy`, counted by hand
+
+A directory is a scope of its own (M27c): the words of every name below it,
+each entity counted once at the weight it has in its own scope, plus the
+directory's own name. The directory `legacy` holds 12 entities: itself, its
+two files, and what the files hold — `Acme` and `Acme.Order` in each (four
+`namespace`s, role `other`), `Registry` and its property `items` in
+`acme.ts`, `Report`, its method `render` and the type alias `Line` in
+`acme-report.ts`. One word of them, pinned by the vocabulary's tests:
+
+| name | kind | role | weight |
+|---|---|---|---|
+| `legacy/acme.ts`, `legacy/acme-report.ts` | module | module | 2 × 8 |
+| `Acme` (in each file) | namespace | other | 2 × 1 |
+
+**`acme` in `legacy`: weight 18, 4 occurrences, 4 carriers.** The
+directory's own name says `legacy`, not `acme`, and nothing above or beside
+`legacy/` is counted here: `AcmeWindow` in `augment.ts` speaks `acme` in the
+corpus, not in this directory.

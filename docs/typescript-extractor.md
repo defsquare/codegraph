@@ -160,6 +160,30 @@ The full rules live in the profile's `notes`
   `name` is the path as written. A script file's globals are children of the
   file; a `namespace` is a child entity; `declare module "x"` in a corpus
   `.d.ts` IS the module `x`.
+- **Directories** (MM-10, schema 1.4.0). Every directory between the model
+  root and a corpus file is an entity of kind `directory`, the ones that hold
+  only directories included: `TNamed + TModule + TWithChildren`, plus
+  `TChildOf` with `parent` = the directory above (none directly under the
+  root). Its `name` is the path from the root (`packages/order/src`); its key
+  is that path escaped as a file's is, an empty symbol and the disambiguator
+  `dir` (`ts:packages%2Forder%2Fsrc#dir`), so a directory `assets` and the
+  stub an unresolved `import "assets"` makes are two entities. Its one
+  `definedIn` entry is a file-table row ending in `/`
+  (`{"t":"f","i":5,"path":"packages/order/src/"}`), which no anchor names: a
+  directory has no line, no metrics, no `space`. On the wire it names itself
+  (`m` is its own `i`, `s` its path, `d` `"dir"`). A corpus file's module
+  gains `TChildOf` and `parent` = its directory; a file at the root has none.
+  Read off the corpus paths alone, never off a name: stub modules, ambient
+  `declare module` blocks, `<lib>`, packages and files outside the roots stay
+  flat with no `parent`. No key of a file, a type or a member changes.
+
+  The root itself is no entity and every key is a path from it, as a file's
+  is, so `--src src` and `--src .` give different directory sets by design:
+  the first has `domain`, the second `src` and `src/domain` (and every file
+  key moves with the root, as it always did). The fixture has eight
+  directories (`legacy`, `packages`, `packages/order`, …), three of which,
+  `packages`, `packages/order` and `packages/pricing`, hold no source file
+  directly.
 - **Declaration merging is one entity per declaring file**, the strongest
   kind owning the key (class > enum > function > variable > interface >
   alias > namespace). A reference to a merged symbol lands on the
