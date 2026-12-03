@@ -63,6 +63,20 @@ export interface DirectoriesEstimate {
   reasked: number;
 }
 
+/** What the rules cost a plan (PLAN.md §29.4): the figures are already inside the totals. */
+export interface RulesEstimate {
+  /** Operations a prompt to send asks their rules. */
+  operations: number;
+  /** The rules they are expected to answer (`WalkSpec.expects`). */
+  expected: number;
+  /** Of those operations, the ones whose expectation is a measure; the others take a flat figure. */
+  measured: number;
+  /** The completion tokens the expected rules add. */
+  completionTokens: number;
+  /** Of those operations, the ones that hold a record: asked again. */
+  reasked: number;
+}
+
 export interface RunPlan {
   readonly steps: readonly PlanStep[];
   /** Per unit id, its plan-time hashes: what the run's records and dependents hash. */
@@ -76,6 +90,8 @@ export interface RunPlan {
     readonly byStatus: Readonly<Record<StepStatus, number>>;
     /** Present exactly when a prompt to send shows the section: the option is on by default, and a plan it adds nothing to keeps its bytes. */
     readonly directories?: DirectoriesEstimate;
+    /** Present exactly when a prompt to send asks an operation its rules: a walk that asks none keeps its bytes. */
+    readonly rules?: RulesEstimate;
   };
 }
 
@@ -269,6 +285,8 @@ function planWith(
   const byLevel: Partial<Record<Level, LevelEstimate>> = {};
   for (const level of env.units.levels) byLevel[level] = { calls: 0, promptTokens: 0, completionTokens: 0, units: 0 };
   const directories: DirectoriesEstimate | undefined = env.directories === true ? { prompts: 0, promptTokens: 0, reasked: 0 } : undefined;
+  const { expects } = env.spec;
+  const rules: RulesEstimate | undefined = expects === undefined ? undefined : { operations: 0, expected: 0, measured: 0, completionTokens: 0, reasked: 0 };
   const byStatus: Record<StepStatus, number> = { llm: 0, template: 0, reuse: 0, "skip-scope": 0, "skip-budget": 0 };
   const overhead = options.promptOverhead ?? { perCall: 0, schema: false };
   const schemaTokens = new Map<string, number>();
@@ -337,6 +355,22 @@ function planWith(
       directories.promptTokens += prompts.length * estimateTokens(directoriesSection(pack.directories).join("\n"));
       if (unit.members.some((id) => records.fingerprint(id) !== undefined)) directories.reasked += 1;
     }
+    if (rules !== undefined && expects !== undefined) {
+      for (const prompt of prompts) {
+        const sent = new Set(prompt.memberIds);
+        for (const member of pack.members) {
+          const expected = sent.has(member.id) ? expects(member) : undefined;
+          if (expected === undefined) continue;
+          rules.operations += 1;
+          rules.expected += expected.rules;
+          if (expected.measured) rules.measured += 1;
+          if (records.fingerprint(member.id) !== undefined) rules.reasked += 1;
+        }
+        // What the rules add, by the spec's own figure: the prompt's estimate less the same prompt asked none.
+        const { rules: _rules, ...without } = prompt.asked;
+        rules.completionTokens += env.spec.completionTokens(unit.level, prompt.memberIds.length, prompt.asked) - env.spec.completionTokens(unit.level, prompt.memberIds.length, without);
+      }
+    }
     steps.push({ unit, status, model, fingerprint, template, calls: prompts.length, promptTokens, completionTokens });
   }
 
@@ -350,6 +384,7 @@ function planWith(
       byLevel: byLevel as ByLevel<LevelEstimate>,
       byStatus,
       ...(directories === undefined || directories.prompts === 0 ? {} : { directories }),
+      ...(rules === undefined || rules.operations === 0 ? {} : { rules }),
     },
   };
 }

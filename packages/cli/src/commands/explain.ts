@@ -1,6 +1,8 @@
 import {
   COMPLETION_TOKENS_PER_BLOCK,
   COMPLETION_TOKENS_PER_GLOSSARY_ENTRY,
+  COMPLETION_TOKENS_PER_RULE,
+  RULES_PER_UNMEASURED_OPERATION,
   COMPLETION_TOKENS_PER_WORD,
   EXPLAIN_WALK,
   explainWithRules,
@@ -156,7 +158,7 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
     terms: inputs.terms,
     priced,
     priceInJson: as !== undefined,
-    completion: outputAssumption(levels.includes("directory")),
+    completion: outputAssumption(levels.includes("directory"), ruled),
     journal: true,
     boundaries,
     entriesOnly: given.entriesOnly,
@@ -206,11 +208,17 @@ function headerFor(run: HeaderInputs, identity: WalkIdentity | undefined): Insig
   };
 }
 
-/** What explain's output figure assumes, from the constants it is computed with; a directory's is the module's, unmeasured. */
-function outputAssumption(directories: boolean): string {
+/**
+ * What explain's output figure assumes, from the constants it is computed with; a directory's is the module's,
+ * unmeasured, and a rule's is assumed until a live run fits it (PLAN §29.4).
+ */
+function outputAssumption(directories: boolean, ruled: boolean): string {
   const { operation, type, module, directory } = COMPLETION_TOKENS_PER_BLOCK;
   const asked = directories ? `, directory ${directory} (the module's figure, unmeasured)` : "";
-  return `operation ${operation}, type ${type}, module ${module}${asked} tokens per block asked for, plus ${COMPLETION_TOKENS_PER_WORD} per word and ${COMPLETION_TOKENS_PER_GLOSSARY_ENTRY} per glossary entry asked to define (gpt-5.6-luna, reasoning included)`;
+  const rules = ruled
+    ? `; plus ${COMPLETION_TOKENS_PER_RULE} per rule an operation is expected to answer (its cyclomatic complexity less one where measured, ${RULES_PER_UNMEASURED_OPERATION} where not): both assumed, no live run has measured a rule yet`
+    : "";
+  return `operation ${operation}, type ${type}, module ${module}${asked} tokens per block asked for, plus ${COMPLETION_TOKENS_PER_WORD} per word and ${COMPLETION_TOKENS_PER_GLOSSARY_ENTRY} per glossary entry asked to define (gpt-5.6-luna, reasoning included)${rules}`;
 }
 
 export async function explainCommand(flags: ExplainOptions, io: IoSink, seam: WalkSeam = realSeam()): Promise<ExitCode> {

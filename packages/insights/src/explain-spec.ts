@@ -19,7 +19,7 @@ import { FENCE, type Prompt } from "./prompt.js";
 import type { RecordSummary } from "./records.js";
 import { keepRules } from "./rules.js";
 import { ANSWER_BLOCKS, RULES_ANSWER_BLOCKS, clampConfidence, conceptLabel, type Block, type Level } from "./schema.js";
-import type { QuotedRecord, WalkSpec } from "./spec.js";
+import type { Expected, QuotedRecord, WalkSpec } from "./spec.js";
 import { templateBlock } from "./template.js";
 import type { UnitSet } from "./units.js";
 
@@ -60,12 +60,28 @@ export const COMPLETION_TOKENS_PER_BLOCK: Readonly<Record<Level, number>> = {
 export const COMPLETION_TOKENS_PER_WORD = 120;
 export const COMPLETION_TOKENS_PER_GLOSSARY_ENTRY = 125;
 
+/**
+ * Completion tokens per rule an operation is expected to answer, and the rules expected of an operation the metrics
+ * pass did not measure (PLAN.md §29.4). BOTH ARE ASSUMPTIONS: no live run has measured a rule yet (M28e fits them),
+ * and the estimate says so. A measured operation is expected to answer `cyclomatic − 1` rules: one per decision.
+ */
+export const COMPLETION_TOKENS_PER_RULE = 110;
+export const RULES_PER_UNMEASURED_OPERATION = 2;
+
 export function estimateCompletionTokens(level: Level, blocks: number, asked: Prompt["asked"] = { words: 0, glossary: 0 }): number {
   return (
     COMPLETION_TOKENS_PER_BLOCK[level] * Math.max(1, blocks) +
     COMPLETION_TOKENS_PER_WORD * asked.words +
-    COMPLETION_TOKENS_PER_GLOSSARY_ENTRY * asked.glossary
+    COMPLETION_TOKENS_PER_GLOSSARY_ENTRY * asked.glossary +
+    COMPLETION_TOKENS_PER_RULE * (asked.rules ?? 0)
   );
+}
+
+/** The rules an operation is expected to answer: one per decision the metrics pass counted, a flat figure where it counted none. */
+function expectedRules(member: MemberPack): Expected | undefined {
+  if (member.level !== "operation") return undefined;
+  const cyclomatic = member.metrics?.["cyclomatic"];
+  return cyclomatic === undefined ? { rules: RULES_PER_UNMEASURED_OPERATION, measured: false } : { rules: Math.max(0, Math.round(cyclomatic) - 1), measured: true };
 }
 
 const COMMON_RULES = [
@@ -252,5 +268,6 @@ export function explainWithRules(units: UnitSet): WalkSpec {
       return shown.level === "operation" ? keepRules(kept.block, member, shown) : kept;
     },
     asks: (pack) => (pack.level === "operation" && trivialKindOf(pack.unit, units) === undefined ? RULES_ASKED : undefined),
+    expects: expectedRules,
   };
 }

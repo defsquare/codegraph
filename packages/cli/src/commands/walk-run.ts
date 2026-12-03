@@ -1142,6 +1142,7 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
   lines.push(...depthLines(depths, options));
   lines.push(...coneLines(cone));
   lines.push(...directoriesLines(estimates));
+  lines.push(...rulesLines(estimates));
   lines.push(modelsLine(options, estimates));
   lines.push(`  total: ${estimates.calls} calls, ~${estimates.promptTokens} prompt tokens in, ~${estimates.completionTokens} completion tokens out`);
   lines.push("");
@@ -1164,6 +1165,15 @@ function directoriesLines(estimates: RunPlan["estimates"]): string[] {
   if (shown === undefined) return [];
   return [
     `  directories: shown in ${shown.prompts} prompts, ~${shown.promptTokens} prompt tokens (in the totals); ${shown.reasked} of the units they ask hold a record and are asked again`,
+  ];
+}
+
+/** What the rules cost (PLAN §29.4), already inside the totals: present exactly when a prompt to send asks an operation its rules. */
+function rulesLines(estimates: RunPlan["estimates"]): string[] {
+  const rules = estimates.rules;
+  if (rules === undefined) return [];
+  return [
+    `  rules: asked of ${rules.operations} operations, ~${rules.expected} expected (${rules.measured} measured, ${rules.operations - rules.measured} assumed), ~${rules.completionTokens} completion tokens (in the totals); ${rules.reasked} of them hold a record and are asked again`,
   ];
 }
 
@@ -1206,6 +1216,7 @@ function printEstimate(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
         byLevel: estimates.byLevel,
         byStatus: estimates.byStatus,
         ...(estimates.directories === undefined ? {} : { directories: estimates.directories }),
+        ...(estimates.rules === undefined ? {} : { rules: estimates.rules }),
         ...(options.priceIn === undefined ? {} : { priceIn: options.priceIn }),
         ...(options.priceOut === undefined ? {} : { priceOut: options.priceOut }),
         ...(cost === undefined ? {} : { cost }),
@@ -1237,6 +1248,7 @@ function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
   lines.push(...depthLines(depths, options));
   lines.push(...coneLines(cone));
   lines.push(...directoriesLines(estimates));
+  lines.push(...rulesLines(estimates));
   lines.push(modelsLine(options, estimates));
   lines.push("");
   lines.push(`  ${"level".padEnd(10)} ${"calls".padStart(7)} ${"input tokens".padStart(14)} ${"output tokens".padStart(14)}`);

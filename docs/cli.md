@@ -665,7 +665,15 @@ means not asked (a templated member, a record from before, `--no-rules`); an
 empty list means asked, and none found. `--no-rules` asks the question as it
 was: the plan, every fingerprint, every prompt and every response schema of
 before, and a header that says so (`answer: { rules: false }` in its `walk`
-digest). **Upgrading:** a store filled before this version asks its asked
+digest). **What they cost:** the plan and the estimate print `rules: asked of
+N operations, ~R expected (M measured, U assumed), ~T completion tokens (in
+the totals); K of them hold a record and are asked again`, a line absent when
+no prompt to send asks a rule (and under `--no-rules`); `--json` carries it
+as `rules` (`estimates.rules` in a plan). An operation is expected to answer
+its cyclomatic complexity less one where the metrics pass measured it, 2
+where it did not, at 110 output tokens a rule: both figures are assumptions,
+no live run has measured a rule yet, and the estimate says so.
+**Upgrading:** a store filled before this version asks its asked
 operations again on its first default run, and nothing above them: a type,
 a module and a directory quote an operation's description and owner, never
 its rules. A file handed to `--walk` turns the rules off with

@@ -7,6 +7,8 @@ import { loadSqlite } from "@codegraph/analyzer";
 import {
   COMPLETION_TOKENS_PER_BLOCK,
   COMPLETION_TOKENS_PER_GLOSSARY_ENTRY,
+  COMPLETION_TOKENS_PER_RULE,
+  RULES_PER_UNMEASURED_OPERATION,
   COMPLETION_TOKENS_PER_WORD,
   decodeInsights,
   encodeInsightsToString,
@@ -724,6 +726,51 @@ describe("explain asks an operation its rules (PLAN.md §29)", () => {
     expect(await explainCommand(options(["--out", OUT]), captureIo(), third.seam)).toBe(EXIT.OK);
     expect(third.client.calls).toHaveLength(0);
   });
+  it("--estimate prices the expected rules and says the figure is assumed; --no-rules prints the estimate of before", async () => {
+    const estimate = async (args: string[]) => {
+      const io = captureIo();
+      expect(await explainCommand(options(["--out", OUT, "--estimate", ...args]), io, seamWith({ OPENROUTER_API_KEY: KEY }).seam)).toBe(EXIT.OK);
+      return io.stdout();
+    };
+    const ruled = JSON.parse(await estimate(["--json"]));
+    const plain = JSON.parse(await estimate(["--json", "--no-rules"]));
+    expect(ruled.rules.operations).toBeGreaterThan(0);
+    expect(ruled.rules.expected).toBeGreaterThan(0);
+    // The Java fixture went through the metrics pass: every asked operation is measured.
+    expect(ruled.rules.measured).toBe(ruled.rules.operations);
+    expect(ruled.rules.reasked).toBe(0);
+    expect(ruled.rules.completionTokens).toBe(ruled.rules.expected * COMPLETION_TOKENS_PER_RULE);
+    expect(ruled.completionTokens - plain.completionTokens).toBe(ruled.rules.completionTokens);
+    expect(ruled.assumptions.completionTokens).toContain(`${COMPLETION_TOKENS_PER_RULE} per rule`);
+    expect(ruled.assumptions.completionTokens).toContain("assumed");
+    expect("rules" in plain).toBe(false);
+    expect(plain.assumptions.completionTokens).not.toContain("per rule");
+    const text = await estimate([]);
+    expect(text).toContain(`  rules: asked of ${ruled.rules.operations} operations, ~${ruled.rules.expected} expected (${ruled.rules.measured} measured, 0 assumed), ~${ruled.rules.completionTokens} completion tokens (in the totals); 0 of them hold a record and are asked again`);
+    expect(text).toContain(`${COMPLETION_TOKENS_PER_RULE} per rule`);
+    const before = await estimate(["--no-rules"]);
+    expect(before).not.toContain("rules:");
+    expect(before).not.toContain("per rule");
+  });
+
+  it("the plan tells a store explained before how many operations it will be asked again, in text and in JSON", async () => {
+    const first = seamWith({ OPENROUTER_API_KEY: KEY });
+    await explainCommand(options(["--out", OUT, "--no-rules"]), captureIo(), first.seam);
+    const operations = first.client.calls.filter((call) => call.schema.name.startsWith("codegraph_operation")).length;
+    const planned = async (args: string[]) => {
+      const io = captureIo();
+      expect(await explainCommand(options(["--out", OUT, "--dry-run", ...args]), io, seamWith({ OPENROUTER_API_KEY: KEY }, new Map([[OUT, first.disk.get(OUT)!]])).seam)).toBe(EXIT.OK);
+      return io.stdout();
+    };
+    const plan = JSON.parse(await planned(["--json"]));
+    expect(plan.estimates.rules).toMatchObject({ operations, reasked: operations });
+    expect(plan.estimates.calls).toBe(operations);
+    expect(await planned([])).toContain(`; ${operations} of them hold a record and are asked again`);
+    // The store as it was asked: nothing to send, and not a word of rules.
+    const same = JSON.parse(await planned(["--json", "--no-rules"]));
+    expect(same.estimates.calls).toBe(0);
+    expect("rules" in same.estimates).toBe(false);
+  });
 });
 
 describe("explain --estimate", () => {
@@ -755,7 +802,8 @@ describe("explain --estimate", () => {
     expect(report.kind).toBe("codegraph.explainEstimate/1");
     expect(report.calls).toBe(68);
     // Output = one measured block figure per block asked for (a cycle call asks for several), plus one
-    // per word and one per glossary entry its prompt asks — counted here on the prompts a run sends.
+    // per word and one per glossary entry its prompt asks, plus one per rule an operation is expected to
+    // answer (its cyclomatic complexity less one, as its prompt prints it) — counted here on the prompts a run sends.
     const per = COMPLETION_TOKENS_PER_BLOCK;
     const ran = seamWith({ OPENROUTER_API_KEY: KEY });
     await explainCommand(options(["--out", OUT]), captureIo(), ran.seam);
@@ -765,7 +813,9 @@ describe("explain --estimate", () => {
       const unit = /^# Unit: \w+ (\S+)/u.exec(call.user)?.[1] ?? "";
       const members = /Return one entry per id: (.+)\./u.exec(call.user)?.[1]?.split(", ") ?? [unit];
       const words = members.reduce((n, id) => n + wordsAsked(call.user, id).size, 0);
-      expected[level] += per[level] * members.length + COMPLETION_TOKENS_PER_WORD * words + COMPLETION_TOKENS_PER_GLOSSARY_ENTRY * glossaryAsked(call.user).length;
+      const measured = [...call.user.matchAll(/^metrics: .*\bcyclomatic=(\d+)/gmu)].map((match) => Math.max(0, Number(match[1]) - 1));
+      const rules = level !== "operation" ? 0 : measured.reduce((n, count) => n + count, 0) + RULES_PER_UNMEASURED_OPERATION * (members.length - measured.length);
+      expected[level] += per[level] * members.length + COMPLETION_TOKENS_PER_WORD * words + COMPLETION_TOKENS_PER_GLOSSARY_ENTRY * glossaryAsked(call.user).length + COMPLETION_TOKENS_PER_RULE * rules;
     }
     let sum = 0;
     for (const level of ["operation", "type", "module"] as const) {

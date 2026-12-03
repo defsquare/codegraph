@@ -10153,6 +10153,25 @@ them, and `--estimate` says so.
   (records gain their `checks.*` metadata); every plan, prompt, system
   message and response schema, and the eight `--no-rules` cases, untouched.
   `RULES_ASKED` stays `1`: no build between M28a and M28b was released.
+- **M28c — the estimate** (2026-12-03). `WalkSpec.expects(member)` says
+  what a fully shown member is expected to answer (`{ rules, measured }`);
+  explain's is `cyclomatic − 1` where the member carries the measure,
+  `RULES_PER_UNMEASURED_OPERATION` (2) where not, undefined above an
+  operation. `Prompt.asked.rules` is their sum, present only in a walk that
+  declares `expects`; `estimateCompletionTokens` adds
+  `COMPLETION_TOKENS_PER_RULE` (110) each. Both constants are ASSUMPTIONS
+  until M28e fits them, and the estimate's last line and its
+  `assumptions.completionTokens` say so. The plan holds `estimates.rules`
+  (`operations`, `expected`, `measured`, `completionTokens`, `reasked`),
+  built as `estimates.directories` is: present exactly when a prompt to
+  send asks a rule, its cost taken as the spec's own estimate less the same
+  prompt asked none, so the engine holds no figure. One line in the plan
+  and the estimate; `reasked` is the count that tells a store explained
+  before what its first default run costs. **Counted on the goldens:** Java,
+  48 operations asked, 9 rules expected, 990 output tokens on 53 405;
+  TypeScript, 48 operations, 13 rules, 1 430 on 74 275 — the fixtures hold
+  few decisions, a real codebase will weigh more. **Moved:** line 1 of the
+  two default goldens' plans; the `--no-rules` cases, untouched.
 
 ## 30. Milestones
 
@@ -10238,7 +10257,7 @@ them, and `--estimate` says so.
 | M27e | Directories — Python, Ruby, Elixir | planned: the same kind and rule through `extractors/model-rs`, Elixir's key and the metrics pass's reader; a Python directory is not a package |
 | M28a | Rules — the answer and the fingerprint | built on `worktree-explain-walk` (§29.10 as built): `rules` on explain's operation block (`kind`, `when`, `inputs`, `effects`, `otherwise`, a line), hashed outside the chain; with `--no-rules` every golden plan, prompt and schema byte-identical (the side-car header gains its `walk` line), by default a pre-M28 store re-asks its asked operations and nothing above them |
 | M28b | Rules — the checks | built on `worktree-explain-walk` (§29.10 as built): the line shown of the member and holding its token, else dropped; `matched` restated on each effect from the write, throw and call facts; the `under` count where the model writes it |
-| M28c | Rules — the estimate | planned: a figure per expected rule, from `cyclomatic` where measured |
+| M28c | Rules — the estimate | built on `worktree-explain-walk` (§29.10 as built): a figure per expected rule, from `cyclomatic` where measured, both figures assumed until M28e; the plan line that tells a store what it is asked again |
 | M28d | Rules — the readers and the docs | planned: `insights --rules`, the side-car identity, IN-17, the CLI and website pages, the skill |
 | M28e | Rules — two live runs | planned: PetClinic and one bounded context of the back office, 20 rules of each read against their source by the owner; the token figures fitted |
 

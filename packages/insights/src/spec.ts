@@ -36,6 +36,14 @@ export interface QuotedRecord {
   readonly block: AnswerBlock;
 }
 
+/** What a fully shown member is expected to answer beyond its block, for the estimate (PLAN.md §29.4). */
+export interface Expected {
+  /** The rules it is expected to list. */
+  readonly rules: number;
+  /** From a measure the model carries of that member; false: a flat assumption. */
+  readonly measured: boolean;
+}
+
 export interface WalkSpec {
   /** The system message for a level and prompt shape; a cycle's (`scc`) asks one entry per member. */
   system(level: Level, shape: Prompt["shape"]): string;
@@ -61,6 +69,12 @@ export interface WalkSpec {
    * PLAN.md §25.4). Absent, or false for a level: its source is shown as it always was, byte for byte.
    */
   readonly numbered?: (level: Level) => boolean;
+  /**
+   * What a fully shown member is expected to answer, counted in its prompt's `asked` and in the plan's `rules`
+   * estimate. Absent: the walk asks no rule, and no prompt or plan says a word of them. Undefined for a member: it
+   * is not asked.
+   */
+  readonly expects?: (member: MemberPack) => Expected | undefined;
   /** Completion tokens one prompt is estimated to cost, for `blocks` members answered and what it asks. */
   completionTokens(level: Level, blocks: number, asked: Prompt["asked"]): number;
   /** The block of a trivial member (units.ts classifies), with no call. Absent: trivial members are asked. */

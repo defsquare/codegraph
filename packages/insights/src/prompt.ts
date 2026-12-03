@@ -27,8 +27,11 @@ export interface Prompt {
   readonly shape: "block" | "scc";
   /** The member ids this prompt must return a block for (the whole unit, or one chunk of a large cycle). */
   readonly memberIds: readonly string[];
-  /** What it asks to define: words over its members, and a module's glossary entries — for the estimate. */
-  readonly asked: { readonly words: number; readonly glossary: number };
+  /**
+   * What it asks: words to define over its members, a module's glossary entries and, in a walk that asks rules
+   * (`WalkSpec.expects`), the rules its members are expected to answer — for the estimate.
+   */
+  readonly asked: { readonly words: number; readonly glossary: number; readonly rules?: number };
 }
 
 /** The corpus fence. A system message that says what fenced text is quotes this. */
@@ -160,10 +163,12 @@ function memberSection(member: MemberPack, full: boolean, spec: WalkSpec): strin
  * entries it asks for — counting, in a plan, a word a type still to explain
  * may define, since the prompt sent after it may list it.
  */
-function askedOf(members: readonly MemberPack[]): Prompt["asked"] {
+function askedOf(members: readonly MemberPack[], spec: WalkSpec): Prompt["asked"] {
+  const { expects } = spec;
   return {
     words: members.reduce((sum, m) => sum + new Set(m.names.flatMap((n) => n.words)).size, 0),
     glossary: members.reduce((sum, m) => sum + m.glossary.filter((g) => g.entries.length > 0 || g.pending).length, 0),
+    ...(expects === undefined ? {} : { rules: members.reduce((sum, m) => sum + (expects(m)?.rules ?? 0), 0) }),
   };
 }
 
@@ -284,7 +289,7 @@ export function renderPrompts(pack: ContextPack, maxScc: number): Prompt[] {
         schemaName: responseSchemaName(pack.level, shape),
         shape,
         memberIds: members.map((m) => m.id),
-        asked: askedOf(members),
+        asked: askedOf(members, pack.spec),
       },
     ];
   }
@@ -299,7 +304,7 @@ export function renderPrompts(pack: ContextPack, maxScc: number): Prompt[] {
       schemaName: responseSchemaName(pack.level, "scc"),
       shape: "scc",
       memberIds: chunk.map((m) => m.id),
-      asked: askedOf(chunk),
+      asked: askedOf(chunk, pack.spec),
     });
   }
   return prompts;
