@@ -20,6 +20,8 @@ import {
   type Prompt2Rule,
   type Prompt2TypeBlock,
   type WordEntry,
+  listLabel,
+  listedOf,
 } from "../src/schema.js";
 import { decodeInsights, encodeInsightsToString } from "../src/sidecar.js";
 import { INSIGHTS_APPLICATION_ID, INSIGHTS_DB_READS_FROM, INSIGHTS_DB_VERSION, INSIGHT_ANSWER_KIND, InsightsStoreError, answerInsight, insightsStorePathFor } from "../src/store.js";
@@ -204,6 +206,28 @@ describe("the side-car is the store's export: decode → import → export is th
         }
       }),
       { numRuns: 150 },
+    );
+  });
+
+  it("for any side-car, a row's label in SQL is `listLabel` of the record held whole, and the records per prompt are counted alike (M31c)", () => {
+    fc.assert(
+      fc.property(fileArb, (sidecar) => {
+        const store = memory();
+        try {
+          const { records } = decodeInsights(sidecar);
+          store.importFile(decodeInsights(sidecar));
+          const held = new Map(store.records().map((r) => [r.id, r]));
+          for (const row of store.query({})) {
+            const record = held.get(row.id)!;
+            expect(row.concept, row.id).toBe(listLabel(record.level, listedOf(record.block as Readonly<Record<string, unknown>>)));
+          }
+          const p3 = records.filter((r) => r.prompt === "3").length;
+          expect(store.promptCounts()).toEqual({ "3": p3, before: records.length - p3 });
+        } finally {
+          store.close();
+        }
+      }),
+      { numRuns: 100 },
     );
   });
 
@@ -453,12 +477,16 @@ describe("a reader's questions (M16c): projections, never blocks — and a store
     expect(store.query({}).length).toBe(6);
   });
 
-  it("a row's concept is THE label a prompt would quote — one rule, whoever asks", () => {
+  it("a row's label is a list's: a type's and a module's what a prompt quotes; an operation's its owner of before (M31c)", () => {
     const store = seeded();
     const byId = new Map(store.query({}).map((r) => [r.id, r.concept]));
-    expect(byId.get("o/b")).toBeUndefined();
+    expect(byId.get("o/b")).toBe("owned by entity");
     expect(byId.get("m/order")).toBe("context: Ordering");
-    for (const row of store.query({})) expect(row.concept).toBe(store.summary(row.id)?.concept);
+    for (const row of store.query({})) {
+      if (row.level !== "operation") expect(row.concept).toBe(store.summary(row.id)?.concept);
+      // A prompt no longer quotes an operation's label (`conceptLabel`): a list still shows one.
+      else expect(store.summary(row.id)?.concept).toBeUndefined();
+    }
   });
 
   it("stats() counts what was bought: by level, by origin, by type concept, and what is owed", () => {

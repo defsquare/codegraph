@@ -60,6 +60,12 @@ export const INSIGHTS_DB_VERSION = 4;
  */
 export const INSIGHTS_DB_READS_FROM = 2;
 
+/** Records per prompt: `"3"`, and `before` (prompts 1 and 2: no `prompt` key). */
+export interface PromptCounts {
+  readonly "3": number;
+  readonly before: number;
+}
+
 /** `PRAGMA application_id`: "CGI1". A SQLite file that is not ours is refused, not migrated. */
 export const INSIGHTS_APPLICATION_ID = 0x43474931;
 
@@ -281,6 +287,11 @@ export interface InsightsStore<R extends WalkRecord = InsightRecord, H extends S
   ruleHits(): RulesHit[];
   /** Operation records a model wrote with no `rules` key: explained before rules were asked, or with `--no-rules`. */
   withoutRules(): number;
+  /**
+   * Explain's records by the prompt they were asked under (PLAN.md §31.4): of prompt 3, and from before it (prompts 1
+   * and 2), which the next explain run replaces. Read off the blocks as `promptOfBlock` reads one. A walk's store: none.
+   */
+  promptCounts(): PromptCounts;
   /** The ledger, oldest first. */
   runs(): RunRow[];
   exported(): ExportStamp | undefined;

@@ -38,6 +38,16 @@ const RECORD: InsightRecord = {
   t: "i", id: ORDER, level: "type", kind: "class", origin: "llm", model: "m-served", fingerprint: "a".repeat(64),
   block: { name: "Order", description: "A customer's order.", concept: "aggregate", eventKind: null, interfaceRole: null, aggregateRoot: true, containedIn: null, syncPattern: null, identity: "id", fields: [], invariants: [], stateMachine: null, relatesTo: [], exposes: [], dependsOn: [], domainTerms: [], confidence: 0.9 },
 };
+/** A record of prompt 3 beside it: the store holds both until a run replaces the old one (M31c). */
+const LINE = "java:com.acme.order/Line";
+const PROMPT_3: InsightRecord = {
+  t: "i", id: LINE, level: "type", kind: "class", origin: "llm", prompt: "3", model: "m-served", fingerprint: "b".repeat(64),
+  block: {
+    name: "Line", description: "An order line.", concept: "entity", eventKind: null, interfaceRole: null, syncPattern: null, identity: null,
+    contains: [], repositoryFor: null, about: ORDER, sourcedFrom: null, invariants: [], stateMachine: null, confidence: 0.7,
+  },
+  metadata: { "checks.dropped": "1", "checks.field.contains": "entity", "checks.field.contains.lost": "1", "checks.nulled": "0" },
+};
 const FAILED: FailureRecord = { t: "f", id: "java:com.acme.order", level: "module", members: ["java:com.acme.order"], model: "m", reason: { kind: "provider", message: "no credits", status: 402 }, attempts: 1, calls: 1 };
 
 let dir: string;
@@ -46,7 +56,7 @@ beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "insight-route-"));
   db = join(dir, "model.insights.db");
   const store = sqliteInsightsStore(loadSqlite().open(db));
-  store.importFile(decodeInsights(encodeInsightsToString(HEADER, [RECORD], { t: "eof", counts: { records: 1, llm: 1, template: 0, reused: 0, failed: 1 }, usage: { promptTokens: 1, completionTokens: 1 }, generatedAt: "2026-09-21T00:00:00.000Z" }, [FAILED])));
+  store.importFile(decodeInsights(encodeInsightsToString(HEADER, [RECORD, PROMPT_3], { t: "eof", counts: { records: 2, llm: 2, template: 0, reused: 0, failed: 1 }, usage: { promptTokens: 1, completionTokens: 1 }, generatedAt: "2026-09-21T00:00:00.000Z" }, [FAILED])));
   store.close();
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -61,6 +71,8 @@ describe("insightLookup", () => {
       const found = lookup.handle(query(ORDER));
       expect(found.status).toBe(200);
       expect(JSON.parse(found.body)).toEqual({ kind: INSIGHT_ANSWER_KIND, id: ORDER, status: "explained", record: RECORD });
+      // A prompt-3 record as stored: its `prompt`, rebuilt off its block on read, and its checks' metadata.
+      expect(JSON.parse(lookup.handle(query(LINE)).body)).toEqual({ kind: INSIGHT_ANSWER_KIND, id: LINE, status: "explained", record: PROMPT_3 });
       const failed = lookup.handle(query("java:com.acme.order"));
       expect(failed.status).toBe(200);
       expect(JSON.parse(failed.body)).toMatchObject({ status: "failed", failure: { reason: { status: 402 } } });
