@@ -934,6 +934,7 @@
       "status": "done",
       "commit": "500158f732419217507c7656904b8e6aa1bcc0d6",
       "at": "2026-11-24",
+      "boundaries": "queries/11-stack.json",
       "findings": {
         "run": [
           {

@@ -40,6 +40,8 @@ const PLACEHOLDERS: Readonly<Record<string, string>> = {
   IN: "0.10",
   OUT: "0.60",
   STDLIB: '["java.*"]',
+  // Step 5: the boundaries file every explain passes (PLAN.md §31.6), the behaviour skill's or step 4's table.
+  BOUNDARIES: "/repo/.codegraph/queries/11-stack.json",
   // The behaviour skill: one entry point's id, pasted from the inventory.
   ENTRY: "java:com.acme.order/OrderService.place(Order)",
   CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT,
@@ -197,6 +199,28 @@ describe("the hazards a command line can carry (PLAN.md §24.9)", () => {
       expect(flags.dryRun || flags.estimate, `${line.at} would make calls`).toBe(true);
     }
     expect(explains[0]!.words, "the plan comes first").toContain("--dry-run");
+  });
+
+  /**
+   * PLAN §31.6: an entry a boundaries file classifies is an operation unit of its own, and a store built with the file
+   * refuses a run without it. So the plan, the estimate, the scoped estimate and the run of step 5 all read the same
+   * file, and none of them declines it.
+   */
+  it("passes step 5's boundaries file to each of its four explain commands", () => {
+    const skill = skills().find((candidate) => candidate.name === "discover-5-meaning")!;
+    const explains = commandLines(skill.path, skill.text).filter((line) => line.words[1] === "explain");
+    expect(explains.length).toBe(4);
+    for (const line of explains) {
+      const parsed = parse(line);
+      if (parsed.kind !== "run" || parsed.command !== "explain") throw new Error(`${line.at} is not explain`);
+      const options = parsed.options as { boundaries?: string; noBoundaries: boolean };
+      expect(options.boundaries, `${line.at} reads no boundaries file`).toBe(PLACEHOLDERS["BOUNDARIES"]);
+      expect(options.noBoundaries, `${line.at} declines the file`).toBe(false);
+    }
+    const text = prose(skill.body);
+    expect(text).toContain("$WS/behaviour/boundaries.json");
+    expect(text).toContain("$WS/queries/11-stack.json");
+    expect(text).toContain("steps.meaning.boundaries");
   });
 
   it("writes a query's rows and a report into the workspace, never beside the plugin", () => {
