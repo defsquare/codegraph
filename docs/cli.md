@@ -104,6 +104,7 @@ codegraph explain  [model.jsonl] [--src DIR] [--out FILE] [--dry-run]
                    [--max-calls N] [--max-tokens N] [--scope IDS]
                    [--include SEL]... [--exclude SEL]... [--levels LEVELS]
                    [--closure none|dependencies|containers|all]
+                   [--boundaries FILE | --no-boundaries]
                    [--instructions TEXT|@FILE] [--walk FILE] [--no-directories]
                    [--no-rules] [--concurrency N]
                    [--max-lines N] [--max-scc N] [--terms N] [--force] [--retry-failed]
@@ -563,7 +564,9 @@ side-car with no store beside it is imported by the first run that writes, and
 one edited by hand is warned about and overwritten unless taken with
 `--import FILE` (replaces the store's records; asks, or `--yes`). `--export`
 writes the side-car from the store and stops — after an interrupted run, or a
-deleted file. Neither flag reads the model or needs a key.
+deleted file. Neither flag reads the model or needs a key. Both carry the
+header's `entries` stamp with the records (below), so a store imported from a
+stamped side-car is run with its boundaries file too.
 Mutually dependent units (a cycle) are explained as one unit. Re-runs redo
 only what changed (Merkle fingerprints over inputs, never over explanation
 text). The model calls go through one of three adapters of one port
@@ -751,7 +754,23 @@ boundaries file stand as operation units of their own, …` when the file stands
 some apart, and with `note: N units holding a record are asked again and their
 records REPLACED: they call, or sit above, one of the K operation units this
 store holds no record of …` when a store written before those units meets
-them. Every other run flag is explain's (`--src`, `--out`,
+them.
+
+A store says which entries it was built with (PLAN.md §31.6): a run that
+writes and stands entries apart records `"entries": { "count", "digest" }` in
+the header of the store and of its side-car — absent when none stood alone, so
+a store of before keeps its bytes — and `codegraph insights` prints it. On a
+store that names entries, a plan, an estimate or a run that reads no boundaries
+file is refused (exit 2, the store untouched: `… was built with N entries of a
+boundaries file standing alone as operation units, and this run reads no
+boundaries file`, and the hint names `--boundaries FILE` and `--no-boundaries`).
+`--no-boundaries` (refused with `--boundaries`) reads no file on purpose: the
+plan opens with `note: --no-boundaries: the N entries this store was built with
+standing alone fold back into the operations they are written in: K units
+holding a record are asked again and their records REPLACED …`, and a run that
+writes removes the stamp. A file naming another set, or none, opens the plan
+with `note: this store was built with N entries …; this run's file names M, a
+different set: …`. Every other run flag is explain's (`--src`, `--out`,
 `--provider`, `--claude-path`, `--model`, `--rollup-model`, `--max-calls`,
 `--max-tokens`, `--concurrency`, `--max-scc`, the view flags, `--no-cache`,
 `--dry-run`, `--estimate` and its prices, `--force`, `--export`, `--import`,

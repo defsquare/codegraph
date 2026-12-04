@@ -101,6 +101,16 @@ instructions to every prompt and the estimate counts them, so the plan of one
 provider is not the plan of another. Neither command makes a call or needs a
 key: run them before every real run.
 
+Give them a [boundaries file](/docs/reference/boundaries/) too, when you have
+one: `--boundaries` with the file your behaviour work wrote, else step 4's
+stack table. Each
+entry point it classifies is then explained on its own; without it, a handler
+written inside the function that registers it is explained as part of that
+function. Where every entry point is a method (Spring), the file moves
+nothing. A store built with a file is run with it: a run without it is
+refused, and `--no-boundaries` folds the entries back on purpose
+([entry points as units](/docs/reference/cli/explain/#entry-points-as-units)).
+
 ## Scope it by what the earlier steps ranked
 
 Do not explain everything on a first visit. Step 3 gave you hotspots; step 4
