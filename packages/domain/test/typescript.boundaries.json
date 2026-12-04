@@ -1,0 +1,14 @@
+{
+  "kind": "codegraph.boundaries/1",
+  "name": "typescript-fixture-domain",
+  "lang": "ts",
+  "inbound": {
+    "registrations": {
+      "Router": { "on": "inbound request" },
+      "Document": { "add*": "external event" }
+    },
+    "operations": {
+      "settle": "inbound command"
+    }
+  }
+}
