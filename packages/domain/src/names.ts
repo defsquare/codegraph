@@ -75,6 +75,20 @@ export function printName(name: string, position: NamePosition): string {
   return isBareName(name, position) ? name : quoteName(name);
 }
 
+/**
+ * Words an answer writes where a name should be absent (`handles: { command: null, name: "none" }`): what the
+ * prompt asks as null, said badly. Compared trimmed and case-insensitive; an empty name says nothing too.
+ */
+export const NOTHING_WORDS = ["none", "null", "n/a", "nothing", "unknown"] as const;
+
+const NOTHING: ReadonlySet<string> = new Set(NOTHING_WORDS);
+
+/** A name that names nothing: empty, whitespace, or one of {@link NOTHING_WORDS}. */
+export function namesNothing(name: string): boolean {
+  const word = name.trim().toLowerCase();
+  return word === "" || NOTHING.has(word);
+}
+
 const MODEL_NAME = /^[a-z][A-Za-z0-9]*(?:-[a-z][A-Za-z0-9]*)*$/u;
 
 /** `.dataop`'s model name, which the lowering takes as the model's: kebab-case words. */

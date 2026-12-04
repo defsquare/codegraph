@@ -17,6 +17,7 @@ import type {
   StructDecl,
 } from "@codegraph/dataop";
 import { compareText, firstAnchor } from "./keys.js";
+import { namesNothing } from "./names.js";
 import {
   KINDS_WITH_INVARIANTS,
   KINDS_WITH_STATES,
@@ -324,8 +325,8 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       }
       if (reading.handles?.command !== null && reading.handles?.command !== undefined && kindOf(reading.handles.command) === "command") continue;
       const name = reading.handles?.name.trim() ?? "";
-      if (name === "") {
-        ctx.count("entry point: its reading names no command");
+      if (namesNothing(name)) {
+        ctx.count("entry point: its reading names no command or query");
         continue;
       }
       let kind: ElementKind = row.stimulus === "inbound command" ? "command" : "query";
@@ -536,6 +537,7 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       const condition = conditionOf(reading.rules ?? [], item.name);
       let target: NameRef | undefined;
       if (item.event !== null && ANY_EVENT.has(kindOf(item.event) ?? "enum")) target = nameRef(item.event);
+      else if (item.event === null && namesNothing(item.name)) ctx.count("emits: no event, and a name that says nothing");
       else if (item.kind === "error") {
         target = imply({
           kind: "error event",
@@ -557,7 +559,9 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
     const command = reading.handles?.command ?? null;
     if (command !== null && kindOf(command) === "command") handles = nameRef(command);
     else if (entryCommands.has(head)) handles = entryCommands.get(head);
-    else if (reading.handles !== null && !impliedByEntry.has(head)) ctx.count("handles: a command no type declares, and no entry point implies");
+    else if (reading.handles !== null && !namesNothing(reading.handles.name) && !impliedByEntry.has(head)) {
+      ctx.count("handles: a command no type declares, and no entry point implies");
+    }
 
     const basis: Basis = owner.rule === 1 ? "declared" : owner.rule === 4 ? "claimed" : "derived";
     const decl: OperationDecl = {

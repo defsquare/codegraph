@@ -363,6 +363,15 @@ writes a field of a type lowered as an entity kind.
   query (a code of its own, added to §31.7's list); its entity the entry
   point. An entry with no reading of its own, or whose reading names none,
   or that is no operation of the model, is counted and implies nothing.
+- **A name that says nothing is no name.** A `handles.name` beside a null
+  `command`, or an `emits[].name` beside a null `event`, that is empty,
+  whitespace or one of `NOTHING_WORDS` (`none`, `null`, `n/a`, `nothing`,
+  `unknown`; `names.ts`, compared trimmed and case-insensitive) is read as
+  the null the prompt asked for, said badly: no element is implied from it.
+  An entry point is counted under `entry point: its reading names no command
+  or query`; an event under `emits: no event, and a name that says nothing`.
+  It holds for every store, answers of before included (seen on the first
+  PetClinic run under prompt 3: `query @"none"`).
   The entries are also handed to dataop, so that a handler written inside a
   function stands alone, as explain's unit does.
 - A query's `reads-from` and `returns` are never stated: counted.
@@ -419,11 +428,11 @@ An implied command's fields are `declared` (the entry's parameters).
 Counted by reason: an operation with no reading, a templated accessor, a
 local function, one written in a type not lowered, one whose owner holds no
 operations, one in a module answered `notDomain`, one with no owner; an
-emitted event no type declares; a throw site that raises no error event; an
+emitted event no type declares, or whose name says nothing; a throw site that raises no error event; an
 invariant on a kind with none, an `enforcedBy` the model lacks; a state
 machine on a kind with none or over no field; a transition whose operation
 is not lowered; a query's `reads-from` and `returns`; an entry point with no
-reading, whose reading names no command, or that is no operation; an implied
+reading, whose reading names no command or query, or that is no operation; an implied
 element whose name another holds. Not lowered at all (§31.15): reactions,
 temporal events, agreements and reconciliations, postconditions, `resolves`,
 `creates`, `sets`, service calls.

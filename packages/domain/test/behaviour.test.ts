@@ -433,3 +433,46 @@ describe("commands and queries from entry points", () => {
     expect(agreementViolations(model, lowerDataOp(graph), graph)).toEqual([]);
   });
 });
+
+describe("a name that says nothing is no name (`none`, `n/a`…): read as no handles, no event", () => {
+  const sayNothing: Readonly<Record<string, Reading>> = {
+    ...FUNCTIONS,
+    // The answer filled the name where `handles` itself should have been null.
+    [OPEN]: operationReading({ name: "Open", safe: true, handles: { command: null, name: " None " } }),
+    [CREDIT]: operationReading({ name: "Credit", safe: false, handles: { command: null, name: "N/A" } }),
+  };
+  const model = lower(graphOf(functions), readingsOf(sayNothing), { boundaries: BOUNDARIES });
+  const text = print(model);
+
+  it("implies no command and no query from the entry point; counts it under the reading that names none", () => {
+    const names = elements(model).map((item) => item.name.trim().toLowerCase());
+    for (const word of ["none", "n/a"]) expect(names).not.toContain(word);
+    expect(text).not.toMatch(/@"\s*none\s*"|N\/A/iu);
+    expect(model.summary.notLowered["entry point: its reading names no command or query"]).toBe(2);
+    expect(model.summary.notLowered["handles: a command no type declares, and no entry point implies"]).toBeUndefined();
+    // The entry point that names a real command still implies it.
+    expect(element(model, "AuditBank").kind).toBe("command");
+  });
+
+  it("an emitted event whose name says nothing implies no error event, and is counted", () => {
+    const nothing: Readonly<Record<string, Reading>> = {
+      ...BANK,
+      [W]: operationReading({ name: "Withdraw", safe: false, emits: [{ event: null, name: "unknown", kind: "error", at: 12 }] }),
+      [D]: operationReading({
+        name: "Deposit",
+        safe: false,
+        emits: [
+          { event: null, name: "  ", kind: "error", at: null },
+          { event: null, name: "Nothing", kind: "internal", at: null },
+        ],
+      }),
+    };
+    const { model: emitted, text: printed } = lowered(bank, nothing);
+    expect(elements(emitted).map((item) => item.name.toLowerCase())).not.toContain("unknown");
+    expect(operation(emitted, "Account", "withdraw").emits).toEqual([]);
+    expect(operation(emitted, "Account", "deposit").emits).toEqual([]);
+    expect(emitted.summary.notLowered["emits: no event, and a name that says nothing"]).toBe(3);
+    expect(emitted.summary.findings["implied-event"]).toBeUndefined();
+    expect(lexicalViolations(printed)).toEqual([]);
+  });
+});
