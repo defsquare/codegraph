@@ -14,6 +14,8 @@ export default defineConfig({
       "@codegraph/analyzer": fileURLToPath(new URL("../analyzer/src/index.ts", import.meta.url)),
       "@codegraph/city": fileURLToPath(new URL("../city/src/index.ts", import.meta.url)),
       "@codegraph/dataop": fileURLToPath(new URL("../dataop/src/index.ts", import.meta.url)),
+      // The subpath first: an alias matches a prefix, and `@codegraph/domain` would swallow it.
+      "@codegraph/domain/properties": fileURLToPath(new URL("../domain/src/properties.ts", import.meta.url)),
       "@codegraph/domain": fileURLToPath(new URL("../domain/src/index.ts", import.meta.url)),
       "@codegraph/insights": fileURLToPath(new URL("../insights/src/index.ts", import.meta.url)),
       "@codegraph/llm": fileURLToPath(new URL("../llm/src/index.ts", import.meta.url)),

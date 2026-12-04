@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseBoundaries } from "@codegraph/analyzer";
 import { lower as lowerDataOp } from "@codegraph/dataop";
 import type { ElementDecl, DomainModel, OperationDecl, Reading } from "../src/index.js";
-import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "./properties.js";
+import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "../src/properties.js";
 import { edge, field, graphOf, lowered, method, moduleReading, named, operationReading, param, pkg, primitive, type, typeReading, readingsOf } from "./toy.js";
 import { lower, print } from "../src/index.js";
 

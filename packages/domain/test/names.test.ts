@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DOMAIN_KEYWORDS, isBareName, printName } from "../src/index.js";
-import { lex } from "./grammar.js";
-import { closureViolations, lexicalViolations } from "./properties.js";
+import { lex } from "../src/grammar.js";
+import { closureViolations, lexicalViolations } from "../src/properties.js";
 import { field, lowered, named, pkg, type, typeReading } from "./toy.js";
 
 /**

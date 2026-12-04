@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { lower, parseReadings, print, type DomainModel, type LowerOptions, type Reading, type Readings } from "../src/index.js";
 import { applyBoundaries, type EntryLayer } from "@codegraph/analyzer";
 import { lower as lowerDataOp } from "@codegraph/dataop";
-import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "./properties.js";
+import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "../src/properties.js";
 import { scrambled } from "./scramble.js";
 import { edge, field, lowered, method, moduleReading, operationReading, pkg, primitive, type, typeReading } from "./toy.js";
 

@@ -1,12 +1,14 @@
 import type { CodeGraph } from "@codegraph/analyzer";
 import type { DataOpModel, QName } from "@codegraph/dataop";
-import { BASES, type DomainModel, type Grounded } from "../src/index.js";
+import { BASES, type DomainModel, type Grounded } from "./model.js";
 import { balanced, lex, parse } from "./grammar.js";
 
 /**
  * The properties of PLAN.md §31.11 that stand in for a parser of the
  * `observed` level, as functions returning their violations (empty = holds),
- * so a test can show each one bite.
+ * so a test can show each one bite. Shipped as `@codegraph/domain/properties`
+ * (not from the package's main entry) so that the CLI's pipeline test holds a
+ * real explain run's output to the same checks as this package's suite.
  */
 
 /** 1, lexical: every token lexes, braces balance, the text parses with no keyword or non-bare name printed bare. */

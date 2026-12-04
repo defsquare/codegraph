@@ -10,7 +10,7 @@
  * is expected is a parse error: that is how a name printed bare is caught.
  */
 
-import { DOMAIN_KEYWORDS } from "../src/names.js";
+import { DOMAIN_KEYWORDS } from "./names.js";
 
 export type TokenKind = "keyword" | "word" | "quoted" | "string" | "number" | "punct";
 

@@ -5,7 +5,7 @@ import { applyBoundaries, buildGraph, loadModels, parseBoundaries, type Boundari
 import { lower as lowerDataOp } from "@codegraph/dataop";
 import { describe, expect, it } from "vitest";
 import { lower, parseReadings, print, type LowerOptions, type Readings } from "../src/index.js";
-import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "./properties.js";
+import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "../src/properties.js";
 import { scrambled } from "./scramble.js";
 
 /**

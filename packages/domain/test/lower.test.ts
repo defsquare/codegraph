@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entity, Edge } from "@codegraph/core";
 import type { ElementDecl, Reading, TypeReading } from "../src/index.js";
-import { closureViolations, lexicalViolations, realizationViolations } from "./properties.js";
+import { closureViolations, lexicalViolations, realizationViolations } from "../src/properties.js";
 import { edge, field, javaStubs, lowered, moduleReading, named, pkg, primitive, type, typeReading } from "./toy.js";
 
 /**
