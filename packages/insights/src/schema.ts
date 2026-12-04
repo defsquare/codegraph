@@ -403,6 +403,14 @@ export const WalkIdentity = z.object({
 });
 export type WalkIdentity = z.infer<typeof WalkIdentity>;
 
+/**
+ * Which entries a boundaries file stood apart as operation units in the last run that WROTE (PLAN.md §31.6,
+ * docs/insights.md IN-15): how many, and `entriesStamp`'s digest of their ids. Absent when none stood alone or no file
+ * was read, so every header of before keeps its bytes; last in both headers for the same reason.
+ */
+export const EntriesStamp = z.object({ count: z.int().positive(), digest: z.string() });
+export type EntriesStamp = z.infer<typeof EntriesStamp>;
+
 export const InsightsHeader = z.object({
   t: z.literal("header"),
   kind: z.literal(INSIGHTS_KIND),
@@ -423,6 +431,7 @@ export const InsightsHeader = z.object({
     langs: z.array(z.string()),
     view: ViewDescriptorSchema,
   }),
+  entries: EntriesStamp.optional(),
 });
 export type InsightsHeader = z.infer<typeof InsightsHeader>;
 
@@ -442,6 +451,8 @@ export const WalkRecordsHeader = z.object({
     langs: z.array(z.string()),
     view: ViewDescriptorSchema,
   }),
+  /** The engine's, as explain's: a walk's store says which entries stood alone too. */
+  entries: EntriesStamp.optional(),
 });
 export type WalkRecordsHeader = z.infer<typeof WalkRecordsHeader>;
 
