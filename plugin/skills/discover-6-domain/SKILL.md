@@ -164,7 +164,7 @@ codegraph at the `observed` level; each element and clause says what it
 rests on after `// source:` — `declared` a fact of the code, `derived`
 computed from facts, `claimed` step 5's answer, to confirm with a domain
 expert; each `// FINDING:` is a question to resolve; each `opaque "…"`
-predicate is to be written as an expression; `.codegraph/$ROOT.domain-summary.txt`
+predicate is to be written as an expression; `.codegraph/reports/$ROOT.domain-summary.txt`
 says what was not lowered. The workspace is `.codegraph/` (`discovery.json`);
 the dossiers are `.codegraph/$ROOT.domain-facts.json`; the source root is
 `corpus.roots[].src`; step 5 already decided what to pay for, so it does not
@@ -196,7 +196,7 @@ From the saved files, never from memory. Per main root:
    writes and enum-typed state (`22`).
 3. **The invariant evidence**: the three types with the most `guarded` or a
    `state`, each with one file and line from its dossier.
-4. **The lowered model** (`$ROOT.domain-summary.txt`): its elements by kind,
+4. **The lowered model** (`reports/$ROOT.domain-summary.txt`): its elements by kind,
    the owners of its operations by rule, its findings by code, what was not
    lowered and why.
 5. With Specy: the `.domain` by construct (contexts, aggregates, entities,
@@ -262,7 +262,7 @@ each key:
 | Key | Value | Kind | Anchor |
 |---|---|---|---|
 | `verdicts` | per module: the verdict or undecided, purity, positions, guarded, state | `derived`; the rule in `note` | `queries/21-purity.json` |
-| `model` | `$ROOT.domain`, lowered: its elements by kind, findings by code, what was not lowered; with Specy, its `.domain` path, counts by construct, what `specy validate` said | `derived` for the lowered file (its `claimed` elements are explain's answers); `explanation`, origin `session`, for Specy's | `$ROOT.domain-summary.txt`; `../specy/<name>.domain` |
+| `model` | `$ROOT.domain`, lowered: its elements by kind, findings by code, what was not lowered; with Specy, its `.domain` path, counts by construct, what `specy validate` said | `derived` for the lowered file (its `claimed` elements are explain's answers); `explanation`, origin `session`, for Specy's | `reports/$ROOT.domain-summary.txt`; `../specy/<name>.domain` |
 | `toConfirm` | the aggregates, invariants and events to confirm first | `explanation`, origin `session` | `../specy/<name>.domain` |
 | `refactoring` | each smell, its file, its hotspot rank, first ones first | `explanation`, origin `session` | the report, `../specy/…` |
 | `contextMap` | candidate contexts and the evidence of each boundary; with a contexts file, its path and the map's findings | `explanation`, origin `explain`; the file a person kept, `said` | `reports/$ROOT.insights-modules.txt`; `$ROOT.contexts.json` |

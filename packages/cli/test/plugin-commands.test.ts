@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COMMAND_NAMES, parseInvocation, UsageError, type Invocation } from "../src/args.js";
-import { commandLines, pluginFiles, prose, readPlugin, readRepo, skills, PLUGIN_ROOT, REPO_ROOT, type CommandLine } from "./plugin-support.js";
+import { commandLines, fences, pluginFiles, prose, readPlugin, readRepo, skills, PLUGIN_ROOT, REPO_ROOT, type CommandLine } from "./plugin-support.js";
 
 /**
  * EVERY COMMAND A SKILL WRITES EXISTS (PLAN.md §24.8).
@@ -247,6 +247,24 @@ describe("the hazards a command line can carry (PLAN.md §24.9)", () => {
     for (const path of MARKDOWN) {
       for (const match of readPlugin(path).matchAll(/>\s*"?(\$\{?[A-Za-z_]+\}?[^\s"]*)/g)) {
         expect(match[1], `${path}: a redirection outside the workspace`).toMatch(/^\$WS\/|^\$EXCLUDE$/);
+      }
+    }
+  });
+
+  /**
+   * A path a skill tells another tool to read (`.codegraph/reports/$ROOT.domain-summary.txt`, handed to Specy's
+   * skill) is one of its own commands' outputs: a per-root file of the workspace is written by `--out`, `>` or `2>`
+   * in that skill's bash blocks, under the same name below `$WS`.
+   */
+  it("names, for another tool to read, only the per-root files its own commands write", () => {
+    for (const skill of skills()) {
+      const bash = fences(skill.text)
+        .filter((fence) => fence.lang === "bash")
+        .map((fence) => fence.text)
+        .join("\n");
+      for (const match of skill.text.matchAll(/`\.codegraph\/([^`\s]*\$ROOT[^`\s]*)`/g)) {
+        const written = new RegExp(`(?:--out|2?>)\\s+"\\$WS/${match[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`);
+        expect(bash, `${skill.name}: .codegraph/${match[1]!} is written by none of its commands`).toMatch(written);
       }
     }
   });
