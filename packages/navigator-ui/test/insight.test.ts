@@ -176,3 +176,81 @@ describe("blockFacts: the words a block defines (M19c)", () => {
     expect(blockFacts({ words: [{ word: "order", note: "kept" }], glossary: [] })).toEqual([{ label: "words", values: ["order — kept"] }]);
   });
 });
+
+describe("blockFacts: a prompt-3 block (M31c), references shown by name where the navigator holds the node", () => {
+  const P = "java:com.acme.order";
+  const PLACE = `${P}/Order.place(com.acme.order.Line)`;
+  /** The navigator holds types and modules by id (members carry none): an operation's id stays an id. */
+  const NAMES = new Map([[`${P}/OrderPlaced`, "OrderPlaced"], [`${P}/OrderRepository`, "OrderRepository"], [`${P}/Line`, "Line"], [`${P}/PlaceOrder`, "PlaceOrder"]]);
+  const nameOf = (id: string): string | undefined => NAMES.get(id);
+
+  it("an operation: what it handles, emits with kind and line, checks with the reason, uses through which port", () => {
+    expect(
+      blockFacts(
+        {
+          name: "Place an order", description: "Places it.", safe: false, idempotent: false,
+          handles: { command: `${P}/PlaceOrder`, name: "Place order" },
+          emits: [{ event: `${P}/OrderPlaced`, name: "Order placed", kind: "internal", at: 14 }, { event: null, name: "Order refused", kind: "error", at: null }],
+          preconditions: [{ name: "Order has lines", predicate: "the order holds at least one line", violationReason: "an empty order cannot be placed", at: 12 }],
+          usesSpi: [{ port: `${P}/OrderRepository`, name: "Order storage", capability: "persistence" }, { port: `${P}/Unknown`, name: "Mailer", capability: "messaging" }],
+          words: [], confidence: 0.8,
+        },
+        nameOf,
+      ),
+    ).toEqual([
+      { label: "handles", values: ["Place order (command PlaceOrder)"] },
+      { label: "emits", values: ["Order placed (internal) · OrderPlaced · line 14", "Order refused (error)"] },
+      { label: "preconditions", values: ["Order has lines — the order holds at least one line · refused: an empty order cannot be placed · line 12"] },
+      { label: "uses spi", values: ["Order storage (persistence) · through OrderRepository", `Mailer (messaging) · through ${P}/Unknown`] },
+    ]);
+  });
+
+  it("a type: identity, what it contains, its invariants over fields and enforced by operations, its state machine on a field", () => {
+    expect(
+      blockFacts(
+        {
+          name: "Order", description: "An order.", concept: "aggregate", eventKind: null, interfaceRole: null, syncPattern: null, identity: "id",
+          contains: [`${P}/Line`], repositoryFor: null, about: null, sourcedFrom: null,
+          invariants: [{ name: "Total is the sum", predicate: "total = sum(lines)", enforcement: "rejection", over: ["total", "lines"], enforcedBy: [PLACE] }],
+          stateMachine: { field: "status", states: ["DRAFT", "PLACED"], transitions: [{ from: "DRAFT", to: "PLACED", operation: PLACE }] },
+          words: [], confidence: 0.9,
+        },
+        nameOf,
+      ),
+    ).toEqual([
+      { label: "identity", values: ["id"] },
+      { label: "contains", values: ["Line"] },
+      { label: "invariants", values: [`Total is the sum — total = sum(lines) (rejection) · over total, lines · enforced by ${PLACE}`] },
+      { label: "state machine", values: ["on status: DRAFT, PLACED", `DRAFT → PLACED by ${PLACE}`] },
+    ]);
+  });
+
+  it("a module: its service kind and hints", () => {
+    expect(
+      blockFacts({
+        name: "Ordering", description: "Orders.", serviceKind: "applicationService", boundedContextHint: { name: "Ordering", rationale: "its own language" }, sharedKernelHint: null,
+        ubiquitousLanguage: [{ term: "order", definition: "a request" }], words: [], glossary: [], confidence: 0.6,
+      }),
+    ).toEqual([
+      { label: "service kind", values: ["applicationService"] },
+      { label: "bounded context hint", values: ["Ordering — its own language"] },
+      { label: "ubiquitous language", values: ["order — a request"] },
+    ]);
+  });
+
+  it("a prompt-2 block reads as it did, names or not", () => {
+    const before = {
+      name: "Order", description: "An order.", concept: "aggregate", aggregateRoot: true, identity: "id", eventKind: null, fields: [],
+      invariants: [{ name: "non-negative total", predicate: "total >= 0", enforcement: "rejection" }],
+      stateMachine: { states: ["NEW", "PAID"], transitions: [{ from: "NEW", to: "PAID", operation: "pay" }] }, exposes: ["total", "addLine"], domainTerms: [], confidence: 0.9,
+    };
+    expect(blockFacts(before, nameOf)).toEqual(blockFacts(before));
+    expect(blockFacts(before)).toEqual([
+      { label: "aggregate root", values: ["yes"] },
+      { label: "identity", values: ["id"] },
+      { label: "invariants", values: ["non-negative total — total >= 0 (rejection)"] },
+      { label: "state machine", values: ["states: NEW, PAID", "NEW → PAID (pay)"] },
+      { label: "exposes", values: ["total", "addLine"] },
+    ]);
+  });
+});

@@ -3,6 +3,7 @@ import type { DepRole, NavigatorModel } from "@codegraph/navigator";
 import type { ModelIndexes } from "../model/indexes.js";
 import { directoryDepth, pathText } from "../model/directories.js";
 import { DEP_PAGE_SIZE, depPage, depsForSelection, type DepGroup, type MemberGroup } from "../model/grouping.js";
+import type { NameOf } from "../insight.js";
 import { InsightPanel } from "./InsightPanel.js";
 
 /**
@@ -38,6 +39,20 @@ const ROLE_LABEL: Readonly<Record<DepRole, string>> = {
   fieldType: "Field type",
   typeReference: "Type reference",
 };
+
+/** An entity id as the name of the node that carries it (a type, a module), one function per model: the panel's ids read as names. */
+const NAMES = new WeakMap<ModelIndexes, NameOf>();
+function namesIn(ix: ModelIndexes): NameOf {
+  let nameOf = NAMES.get(ix);
+  if (nameOf === undefined) {
+    nameOf = (id) => {
+      const index = ix.nodeById.get(id);
+      return index === undefined ? undefined : ix.model.nodes[index]?.name;
+    };
+    NAMES.set(ix, nameOf);
+  }
+  return nameOf;
+}
 
 function nodePath(model: NavigatorModel, node: number): string {
   return pathText(model, node);
@@ -252,7 +267,7 @@ export function DepsView({ ix, selection, onNavigate }: DepsViewProps) {
           )}
         </div>
         {/* Types and modules carry their entity id; a member does not (the artifact would double). */}
-        {node.id !== undefined && <InsightPanel id={node.id} />}
+        {node.id !== undefined && <InsightPanel id={node.id} nameOf={namesIn(ix)} />}
         {showByMember && (
           <nav className="pane-tabs">
             <button
@@ -372,7 +387,7 @@ function DirectoryView({ ix, selection }: { ix: ModelIndexes; selection: number 
             holds {count(files, "file", "files")} and {count(directories, "directory", "directories")} directly
           </span>
         </div>
-        {node.id !== undefined && <InsightPanel id={node.id} />}
+        {node.id !== undefined && <InsightPanel id={node.id} nameOf={namesIn(ix)} />}
       </header>
       <p className="fan-none directory-note">
         A directory owns no dependency row: each row belongs to a type or a file below it. Expand it in
