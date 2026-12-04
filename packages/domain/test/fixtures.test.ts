@@ -6,6 +6,7 @@ import { lower as lowerDataOp } from "@codegraph/dataop";
 import { describe, expect, it } from "vitest";
 import { lower, parseReadings, print, type LowerOptions, type Readings } from "../src/index.js";
 import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "./properties.js";
+import { scrambled } from "./scramble.js";
 
 /**
  * The fixtures with their hand-written readings (PLAN.md §31.11, §31.12 M31e and M31f): the snapshots, the
@@ -23,30 +24,6 @@ const readingsOf = (fixture: string): Readings => parseReadings(JSON.parse(readF
 const boundariesOf = (fixture: string): Boundaries | undefined =>
   fixture === "typescript" ? parseBoundaries(JSON.parse(readFileSync(TS_BOUNDARIES, "utf8"))) : undefined;
 const optionsOf = (fixture: string): LowerOptions => ({ boundaries: boundariesOf(fixture) });
-
-/**
- * The same model and readings with every id replaced by a meaningless one,
- * consistently: entity ids, every reference to one in the model, the
- * readings' keys and every id a reading names. Names, kinds, anchors untouched.
- */
-function scrambled(model: Model, readings: Readings): { model: Model; readings: Readings } {
-  const ids = new Map<string, string>();
-  // A permutation that reverses the sorted order, so every id-ordered walk changes order.
-  const sorted = model.entities.map((entity) => entity.id).sort();
-  sorted.forEach((id, index) => ids.set(id, `${model.lang}:scrambled/${String(sorted.length - index).padStart(6, "0")}`));
-  const remap = (value: unknown, keyName: string | undefined): unknown => {
-    if (typeof value === "string") return keyName === "name" ? value : (ids.get(value) ?? value);
-    if (Array.isArray(value)) return value.map((item) => remap(item, keyName));
-    if (typeof value === "object" && value !== null) {
-      return Object.fromEntries(
-        Object.entries(value).map(([k, v]) => [k, k === "anchor" || k === "comments" || k === "signature" || k === "at" ? v : remap(v, k)]),
-      );
-    }
-    return value;
-  };
-  const remapped = new Map([...readings].map(([id, reading]) => [ids.get(id) ?? id, remap(reading, undefined) as typeof reading]));
-  return { model: remap(model, undefined) as Model, readings: remapped };
-}
 
 describe.each(["java", "typescript"])("fixtures/%s", (fixture) => {
   const model = modelOf(fixture);

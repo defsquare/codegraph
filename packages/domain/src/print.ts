@@ -201,6 +201,11 @@ export function headerLines(model: DomainModel): string[] {
     `// ${BASIS_SENTENCE}`,
     `// ${ADDITIONS_SENTENCE}`,
     ...(model.defaultContext ? ["// contexts: no contexts file was given, so one context, named after the model, holds every module."] : []),
+    ...(model.fold === undefined
+      ? []
+      : [
+          `// modules: the directory of each file${model.fold.depth === undefined ? "" : `, at most ${model.fold.depth} below the root`}, the fold of PLAN.md §28.`,
+        ]),
     `// a concept answered below confidence ${model.minConfidence} is written with the finding candidate-concept.`,
     "// not lowered: reactions, temporal events, agreements, postconditions, resolves/creates/sets/service calls (PLAN.md §31.15).",
   ];

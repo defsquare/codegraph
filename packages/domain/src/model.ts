@@ -300,6 +300,7 @@ export const NOT_LOWERED_REASONS = [
   "type answered interface with no role",
   "type answered enum, no enum in the code",
   "module with no domain element",
+  "folded module: its directory has no reading",
   "operation: templated accessor",
   "operation: no reading",
   "operation: a local function, counted for the operation that encloses it",
@@ -365,6 +366,8 @@ export interface DomainModel {
   readonly contexts: readonly ContextDecl[];
   /** True when no contexts file was given: one context, named after the model, holds every module (§31.8). */
   readonly defaultContext: boolean;
+  /** Set when a printed module is a directory (`level: "directory"`, PLAN §28.3); absent when every one is a code module. */
+  readonly fold: { readonly level: "directory"; readonly depth: number | undefined } | undefined;
   readonly minConfidence: number;
   readonly summary: DomainSummary;
 }

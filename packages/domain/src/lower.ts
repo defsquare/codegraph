@@ -1,6 +1,8 @@
 import { getProfile, isStubEntity, type Entity, type EntityId, type Literal, type SourceAnchor, type TypeExpr } from "@codegraph/core";
 import {
   applyBoundaries,
+  checkFoldDepth,
+  containingDirectory,
   entityName,
   folderFor,
   hasTrait,
@@ -81,8 +83,13 @@ export interface LowerOptions {
   readonly minConfidence?: number | undefined;
   /** `--scope`, as `codegraph dataop` takes it: the modules lowered. */
   readonly scope?: { matches(id: EntityId): boolean } | undefined;
-  /** `module` (the default). `directory`, the fold of §28, is the CLI step's: refused until it is built. */
+  /**
+   * `module` (the default): a domain module is a code module. `directory`: the directory of its file, the fold of
+   * PLAN §28.3 (`containingDirectory`); where the model writes no directory it is the code module all the same.
+   */
   readonly level?: DomainLevel | undefined;
+  /** `directory` only: fold to the directory this many below the root (an integer >= 1); absent, each file's own. */
+  readonly depth?: number | undefined;
   /** The contexts file (§31.8), M31g's: refused until it is built. Absent: one context named after the model. */
   readonly contexts?: readonly ContextAssignment[] | undefined;
   /**
@@ -161,8 +168,12 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   if (options.contexts !== undefined) {
     throw new DomainError("a contexts file is not lowered yet (PLAN.md §31.8, step M31g): leave it out for one context named after the model");
   }
-  if ((options.level ?? "module") !== "module") {
-    throw new DomainError("--level directory is not lowered yet (the CLI step of PLAN.md §31.12): the domain modules are code modules");
+  const directoryLevel = options.level === "directory";
+  try {
+    checkFoldDepth({ level: directoryLevel ? "directory" : "module", depth: options.depth });
+  } catch (error) {
+    if (error instanceof RangeError) throw new DomainError(error.message);
+    throw error;
   }
   const minConfidence = options.minConfidence ?? DEFAULT_MIN_CONFIDENCE;
   let dataop: DataOpModel;
@@ -637,15 +648,48 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
 
   const kindOrder = (kind: ElementKind): number => ELEMENT_KINDS.indexOf(kind);
   const moduleName = (module: DataOpModule): string => module.segments.join(".");
-  const printed = new Map<EntityId, DataOpModule>();
-  for (const module of dataop.modules) {
-    count("a static member (a global)", module.globals.length);
-    const held = (elementsByModule.get(module.entity) ?? []).length + (behaviour.moduleFindings.get(module.entity) ?? []).length;
-    if (held === 0) count("module with no domain element");
-    else printed.set(module.entity, module);
-  }
 
-  // The import graph, folded to code modules: `depends on`, each with the first import as its evidence.
+  // The domain modules: a code module, or at `level: "directory"` the directory of its file (PLAN §28.3), by the
+  // analyzer's fold. Where the model writes no directory, the fold is the code module itself.
+  interface Folded {
+    readonly id: EntityId;
+    readonly name: string;
+    readonly anchor: SourceAnchor | undefined;
+    readonly directory: boolean;
+    readonly members: DataOpModule[];
+  }
+  const foldOf = (module: EntityId): EntityId => (directoryLevel ? (containingDirectory(graph, module, options.depth) ?? module) : module);
+  const folded = new Map<EntityId, Folded>();
+  for (const module of dataop.modules) {
+    const id = foldOf(module.entity);
+    const entity = graph.entity(id);
+    const directory = id !== module.entity && entity !== undefined && isDirectoryModule(entity);
+    const existing = folded.get(id);
+    if (existing !== undefined) existing.members.push(module);
+    else {
+      folded.set(id, {
+        id,
+        name: directory ? (entityName(entity as Entity) ?? moduleName(module)) : moduleName(module),
+        anchor: directory ? anchorOf(entity) : module.anchor,
+        directory,
+        members: [module],
+      });
+    }
+  }
+  const printed = new Map<EntityId, Folded>();
+  for (const module of dataop.modules) count("a static member (a global)", module.globals.length);
+  for (const unit of folded.values()) {
+    const held = unit.members.reduce(
+      (total, module) => total + (elementsByModule.get(module.entity) ?? []).length + (behaviour.moduleFindings.get(module.entity) ?? []).length,
+      0,
+    );
+    if (held === 0) count("module with no domain element");
+    else printed.set(unit.id, unit);
+  }
+  const printedOf = (module: EntityId | undefined): EntityId | undefined => (module === undefined ? undefined : foldOf(module));
+
+  // The import graph, folded the same way: `depends on`, each with the first import as its evidence; a folded
+  // module's dependency on itself is dropped.
   const moduleOf = (id: EntityId): EntityId | undefined => {
     const module = folder.containingModule(id);
     const entity = module === undefined ? undefined : graph.entity(module);
@@ -655,8 +699,8 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   const unprinted = new Map<EntityId, Set<EntityId>>();
   for (const edge of graph.edges) {
     if (edge.edge !== "import") continue;
-    const from = moduleOf(edge.from);
-    const to = moduleOf(edge.to);
+    const from = printedOf(moduleOf(edge.from));
+    const to = printedOf(moduleOf(edge.to));
     if (from === undefined || to === undefined || from === to || !printed.has(from)) continue;
     if (!printed.has(to)) {
       unprinted.set(from, (unprinted.get(from) ?? new Set()).add(to));
@@ -671,31 +715,38 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   }
   for (const targets of unprinted.values()) count("import: to a module the text does not declare", targets.size);
 
-  const modules: ModuleDecl[] = [...printed.values()].map((module) => {
-    const found = readings.get(module.entity);
-    const reading = found?.level === "module" ? (found as ModuleReading) : undefined;
-    const dependsOn: DependencyDecl[] = [...(imports.get(module.entity) ?? new Map()).entries()]
+  const textOf = (description: string | undefined): string | undefined => (description === undefined || description.trim() === "" ? undefined : description);
+  const modules: ModuleDecl[] = [...printed.values()].map((unit) => {
+    // A directory is described by its own reading (explaining directories is opt-in); a code module by its own.
+    const found = readings.get(unit.id);
+    const reading = found !== undefined && found.level === (unit.directory ? "directory" : "module") ? (found as ModuleReading) : undefined;
+    if (unit.directory && reading === undefined) count("folded module: its directory has no reading");
+    const dependsOn: DependencyDecl[] = [...(imports.get(unit.id) ?? new Map()).entries()]
       .map(([to, entry]): DependencyDecl => ({
-        target: { name: moduleName(printed.get(to) as DataOpModule), entity: to },
-        entities: [module.entity, to],
+        target: { name: (printed.get(to) as Folded).name, entity: to },
+        entities: [unit.id, to],
         evidence: ev(firstAnchor(entry.anchors), entry.declared ? "declared" : "derived"),
         findings: [],
       }))
       .sort((a, b) => compareText(a.target.name, b.target.name));
-    const elements = (elementsByModule.get(module.entity) ?? []).sort(
-      (a, b) => kindOrder(a.kind) - kindOrder(b.kind) || compareText(a.name, b.name),
-    );
+    const elements = unit.members
+      .flatMap((module) => elementsByModule.get(module.entity) ?? [])
+      .sort((a, b) => kindOrder(a.kind) - kindOrder(b.kind) || compareText(a.name, b.name));
+    const findings = unit.members
+      .flatMap((module) => behaviour.moduleFindings.get(module.entity) ?? [])
+      .sort((a, b) => compareText(a.text, b.text));
     return {
-      name: moduleName(module),
-      description: reading === undefined || reading.description.trim() === "" ? undefined : reading.description,
+      name: unit.name,
+      description: textOf(reading?.description),
       dependsOn,
       elements,
-      entities: [module.entity],
-      evidence: ev(module.anchor, "declared"),
-      findings: behaviour.moduleFindings.get(module.entity) ?? [],
+      entities: [unit.id, ...unit.members.map((module) => module.entity).filter((id) => id !== unit.id)],
+      evidence: ev(unit.anchor, "declared"),
+      findings,
     };
   });
   modules.sort((a, b) => compareText(a.name, b.name));
+  const directories = [...printed.values()].some((unit) => unit.directory);
 
   // Readings that placed nothing: an id the model does not hold, a level not read, an entity no struct or module stands for.
   const operationIds = new Set<EntityId>();
@@ -707,7 +758,9 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   const moduleIds = new Set(dataop.modules.map((module) => module.entity));
   for (const [id, reading] of readings) {
     if (!graph.has(id)) count("reading of an id the model does not hold");
-    else if (reading.level === "directory") count("reading of a level the lowering does not read");
+    else if (reading.level === "directory") {
+      if (!printed.has(id) || !(printed.get(id) as Folded).directory) count("reading of a level the lowering does not read");
+    }
     else if (reading.level === "type" ? !structById.has(id) : reading.level === "module" ? !moduleIds.has(id) : !operationIds.has(id)) {
       count("reading of an entity no struct or module lowers from");
     }
@@ -723,5 +776,12 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   };
   if (context.entities.length === 0) throw new DomainError("the model declares no corpus module: nothing to lower");
   const contexts = [context];
-  return { name: dataop.name, contexts, defaultContext: true, minConfidence, summary: summarize(contexts, tally) };
+  return {
+    name: dataop.name,
+    contexts,
+    defaultContext: true,
+    minConfidence,
+    fold: directories ? { level: "directory", depth: options.depth } : undefined,
+    summary: summarize(contexts, tally),
+  };
 }

@@ -65,14 +65,14 @@ interface Common {
   readonly file?: string;
 }
 
-export function pkg(id: string, name: string, options: Common & { readonly parent?: string } = {}): Entity {
+export function pkg(id: string, name: string, options: Common & { readonly parent?: string; readonly definedIn?: readonly string[] } = {}): Entity {
   return {
     id,
     kind: options.kind ?? "package",
     traits: ["TNamed", "TModule", "TWithChildren", ...(options.parent === undefined ? [] : ["TChildOf"])],
     name,
     isStub: options.stub ?? false,
-    definedIn: [],
+    definedIn: [...(options.definedIn ?? [])],
     ...(options.parent === undefined ? {} : { parent: options.parent }),
   } as Entity;
 }

@@ -337,9 +337,8 @@ describe("options", () => {
     expect(text).toContain("context OrderTaking observed {");
   });
 
-  it("refuses the slots not built yet: a contexts file (M31g), the directory level (the CLI step)", () => {
+  it("refuses the slot not built yet: a contexts file (M31g)", () => {
     expect(() => lowered(corpus(), READINGS, { contexts: [{ name: "Ordering", modules: [M] }] })).toThrow(/M31g/u);
-    expect(() => lowered(corpus(), READINGS, { level: "directory" })).toThrow(/directory/u);
   });
 
   it("counts readings it cannot place", () => {
