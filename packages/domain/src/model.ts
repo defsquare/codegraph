@@ -166,6 +166,89 @@ export const KINDS_WITH_OPERATIONS: ReadonlySet<ElementKind> = new Set<ElementKi
 /** The kinds that may say what they are `about`. */
 export const KINDS_WITH_ABOUT: ReadonlySet<ElementKind> = new Set<ElementKind>(["event", "error event", "external event", "temporal event"]);
 
+/**
+ * How an owner's grammar writes its operations: `operation` (entity, aggregate, domain and application
+ * services: the full body), `value` (a value's: a return is required), `safe` (a read-only entity's: safe
+ * clauses only), `signature` (infrastructure services, repositories, interfaces: no body but conditions).
+ */
+export type OperationForm = "operation" | "value" | "safe" | "signature";
+
+/** §31.7, "The owner of an operation": the rule that settled it. Rule 5 lowers nothing. */
+export type OwnerRule = 1 | 2 | 3 | 4;
+
+export interface ParamDecl {
+  readonly name: string;
+  readonly type: DomainType;
+}
+
+export interface SafetyDecl extends Grounded {
+  readonly safe: boolean;
+  readonly idempotent: boolean;
+}
+
+export interface PreconditionDecl extends Grounded {
+  readonly name: string;
+  /** The predicate as the answer words it: printed `opaque "…"`, always `claimed`. */
+  readonly predicate: string;
+  readonly reason: string;
+  /** The error event the throw site on its line raises; absent when none does. */
+  readonly raising: NameRef | undefined;
+}
+
+export interface EmitDecl extends Grounded {
+  readonly target: NameRef;
+  /** The `when` of the rule that emits it only under a condition: the grammar has no guard on `emits`. */
+  readonly condition: string | undefined;
+}
+
+export interface OperationDecl extends Grounded {
+  /** The code's name: an internal operation's identifier. */
+  readonly name: string;
+  /** The answer's name: the label of a command-triggered operation. */
+  readonly label: string;
+  readonly description: string | undefined;
+  readonly form: OperationForm;
+  readonly ownerRule: OwnerRule;
+  /** The command it handles: printed `"Label" on Command` where the form allows. */
+  readonly handles: NameRef | undefined;
+  readonly params: readonly ParamDecl[];
+  /** Absent: it returns nothing. */
+  readonly returns: DomainType | undefined;
+  readonly safety: SafetyDecl;
+  readonly preconditions: readonly PreconditionDecl[];
+  readonly emits: readonly EmitDecl[];
+}
+
+export interface InvariantDecl extends Grounded {
+  readonly name: string;
+  readonly predicate: string;
+  readonly enforcement: "rejection" | "compensation" | "alert";
+}
+
+export interface StateDecl extends Grounded {
+  readonly name: string;
+}
+
+export interface TransitionDecl extends Grounded {
+  readonly from: string;
+  readonly to: string;
+  /** How `on` names the operation: its label when it is command-triggered, else its name. */
+  readonly operation: { readonly name: string; readonly label: string | undefined };
+}
+
+export interface StateMachineDecl extends Grounded {
+  /** Named after the field that holds the state. */
+  readonly name: string;
+  readonly field: string;
+  readonly states: readonly StateDecl[];
+  readonly transitions: readonly TransitionDecl[];
+}
+
+/** The kinds whose grammar has an `invariants { … }` block. */
+export const KINDS_WITH_INVARIANTS: ReadonlySet<ElementKind> = new Set<ElementKind>(["entity", "aggregate", "value", "read-only entity"]);
+/** The kinds whose grammar has a `states { … }` block. */
+export const KINDS_WITH_STATES: ReadonlySet<ElementKind> = new Set<ElementKind>(["entity", "aggregate"]);
+
 export interface ElementDecl extends Grounded {
   readonly kind: ElementKind;
   /** The printed name: the struct's path below its module, qualified by the module when two elements share it. */
@@ -183,6 +266,9 @@ export interface ElementDecl extends Grounded {
   readonly sourcedFrom: TextClause | undefined;
   /** An enum's values, in declaration order. */
   readonly values: readonly EnumValueDecl[];
+  readonly operations: readonly OperationDecl[];
+  readonly invariants: readonly InvariantDecl[];
+  readonly stateMachines: readonly StateMachineDecl[];
 }
 
 export interface DependencyDecl extends Grounded {
@@ -213,8 +299,26 @@ export const NOT_LOWERED_REASONS = [
   "type answered interface with no role",
   "type answered enum, no enum in the code",
   "module with no domain element",
-  "operation: behaviour, lowered in M31f",
   "operation: templated accessor",
+  "operation: no reading",
+  "operation: a local function, counted for the operation that encloses it",
+  "operation: written in a type not lowered",
+  "operation: its owner holds no operations",
+  "operation: in a module answered notDomain",
+  "operation: no owner",
+  "handles: a command no type declares, and no entry point implies",
+  "emits: an event no type declares",
+  "precondition: the throw site raises no error event",
+  "invariant: on a kind with no invariants block",
+  "invariant: enforcedBy names no operation the model holds",
+  "state machine: on a kind with no states block",
+  "state machine: its field is not a field of the type",
+  "transition: its operation is not lowered",
+  "query: reads-from and returns not stated",
+  "entry point: no reading of its own",
+  "entry point: its reading names no command",
+  "entry point: no operation of the model",
+  "implied element: its name is taken",
   "a static member (a global)",
   "a field of a kind with no fields block",
   "reading of an id the model does not hold",
@@ -243,6 +347,15 @@ export interface DomainSummary {
   readonly notLowered: Readonly<Partial<Record<NotLoweredReason, number>>>;
   /** Element names two structs share, printed qualified by their module. */
   readonly qualifiedNames: number;
+  /** Operations lowered, by the rule of §31.7 that gave each its owner. */
+  readonly owners: Readonly<Record<`rule ${OwnerRule}`, number>>;
+  readonly operations: number;
+  readonly preconditions: number;
+  readonly emits: number;
+  readonly invariants: number;
+  readonly stateMachines: number;
+  /** Elements the readings and the entry points imply, with no type of their own. */
+  readonly implied: { readonly commands: number; readonly queries: number; readonly errorEvents: number; readonly services: number };
 }
 
 export interface DomainModel {

@@ -21,6 +21,8 @@ import {
 export interface Tally {
   readonly notLowered: Partial<Record<NotLoweredReason, number>>;
   qualifiedNames: number;
+  owners: DomainSummary["owners"];
+  implied: DomainSummary["implied"];
 }
 
 function opaqueIn(type: DomainType): number {
@@ -46,6 +48,11 @@ export function summarize(contexts: readonly ContextDecl[], tally: Tally): Domai
   let enumValues = 0;
   let dependencies = 0;
   let opaqueTypes = 0;
+  let operations = 0;
+  let preconditions = 0;
+  let emits = 0;
+  let invariants = 0;
+  let stateMachines = 0;
   const note = (node: Grounded): void => {
     for (const finding of node.findings as readonly Finding[]) findings[finding.code] = (findings[finding.code] ?? 0) + 1;
   };
@@ -71,6 +78,20 @@ export function summarize(contexts: readonly ContextDecl[], tally: Tally): Domai
         contained += element.contains.length;
         for (const item of element.contains) note(item);
         enumValues += element.values.length;
+        for (const op of element.operations) {
+          operations += 1;
+          note(op);
+          for (const item of op.preconditions) note(item);
+          preconditions += op.preconditions.length;
+          emits += op.emits.length;
+        }
+        for (const item of element.invariants) note(item);
+        invariants += element.invariants.length;
+        for (const machine of element.stateMachines) {
+          note(machine);
+          for (const transition of machine.transitions) note(transition);
+        }
+        stateMachines += element.stateMachines.length;
       }
     }
   }
@@ -88,6 +109,13 @@ export function summarize(contexts: readonly ContextDecl[], tally: Tally): Domai
     findings,
     notLowered: { ...tally.notLowered },
     qualifiedNames: tally.qualifiedNames,
+    owners: { ...tally.owners },
+    operations,
+    preconditions,
+    emits,
+    invariants,
+    stateMachines,
+    implied: { ...tally.implied },
   };
 }
 
@@ -105,6 +133,13 @@ export function formatSummary(summary: DomainSummary): string[] {
       `${summary.identities.answered} answered and ${summary.identities.annotated} annotated identities, ` +
       `${plural(summary.contained, "contained entity", "contained entities")}, ${plural(summary.enumValues, "enum value")}.`,
   ];
+  lines.push(
+    `behaviour: ${plural(summary.operations, "operation")} (owners: ${summary.owners["rule 1"]} by rule 1, ${summary.owners["rule 2"]} by rule 2, ` +
+      `${summary.owners["rule 3"]} by rule 3, ${summary.owners["rule 4"]} by rule 4), ${plural(summary.preconditions, "precondition")}, ` +
+      `${summary.emits} emits, ${plural(summary.invariants, "invariant")}, ${plural(summary.stateMachines, "state machine")}.`,
+    `implied: ${plural(summary.implied.commands, "command")}, ${plural(summary.implied.queries, "query", "queries")}, ` +
+      `${plural(summary.implied.errorEvents, "error event")}, ${plural(summary.implied.services, "service")} formed by a module.`,
+  );
   const written = FINDING_CODES.filter((code) => (summary.findings[code] ?? 0) > 0).map((code) => `${summary.findings[code]} ${code}`);
   lines.push(`findings written: ${written.length === 0 ? "none" : written.join(", ")}.`);
   if (summary.qualifiedNames > 0) lines.push(`element names two structs share, printed with their module: ${summary.qualifiedNames}.`);

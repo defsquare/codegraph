@@ -3,7 +3,7 @@
 // beyond domain.ebnf until Specy rules (PLAN.md §31.9): the level after a context's name, opaque "…" where its type language has no word, @"…" names, and these comments.
 // contexts: no contexts file was given, so one context, named after the model, holds every module.
 // a concept answered below confidence 0.5 is written with the finding candidate-concept.
-// not lowered yet: operations, preconditions, invariants, state machines, events emitted, commands from entry points.
+// not lowered: reactions, temporal events, agreements, postconditions, resolves/creates/sets/service calls (PLAN.md §31.15).
 
 context Src observed {
   // basis: derived
@@ -32,6 +32,32 @@ context Src observed {
         prices : list<Money>
           // source: com/acme/order/Batch.java:24-24 declared
       }
+      operations {
+        allocator() : opaque "java.util.function.IntFunction<int[]>" :: "Returns a function that allocates an array of counts of a given size." {
+          // source: com/acme/order/Batch.java:42-44 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Batch.java:42-44 claimed
+        }
+        priced() : int :: "How many prices the batch holds." {
+          // source: com/acme/order/Batch.java:37-39 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Batch.java:37-39 claimed
+        }
+        running() : opaque "com.acme.order.Priceable" :: "Returns something priceable whose price starts at zero." {
+          // source: com/acme/order/Batch.java:47-61 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Batch.java:47-61 claimed
+        }
+        size() : int :: "How many counts the batch holds." {
+          // source: com/acme/order/Batch.java:32-34 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Batch.java:32-34 claimed
+        }
+      }
     }
 
     value Money :: "An amount of money in minor units, with no currency." {
@@ -39,6 +65,38 @@ context Src observed {
       fields {
         cents : long
           // source: com/acme/order/Money.java:4-18 declared
+      }
+      operations {
+        cents() : long :: "The amount in minor units." {
+          // source: com/acme/order/Money.java:4-18 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Money.java:4-18 claimed
+        }
+        new(cents : long) : Money :: "Creates an amount from its minor units." {
+          // source: com/acme/order/Money.java:4-18 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Money.java:4-18 claimed
+        }
+        price() : Money :: "An amount is its own price." {
+          // source: com/acme/order/Money.java:15-17 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Money.java:15-17 claimed
+        }
+        times(factor : int) : Money :: "Returns this amount multiplied by a whole factor." {
+          // source: com/acme/order/Money.java:10-12 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Money.java:10-12 claimed
+        }
+        zero() : Money :: "The amount zero." {
+          // source: com/acme/order/Money.java:6-8 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Money.java:6-8 claimed
+        }
       }
     }
 
@@ -63,6 +121,26 @@ context Src observed {
         total : Money
           // source: com/acme/order/AbstractOrder.java:6-6 declared
       }
+      operations {
+        discount(percent : int) : Money :: "Returns the order's total reduced by the percentage given; the call is audited." {
+          // source: com/acme/order/Order.java:31-34 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Order.java:31-34 claimed
+        }
+        new(@"reference" : string) : Order :: "Opens an order with its reference, placed through the web." {
+          // source: com/acme/order/Order.java:16-18 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Order.java:16-18 claimed
+        }
+        new(@"reference" : string, channel : Channel) : Order :: "Opens an order with its reference and the channel it came through." {
+          // source: com/acme/order/Order.java:20-23 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Order.java:20-23 claimed
+        }
+      }
     }
 
     aggregate Basket :: "A basket being filled with lines, which keeps their running total." {
@@ -80,6 +158,30 @@ context Src observed {
         lines : @"Basket.Line" 0..n
           // source: com/acme/order/Basket.java:11-11 derived
       }
+      operations {
+        add(line : @"Basket.Line") :: "Adds the line to the basket and adds its amount to the total." {
+          // source: com/acme/order/Basket.java:13-16 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Basket.java:13-16 claimed
+        }
+        cursor() : opaque "com.acme.order.Basket.Cursor" :: "Returns a cursor over the basket's lines." {
+          // source: com/acme/order/Basket.java:22-24 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Basket.java:22-24 claimed
+        }
+        new() : Basket :: "Creates an empty basket." {
+          // source: com/acme/order/Basket.java:7-57 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Basket.java:7-57 claimed
+        }
+      }
+      invariants {
+        totalIsSumOfLines { opaque "the total equals the sum of the amounts of the lines" enforcement rejection }
+          // source: com/acme/order/Basket.java:7-57 claimed
+      }
     }
 
     error event EmptyBasketException :: "Raised when a quantity cannot be taken: the basket would hold a negative quantity." {
@@ -90,21 +192,92 @@ context Src observed {
     domain service StockGuard :: "Refuses a quantity before stock is taken." {
       // source: com/acme/order/StockGuard.java:9-24 claimed
       // FINDING: candidate-concept: answered domainService with confidence 0.45, below 0.5
-      operations { }
+      operations {
+        check(quantity : int) :: "Declares that a quantity may be refused; its body checks nothing yet." {
+          // source: com/acme/order/StockGuard.java:22-23 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/StockGuard.java:22-23 claimed
+        }
+        ensure(quantity : int) :: "Refuses a negative quantity, then has the quantity checked, rethrowing its refusal." {
+          // source: com/acme/order/StockGuard.java:11-20 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/StockGuard.java:11-20 claimed
+          precondition quantityNotNegative { opaque "the quantity is zero or more" } rejects "negative quantity" raising EmptyBasketException
+            // source: com/acme/order/StockGuard.java:13-13 claimed
+          emits EmptyBasketException
+            // source: com/acme/order/StockGuard.java:13-13 claimed
+        }
+        new() : StockGuard :: "Creates the stock guard; it holds nothing." {
+          // source: com/acme/order/StockGuard.java:9-24 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/StockGuard.java:9-24 claimed
+        }
+      }
     }
 
     application service OrderService :: "Bills an order by posting its invoice to the ledger, and archives orders there." {
       // source: com/acme/order/OrderService.java:9-32 claimed
-      operations { }
+      operations {
+        archive(orders : opaque "com.acme.order.legacy.List") :: "Archives the order whose reference heads the legacy list." {
+          // source: com/acme/order/OrderService.java:29-31 declared
+          // description: claimed
+          unsafe idempotent
+            // source: com/acme/order/OrderService.java:29-31 claimed
+        }
+        archive(orders : list<opaque "? extends Order">) :: "Archives every order given in the ledger, by its reference." {
+          // source: com/acme/order/OrderService.java:23-27 declared
+          // description: claimed
+          unsafe idempotent
+            // source: com/acme/order/OrderService.java:23-27 claimed
+        }
+        bill(order : Order) : opaque "Invoice" :: "Issues the order's invoice and posts it to the ledger." {
+          // source: com/acme/order/OrderService.java:17-21 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/OrderService.java:17-21 claimed
+        }
+      }
     }
 
     infrastructure service Notifications :: "Delivery hooks: logs that an order is being packed, shipped, or given away free." {
       // source: com/acme/order/Notifications.java:6-39 claimed
-      operations { }
+      operations {
+        both(order : Order) : opaque "java.lang.Runnable" :: "Returns a step that logs the order's packing, then its shipping."
+          // source: com/acme/order/Notifications.java:10-12 declared
+          // description: claimed
+          // safe idempotent, claimed: a signature holds no safety
+        chain(first : opaque "java.lang.Runnable", second : opaque "java.lang.Runnable") : opaque "java.lang.Runnable" :: "Returns a step that runs the first step, then the second."
+          // source: com/acme/order/Notifications.java:14-19 declared
+          // description: claimed
+          // safe idempotent, claimed: a signature holds no safety
+        freeOf(order : Order) : opaque "com.acme.order.Priceable" :: "Returns something priceable at zero that logs the order as given away."
+          // source: com/acme/order/Notifications.java:21-30 declared
+          // description: claimed
+          // safe idempotent, claimed: a signature holds no safety
+        log(message : string) :: "Writes a message to the standard output."
+          // source: com/acme/order/Notifications.java:36-38 declared
+          // description: claimed
+          // unsafe, claimed: a signature holds no safety
+        new() : Notifications :: "Creates the hooks, with the one that logs a shipment."
+          // source: com/acme/order/Notifications.java:6-39 declared
+          // description: claimed
+          // unsafe, claimed: a signature holds no safety
+        notifyShipped(order : Order) :: "Logs that the order was shipped."
+          // source: com/acme/order/Notifications.java:32-34 declared
+          // description: claimed
+          // unsafe, claimed: a signature holds no safety
+      }
     }
 
     api interface Discountable :: "What an order offers to be marked down by a percentage." {
       // source: com/acme/order/Discountable.java:4-7 claimed
+      discount(percent : int) : Money :: "Marks the order down by a percentage and returns the discounted amount."
+        // source: com/acme/order/Discountable.java:6-6 declared
+        // description: claimed
+        // safe idempotent, claimed: a signature holds no safety
     }
   }
 
@@ -114,6 +287,14 @@ context Src observed {
 
     repository LedgerAdapter for Order :: "Posts documents to the ledger where orders are archived, keeping a local audit trail." {
       // source: com/acme/order/adapter/LedgerAdapter.java:6-15 claimed
+      new() : LedgerAdapter :: "Creates the adapter with an empty audit trail."
+        // source: com/acme/order/adapter/LedgerAdapter.java:6-15 declared
+        // description: claimed
+        // unsafe, claimed: a signature holds no safety
+      post(document : opaque "java.lang.Object") :: "Records the document in the audit trail, then posts it to the ledger."
+        // source: com/acme/order/adapter/LedgerAdapter.java:11-14 declared
+        // description: claimed
+        // unsafe, claimed: a signature holds no safety
     }
   }
 }

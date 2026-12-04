@@ -1,0 +1,390 @@
+import { describe, expect, it } from "vitest";
+import { parseBoundaries } from "@codegraph/analyzer";
+import { lower as lowerDataOp } from "@codegraph/dataop";
+import type { ElementDecl, DomainModel, OperationDecl, Reading } from "../src/index.js";
+import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "./properties.js";
+import { edge, field, graphOf, lowered, method, moduleReading, named, operationReading, param, pkg, primitive, type, typeReading, readingsOf } from "./toy.js";
+import { lower, print } from "../src/index.js";
+
+/**
+ * PLAN.md §31.7, the rows that are behaviour (M31f), each on a hand-built graph written to produce it:
+ * owners by the five rules, operations, `safe`, preconditions and `raising`, events, commands and queries
+ * (from the answers, and from entry points), invariants, state machines, and every finding of the step.
+ */
+
+function elements(model: DomainModel): ElementDecl[] {
+  return model.contexts.flatMap((context) => context.modules.flatMap((module) => module.elements));
+}
+function element(model: DomainModel, name: string): ElementDecl {
+  const found = elements(model).find((item) => item.name === name);
+  if (found === undefined) throw new Error(`no element ${name}`);
+  return found;
+}
+function operation(model: DomainModel, owner: string, name: string): OperationDecl {
+  const found = element(model, owner).operations.find((item) => item.name === name);
+  if (found === undefined) throw new Error(`no operation ${owner}.${name}`);
+  return found;
+}
+const codes = (node: { findings: readonly { code: string }[] }): string[] => node.findings.map((finding) => finding.code);
+
+// ---------------------------------------------------------------------------
+// A Java bank: behaviour written in types (owner rule 1).
+// ---------------------------------------------------------------------------
+const M = "java:com.acme.bank";
+const A = `${M}/Account`;
+const S = `${M}/Status`;
+const O = `${M}/Overdrawn`;
+const OPENED = `${M}/Opened`;
+const WC = `${M}/WithdrawCmd`;
+const T = `${M}/Teller`;
+const G = `${M}/Gauge`;
+const W = `${A}.withdraw(long)`;
+const D = `${A}.deposit(long)`;
+const CLOSE = `${A}.close()`;
+const PEEK = `${A}.peek()`;
+const GET = `${A}.balanceOf()`;
+const MOVE = `${T}.move(com.acme.bank.Account)`;
+const SCALE = `${G}.scale(long)`;
+const F = "Account.java";
+
+const bank = {
+  entities: [
+    pkg("java:java.lang", "java.lang", { stub: true }),
+    type("java:java.lang/String", "String", "java:java.lang", { stub: true }),
+    pkg(M, "com.acme.bank"),
+    type(A, "Account", M, { file: F, line: 1 }),
+    field(`${A}.id`, "id", A, { typeExpr: named("java:java.lang/String"), file: F, line: 2 }),
+    field(`${A}.balance`, "balance", A, { typeExpr: primitive("long"), file: F, line: 3 }),
+    field(`${A}.status`, "status", A, { typeExpr: named(S), file: F, line: 4 }),
+    method(W, "withdraw", A, { params: [`${W}#amount`], file: F, line: 10, endLine: 14 }),
+    param(`${W}#amount`, "amount", W, primitive("long")),
+    method(D, "deposit", A, { params: [`${D}#amount`], file: F, line: 15, endLine: 17 }),
+    param(`${D}#amount`, "amount", D, primitive("long")),
+    method(CLOSE, "close", A, { file: F, line: 18, endLine: 20 }),
+    method(PEEK, "peek", A, { typeExpr: primitive("long"), file: F, line: 21, endLine: 23 }),
+    method(GET, "balanceOf", A, { typeExpr: primitive("long"), file: F, line: 24, endLine: 25 }),
+    type(S, "Status", M, { kind: "enum", file: "Status.java" }),
+    field(`${S}.OPEN`, "OPEN", S, { typeExpr: named(S), receiver: false, file: "Status.java", line: 2 }),
+    field(`${S}.CLOSED`, "CLOSED", S, { typeExpr: named(S), receiver: false, file: "Status.java", line: 3 }),
+    type(O, "Overdrawn", M, { file: "Overdrawn.java" }),
+    type(OPENED, "Opened", M, { file: "Opened.java" }),
+    type(WC, "WithdrawCmd", M, { file: "WithdrawCmd.java" }),
+    type(T, "Teller", M, { file: "Teller.java" }),
+    method(MOVE, "move", T, { params: [`${MOVE}#a`], file: "Teller.java", line: 5, endLine: 7 }),
+    param(`${MOVE}#a`, "a", MOVE, named(A)),
+    type(G, "Gauge", M, { file: "Gauge.java" }),
+    field(`${G}.level`, "level", G, { typeExpr: primitive("long"), file: "Gauge.java", line: 2 }),
+    method(SCALE, "scale", G, { params: [`${SCALE}#f`], typeExpr: named(G), file: "Gauge.java", line: 4 }),
+    param(`${SCALE}#f`, "f", SCALE, primitive("long")),
+  ],
+  edges: [
+    edge("access", W, `${A}.balance`, { isRead: true, isWrite: true, receiver: "self", anchor: { file: F, span: [13, 13] } }),
+    edge("throws", W, O, { anchor: { file: F, span: [12, 12] } }),
+    edge("access", D, `${A}.balance`, { isRead: true, isWrite: true, receiver: "self", anchor: { file: F, span: [16, 16] } }),
+    edge("access", CLOSE, `${A}.status`, { isRead: false, isWrite: true, receiver: "self", anchor: { file: F, span: [19, 19] } }),
+    edge("access", MOVE, `${A}.balance`, { isRead: true, isWrite: true, receiver: "other", anchor: { file: "Teller.java", span: [6, 6] } }),
+  ],
+};
+
+const guard = (line: number, raises: string) => ({
+  name: "insufficient",
+  kind: "guard" as const,
+  when: "the amount exceeds the balance",
+  inputs: [{ name: "amount", role: "parameter" as const }, { name: "balance", role: "receiverField" as const }],
+  effects: [
+    { kind: "raise" as const, target: raises, value: null, matched: true },
+    { kind: "emit" as const, target: raises, value: null, matched: null },
+  ],
+  otherwise: [],
+  token: "amount",
+  at: { file: F, line },
+});
+
+const BANK: Readonly<Record<string, Reading>> = {
+  [M]: moduleReading({ description: "Accounts." }),
+  [A]: typeReading("entity", {
+    identity: "id",
+    invariants: [{ name: "positiveBalance", predicate: "the balance is never below zero", enforcement: "rejection", over: ["balance"], enforcedBy: [W] }],
+    stateMachine: {
+      field: "status",
+      states: ["OPEN", "CLOSED", "FROZEN"],
+      transitions: [
+        { from: "OPEN", to: "CLOSED", operation: CLOSE },
+        { from: "CLOSED", to: "OPEN", operation: PEEK },
+      ],
+    },
+  }),
+  [W]: operationReading({
+    name: "Withdraw",
+    safe: false,
+    handles: { command: WC, name: "Withdraw" },
+    preconditions: [{ name: "enoughFunds", predicate: "the balance covers the amount", violationReason: "insufficient funds", at: 11 }],
+    emits: [{ event: O, name: "Overdrawn", kind: "error", at: 12 }],
+    rules: [guard(11, "Overdrawn")],
+  }),
+  [D]: operationReading({
+    name: "Deposit",
+    safe: false,
+    preconditions: [{ name: "positiveAmount", predicate: "the amount is above zero", violationReason: "nothing to deposit", at: null }],
+  }),
+  [CLOSE]: operationReading({
+    name: "Close",
+    safe: true,
+    rules: [
+      {
+        name: "closing",
+        kind: "branch",
+        when: "always",
+        inputs: [],
+        effects: [{ kind: "write", target: "status", value: "CLOSED", matched: true }],
+        otherwise: [],
+        token: "status",
+        at: { file: F, line: 19 },
+      },
+    ],
+  }),
+  [PEEK]: operationReading({ name: "Peek", safe: false }),
+  [GET]: operationReading({ name: "balanceOf", origin: "template", confidence: 1 }),
+  [O]: typeReading("event", { eventKind: "error" }),
+  [OPENED]: typeReading("event", { eventKind: "internal" }),
+  [WC]: typeReading("command"),
+  [T]: typeReading("domainService"),
+  [MOVE]: operationReading({ name: "Move funds", safe: false }),
+  [G]: typeReading("valueType"),
+  [SCALE]: operationReading({ name: "Scale", safe: true, idempotent: true }),
+};
+
+describe("behaviour written in types (owner rule 1)", () => {
+  const { model, text } = lowered(bank, BANK);
+
+  it("puts each operation in the element of the type it is written in, its basis declared", () => {
+    expect(element(model, "Account").operations.map((op) => [op.name, op.ownerRule, op.evidence.basis])).toEqual([
+      ["close", 1, "declared"],
+      ["deposit", 1, "declared"],
+      ["peek", 1, "declared"],
+      ["withdraw", 1, "declared"],
+    ]);
+    expect(model.summary.owners).toEqual({ "rule 1": 6, "rule 2": 0, "rule 3": 0, "rule 4": 0 });
+  });
+
+  it("writes a handled command as `\"Label\" on Command`, and an internal one by its name and types", () => {
+    expect(text).toContain('"Withdraw" on WithdrawCmd :: "does something" {');
+    expect(text).toContain('peek() : long :: "does something" {');
+    // `scale` is a terminal of the grammar (a constraint): quoted.
+    expect(text).toContain('@"scale"(f : long) : Gauge :: "does something" {');
+  });
+
+  it("keeps templated accessors out, and counts them", () => {
+    expect(text).not.toContain("balanceOf");
+    expect(model.summary.notLowered["operation: templated accessor"]).toBe(1);
+  });
+
+  it("joins a precondition to the guard rule and the throw site, which gives `raising`", () => {
+    const withdraw = operation(model, "Account", "withdraw");
+    expect(withdraw.preconditions.map((item) => [item.name, item.raising?.name, item.evidence])).toEqual([
+      ["enoughFunds", "Overdrawn", { anchor: { file: F, span: [12, 12] }, basis: "claimed" }],
+    ]);
+    expect(text).toContain('precondition enoughFunds { opaque "the balance covers the amount" } rejects "insufficient funds" raising Overdrawn');
+  });
+
+  it("writes `unanchored-precondition` on a precondition with no line, and no `raising`", () => {
+    const deposit = operation(model, "Account", "deposit");
+    expect(deposit.preconditions.map((item) => [codes(item), item.raising])).toEqual([[["unanchored-precondition"], undefined]]);
+  });
+
+  it("writes `emits` for an emitted event that names an event type, anchored on its throw site", () => {
+    expect(operation(model, "Account", "withdraw").emits.map((item) => [item.target.name, item.evidence.anchor])).toEqual([
+      ["Overdrawn", { file: F, span: [12, 12] }],
+    ]);
+    expect(text).toMatch(/emits Overdrawn\n\s+\/\/ source: Account\.java:12-12 claimed\n/u);
+  });
+
+  it("keeps the condition of an event emitted only under one in a comment: `emits` has no guard", () => {
+    expect(operation(model, "Account", "withdraw").emits[0]?.condition).toBe("the amount exceeds the balance");
+    expect(text).toMatch(/emits Overdrawn\n\s+\/\/ source: Account\.java:12-12 claimed\n\s+\/\/ when: the amount exceeds the balance\n/u);
+  });
+
+  it("writes `unraised-event` on an event type no operation emits", () => {
+    expect(codes(element(model, "Opened"))).toEqual(["unraised-event"]);
+    expect(codes(element(model, "Overdrawn"))).toEqual([]);
+  });
+
+  it("writes `safe-disagrees` both ways: safe answered on a write, unsafe on nothing written and no call out", () => {
+    expect(codes(operation(model, "Account", "close"))).toEqual(["safe-disagrees"]);
+    expect(codes(operation(model, "Account", "peek"))).toEqual(["safe-disagrees"]);
+    expect(codes(operation(model, "Account", "withdraw"))).toEqual([]);
+  });
+
+  it("writes `misplaced-behaviour` on a service operation that writes an entity's fields", () => {
+    expect(codes(operation(model, "Teller", "move"))).toEqual(["misplaced-behaviour"]);
+  });
+
+  it("writes invariants, anchored on the guard rules of the operations that enforce them, and `unguarded-write`", () => {
+    const [invariant] = element(model, "Account").invariants;
+    expect(invariant?.evidence).toEqual({ anchor: { file: F, span: [11, 11] }, basis: "claimed" });
+    expect(invariant?.findings.map((finding) => finding.text)).toEqual([
+      "Account.deposit writes balance and is not among the operations that enforce it",
+      "Teller.move writes balance and is not among the operations that enforce it",
+    ]);
+    expect(text).toContain('positiveBalance { opaque "the balance is never below zero" enforcement rejection }');
+  });
+
+  it("writes a state machine: `unknown-state` for a state no constant of the enum, `unevidenced-transition` where no rule writes the field", () => {
+    const [machine] = element(model, "Account").stateMachines;
+    expect(codes(machine!)).toEqual(["unknown-state"]);
+    expect(machine?.transitions.map((transition) => [transition.from, transition.to, codes(transition)])).toEqual([
+      ["OPEN", "CLOSED", []],
+      ["CLOSED", "OPEN", ["unevidenced-transition"]],
+    ]);
+    expect(text).toContain("OPEN --> CLOSED on close");
+  });
+
+  it("holds the properties, property 4 included", () => {
+    const graph = graphOf(bank);
+    expect(lexicalViolations(text)).toEqual([]);
+    expect(closureViolations(text)).toEqual([]);
+    expect(realizationViolations(model)).toEqual([]);
+    expect(agreementViolations(model, lowerDataOp(graph), graph)).toEqual([]);
+  });
+});
+
+describe("a reading whose references were nulled prints nothing that depends on them", () => {
+  const nulled: Readonly<Record<string, Reading>> = {
+    ...BANK,
+    [A]: typeReading("entity", { identity: "id", invariants: [], stateMachine: null }),
+    [W]: operationReading({
+      name: "Withdraw",
+      safe: false,
+      handles: { command: null, name: "Withdraw" },
+      emits: [{ event: null, name: "Overdrawn", kind: "internal", at: null }],
+    }),
+  };
+  const { model, text } = lowered(bank, nulled);
+
+  it("no `\"Label\" on`, no `emits`, no invariant, no state machine", () => {
+    expect(text).not.toContain(" on WithdrawCmd");
+    expect(text).toContain("withdraw(amount : long)");
+    expect(operation(model, "Account", "withdraw").emits).toEqual([]);
+    expect(text).not.toContain("invariants {");
+    expect(text).not.toContain("states {");
+    expect(lexicalViolations(text)).toEqual([]);
+    expect(closureViolations(text)).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A TypeScript module: behaviour written in no type (owner rules 2 to 5), and entry points.
+// ---------------------------------------------------------------------------
+const MOD = "ts:src%2Fbank.ts";
+const UTIL = "ts:src%2Futil.ts";
+const ACC = `${MOD}/Account`;
+const CREDIT = `${MOD}/credit`;
+const OPEN = `${MOD}/open`;
+const AUDIT = `${MOD}/audit`;
+const ORPHAN = `${MOD}/orphan`;
+const NOOP = `${UTIL}/noop`;
+const TF = "src/bank.ts";
+
+const functions = {
+  lang: "ts",
+  schemaVersion: "1.5.0",
+  entities: [
+    pkg(MOD, "src/bank.ts", { kind: "module" }),
+    pkg(UTIL, "src/util.ts", { kind: "module" }),
+    type(ACC, "Account", MOD, { file: TF, line: 1 }),
+    field(`${ACC}.balance`, "balance", ACC, { kind: "property", typeExpr: primitive("number"), file: TF, line: 2 }),
+    method(CREDIT, "credit", MOD, { kind: "function", params: [`${CREDIT}#acc`, `${CREDIT}#n`], typeExpr: primitive("void"), receiver: false, file: TF, line: 5, endLine: 7 }),
+    param(`${CREDIT}#acc`, "acc", CREDIT, named(ACC)),
+    param(`${CREDIT}#n`, "n", CREDIT, primitive("number")),
+    method(OPEN, "open", MOD, { kind: "function", params: [`${OPEN}#acc`], typeExpr: named(ACC), receiver: false, file: TF, line: 8 }),
+    param(`${OPEN}#acc`, "acc", OPEN, named(ACC)),
+    method(AUDIT, "audit", MOD, { kind: "function", params: [`${AUDIT}#x`], typeExpr: primitive("void"), receiver: false, file: TF, line: 9 }),
+    param(`${AUDIT}#x`, "x", AUDIT, primitive("number")),
+    method(ORPHAN, "orphan", MOD, { kind: "function", receiver: false, file: TF, line: 10 }),
+    method(NOOP, "noop", UTIL, { kind: "function", receiver: false, file: "src/util.ts", line: 1 }),
+  ],
+  edges: [edge("access", CREDIT, `${ACC}.balance`, { isRead: true, isWrite: true, receiver: "other", anchor: { file: TF, span: [6, 6] } })],
+};
+
+const FUNCTIONS: Readonly<Record<string, Reading>> = {
+  [MOD]: moduleReading({ serviceKind: "applicationService" }),
+  [UTIL]: moduleReading({ serviceKind: null }),
+  [ACC]: typeReading("entity"),
+  [CREDIT]: operationReading({ name: "Credit", safe: false, handles: { command: null, name: "CreditAccount" } }),
+  [OPEN]: operationReading({ name: "Open", safe: true, handles: { command: null, name: "OpenAccount" } }),
+  [AUDIT]: operationReading({ name: "Audit", safe: true, handles: { command: null, name: "AuditBank" } }),
+  [NOOP]: operationReading({ name: "Nothing", safe: true }),
+};
+
+const BOUNDARIES = parseBoundaries({
+  kind: "codegraph.boundaries/1",
+  lang: "ts",
+  inbound: { operations: { audit: "inbound command", credit: "inbound request", open: "inbound request", orphan: "inbound command" } },
+});
+
+describe("behaviour written in no type (owner rules 2 to 5)", () => {
+  const { model, text } = lowered(functions, FUNCTIONS);
+
+  it("rule 2: the one entity whose fields it writes through a parameter, printed derived", () => {
+    expect(operation(model, "Account", "credit")).toMatchObject({ ownerRule: 2, evidence: { basis: "derived" } });
+  });
+
+  it("rule 3: the one entity that is both its first parameter's type and its return's, printed derived", () => {
+    expect(operation(model, "Account", "open")).toMatchObject({ ownerRule: 3, evidence: { basis: "derived" } });
+  });
+
+  it("rule 4: the service its module forms, named after the module", () => {
+    const service = element(model, "src/bank.ts");
+    expect(service.kind).toBe("application service");
+    // `orphan` has no reading: it is not lowered at all.
+    expect(service.operations.map((op) => [op.name, op.ownerRule, op.evidence.basis])).toEqual([["audit", 4, "claimed"]]);
+    expect(model.summary.notLowered["operation: no reading"]).toBe(1);
+    expect(text).toContain('application service @"src/bank.ts" :: "a module" {');
+  });
+
+  it("rule 5: no owner: not lowered, counted, and `unowned-operation` on its module", () => {
+    const util = model.contexts[0]!.modules.find((module) => module.name === "src/util.ts")!;
+    expect(codes(util)).toEqual(["unowned-operation"]);
+    expect(model.summary.notLowered["operation: no owner"]).toBe(1);
+    expect(model.summary.owners).toEqual({ "rule 1": 0, "rule 2": 1, "rule 3": 1, "rule 4": 1 });
+  });
+
+  it("writes no command without a boundaries value: only the types and the answers speak", () => {
+    expect(text).not.toContain("command ");
+    expect(model.summary.notLowered["handles: a command no type declares, and no entry point implies"]).toBe(3);
+  });
+});
+
+describe("commands and queries from entry points", () => {
+  const graph = graphOf(functions);
+  const model = lower(graph, readingsOf(FUNCTIONS), { boundaries: BOUNDARIES });
+  const text = print(model);
+
+  it("an inbound command with no command type: a command named by `handles`, its fields the entry's parameters, `implied-command`", () => {
+    const command = element(model, "AuditBank");
+    expect(command.kind).toBe("command");
+    expect(command.fields?.map((item) => item.name)).toEqual(["x"]);
+    expect(codes(command)).toEqual(["no-identity", "implied-command"]);
+    expect(command.entities).toEqual([AUDIT]);
+    expect(text).toContain('"Audit" on AuditBank');
+  });
+
+  it("an inbound request is a command when its reach writes, a query when it does not", () => {
+    expect(element(model, "CreditAccount").kind).toBe("command");
+    expect(element(model, "OpenAccount").kind).toBe("query");
+    expect(text).toContain('"Credit" on CreditAccount');
+    expect(model.summary.notLowered["query: reads-from and returns not stated"]).toBe(1);
+  });
+
+  it("an entry point with no reading of its own is counted and gives no command", () => {
+    expect(model.summary.notLowered["entry point: no reading of its own"]).toBe(1);
+    expect(elements(model).map((item) => item.name)).not.toContain("orphan");
+  });
+
+  it("holds the properties", () => {
+    expect(lexicalViolations(text)).toEqual([]);
+    expect(closureViolations(text)).toEqual([]);
+    expect(realizationViolations(model)).toEqual([]);
+    expect(agreementViolations(model, lowerDataOp(graph), graph)).toEqual([]);
+  });
+});

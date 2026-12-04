@@ -1,6 +1,16 @@
 import type { Edge, Entity, Literal, Model, TypeExpr } from "@codegraph/core";
 import { buildGraph, loadModels, type CodeGraph } from "@codegraph/analyzer";
-import { lower, print, type DomainModel, type LowerOptions, type ModuleReading, type Reading, type Readings, type TypeReading } from "../src/index.js";
+import {
+  lower,
+  print,
+  type DomainModel,
+  type LowerOptions,
+  type ModuleReading,
+  type OperationReading,
+  type Reading,
+  type Readings,
+  type TypeReading,
+} from "../src/index.js";
 
 /**
  * Hand-built graphs and readings, written as an extractor and explain would
@@ -103,17 +113,53 @@ export function field(
   } as Entity;
 }
 
-export function method(id: string, name: string, parent: string, options: Common = {}): Entity {
+export function method(
+  id: string,
+  name: string,
+  parent: string,
+  options: Common & { readonly params?: readonly string[]; readonly typeExpr?: TypeExpr; readonly receiver?: boolean; readonly endLine?: number } = {},
+): Entity {
+  const line = options.line ?? 1;
   return {
     id,
     kind: options.kind ?? "method",
-    traits: ["TInvocable", "TWithParameters", "TChildOf", "TSourceAnchor", "TNamed", "TWithReceiver"],
+    traits: ["TInvocable", "TWithParameters", "TChildOf", "TSourceAnchor", "TNamed", "TTypedEntity", ...(options.receiver === false ? [] : ["TWithReceiver"])],
     name,
     parent,
     signature: `${name}()`,
-    parameters: [],
-    ...anchorAt(options.line ?? 1, options.file),
+    parameters: [...(options.params ?? [])],
+    ...(options.typeExpr === undefined ? {} : { typeExpr: options.typeExpr }),
+    anchor: { file: options.file ?? "T.java", span: [line, options.endLine ?? line] },
   } as Entity;
+}
+
+export function param(id: string, name: string, parent: string, typeExpr?: TypeExpr): Entity {
+  return {
+    id,
+    kind: "parameter",
+    traits: ["TNamed", "TStructural", "TChildOf", "TTypedEntity"],
+    name,
+    parent,
+    ...(typeExpr === undefined ? {} : { typeExpr }),
+  } as Entity;
+}
+
+/** An operation reading with every field of §31.3 empty, then what the test sets. */
+export function operationReading(extra: Partial<OperationReading> = {}): OperationReading {
+  return {
+    level: "operation",
+    name: "an operation",
+    description: "does something",
+    safe: true,
+    idempotent: null,
+    handles: null,
+    emits: [],
+    preconditions: [],
+    usesSpi: [],
+    rules: [],
+    confidence: 0.9,
+    ...extra,
+  };
 }
 
 export function edge(kind: Edge["edge"], from: string, to: string, extra: Record<string, unknown> = {}): Edge {

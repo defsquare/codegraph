@@ -6,11 +6,14 @@ import type {
   Evidence,
   Finding,
   Grounded,
+  InvariantDecl,
   Level,
   ModuleDecl,
+  OperationDecl,
+  StateMachineDecl,
 } from "./model.js";
 import { KINDS_WITH_OPERATIONS } from "./model.js";
-import { printName, printString } from "./names.js";
+import { isBareName, printName, printString } from "./names.js";
 
 /**
  * THE PRINTER: a {@link DomainModel} → `.domain` text, in the clause order of
@@ -40,6 +43,10 @@ export const ADDITIONS = {
   finding: (finding: Finding): string => `// FINDING: ${finding.code}: ${finding.text.replace(/[\r\n]+/gu, " ")}`,
   /** 3. On an element whose own basis is not `claimed`: its description is an answer all the same. */
   claimedDescription: "// description: claimed",
+  /** 2. A predicate the answer words in a sentence, where the grammar wants an expression. */
+  predicate: (text: string): string => `opaque ${printString(text)}`,
+  /** What the grammar cannot hold where the lowering has it: kept, in a comment, with its basis. */
+  unheld: (what: string, why: string): string => `// ${what.replace(/[\r\n]+/gu, " ")}: ${why.replace(/[\r\n]+/gu, " ")}`,
 } as const;
 
 /** Said once, in the header: the four words of the basis. */
@@ -75,6 +82,59 @@ function block(keyword: string, items: readonly { line: string; node: Grounded }
   return [`${keyword} {`, ...indent(items.flatMap((item) => [item.line, ...indent(grounded(item.node))])), "}"];
 }
 
+/** A condition's name: an identifier, else the string literal the grammar also accepts there. */
+const conditionName = (name: string): string => (isBareName(name, "identifier") ? name : printString(name));
+
+/** Whether the operation is written `"Label" on Command`: only the full form has it. */
+const commandForm = (op: OperationDecl): boolean => op.handles !== undefined && op.form === "operation";
+
+function operation(op: OperationDecl): string[] {
+  const params = op.params.map((param) => `${printName(param.name, "identifier")} : ${printType(param.type)}`).join(", ");
+  const returns = op.returns !== undefined ? ` : ${printType(op.returns)}` : op.form === "value" ? " : void" : "";
+  const header = commandForm(op)
+    ? `${printString(op.label)} on ${printName(op.handles?.name ?? "", "type")}${description(op.description)}`
+    : `${printName(op.name, "identifier")}(${params})${returns}${description(op.description)}`;
+  const notes: string[] = [...grounded(op)];
+  if (op.description !== undefined && op.evidence.basis !== "claimed") notes.push(ADDITIONS.claimedDescription);
+  if (op.handles !== undefined && !commandForm(op)) notes.push(ADDITIONS.unheld(`handles ${op.handles.name}, claimed`, `a ${op.form} operation has no command-triggered form`));
+  const safety = `${op.safety.safe ? "safe" : "unsafe"}${op.safety.idempotent ? " idempotent" : ""}`;
+  const clauses: string[] = [];
+  if (op.form === "operation" || op.form === "value") clauses.push(safety, ...indent(grounded(op.safety)));
+  else if (op.form === "safe" && op.safety.safe) clauses.push("safe", ...indent(grounded(op.safety)));
+  else notes.push(ADDITIONS.unheld(`${safety}, claimed`, op.form === "safe" ? "a read-only entity holds safe operations only" : "a signature holds no safety"));
+  for (const item of op.preconditions) {
+    const raising = item.raising === undefined ? "" : ` raising ${printName(item.raising.name, "type")}`;
+    clauses.push(`precondition ${conditionName(item.name)} { ${ADDITIONS.predicate(item.predicate)} } rejects ${printString(item.reason)}${raising}`, ...indent(grounded(item)));
+  }
+  for (const item of op.emits) {
+    if (op.form === "operation" || op.form === "value") {
+      clauses.push(`emits ${printName(item.target.name, "type")}`, ...indent(grounded(item)));
+      if (item.condition !== undefined) clauses.push(...indent([ADDITIONS.unheld("when", item.condition)]));
+    } else notes.push(ADDITIONS.unheld(`emits ${item.target.name}, claimed`, `a ${op.form === "safe" ? "read-only entity's" : "signature's"} operation holds no emits`));
+  }
+  if (op.form === "signature" && clauses.length === 0) return [header, ...indent(notes)];
+  return [`${header} {`, ...indent([...notes, ...clauses]), "}"];
+}
+
+function invariant(item: InvariantDecl): string[] {
+  const unheld = item.enforcement === "compensation" ? [ADDITIONS.unheld("observed", "no compensating command is stated")] : [];
+  return [`${printName(item.name, "identifier")} { ${ADDITIONS.predicate(item.predicate)} enforcement ${item.enforcement} }`, ...indent([...grounded(item), ...unheld])];
+}
+
+function machine(item: StateMachineDecl): string[] {
+  const body = [
+    ...grounded(item),
+    ...item.states.flatMap((state) => [`state ${printName(state.name, "identifier")}`, ...indent(grounded(state))]),
+    ...item.transitions.flatMap((transition) => [
+      `${printName(transition.from, "identifier")} --> ${printName(transition.to, "identifier")} on ${
+        transition.operation.label === undefined ? printName(transition.operation.name, "identifier") : printString(transition.operation.label)
+      }`,
+      ...indent(grounded(transition)),
+    ]),
+  ];
+  return [`machine ${printName(item.name, "type")} {`, ...indent(body), "}"];
+}
+
 function element(decl: ElementDecl): string[] {
   const forClause = decl.repositoryFor === undefined ? "" : ` for ${printName(decl.repositoryFor.target.name, "type")}`;
   const header = `${decl.kind} ${printName(decl.name, "type")}${forClause}${description(decl.description)} {`;
@@ -108,7 +168,11 @@ function element(decl: ElementDecl): string[] {
       ),
     );
   }
-  if (KINDS_WITH_OPERATIONS.has(decl.kind)) body.push("operations { }");
+  const ops = decl.operations.flatMap(operation);
+  if (decl.kind === "repository" || decl.kind === "read-only repository" || decl.kind === "api interface" || decl.kind === "spi interface") body.push(...ops);
+  else if (KINDS_WITH_OPERATIONS.has(decl.kind) || ops.length > 0) body.push(...(ops.length === 0 ? ["operations { }"] : ["operations {", ...indent(ops), "}"]));
+  if (decl.stateMachines.length > 0) body.push("states {", ...indent(decl.stateMachines.flatMap(machine)), "}");
+  if (decl.invariants.length > 0) body.push("invariants {", ...indent(decl.invariants.flatMap(invariant)), "}");
   for (const value of decl.values) {
     body.push(`${printName(value.name, "identifier")}${value.value === undefined ? "" : ` = ${value.value}`}`, ...indent(grounded(value)));
   }
@@ -138,7 +202,7 @@ export function headerLines(model: DomainModel): string[] {
     `// ${ADDITIONS_SENTENCE}`,
     ...(model.defaultContext ? ["// contexts: no contexts file was given, so one context, named after the model, holds every module."] : []),
     `// a concept answered below confidence ${model.minConfidence} is written with the finding candidate-concept.`,
-    "// not lowered yet: operations, preconditions, invariants, state machines, events emitted, commands from entry points.",
+    "// not lowered: reactions, temporal events, agreements, postconditions, resolves/creates/sets/service calls (PLAN.md §31.15).",
   ];
 }
 

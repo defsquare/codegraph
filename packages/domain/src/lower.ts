@@ -1,5 +1,14 @@
 import { getProfile, isStubEntity, type Entity, type EntityId, type Literal, type SourceAnchor, type TypeExpr } from "@codegraph/core";
-import { entityName, folderFor, hasTrait, isDirectoryModule, type CodeGraph } from "@codegraph/analyzer";
+import {
+  applyBoundaries,
+  entityName,
+  folderFor,
+  hasTrait,
+  isDirectoryModule,
+  type Boundaries,
+  type CodeGraph,
+  type EntryLayer,
+} from "@codegraph/analyzer";
 import {
   DataOpError,
   lower as lowerDataOp,
@@ -8,6 +17,7 @@ import {
   type ModuleDecl as DataOpModule,
   type StructDecl,
 } from "@codegraph/dataop";
+import { lowerBehaviour } from "./behaviour.js";
 import { compareText } from "./keys.js";
 import {
   ELEMENT_KINDS,
@@ -41,8 +51,9 @@ import { summarize, type Tally } from "./summary.js";
 import { domainTypeTableOf, ENUM_KINDS, type DomainTypeTable, type StubMeaning } from "./type-tables.js";
 
 /**
- * THE LOWERING (PLAN.md §31.7), structure only: a code graph and explain's
- * readings → a {@link DomainModel} at Specy's `observed` level.
+ * THE LOWERING (PLAN.md §31.7): a code graph and explain's readings → a
+ * {@link DomainModel} at Specy's `observed` level. This file lowers the
+ * structure (M31e); `behaviour.ts` the operations and what joins them (M31f).
  *
  * It lowers the graph to the Data & Operation model first and builds on it:
  * that model has flattened inherited fields, decided which member needs an
@@ -74,7 +85,16 @@ export interface LowerOptions {
   readonly level?: DomainLevel | undefined;
   /** The contexts file (§31.8), M31g's: refused until it is built. Absent: one context named after the model. */
   readonly contexts?: readonly ContextAssignment[] | undefined;
+  /**
+   * A parsed `codegraph.boundaries/1` value: its entry points give commands and queries no type declares
+   * (§31.7, "Commands and queries"), and stand as operations of their own as explain's units do (§31.6).
+   * Absent: only the types and the answers speak.
+   */
+  readonly boundaries?: Boundaries | undefined;
 }
+
+/** Entry-inventory layers that INFER an entry: dataop writes them `entry?` (as `codegraph dataop` does). */
+const INFERRED_LAYERS: ReadonlySet<EntryLayer> = new Set<EntryLayer>(["no caller", "concept"]);
 
 export const DEFAULT_MIN_CONFIDENCE = 0.5;
 
@@ -147,14 +167,26 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   const minConfidence = options.minConfidence ?? DEFAULT_MIN_CONFIDENCE;
   let dataop: DataOpModel;
   try {
-    dataop = lowerDataOp(graph, { name: options.name, scope: options.scope });
+    // With a boundaries value, its entries are operations of their own, as explain's units are (IN-15).
+    const rows = options.boundaries === undefined ? [] : applyBoundaries(graph, options.boundaries).entries.filter((row) => row.stimulus !== null);
+    dataop = lowerDataOp(graph, {
+      name: options.name,
+      scope: options.scope,
+      entries: rows.filter((row) => !INFERRED_LAYERS.has(row.layer)).map((row) => row.entry),
+      candidateEntries: rows.filter((row) => INFERRED_LAYERS.has(row.layer)).map((row) => row.entry),
+    });
   } catch (error) {
     if (error instanceof DataOpError) throw new DomainError(error.message);
     throw error;
   }
 
   const folder = folderFor(graph);
-  const tally: Tally = { notLowered: {}, qualifiedNames: 0 };
+  const tally: Tally = {
+    notLowered: {},
+    qualifiedNames: 0,
+    owners: { "rule 1": 0, "rule 2": 0, "rule 3": 0, "rule 4": 0 },
+    implied: { commands: 0, queries: 0, errorEvents: 0, services: 0 },
+  };
   const count = (reason: NotLoweredReason, by = 1): void => {
     tally.notLowered[reason] = (tally.notLowered[reason] ?? 0) + by;
   };
@@ -517,6 +549,9 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
       about,
       sourcedFrom,
       values,
+      operations: [],
+      invariants: [],
+      stateMachines: [],
       entities: [struct.entity],
       evidence: ev(anchor, draft.kind === "enum" ? "declared" : "claimed"),
       findings,
@@ -559,17 +594,54 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   // ------------------------------------------------------------------
   // Modules, their dependencies, the context.
   // ------------------------------------------------------------------
+  const structural = new Map<EntityId, ElementDecl>();
+  for (const draft of drafts.values()) structural.set(draft.struct.entity, buildElement(draft));
+
+  // The behaviour (M31f): operations, their owners, events, commands, invariants, state machines.
+  const names = new Map<string, ElementDecl>([...structural.values()].map((element) => [element.name, element]));
+  const renderEntity = (entity: Entity): string => {
+    const expr = keyOf<TypeExpr>(entity, "typeExpr");
+    if (expr !== undefined) return render(expr);
+    const declared = keyOf<EntityId>(entity, "declaredType");
+    return declared === undefined ? "?" : render({ k: "named", type: declared });
+  };
+  const behaviour = lowerBehaviour({
+    graph,
+    readings,
+    dataop,
+    boundaries: options.boundaries,
+    count,
+    element: (struct) => structural.get(struct),
+    names,
+    typeOf,
+    render: renderEntity,
+  });
+  tally.owners = behaviour.owners;
+  tally.implied = behaviour.impliedCounts;
+
   const elementsByModule = new Map<EntityId, ElementDecl[]>();
   for (const draft of drafts.values()) {
-    const element = buildElement(draft);
+    const base = structural.get(draft.struct.entity) as ElementDecl;
+    const element: ElementDecl = {
+      ...base,
+      operations: behaviour.operations.get(draft.struct.entity) ?? [],
+      invariants: behaviour.invariants.get(draft.struct.entity) ?? [],
+      stateMachines: behaviour.stateMachines.get(draft.struct.entity) ?? [],
+      findings: [...base.findings, ...(behaviour.elementFindings.get(draft.struct.entity) ?? [])],
+    };
     elementsByModule.set(draft.module.entity, [...(elementsByModule.get(draft.module.entity) ?? []), element]);
   }
+  for (const [module, extra] of behaviour.implied) elementsByModule.set(module, [...(elementsByModule.get(module) ?? []), ...extra]);
+  const queries = [...elementsByModule.values()].flat().filter((element) => element.kind === "query").length;
+  if (queries > 0) count("query: reads-from and returns not stated", queries);
+
   const kindOrder = (kind: ElementKind): number => ELEMENT_KINDS.indexOf(kind);
   const moduleName = (module: DataOpModule): string => module.segments.join(".");
   const printed = new Map<EntityId, DataOpModule>();
   for (const module of dataop.modules) {
     count("a static member (a global)", module.globals.length);
-    if ((elementsByModule.get(module.entity) ?? []).length === 0) count("module with no domain element");
+    const held = (elementsByModule.get(module.entity) ?? []).length + (behaviour.moduleFindings.get(module.entity) ?? []).length;
+    if (held === 0) count("module with no domain element");
     else printed.set(module.entity, module);
   }
 
@@ -620,7 +692,7 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
       elements,
       entities: [module.entity],
       evidence: ev(module.anchor, "declared"),
-      findings: [],
+      findings: behaviour.moduleFindings.get(module.entity) ?? [],
     };
   });
   modules.sort((a, b) => compareText(a.name, b.name));
@@ -630,8 +702,6 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   for (const module of dataop.modules) {
     for (const operation of [...module.operations, ...module.structs.flatMap((struct) => struct.operations)]) {
       operationIds.add(operation.entity);
-      const reading = readings.get(operation.entity);
-      count(reading?.level === "operation" && reading.origin === "template" ? "operation: templated accessor" : "operation: behaviour, lowered in M31f");
     }
   }
   const moduleIds = new Set(dataop.modules.map((module) => module.entity));

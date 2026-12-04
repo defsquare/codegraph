@@ -1,3 +1,5 @@
+import type { CodeGraph } from "@codegraph/analyzer";
+import type { DataOpModel, QName } from "@codegraph/dataop";
 import { BASES, type DomainModel, type Grounded } from "../src/index.js";
 import { balanced, lex, parse } from "./grammar.js";
 
@@ -57,6 +59,63 @@ export function groundedNodes(model: DomainModel): { path: string; node: Grounde
         if (element.about !== undefined) out.push({ path: `${here} about`, node: element.about });
         if (element.sourcedFrom !== undefined) out.push({ path: `${here} sourced-from`, node: element.sourcedFrom });
         for (const value of element.values) out.push({ path: `${here} value ${value.name}`, node: value });
+        for (const op of element.operations) {
+          const at = `${here} operation ${op.name}`;
+          out.push({ path: at, node: op }, { path: `${at} safety`, node: op.safety });
+          for (const item of op.preconditions) out.push({ path: `${at} precondition ${item.name}`, node: item });
+          for (const item of op.emits) out.push({ path: `${at} emits ${item.target.name}`, node: item });
+        }
+        for (const item of element.invariants) out.push({ path: `${here} invariant ${item.name}`, node: item });
+        for (const machine of element.stateMachines) {
+          out.push({ path: `${here} machine ${machine.name}`, node: machine });
+          for (const state of machine.states) out.push({ path: `${here} state ${state.name}`, node: state });
+          for (const transition of machine.transitions) out.push({ path: `${here} ${transition.from} --> ${transition.to}`, node: transition });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * 4, agreement with the Data & Operation model: every field printed is a field of the struct, every `raising`
+ * error is among the operation's `errors`, every owner by rule 2 is a write through a parameter that model
+ * declares on one of the owner's fields.
+ */
+export function agreementViolations(model: DomainModel, dataop: DataOpModel, _graph: CodeGraph): string[] {
+  const out: string[] = [];
+  const structs = new Map(dataop.modules.flatMap((module) => module.structs.map((struct) => [struct.entity, { module, struct }] as const)));
+  const operations = new Map(
+    dataop.modules.flatMap((module) => [...module.operations, ...module.structs.flatMap((struct) => struct.operations)].map((op) => [op.entity, op] as const)),
+  );
+  const fieldsOf = (id: string): Set<string> => new Set(structs.get(id)?.struct.fields.map((item) => item.entity) ?? []);
+  const sameName = (a: QName, module: readonly string[], path: string): boolean =>
+    a.module !== null && a.module.join("\u0000") === module.join("\u0000") && a.path.join(".") === path;
+  for (const context of model.contexts) {
+    for (const module of context.modules) {
+      for (const element of module.elements) {
+        const struct = element.entities[0];
+        if (struct !== undefined && structs.has(struct)) {
+          const own = fieldsOf(struct);
+          const printed = [...(element.fields ?? []), ...(element.references ?? []), ...(element.identity === undefined ? [] : [element.identity])];
+          for (const item of printed) if (!own.has(item.entities[0] ?? "")) out.push(`${element.name}: ${item.name} is no field of its struct`);
+        }
+        for (const op of element.operations) {
+          const errors = op.entities.flatMap((id) => operations.get(id)?.errors ?? []);
+          for (const precondition of op.preconditions) {
+            const raising = precondition.raising;
+            if (raising === undefined) continue;
+            const target = structs.get(raising.entity);
+            if (target === undefined || !errors.some((error) => sameName(error.payload.name, target.module.segments, target.struct.name))) {
+              out.push(`${element.name}.${op.name}: raising ${raising.name} is not among its errors`);
+            }
+          }
+          if (op.ownerRule === 2) {
+            const own = fieldsOf(struct ?? "");
+            const writes = op.entities.flatMap((id) => operations.get(id)?.writes ?? []);
+            if (!writes.some((write) => write.k === "param" && own.has(write.target))) out.push(`${element.name}.${op.name}: owner by rule 2 with no write through a parameter`);
+          }
+        }
       }
     }
   }

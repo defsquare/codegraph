@@ -24,7 +24,7 @@ export class GrammarError extends Error {}
 
 const KEYWORDS: ReadonlySet<string> = new Set(DOMAIN_KEYWORDS);
 const HYPHENATED = DOMAIN_KEYWORDS.filter((word) => word.includes("-"));
-const PUNCT = ["::", "..", "{", "}", "<", ">", ",", ":", "="];
+const PUNCT = ["-->", "::", "..", "{", "}", "(", ")", "<", ">", ",", ":", "="];
 const PRIMITIVES = new Set(["string", "int", "integer", "long", "decimal", "boolean", "date", "datetime", "time", "duration", "uuid"]);
 
 function readQuoted(text: string, start: number, line: number): [string, number] {
@@ -170,7 +170,7 @@ export function parse(text: string): Parsed {
   };
   const fieldType = (): void => {
     const token = peek();
-    if (token?.kind === "keyword" && PRIMITIVES.has(token.text)) at += 1;
+    if (token?.kind === "keyword" && (PRIMITIVES.has(token.text) || token.text === "void")) at += 1;
     else if (isKeyword("list") || isKeyword("set")) {
       at += 1;
       punct("<");
@@ -235,6 +235,123 @@ export function parse(text: string): Parsed {
   const header = (): void => {
     parsed.elements.push(typeName());
   };
+  const string = (what: string): void => {
+    if (peek()?.kind !== "string") fail(what);
+    at += 1;
+  };
+  /** `expression`: the lowering prints `opaque "…"` alone there (§31.9, addition 2). */
+  const expression = (): void => {
+    keyword("opaque");
+    string("the opaque predicate's string");
+  };
+  const precondition = (): void => {
+    keyword("precondition");
+    if (peek()?.kind === "string") at += 1;
+    else identifier();
+    description();
+    punct("{");
+    expression();
+    punct("}");
+    keyword("rejects");
+    string("the violation reason");
+    if (isKeyword("raising")) {
+      at += 1;
+      parsed.typeRefs.push(typeName());
+    }
+  };
+  /** `operationBody`, and a signature's `{ conditionClause* }`, and a safe operation's: what the lowering prints of each. */
+  const body = (): void => {
+    if (isKeyword("safe") || isKeyword("unsafe")) at += 1;
+    if (isKeyword("idempotent")) at += 1;
+    while (!isPunct("}")) {
+      if (isKeyword("precondition")) precondition();
+      else if (isKeyword("emits")) {
+        at += 1;
+        parsed.typeRefs.push(typeName());
+      } else fail("an operation clause");
+    }
+  };
+  /** `commandTriggeredOp` | `internalOp` | `valueOpDef` | `safeOpDef` | `operationSignature`. */
+  const operation = (): void => {
+    if (peek()?.kind === "string") {
+      at += 1;
+      keyword("on");
+      parsed.typeRefs.push(typeName());
+      description();
+      punct("{");
+      body();
+      punct("}");
+      return;
+    }
+    identifier();
+    punct("(");
+    if (!isPunct(")")) {
+      identifier();
+      punct(":");
+      fieldType();
+      while (isPunct(",")) {
+        at += 1;
+        identifier();
+        punct(":");
+        fieldType();
+      }
+    }
+    punct(")");
+    if (isPunct(":")) {
+      at += 1;
+      fieldType();
+    }
+    description();
+    if (isPunct("{")) {
+      at += 1;
+      body();
+      punct("}");
+    }
+  };
+  const operations = (): void => {
+    if (!isKeyword("operations")) return;
+    at += 1;
+    block(operation);
+  };
+  const states = (): void => {
+    if (!isKeyword("states")) return;
+    at += 1;
+    block(() => {
+      keyword("machine");
+      typeName();
+      block(() => {
+        if (isKeyword("state") || isKeyword("final")) {
+          at += 1;
+          identifier();
+          return;
+        }
+        identifier();
+        punct("-->");
+        identifier();
+        keyword("on");
+        if (peek()?.kind === "string") at += 1;
+        else identifier();
+      });
+    });
+  };
+  const invariants = (): void => {
+    if (!isKeyword("invariants")) return;
+    at += 1;
+    block(() => {
+      identifier();
+      description();
+      punct("{");
+      expression();
+      keyword("enforcement");
+      if (isKeyword("rejection") || isKeyword("alert")) at += 1;
+      else if (isKeyword("compensation")) {
+        at += 1;
+        // Under `observed` the compensating command may be left out (§31.9).
+        if (peek()?.kind === "word" || peek()?.kind === "quoted") parsed.typeRefs.push(typeName());
+      } else fail("an enforcement strategy");
+      punct("}");
+    });
+  };
 
   const element = (): void => {
     if (isKeyword("enum")) {
@@ -255,6 +372,8 @@ export function parse(text: string): Parsed {
       description();
       punct("{");
       fields();
+      operations();
+      invariants();
       punct("}");
     } else if (isKeyword("entity") || isKeyword("aggregate")) {
       const aggregate = isKeyword("aggregate");
@@ -266,6 +385,9 @@ export function parse(text: string): Parsed {
       fields();
       if (aggregate) entities();
       references();
+      operations();
+      states();
+      invariants();
       punct("}");
     } else if (isKeyword("read-only") && isKeyword("entity", 1)) {
       at += 2;
@@ -280,6 +402,8 @@ export function parse(text: string): Parsed {
       identity();
       fields();
       references();
+      operations();
+      invariants();
       punct("}");
     } else if (isKeyword("command")) {
       at += 1;
@@ -313,8 +437,7 @@ export function parse(text: string): Parsed {
       description();
       punct("{");
       keyword("operations");
-      punct("{");
-      punct("}");
+      block(operation);
       punct("}");
     } else if (isKeyword("repository") || (isKeyword("read-only") && isKeyword("repository", 1))) {
       at += isKeyword("repository") ? 1 : 2;
@@ -324,14 +447,12 @@ export function parse(text: string): Parsed {
         parsed.typeRefs.push(typeName());
       }
       description();
-      punct("{");
-      punct("}");
+      block(operation);
     } else if ((isKeyword("api") || isKeyword("spi")) && isKeyword("interface", 1)) {
       at += 2;
       header();
       description();
-      punct("{");
-      punct("}");
+      block(operation);
     } else fail("a definition");
   };
   function enumValue(): void {

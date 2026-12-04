@@ -156,8 +156,8 @@ export interface InvariantReading {
 }
 
 export interface StateMachineReading {
-  /** The field that holds the state; null when its check failed. */
-  readonly field: string | null;
+  /** The field that holds the state (a machine whose field fails its check is dropped whole, M31a). */
+  readonly field: string;
   readonly states: readonly string[];
   readonly transitions: readonly { readonly from: string; readonly to: string; readonly operation: EntityId }[];
 }
@@ -307,7 +307,7 @@ const SHAPES: Readonly<Record<Reading["level"], Check>> = {
       object({ name: str, predicate: str, enforcement: oneOf(ENFORCEMENTS), over: list(str), enforcedBy: list(str) }),
     ),
     stateMachine: nullable(
-      object({ field: nullable(str), states: list(str), transitions: list(object({ from: str, to: str, operation: str })) }),
+      object({ field: str, states: list(str), transitions: list(object({ from: str, to: str, operation: str })) }),
     ),
   }),
   module: moduleShape(),
