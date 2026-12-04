@@ -119,6 +119,9 @@ function dispatch(invocation: Invocation, io: IoSink): ExitCode | Promise<ExitCo
           return dataopCommand(invocation.options, io);
         case "domain":
           return domainCommand(invocation.options, io);
+        case "domain-contexts":
+          // Lazy as boundaries propose: it loads the provider package.
+          return import("./commands/domain-contexts.js").then((m) => m.domainContextsCommand(invocation.options, io));
         case "behaviour":
           return behaviourCommand(invocation.options, io);
         case "explain":

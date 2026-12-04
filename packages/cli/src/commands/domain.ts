@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { EntityId } from "@codegraph/core";
 import {
   applyBoundaries,
@@ -12,7 +12,19 @@ import {
   type ConceptProjection,
   type Selector,
 } from "@codegraph/analyzer";
-import { DomainError, READINGS_KIND, formatSummary, lower, parseReadings, print, ReadingsError, type Readings } from "@codegraph/domain";
+import {
+  ContextsError,
+  DomainError,
+  READINGS_KIND,
+  formatSummary,
+  lower,
+  parseContexts,
+  parseReadings,
+  print,
+  ReadingsError,
+  type ContextsFile,
+  type Readings,
+} from "@codegraph/domain";
 import {
   InsightsStoreError,
   collectUnits,
@@ -33,7 +45,7 @@ import { readBoundaries } from "./boundaries-reports.js";
 import { asUsageError } from "./walk-input.js";
 
 /**
- * `codegraph domain <model.jsonl...> [--out FILE] [--name NAME] [--boundaries FILE] [--insights FILE]
+ * `codegraph domain <model.jsonl...> [--out FILE] [--name NAME] [--boundaries FILE] [--contexts FILE] [--insights FILE]
  * [--level module|directory] [--depth N] [--scope SEL]... [--min-confidence X]` (PLAN.md §31.10).
  *
  * Writes the model and explain's answers lowered into a Specy domain model (`.domain`, observed) on stdout, or
@@ -44,8 +56,9 @@ import { asUsageError } from "./walk-input.js";
  * STREAM PURITY (decision 3): stdout carries the `.domain` text and nothing else; notes and the summary go to stderr.
  */
 export function domainCommand(options: DomainOptions, io: IoSink): ExitCode {
-  // A faulty boundaries file is refused before any model or store is read.
+  // A faulty boundaries or contexts file is refused before any model or store is read.
   const boundaries = options.boundaries === undefined ? undefined : readBoundaries(options.boundaries);
+  const contexts = options.contexts === undefined ? undefined : readContexts(options.contexts);
   const modelPath = options.models[0] ?? "model.jsonl";
   const storePath = options.insights ?? storePathForModel(modelPath);
   const { records, header } = readStore(storePath, options.insights !== undefined);
@@ -76,10 +89,13 @@ export function domainCommand(options: DomainOptions, io: IoSink): ExitCode {
       level: options.level,
       depth: options.depth,
       boundaries,
+      contexts,
     });
     text = print(model);
     summary = formatSummary(model.summary);
   } catch (error) {
+    // The file is applied to this model's modules: one named by two contexts is a fault of the file, as its own are.
+    if (error instanceof ContextsError) throw contextsUsageError(options.contexts ?? "", error);
     if (error instanceof DomainError) {
       throw new UsageError(error.message, "codegraph domain --help names the flags; --scope selects the modules lowered.", { cause: error });
     }
@@ -108,6 +124,34 @@ export function domainCommand(options: DomainOptions, io: IoSink): ExitCode {
     io.out(text);
   }
   return loaded.clean ? EXIT.OK : EXIT.FINDINGS;
+}
+
+/** Every fault of a contexts file, one line each with its path (BD-2). */
+function contextsUsageError(path: string, error: ContextsError): UsageError {
+  const lines = error.issues.map((issue) => `  ${issue.path === "" ? "(contexts)" : issue.path}: ${issue.message}`);
+  return new UsageError(
+    `--contexts ${path}: ${error.issues.length} fault${error.issues.length === 1 ? "" : "s"}\n${lines.join("\n")}`,
+    "A codegraph.contexts/1 file: docs /docs/reference/contexts/; 'codegraph domain contexts <model.jsonl>' proposes one.",
+    { cause: error },
+  );
+}
+
+/** `--contexts FILE`, read and checked: every fault at once, before anything else is read. */
+export function readContexts(path: string): ContextsFile {
+  let json: unknown;
+  try {
+    json = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    const why = code === "ENOENT" ? "no such file" : error instanceof SyntaxError ? `not JSON: ${error.message}` : String(error);
+    throw new UsageError(`--contexts ${path}: ${why}`, "A codegraph.contexts/1 file; 'codegraph domain contexts <model.jsonl>' proposes one.", { cause: error });
+  }
+  try {
+    return parseContexts(json);
+  } catch (error) {
+    if (error instanceof ContextsError) throw contextsUsageError(path, error);
+    throw error;
+  }
 }
 
 /** The refusal when no store is there: the lowering reads explain's answers, and there are none. */

@@ -748,76 +748,6 @@ export const DATAOP_SPEC: CommandSpec = {
 };
 
 /**
- * `codegraph domain`: the model and explain's answers lowered into a Specy
- * domain model (`.domain`, observed — PLAN.md §31.10). The lowering is
- * `@codegraph/domain`'s; this command opens explain's store read-only, projects
- * its prompt-3 records into readings, sets a boundaries file's entries against
- * the store's stamp, and moves bytes. The summary goes to stderr.
- */
-export const DOMAIN_SPEC: CommandSpec = {
-  name: "domain",
-  summary: "Write the model and explain's answers as a Specy domain model (.domain, observed): modules, concepts, fields, operations, events, commands, each with its basis and findings.",
-  positional: MODELS_POSITIONAL_DEFAULTED,
-  options: [
-    {
-      name: "out",
-      type: "string",
-      describe: "Write the .domain text to this file instead of stdout.",
-      placeholder: "FILE",
-    },
-    {
-      name: "name",
-      type: "string",
-      describe:
-        "The model's name, kebab-case, from which the context takes its own (order-service: context OrderService). " +
-        "Default: the last segment of the first model's root, made kebab-case.",
-      placeholder: "NAME",
-    },
-    {
-      name: "boundaries",
-      type: "string",
-      describe:
-        "A codegraph.boundaries/1 file (or an M23 stack table such as plugin/references/stacks/spring.json): its inbound commands, " +
-        "requests and queries with no command type give implied commands and queries, and its entries are set against the store's stamp. " +
-        "Without it, only the types and the answers speak.",
-      placeholder: "FILE",
-    },
-    {
-      name: "insights",
-      type: "string",
-      describe: "Explain's store to read, opened read-only. Default: <model>.insights.db beside the first model; with none, the command stops.",
-      placeholder: "FILE",
-    },
-    {
-      name: "level",
-      type: "string",
-      describe:
-        "What a domain module is: module, a code module; directory, the directory of its files (PLAN §28.3). " +
-        "A model whose extractor writes no directory prints the same text at both.",
-      choices: ["module", "directory"],
-      defaultValue: "module",
-    },
-    DEPTH_OPTION,
-    {
-      name: "scope",
-      type: "string",
-      multiple: true,
-      describe:
-        "Lower only the modules this selector term matches, or that hold an entity it matches: " +
-        "id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM], " +
-        "and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. Repeatable: several are any of them.",
-      placeholder: "SEL",
-    },
-    {
-      name: "min-confidence",
-      type: "string",
-      describe: "A concept answered below this confidence (0 to 1) is lowered with the finding candidate-concept. Default: 0.5.",
-      placeholder: "X",
-    },
-  ],
-};
-
-/**
  * `codegraph behaviour`: every entry point a boundaries file classifies, with
  * the ordered flow behind it, the rules that can refuse it, the structures it
  * names and the systems it reaches (PLAN.md §27). The document and the page
@@ -1875,6 +1805,100 @@ const runOption = (name: string, describe?: string): OptionSpec => {
   return describe === undefined ? option : { ...option, describe };
 };
 
+/**
+ * `codegraph domain`: the model and explain's answers lowered into a Specy
+ * domain model (`.domain`, observed — PLAN.md §31.10). The lowering is
+ * `@codegraph/domain`'s; this command opens explain's store read-only, projects
+ * its prompt-3 records into readings, sets a boundaries file's entries against
+ * the store's stamp, and moves bytes. The summary goes to stderr.
+ */
+export const DOMAIN_SPEC: CommandSpec = {
+  name: "domain",
+  summary:
+    "Write the model and explain's answers as a Specy domain model (.domain, observed): modules, concepts, fields, operations, events, commands, each with its basis and findings. " +
+    "'domain contexts': a model proposes the contexts file, in one call.",
+  positional: {
+    ...MODELS_POSITIONAL_DEFAULTED,
+    describe: `${MODELS_POSITIONAL_DEFAULTED.describe} 'contexts' first: propose a codegraph.contexts/1 file for the model instead (one model call, checked on receipt).`,
+  },
+  options: [
+    {
+      name: "out",
+      type: "string",
+      describe: "Write the .domain text to this file instead of stdout. contexts: the contexts file to write, by default <model>.contexts.json; a file a person wrote or edited is never replaced (FILE.proposed and a diff instead).",
+      placeholder: "FILE",
+    },
+    {
+      name: "name",
+      type: "string",
+      describe:
+        "The model's name, kebab-case, from which the context takes its own (order-service: context OrderService). " +
+        "Default: the last segment of the first model's root, made kebab-case.",
+      placeholder: "NAME",
+    },
+    {
+      name: "boundaries",
+      type: "string",
+      describe:
+        "A codegraph.boundaries/1 file (or an M23 stack table such as plugin/references/stacks/spring.json): its inbound commands, " +
+        "requests and queries with no command type give implied commands and queries, and its entries are set against the store's stamp. " +
+        "Without it, only the types and the answers speak.",
+      placeholder: "FILE",
+    },
+    {
+      name: "contexts",
+      type: "string",
+      describe:
+        "A codegraph.contexts/1 file: the modules of each bounded context (boundaries patterns), the map's patterns, the organization and its subdomains. " +
+        "A module two contexts name refuses the file; the modules none names go into one context named after the model. " +
+        "Without it, one context named after the model holds every module. 'codegraph domain contexts' proposes one.",
+      placeholder: "FILE",
+    },
+    {
+      name: "insights",
+      type: "string",
+      describe: "Explain's store to read, opened read-only. Default: <model>.insights.db beside the first model; with none, the command stops.",
+      placeholder: "FILE",
+    },
+    {
+      name: "level",
+      type: "string",
+      describe:
+        "What a domain module is: module, a code module; directory, the directory of its files (PLAN §28.3). " +
+        "A model whose extractor writes no directory prints the same text at both.",
+      choices: ["module", "directory"],
+      defaultValue: "module",
+    },
+    DEPTH_OPTION,
+    {
+      name: "scope",
+      type: "string",
+      multiple: true,
+      describe:
+        "Lower only the modules this selector term matches, or that hold an entity it matches: " +
+        "id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM], " +
+        "and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. Repeatable: several are any of them.",
+      placeholder: "SEL",
+    },
+    {
+      name: "min-confidence",
+      type: "string",
+      describe: "A concept answered below this confidence (0 to 1) is lowered with the finding candidate-concept. Default: 0.5.",
+      placeholder: "X",
+    },
+    runOption("provider"),
+    runOption("claude-path"),
+    runOption("model", `contexts: the model slug. Defaults per provider: ${DEFAULT_EXPLAIN_MODEL} on openrouter and cloudflare, ${DEFAULT_CLAUDE_CODE_MODEL} on claude-code.`),
+    runOption("max-tokens"),
+    runOption("dry-run", "contexts: print the prompt as it would be sent, and make no call."),
+    runOption("estimate", "contexts: print the call and the token volume it would move, and make no call."),
+    runOption("price-in"),
+    runOption("price-out"),
+    runOption("yes"),
+    JSON_OPTION,
+  ],
+};
+
 export const BOUNDARIES_SPEC: CommandSpec = {
   name: "boundaries",
   summary: "propose: a model writes a boundaries file from censuses of the model, checked on receipt; audit: the audit walk's precision per rule.",
@@ -2094,6 +2118,8 @@ export interface DomainOptions extends ModelInputOptions {
   readonly name: string | undefined;
   /** `--boundaries FILE`: implied commands and queries, and the entries set against the stamp. */
   readonly boundaries: string | undefined;
+  /** `--contexts FILE`: a `codegraph.contexts/1` file (PLAN.md §31.8); undefined = one context named after the model. */
+  readonly contexts: string | undefined;
   /** `--insights FILE`; undefined = `<model>.insights.db` beside the first model. */
   readonly insights: string | undefined;
   readonly level: "module" | "directory";
@@ -2200,6 +2226,28 @@ export interface WalkOptions extends RunFlags, SelectionFlags {
   readonly layering: Layering | undefined;
   readonly maxDependents: number | undefined;
   readonly quotes: string | undefined;
+}
+
+/** `codegraph domain contexts [model.jsonl]` (PLAN.md §31.8): a model proposes the contexts file, in one call. */
+export interface DomainContextsOptions {
+  /** One model: its modules are what the file names. */
+  readonly models: readonly string[];
+  /** `--out FILE`; undefined = `<model>.contexts.json` beside the model. */
+  readonly out: string | undefined;
+  readonly name: string | undefined;
+  readonly insights: string | undefined;
+  readonly level: "module" | "directory";
+  readonly depth: number | undefined;
+  readonly provider: ExplainProvider;
+  readonly claudePath: string | undefined;
+  readonly model: string | undefined;
+  readonly maxTokens: number | undefined;
+  readonly dryRun: boolean;
+  readonly estimate: boolean;
+  readonly priceIn: number | undefined;
+  readonly priceOut: number | undefined;
+  readonly yes: boolean;
+  readonly json: boolean;
 }
 
 export interface BoundariesOptions extends CacheOptions {
@@ -2380,6 +2428,7 @@ export type Invocation =
   | { readonly kind: "run"; readonly command: "domain-facts"; readonly options: DomainFactsOptions }
   | { readonly kind: "run"; readonly command: "dataop"; readonly options: DataOpOptions }
   | { readonly kind: "run"; readonly command: "domain"; readonly options: DomainOptions }
+  | { readonly kind: "run"; readonly command: "domain-contexts"; readonly options: DomainContextsOptions }
   | { readonly kind: "run"; readonly command: "behaviour"; readonly options: BehaviourOptions }
   | { readonly kind: "run"; readonly command: "explain"; readonly options: ExplainOptions }
   | { readonly kind: "run"; readonly command: "walk"; readonly options: WalkOptions }
@@ -2827,6 +2876,12 @@ export function parseInvocation(argv: readonly string[]): Invocation {
   const isViews = spec.name === "query" && flagOf(values, "views");
   // `boundaries VERB [model.jsonl]`: the verb first, the model defaulted after it.
   if (spec.name === "boundaries") return { kind: "run", command: "boundaries", options: boundariesOf(values, spec, parsed.positionals) };
+  // `domain contexts [model.jsonl]`: the word first, as a verb; any other first word is a model.
+  if (spec.name === "domain") {
+    const contexts = parsed.positionals[0] === "contexts";
+    domainFlagsOf(values, spec, contexts);
+    if (contexts) return { kind: "run", command: "domain-contexts", options: domainContextsOf(values, spec, parsed.positionals.slice(1)) };
+  }
   const models = isApp || printing || isViews ? parsed.positionals : positionalsOf(spec, parsed.positionals);
 
   switch (spec.name) {
@@ -2971,6 +3026,7 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           out: stringOf(values, "out"),
           name,
           boundaries: stringOf(values, "boundaries"),
+          contexts: stringOf(values, "contexts"),
           insights: stringOf(values, "insights"),
           level: stringOf(values, "level") === "directory" ? "directory" : "module",
           depth: depthOf(values),
@@ -3238,6 +3294,49 @@ function checkRetrySelection(values: ParsedValues, verb: string): void {
 }
 
 /** The run flags `explain` and `walk` share (`RUN_OPTIONS`), with the checks that span two of them. */
+const DOMAIN_CONTEXTS_FLAGS = ["provider", "claude-path", "model", "max-tokens", "dry-run", "estimate", "price-in", "price-out", "yes", "json"] as const;
+const DOMAIN_LOWERING_FLAGS = ["boundaries", "contexts", "scope", "min-confidence"] as const;
+
+/** Each form refuses the other's flags: the proposal's provider flags, the lowering's inputs. */
+function domainFlagsOf(values: ParsedValues, spec: CommandSpec, contexts: boolean): void {
+  const given = (flag: string): boolean => flagOf(values, flag) || stringOf(values, flag) !== undefined || stringsOf(values, flag).length > 0;
+  for (const flag of contexts ? DOMAIN_LOWERING_FLAGS : DOMAIN_CONTEXTS_FLAGS) {
+    if (given(flag)) throw new UsageError(`--${flag} is a flag of 'domain${contexts ? "" : " contexts"}', not of 'domain${contexts ? " contexts" : ""}'`, usageLine(spec));
+  }
+}
+
+function domainContextsOf(values: ParsedValues, spec: CommandSpec, positionals: readonly string[]): DomainContextsOptions {
+  const [model, ...rest] = positionals;
+  if (rest.length > 0) throw new UsageError(`domain contexts takes one model (got '${rest[0] ?? ""}' too)`, "A contexts file names the modules of one model.");
+  const name = stringOf(values, "name");
+  if (name !== undefined && !isModelName(name)) {
+    throw new UsageError(`--name "${name}" is not a model name`, "A model name is kebab-case words, each starting with a lowercase letter: order-service, billing.");
+  }
+  const provider = (stringOf(values, "provider") ?? "auto") as ExplainProvider;
+  const claudePath = stringOf(values, "claude-path");
+  if (claudePath !== undefined && provider !== "auto" && provider !== "claude-code") {
+    throw new UsageError(`--claude-path names a binary that --provider ${provider} would never run`, "Drop --claude-path, or pass --provider claude-code (or auto, which it implies).");
+  }
+  return {
+    models: [model ?? readableDefault(spec, defaultModelPath())],
+    out: stringOf(values, "out"),
+    name,
+    insights: stringOf(values, "insights"),
+    level: stringOf(values, "level") === "directory" ? "directory" : "module",
+    depth: depthOf(values),
+    provider,
+    claudePath,
+    model: stringOf(values, "model"),
+    maxTokens: integerOf(values, "max-tokens"),
+    dryRun: flagOf(values, "dry-run"),
+    estimate: flagOf(values, "estimate"),
+    priceIn: priceOf(values, "price-in"),
+    priceOut: priceOf(values, "price-out"),
+    yes: flagOf(values, "yes"),
+    json: flagOf(values, "json"),
+  };
+}
+
 function boundariesOf(values: ParsedValues, spec: CommandSpec, positionals: readonly string[]): BoundariesOptions {
   const [verb, model, ...rest] = positionals;
   if (verb === undefined || !(BOUNDARIES_VERBS as readonly string[]).includes(verb)) {

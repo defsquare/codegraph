@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readModelFileSync } from "@codegraph/core";
@@ -170,5 +170,43 @@ describe("domain: the store's entries against the boundaries file (§31.6)", () 
   it("a store built with other entries: one line", async () => {
     const { model } = await storeFor("typescript", "ts", { count: 1, digest: "f".repeat(64) });
     expect(domain([model, "--boundaries", TS_BOUNDARIES]).stderr).toContain("stands 2 entries apart and the store was built with 1 other entry: explain was run without this file");
+  });
+});
+
+describe("domain --contexts FILE (PLAN.md §31.8)", () => {
+  const CONTEXTS = fileURLToPath(new URL("typescript/contexts.json", FIXTURES));
+  let ts: { dir: string; model: string };
+  beforeAll(async () => {
+    ts = await storeFor("typescript", "ts");
+  });
+
+  it("prints the package's snapshots with the fixture's contexts file, at module and directory level", () => {
+    const { code, stdout, stderr } = domain([ts.model, "--boundaries", TS_BOUNDARIES, "--contexts", CONTEXTS]);
+    expect(code).toBe(EXIT.OK);
+    expect(stdout).toBe(snapshot("typescript", "model.contexts.domain"));
+    expect(stderr).toContain("contexts file: 1 map entry (positions: 1 declared");
+    expect(domain([ts.model, "--boundaries", TS_BOUNDARIES, "--contexts", CONTEXTS, "--level", "directory"]).stdout).toBe(snapshot("typescript", "model.contexts.directory.domain"));
+  });
+
+  it("refuses a faulty file before any store is read, listing every fault with its path", () => {
+    const { model, dir } = scratchModel("java");
+    const file = join(dir, "contexts.json");
+    writeFileSync(file, JSON.stringify({ kind: "codegraph.contexts/1", contexts: { A: { modules: [] } }, map: [{ from: "A", to: "B", pattern: "ACL" }] }));
+    const { code, stderr } = domain([model, "--contexts", file]);
+    expect(code).toBe(EXIT.USAGE);
+    expect(stderr).toContain(`--contexts ${file}: 2 faults`);
+    expect(stderr).toContain('  contexts["A"].modules: expected an array of module patterns with one at least');
+    expect(stderr).toContain('  map[0].to: unknown context "B"; valid: A');
+    expect(stderr).not.toContain("no insights store");
+  });
+
+  it("refuses a file that puts one module in two contexts, naming the module and both patterns", () => {
+    const file = join(ts.dir, "twice.json");
+    writeFileSync(file, JSON.stringify({ kind: "codegraph.contexts/1", contexts: { All: { modules: ["packages/*"] }, Pricing: { modules: ["packages/pricing/*"] } } }));
+    const { code, stderr } = domain([ts.model, "--contexts", file]);
+    expect(code).toBe(EXIT.USAGE);
+    expect(stderr).toContain(
+      'contexts["Pricing"].modules[0]: the module packages/pricing/src/index.ts is named by two contexts: All ("packages/*") and Pricing ("packages/pricing/*")',
+    );
   });
 });
