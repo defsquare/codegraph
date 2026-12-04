@@ -189,9 +189,10 @@ function estimateLines(
   overhead: { perCall: number },
 ): string[] {
   const words = `${census.words.shown.length}${census.words.omitted === 0 ? "" : ` (+${census.words.omitted} not shown)`}`;
+  const hints = census.modules.reduce((n, m) => n + m.hints.length, 0);
   return [
     `domain contexts: 1 model call; writes ${summary.out}`,
-    `  census: ${census.modules.length} ${census.level === "directory" ? "directories" : "modules"} (${census.modules.reduce((n, m) => n + m.hints.length, 0)} bounded-context hints), ${census.imports.length} imports between them, ${words} words in two senses`,
+    `  census: ${census.modules.length} ${census.level === "directory" ? "directories" : "modules"} (${hints} bounded-context hint${hints === 1 ? "" : "s"}), ${census.imports.length} imports between them, ${words} words in two senses`,
     `  model: ${summary.model} (${summary.provider})`,
     "",
     `  ${"input tokens".padStart(14)} ${"output tokens".padStart(14)}`,
