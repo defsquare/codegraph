@@ -230,6 +230,11 @@ interface Found {
 /** `*` matches any run of characters, separators included: in the selectors' glob, that is `**`. */
 const wholeNameGlob = (pattern: string): string => pattern.replace(/\*+/g, "**");
 
+/** One boundaries pattern over whole names (BD-4), compiled as a `types` key is: the contexts file's module patterns (PLAN §31.8). */
+export function namePatternMatcher(graph: CodeGraph, pattern: string): SelectorMatcher {
+  return compileSelector({ type: "name", glob: wholeNameGlob(pattern) }, graph);
+}
+
 /** The labelled corpus entities, by the rule of a half that names their label; none without a projection. */
 function labelled<R extends BoundaryRule>(graph: CodeGraph, rules: readonly R[], concepts: ConceptProjection | undefined): (readonly [EntityId, R])[] {
   if (concepts === undefined) return [];

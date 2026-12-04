@@ -252,10 +252,16 @@ function mapAt(value: unknown, path: string, issues: Issues): readonly (readonly
   return entries.filter(([key]) => key !== "");
 }
 
+/** Why a boundaries pattern is refused, or undefined: `*` alone is special (BD-4). Read by the contexts file too (PLAN §31.8). */
+export function patternFault(key: string): string | undefined {
+  return /[?[\]]/.test(key) ? `"${key}": only "*" is a wildcard in a boundaries pattern ("?", "[" and "]" are not)` : undefined;
+}
+
 /** A `types` key is a GLOB over the whole name where `*` alone is special: what `entry-points.sql` and the selectors agree on. */
 function patternAt(key: string, path: string, issues: Issues): boolean {
-  if (/[?[\]]/.test(key)) {
-    fault(issues, path, `"${key}": only "*" is a wildcard in a boundaries pattern ("?", "[" and "]" are not)`);
+  const why = patternFault(key);
+  if (why !== undefined) {
+    fault(issues, path, why);
     return false;
   }
   return true;
