@@ -19,6 +19,7 @@
  *   fingerprint.ts  Merkle fingerprints for incremental runs
  *   template.ts     blocks for trivial members, no model call
  *   plan.ts         statuses and estimates before spending anything
+ *   entries.ts      which entries stood alone in a store's last run: the stamp, and a run's set against it (M31d)
  *   selection.ts    which units a walk asks: includes, excludes, levels, closure, trivial, reach → `inScope`
  *   sample.ts       the audit's sample: N rows per inbound rule, by a hash of the ids (IN-14)
  *   reach.ts        breadth-first distance from the roots, per unit: the root units a top-down order starts from
@@ -49,6 +50,7 @@ export * from "./prompt.js";
 export * from "./fingerprint.js";
 export * from "./template.js";
 export * from "./plan.js";
+export * from "./entries.js";
 export * from "./selection.js";
 export * from "./reach.js";
 export * from "./sample.js";

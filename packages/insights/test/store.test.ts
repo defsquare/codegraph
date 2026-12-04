@@ -175,13 +175,20 @@ const failureArb = (id: string): fc.Arbitrary<FailureRecord> =>
     .map((f) => strip({ t: "f", id, ...f }) as unknown as FailureRecord);
 
 const ids = fc.uniqueArray(text.filter((s) => s !== ""), { maxLength: 8 });
-/** Any side-car: of kind 2, holding records of both shapes; or of kind 1, as every file of before, holding no record of prompt 3. */
+// The M31d stamp (PLAN.md §31.6): a header with it and one without, which keeps the bytes of before.
+const entriesArb = maybe(fc.record({ count: fc.integer({ min: 1, max: 999 }), digest: fingerprintArb }));
+/**
+ * Any side-car: of kind 2, holding records of both shapes; or of kind 1, as every file of before, holding no record of
+ * prompt 3. Either with the entries stamp or without it.
+ */
 const fileArb = fc.boolean().chain((before) =>
   fc
     .tuple(ids, ids)
-    .chain(([recordIds, failureIds]) => fc.tuple(fc.tuple(...recordIds.map(before ? prompt2RecordArb : recordArb)), fc.tuple(...failureIds.map(failureArb)), usageArb))
-    .map(([records, failures, usage]) =>
-      encodeInsightsToString(before ? { ...HEADER, kind: INSIGHTS_KIND_1 } : HEADER, records, { ...eof(records.length, failures.length), usage }, failures)),
+    .chain(([recordIds, failureIds]) => fc.tuple(fc.tuple(...recordIds.map(before ? prompt2RecordArb : recordArb)), fc.tuple(...failureIds.map(failureArb)), usageArb, entriesArb))
+    .map(([records, failures, usage, entries]) => {
+      const header: InsightsHeader = before ? { ...HEADER, kind: INSIGHTS_KIND_1 } : HEADER;
+      return encodeInsightsToString(entries === undefined ? header : { ...header, entries }, records, { ...eof(records.length, failures.length), usage }, failures);
+    }),
 );
 
 describe("the side-car is the store's export: decode → import → export is the identity", () => {
@@ -223,6 +230,20 @@ describe("the side-car is the store's export: decode → import → export is th
     const sidecar = decodeInsights(encodeInsightsToString(HEADER, [op("o/a\u0000b")], eof(1)));
     expect(() => store.importFile(sidecar)).toThrow(/U\+0000/u);
     expect(store.isEmpty()).toBe(true);
+  });
+
+  it("carries the entries stamp last in the header, and a header without one keeps its bytes (M31d)", () => {
+    const entries = { count: 2, digest: "c".repeat(64) };
+    const stamped = encodeInsightsToString({ ...HEADER, entries }, [op("a")], eof(1));
+    expect(stamped.split("\n")[0]).toMatch(/"source":\{.*\},"entries":\{"count":2,"digest":"c{64}"\}\}$/u);
+    const plain = encodeInsightsToString(HEADER, [op("a")], eof(1));
+    expect(plain.split("\n")[0]).not.toContain("entries");
+    for (const sidecar of [stamped, plain]) {
+      const store = memory();
+      store.importFile(decodeInsights(sidecar));
+      expect(exportOf(store)).toBe(sidecar);
+      store.close();
+    }
   });
 
   it("an empty store says so, and an imported one does not", () => {

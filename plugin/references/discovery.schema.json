@@ -308,6 +308,10 @@
             "status": { "$ref": "#/$defs/status" },
             "commit": { "$ref": "#/$defs/stepCommit" },
             "at": { "$ref": "#/$defs/stepAt" },
+            "boundaries": {
+              "description": "The boundaries file every `codegraph explain` of this step read, relative to the workspace: `behaviour/boundaries.json` when the behaviour skill wrote it, else step 4's `queries/11-stack.json`; null when there was none. Its entries are operation units of their own, and a store built with a file refuses a run without it: a later visit passes the same, and plans with the other first when it has appeared since.",
+              "type": ["string", "null"]
+            },
             "findings": {
               "description": "What the page's \"Write down\" list asks for. An `explanation` says in `origin` whether it comes from codegraph explain's records or from this session reading the source itself.",
               "type": "object",

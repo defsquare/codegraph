@@ -98,11 +98,17 @@ codegraph insights "$MODEL" > "$WS/reports/$ROOT.insights.txt"
 ```
 
 **The plan and the estimate**, free, with the provider the run would use: the
-one allowed at intake, else the first preflight found, as "would have been".
+one allowed at intake, else the first preflight found, as "would have been";
+and with `$BOUNDARIES`, so each entry point it classifies is asked on its own, not
+inside the function registering it: `$WS/behaviour/boundaries.json` if it exists,
+else step 4's `$WS/queries/11-stack.json` (none: drop the flag). Rerun with the
+file `steps.meaning.boundaries` names; if the other appeared since, plan with it
+first and show its `note:` lines before any yes. Pass `--no-boundaries` only when
+the person asks, never on your own: it folds entries back, replacing paid records.
 
 ```bash
-codegraph explain "$MODEL" --src "$REPO/$SRC" --provider "$PROVIDER" --model "$LEAF" --rollup-model "$ROLLUP" --depth "$DEPTH" --dry-run --json > "$WS/reports/$ROOT.explain-plan.json"
-codegraph explain "$MODEL" --src "$REPO/$SRC" --provider "$PROVIDER" --model "$LEAF" --rollup-model "$ROLLUP" --depth "$DEPTH" --estimate > "$WS/reports/$ROOT.explain-estimate.txt"
+codegraph explain "$MODEL" --src "$REPO/$SRC" --boundaries "$BOUNDARIES" --provider "$PROVIDER" --model "$LEAF" --rollup-model "$ROLLUP" --depth "$DEPTH" --dry-run --json > "$WS/reports/$ROOT.explain-plan.json"
+codegraph explain "$MODEL" --src "$REPO/$SRC" --boundaries "$BOUNDARIES" --provider "$PROVIDER" --model "$LEAF" --rollup-model "$ROLLUP" --depth "$DEPTH" --estimate > "$WS/reports/$ROOT.explain-estimate.txt"
 ```
 
 **The scope.** The module that holds the chain to read first
@@ -112,7 +118,7 @@ alone, gives no module record — no purpose, no glossary. Estimate both, with
 two prices when you have them (`consent.md`):
 
 ```bash
-codegraph explain "$MODEL" --src "$REPO/$SRC" --provider "$PROVIDER" --model "$LEAF" --rollup-model "$ROLLUP" --depth "$DEPTH" --scope "$SCOPE" --estimate --price-in "$IN" --price-out "$OUT" --json > "$WS/reports/$ROOT.explain-estimate-scope.json"
+codegraph explain "$MODEL" --src "$REPO/$SRC" --boundaries "$BOUNDARIES" --provider "$PROVIDER" --model "$LEAF" --rollup-model "$ROLLUP" --depth "$DEPTH" --scope "$SCOPE" --estimate --price-in "$IN" --price-out "$OUT" --json > "$WS/reports/$ROOT.explain-estimate-scope.json"
 ```
 
 Propose the scope, not the whole root: the page does not explain everything
@@ -235,7 +241,7 @@ Only a person knows these. Ask them together; each can be skipped.
    start the run in the background with `$CALLS` the calls just shown:
 
    ```bash
-   codegraph explain "$MODEL" --src "$REPO/$SRC" --provider "$PROVIDER" --model "$LEAF" --rollup-model "$ROLLUP" --depth "$DEPTH" --scope "$SCOPE" --max-calls "$CALLS" --yes > "$WS/reports/$ROOT.explain-run.log" 2>&1
+   codegraph explain "$MODEL" --src "$REPO/$SRC" --boundaries "$BOUNDARIES" --provider "$PROVIDER" --model "$LEAF" --rollup-model "$ROLLUP" --depth "$DEPTH" --scope "$SCOPE" --max-calls "$CALLS" --yes > "$WS/reports/$ROOT.explain-run.log" 2>&1
    ```
 
    Say it is running. When it ends, read what it reported, then the
@@ -258,8 +264,8 @@ Only a person knows these. Ask them together; each can be skipped.
 ## Write
 
 Re-read `$WS/discovery.json`, then set `steps.meaning`: `status`, `commit`
-(`git -C "$REPO" rev-parse HEAD`), `at`, and one finding per main root under
-each key:
+(`git -C "$REPO" rev-parse HEAD`), `at`, `boundaries` (the file `explain`
+read, relative to `$WS`, or null), and one finding per main root under each key:
 
 | Key | Value | Kind | Anchor |
 |---|---|---|---|

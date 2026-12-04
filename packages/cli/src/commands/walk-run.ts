@@ -14,6 +14,10 @@ import {
   collectUnits,
   createSourceReader,
   decodeJournal,
+  entriesChange,
+  entriesStamp,
+  recordsAskedAgain,
+  standaloneUnitIds,
   decodeRecords,
   downCone,
   executeRun,
@@ -33,6 +37,8 @@ import {
   walkStorePathFor,
   type Completer,
   type DepthPrice,
+  type EntriesChange,
+  type EntriesStamp,
   type EntityEnv,
   type FailureRecord,
   type InsightsEof,
@@ -276,6 +282,8 @@ export interface HeaderInputs {
   readonly paths: readonly string[];
   readonly langs: readonly string[];
   readonly view: { readonly name: string; readonly filters: readonly string[] };
+  /** The entries this run stood alone as operation units (PLAN.md §31.6); undefined: none, and the header carries no key. */
+  readonly entries?: EntriesStamp | undefined;
 }
 
 /** ONE WALK, as a command describes it: everything the runner does not decide. */
@@ -308,6 +316,8 @@ export interface WalkRun {
   readonly boundaries: Boundaries | undefined;
   /** The file given when no selector reads it: applied for its entries alone (M26 S2), and said. */
   readonly entriesOnly?: { readonly path: string; readonly boundaries: Boundaries } | undefined;
+  /** `--no-boundaries`: no file, on purpose — a store's standalone entries fold back instead of refusing the run (PLAN.md §31.6). */
+  readonly noBoundaries?: boolean;
   /** What explain's store says each type is, for the file's concepts rules (M24g); absent: they are not evaluated. */
   readonly concepts?: ConceptProjection;
   /** A down walk's order (PLAN.md §25.6), laid out from the selection's reach; undefined: bottom-up. */
@@ -373,6 +383,9 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
       view,
     });
     const order = buildWalk(units, graph, view);
+    // The entries that stood alone (PLAN.md §31.6): set against the store's stamp before any count, recorded by a run that writes.
+    const stamp = entriesStamp(standaloneUnitIds(units));
+    const read = entriesFile !== undefined ? "file" : walk.noBoundaries === true ? "declined" : "none";
     if (walk.entriesOnly !== undefined) {
       const stood = [...units.operations.values()].some((unit) => unit.rule === "standalone");
       errLine(io, `note: --boundaries ${walk.entriesOnly.path} is ${stood ? "read for its entries alone" : "not read"}: no selector uses entry, outbound or rule.`);
@@ -410,6 +423,9 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
     const loaded = loadExisting(walk, journal, spec, seam, io);
     store = loaded.store;
     const { header: previous, failures: previousFailures } = loaded;
+    // A run that reads no file would fold the stored entries back unseen: refused before any plan, nothing written.
+    const entries = entriesChange(previous, stamp, read);
+    if (entries?.kind === "refused") throw withoutTheFile(entries.stored, loaded.storeBook === undefined ? `the side-car ${out}` : `this ${words.store} (${storePath})`);
     if (options.retryFailed) {
       if (previous === undefined) {
         throw new UsageError(
@@ -446,7 +462,7 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
         : undefined;
     // What an edit re-asks in a down walk, before a run (PLAN.md §25.8): the plan and the estimate print it.
     const cone = options.estimate || options.dryRun ? coneOf(ordered) : undefined;
-    const notice = [...changeLines(plan, loaded, walk), ...heldUnitsLines(plan, units, loaded)];
+    const notice = [...entriesLines(entries, plan, loaded), ...changeLines(plan, loaded, walk), ...heldUnitsLines(plan, units, loaded)];
 
     if (!source.clean) {
       errLine(io, "warning: the models are not clean; the walk was built anyway.");
@@ -486,6 +502,8 @@ export async function runWalk(flags: RunFlags, walk: WalkRun, io: IoSink, seam: 
       paths: options.models,
       langs: graph.union.langs,
       view: { name: view.descriptor.name, filters: view.descriptor.filters },
+      // This run's set, or none: a run that folds the stored set back removes the stamp.
+      entries: stamp,
     });
     const total = plan.steps.length;
     let done = 0;
@@ -830,7 +848,7 @@ function heldUnitsLines(plan: RunPlan, units: UnitSet, existing: Pick<Existing, 
   const lines: string[] = [];
   if (change.standalone > 0) {
     const n = change.standalone;
-    lines.push(`note: ${n} entr${n === 1 ? "y" : "ies"} of the boundaries file stand${n === 1 ? "s as an operation unit of its" : " as operation units of their"} own, out of the operation ${n === 1 ? "it is" : "they are"} written in; a run that reads no boundaries file folds ${n === 1 ? "it" : "them"} back, and asks that operation again.`);
+    lines.push(`note: ${n} entr${n === 1 ? "y" : "ies"} of the boundaries file stand${n === 1 ? "s as an operation unit of its" : " as operation units of their"} own, out of the operation ${n === 1 ? "it is" : "they are"} written in; a store this run writes records ${n === 1 ? "it" : "them"}, and a later run that reads no boundaries file is refused (--no-boundaries folds ${n === 1 ? "it" : "them"} back, and asks that operation again).`);
   }
   if (change.replaced > 0) {
     const n = change.replaced;
@@ -840,6 +858,45 @@ function heldUnitsLines(plan: RunPlan, units: UnitSet, existing: Pick<Existing, 
     );
   }
   return lines;
+}
+
+/** `N entries … standing alone as operation units`, or the one's: how every line of the stamp counts them. */
+function standingAlone(count: number): string {
+  return count === 1 ? "1 entry of a boundaries file standing alone as an operation unit" : `${count} entries of a boundaries file standing alone as operation units`;
+}
+
+/** What the plan asks again of a store's records, said in the words of the digest notice. */
+function askedAgain(replaced: number): string {
+  return replaced === 0
+    ? "no unit holding a record is asked again"
+    : `${replaced} unit${replaced === 1 ? "" : "s"} holding a record ${replaced === 1 ? "is" : "are"} asked again and ${replaced === 1 ? "its record" : "their records"} REPLACED`;
+}
+
+/**
+ * The store's stamp against this run's set (PLAN.md §31.6), said before any count as the digest notice is: a file
+ * naming another set (or none), or `--no-boundaries` folding the stored set back — with what the plan asks again.
+ */
+function entriesLines(change: EntriesChange | undefined, plan: RunPlan, existing: Pick<Existing, "book">): string[] {
+  if (change === undefined || change.kind === "refused") return [];
+  const { count } = change.stored;
+  const one = count === 1;
+  const back = `${one ? "folds" : "fold"} back into the operation${one ? "" : "s"} ${one ? "it is" : "they are"} written in`;
+  const replaced = askedAgain(recordsAskedAgain(plan, existing.book));
+  if (change.kind === "folded") {
+    return [`note: --no-boundaries: the ${count} entr${one ? "y" : "ies"} this store was built with standing alone ${back}: ${replaced} (docs/insights.md IN-15).`];
+  }
+  const now = change.current === undefined ? `names none, so ${one ? "it" : "they"} ${back}` : `names ${change.current.count}, a different set`;
+  return [`note: this store was built with ${standingAlone(count)}; this run's file ${now}: ${replaced} (docs/insights.md IN-15).`];
+}
+
+/** A run that reads no boundaries file, on a store that names entries: refused, the two ways on said. */
+function withoutTheFile(stored: EntriesStamp, where: string): UsageError {
+  const one = stored.count === 1;
+  return new UsageError(
+    `${where} was built with ${standingAlone(stored.count)}, and this run reads no boundaries file`,
+    `Without it ${one ? "it folds" : "they fold"} back into the operation${one ? "" : "s"} ${one ? "it is" : "they are"} written in, and ${one ? "that operation is" : "those operations are"} asked again, ` +
+      `${one ? "its record" : "their records"} replaced. Pass the file it was built with (--boundaries FILE), or --no-boundaries to fold ${one ? "it" : "them"} back on purpose.`,
+  );
 }
 
 /**

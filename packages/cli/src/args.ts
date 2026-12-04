@@ -1067,6 +1067,13 @@ const SELECTION_OPTIONS: readonly OptionSpec[] = [
     placeholder: "FILE",
   },
   {
+    name: "no-boundaries",
+    type: "boolean",
+    describe:
+      "Read no boundaries file, on purpose: the entries a store was built with standing alone as operation units fold back " +
+      "into the operations they are written in, which are asked again. Without it, a run that reads no file on such a store is refused.",
+  },
+  {
     name: "insights",
     type: "string",
     describe:
@@ -2065,6 +2072,8 @@ export interface SelectionFlags {
   readonly via: ReachInference | undefined;
   /** `--boundaries FILE`: the file the boundary terms read; read by the command, before any model. */
   readonly boundaries: string | undefined;
+  /** `--no-boundaries` (PLAN.md §31.6): no file, on purpose — a store's standalone entries fold back rather than refuse the run. */
+  readonly noBoundaries: boolean;
   /** `--insights FILE`: the store a concepts rule reads (M24g); absent = `<model>.insights.db` beside the first model. */
   readonly insights?: string;
 }
@@ -3265,8 +3274,21 @@ function selectionOf(values: ParsedValues): SelectionFlags {
     maxDepth: maxDepthOf(stringOf(values, "max-depth")),
     via: stringOf(values, "via") as ReachInference | undefined,
     boundaries: stringOf(values, "boundaries"),
+    noBoundaries: noBoundariesOf(values),
     ...optionalInsights(values),
   };
+}
+
+/** `--no-boundaries`: says no file is read, so it never comes with one. */
+function noBoundariesOf(values: ParsedValues): boolean {
+  const declined = flagOf(values, "no-boundaries");
+  if (declined && stringOf(values, "boundaries") !== undefined) {
+    throw new UsageError(
+      "--boundaries and --no-boundaries say opposite things",
+      "Pass --boundaries FILE to stand the file's entries apart as operation units, or --no-boundaries to read no file on a store built with one.",
+    );
+  }
+  return declined;
 }
 
 /** `--insights FILE`, only with `--boundaries`: the store is read for the file's concepts rules alone. */

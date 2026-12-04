@@ -1646,11 +1646,73 @@ decided so:
   moves (the holder's facts, the new dependencies). The plan says the rest
   every time S2 applies: `note: N entries of the boundaries file stand as
   operation units of their own, out of the operation they are written in; a
-  run that reads no boundaries file folds them back, and asks that operation
-  again.` A walk that alternates runs with and without the file pays for the
-  holders each time; the note is there so that it is no surprise. Explain's
-  identity hashes its instructions alone, as before (and, since M27d,
-  `context.directories: false` when set: IN-16).
+  store this run writes records them, and a later run that reads no
+  boundaries file is refused (--no-boundaries folds them back, and asks that
+  operation again).` Until M31d the note's tail was the only guard: a walk
+  that alternated runs with and without the file paid for the holders each
+  time, unseen; the stamp below now refuses that. Explain's identity hashes
+  its instructions alone, as before (and, since M27d, `context.directories:
+  false` when set: IN-16).
+
+### Which entries a store was built with (M31d, PLAN.md §31.6)
+
+The constraint above was a sentence in a note, and the plugin's step 5 passed
+no file at all: on the TypeScript back office of §27, the store held a record
+for the own operation of 63 of its 210 entry points; the other 147 had been
+explained as part of the function that registers them. A store now says which
+entries it was built with, and a run that would fold them back unseen is
+refused.
+
+- **The stamp.** Both headers (explain's `codegraph.insights/1`, a walk's
+  `codegraph.walkRecords/1`) end with an optional `entries: { count, digest }`:
+  the operation units of rule `standalone` in the last run that WROTE — the
+  entries S2 stood apart, not every id the file classifies (a member or a
+  module's function is a unit with or without the file) — and the sha256 of
+  the canonical JSON of their ids sorted (`sortIds`). Absent when none stood
+  alone, so every header, side-car and golden of before keeps its bytes; a
+  Spring table on a Java corpus stands nothing apart and writes none. It is
+  written by `beginRun` with the rest of the header, so `--dry-run` and
+  `--estimate` write nothing, and travels in the side-car: `decode → import →
+  export` stays the identity with and without it (the property draws both).
+  The header is JSON in `meta`, so the key needs no store migration. An older
+  build never rewrites it: this build's store is version 4 (IN-18), which a
+  build that reads up to 3 refuses untouched, and its side-car is of kind
+  `codegraph.insights/2`, which such a build refuses by its kind (a walk's
+  store is version 4 as well).
+- **The comparison** (`entriesChange`, `entries.ts`, pure), made after the
+  store or side-car is read and before any plan, estimate or run, from the
+  stored stamp, this run's set and how the run stands to a file — read,
+  declined (`--no-boundaries`), or none:
+  - equal, or the store names none: nothing new (a store of before meeting a
+    file is the M26 notes' to count);
+  - a file naming another set, or none: `note: this store was built with N
+    entries of a boundaries file standing alone as operation units; this
+    run's file names M, a different set: K units holding a record are asked
+    again and their records REPLACED (docs/insights.md IN-15).` (or `names
+    none, so they fold back into the operations they are written in: …`),
+    first among the notes; K counts every unit the plan asks that holds a
+    record (`recordsAskedAgain`), as the digest notice does;
+  - no file and no `--no-boundaries`: **refused**, a usage error (exit 2)
+    thrown before the plan, the store's and the side-car's bytes untouched:
+    `this insights store (PATH) was built with N entries of a boundaries file
+    standing alone as operation units, and this run reads no boundaries
+    file`, the hint naming the two ways on, `--boundaries FILE` or
+    `--no-boundaries`. A side-car with no store is refused on its header the
+    same way;
+  - `--no-boundaries`: plans, opening with `note: --no-boundaries: the N
+    entries this store was built with standing alone fold back into the
+    operations they are written in: K units holding a record are asked again
+    and their records REPLACED …`; a run that writes records no stamp.
+- **Refuse, not warn.** The brief of §31.6 left both open; refusing was
+  chosen because the records a fold replaces were paid for (the store is not
+  a cache), and the way on is one flag either way.
+- **`codegraph insights`** prints `entries: N standing alone as operation
+  units, from a boundaries file (set <12 hex>): run with that file, or
+  --no-boundaries to fold them back` after the models line, for explain's
+  store and a walk's; `--json` carries it in `header`.
+- **The plugin** (step 5, `discover-5-meaning`) passes `--boundaries` to its
+  four `explain` commands — the behaviour skill's file, else step 4's stack
+  table — and records which in `discovery.json` (`steps.meaning.boundaries`).
 
 ### Compatibility, counted
 
