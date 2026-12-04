@@ -102,6 +102,12 @@ codegraph behaviour [model.jsonl] --boundaries FILE [--out FILE] [--html FILE]
                    # every entry point with its flow, its rules, its structures
                    # and its exits (codegraph.behaviour/1), and a page to browse it
 
+codegraph scenarios targets [model.jsonl] --boundaries FILE --entry ID|NAME
+                   [--fail RULE]... [--pass RULE]... [--via facts|candidates|dispatch]
+                   [--exclude SEL]... [--out FILE] [--json]
+                   # one entry's rules on its request path, in flow order, each
+                   # with its path and conditions (codegraph.scenarios/1)
+
 codegraph explain  [model.jsonl] [--src DIR] [--out FILE] [--dry-run]
                    [--estimate [--price-in USD --price-out USD]]
                    [--provider auto|openrouter|cloudflare|claude-code]
@@ -514,6 +520,29 @@ declaration continues into every implementation, each marked a candidate);
 and the document lists the terms. What it holds is counted on stderr. It reads
 no source file: a route, an error code and a condition are there only when the
 model's extractor wrote them on the edge (MM-9: TypeScript today).
+
+### `scenarios`
+For each rule of an entry point, a run it refuses and a run that succeeds
+(docs/scenarios.md, PLAN.md §32). One verb is built: `targets`. A missing or
+unknown verb is a usage error that lists it; `write` and `run` come later.
+
+`scenarios targets` builds the behaviour document exactly as `behaviour`
+does (`--boundaries` required, `--via` and `--exclude` the same, same
+defaults), then reads one entry's targets off it: `--entry` is the entry's
+id, the name it declares or its label, exactly; none, or several, is a usage
+error that lists the candidates. A target is a rule on the entry's request
+path (BH-5), in flow order, with its path from the entry, the conditions a
+run must pass on the way (`outer`), the site's own condition (`own`, a
+reading), the request rules met before it (`before`, a reading), and how many
+request-side calls enter its operation. A path through a dispatch candidate
+is marked `candidate`, not refused. `--fail RULE` and `--pass RULE`
+(repeatable) select rules: a rule number, a code (every rule within reach
+that carries it) or `CODE@file:line`; with neither, every request-path rule,
+both ways. A selector naming no rule within reach is a usage error that lists
+the entry's codes; one naming a `stored` rule is listed under `refused`, and
+the stored rules nobody named are counted. Text on stdout by default,
+`--json` the `codegraph.scenarios/1` document; `--out FILE` also writes the
+document. Two runs are byte-identical.
 
 ### `dataop`
 The model lowered into a Specy Data & Operation model (`.dataop`) at the
