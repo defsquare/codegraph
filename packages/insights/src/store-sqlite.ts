@@ -8,6 +8,7 @@ import {
   WALK_RECORDS_KIND,
   conceptLabel,
   isInsightsKind,
+  listLabel,
   type BaseLevel,
   type GlossaryEntry,
   type Level,
@@ -38,6 +39,7 @@ import {
   type InsightsStore,
   type ListedWord,
   type OpenRun,
+  type PromptCounts,
   type RunEnd,
   type RunHandle,
   type RulesHit,
@@ -488,8 +490,11 @@ export function sqliteInsightsStore(
     return index.map((entry) => entry[0]);
   };
 
+  // The keys `listLabel` reads, as JSON text (`->`): an operation's owner (prompt 2), what it handles and whether it is safe (prompt 3).
   const ROW_COLUMNS =
-    "id, level, kind, name, file, origin, model, confidence, block -> '$.description' AS description, block -> '$.concept' AS block_concept, block -> '$.boundedContextHint.name' AS context";
+    "id, level, kind, name, file, origin, model, confidence, block -> '$.description' AS description, block -> '$.concept' AS block_concept, block -> '$.boundedContextHint.name' AS context, " +
+    "block -> '$.owner' AS owner, block -> '$.handles' AS handles, block -> '$.safe' AS safe";
+  const jsonValue = (value: unknown): unknown => (typeof value === "string" ? (JSON.parse(value) as unknown) : undefined);
   const rowOf = (row: SqliteRow): InsightRow => {
     const level = LEVELS[Number(row["level"])] as Level;
     return {
@@ -502,7 +507,9 @@ export function sqliteInsightsStore(
       model: text(row, "model"),
       confidence: Number(row["confidence"]),
       description: jsonString(row["description"]) ?? "",
-      concept: explains ? conceptLabel(level, { concept: jsonString(row["block_concept"]), context: jsonString(row["context"]) }) : undefined,
+      concept: explains
+        ? listLabel(level, { owner: jsonValue(row["owner"]), handles: jsonValue(row["handles"]), safe: jsonValue(row["safe"]), concept: jsonValue(row["block_concept"]), context: jsonValue(row["context"]) })
+        : undefined,
     };
   };
 
@@ -578,6 +585,18 @@ export function sqliteInsightsStore(
   // A template was not asked (no model judged it): only an operation a model wrote is owed its rules.
   const selectWithoutRules = db.prepare("SELECT count(*) AS n FROM insight WHERE level = ? AND origin = 'llm' AND block -> '$.rules' IS NULL");
   const withoutRules = (): number => (explains ? Number(selectWithoutRules.get(LEVEL_RANK.operation)?.["n"] ?? 0) : 0);
+  // `promptOfBlock` in SQL: a prompt-3 block holds `handles`, `contains` or `serviceKind` (`->` is NULL only for an absent key).
+  const selectPrompts = db.prepare(
+    `SELECT count(*) AS n, coalesce(sum(CASE WHEN (level = ${LEVEL_RANK.operation} AND block -> '$.handles' IS NOT NULL) OR (level = ${LEVEL_RANK.type} AND block -> '$.contains' IS NOT NULL) ` +
+      `OR (level IN (${LEVEL_RANK.module}, ${LEVEL_RANK.directory}) AND block -> '$.serviceKind' IS NOT NULL) THEN 1 ELSE 0 END), 0) AS p3 FROM insight`,
+  );
+  const promptCounts = (): PromptCounts => {
+    if (!explains) return { "3": 0, before: 0 };
+    const row = selectPrompts.get();
+    const total = Number(row?.["n"] ?? 0);
+    const p3 = Number(row?.["p3"] ?? 0);
+    return { "3": p3, before: total - p3 };
+  };
 
   const HIT_SQL =
     "SELECT w.entry AS entry, i.id AS id, i.level AS level, i.kind AS kind, i.name AS name, i.model AS model, i.key_lang, i.key_module, i.key_symbol, i.key_disambiguator FROM insight_word w JOIN insight i ON i.id = w.id";
@@ -673,6 +692,7 @@ export function sqliteInsightsStore(
     withoutWords,
     ruleHits,
     withoutRules,
+    promptCounts,
     runs,
 
     fingerprints() {

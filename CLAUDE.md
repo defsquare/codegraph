@@ -389,6 +389,8 @@ OPENROUTER_API_KEY=… ./bin/codegraph explain model.jsonl --src DIR [--max-call
 ./bin/codegraph insights model.jsonl --concept aggregate   # a list (also --level, --min/--max-confidence, --limit)
 ./bin/codegraph insights model.jsonl --id ID               # one explanation whole; --failures, --runs, --json
 #   reads <model>.insights.db and NOTHING else (not the model, no provider); writes nothing
+#   a store holds prompt-3 records and records of before until a run replaces them: --id prints the prompt, what the
+#   checks removed on receipt, a prompt-3 block field by field (references as ids), a record of before as JSON (IN-18)
 ./bin/codegraph serve model.jsonl --insights FILE          # the explanation panel's store, if not beside the model
 ./bin/codegraph query model.jsonl "SELECT …" [--param NAME=VALUE] [--param-file NAME=FILE] [--json|--csv]
 #   ONE read-only statement over the store, views node + dep created; --views prints their SQL

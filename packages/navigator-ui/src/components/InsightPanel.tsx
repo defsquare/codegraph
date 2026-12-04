@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { blockFacts, createInsightLoader, type Insight } from "../insight.js";
+import { blockFacts, createInsightLoader, type Insight, type NameOf } from "../insight.js";
 import { WalkAnswer } from "./WalkAnswer.js";
 
 /**
@@ -25,9 +25,11 @@ const loader = createInsightLoader();
 export interface InsightPanelProps {
   /** The selected node's rendered entity id — types and modules carry one. */
   readonly id: string;
+  /** An id the block refers to, by the name of the navigator node that carries it; none: shown as the id. */
+  readonly nameOf?: NameOf;
 }
 
-export function InsightPanel({ id }: InsightPanelProps) {
+export function InsightPanel({ id, nameOf }: InsightPanelProps) {
   const [shown, setShown] = useState<{ readonly id: string; readonly insight: Insight } | undefined>(undefined);
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function InsightPanel({ id }: InsightPanelProps) {
   }, [id]);
 
   const insight = shown?.id === id ? shown.insight : undefined;
-  const facts = useMemo(() => (insight?.status === "explained" ? blockFacts(insight.block) : []), [insight]);
+  const facts = useMemo(() => (insight?.status === "explained" ? blockFacts(insight.block, nameOf) : []), [insight, nameOf]);
 
   if (insight === undefined || insight.status === "none") return null;
 

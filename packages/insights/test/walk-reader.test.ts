@@ -280,11 +280,11 @@ describe("explain's projections are explain's", () => {
     } finally {
       store.close();
     }
-    // Explain's store keeps its records owed words; its operation has no label since prompt 3, its `owner` of before unread.
+    // Explain's store keeps both: its operation's owner label (a record of before, listed as it was), and its records owed words.
     const explainStore = storeOf(join(folder, "model.insights.db"), EXPLAIN_SIDECAR);
     const explained = sqliteInsightsStore(open(explainStore), { readOnly: true });
     try {
-      expect(explained.query({}).map((row) => row.concept)).toEqual([undefined]);
+      expect(explained.query({}).map((row) => row.concept)).toEqual(["owned by aggregate"]);
       expect(explained.withoutWords()).toBe(1);
     } finally {
       explained.close();

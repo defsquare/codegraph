@@ -26,7 +26,7 @@ The side-car is an export. A run works against a SQLite store beside it, `<model
 | Field | Type | Meaning |
 |---|---|---|
 | `t` | `"header"` | |
-| `kind` | `"codegraph.insights/1"` | |
+| `kind` | `"codegraph.insights/2"`, or `"codegraph.insights/1"` | `/2` from the first run under prompt 3 that writes: the file may hold records of both prompts, and a build older than prompt 3 refuses it by its kind. A file of before keeps `/1` and its bytes |
 | `walk` | `{name, version, digest}`, optional | present only when explain was customized (`--instructions`, `--walk FILE`): `name` is `explain`, `version` the prompt version, `digest` the digest of the instructions; a plain explain's header has no such key |
 | `generatedBy` | string | `@codegraph/insights` |
 | `promptVersion` | string | bumped whenever the prompt or a block shape changes; every fingerprint includes it |
@@ -50,11 +50,12 @@ The side-car is an export. A run works against a SQLite store beside it, `<model
 | `file` | string | the anchor file, root-relative |
 | `scc` | string[] | present when the unit sits in a dependency cycle: every member, sorted, this id included |
 | `origin` | `"llm"` \| `"template"` | |
+| `prompt` | `"3"`, optional | the prompt the block was asked under; absent on every record of before, whose block keeps its shape ([below](#blocks-of-before-prompt-3)) |
 | `block` | `OperationBlock` \| `TypeBlock` \| `ModuleBlock` | the explanation itself |
 | `fingerprint` | 64-char hex | sha256 of everything the explanation was computed from |
 | `model` | string | the model slug that answered |
 | `usage` | `{promptTokens, completionTokens, cost?}` | |
-| `metadata` | `Record<string, string>` | the metamodel convention's free key/value map |
+| `metadata` | `Record<string, string>` | the metamodel convention's free key/value map; holds what the checks removed on receipt ([below](#what-the-checks-removed-metadata)) |
 
 ## `f` — one failure record
 
@@ -91,7 +92,7 @@ A unit left **without** an insight record, and why. It exists exactly as long as
 
 ## Blocks
 
-Every block carries a `name` — the ubiquitous-language name the model proposes — a `description`, and a `confidence` number clamped to [0,1] on receipt.
+Every block carries a `name` — the ubiquitous-language name the model proposes — a `description`, and a `confidence` number clamped to [0,1] on receipt. The blocks below are **prompt 3**'s, the record's `prompt: "3"`. A reference to another element is an **entity**: an id copied from the parentheses where the prompt wrote it, or `null` when the element was not shown; beside a null reference, `name` is the model's proposal for something the code does not declare. A **field** is a field name the type's prompt listed; a **line** a line of the operation's own numbered source. Each is checked on receipt: what fails is nulled or dropped, and counted in the record's `metadata` (below). What the code model holds — a type's fields and relations, a module's imports and APIs — is not asked.
 
 ### `OperationBlock`
 
@@ -100,16 +101,12 @@ Every block carries a `name` — the ubiquitous-language name the model proposes
 | `name`, `description` | string |
 | `safe` | boolean — read-only (no state mutation) or not |
 | `idempotent` | boolean \| null |
-| `owner` | one of `OPERATION_OWNERS` |
-| `handlesCommand` | string \| null — the command this operation handles, when it is a command handler |
-| `emits` | `{name, kind}[]` where `kind` is an `EVENT_KINDS` member |
-| `preconditions` | `{name, predicate, violationReason}[]` |
-| `postconditions` | `{name, predicate}[]` |
-| `invariantsEnforced` | string[] |
-| `usesSpi` | `{name, capability}[]` — external capabilities the operation needs, as SPIs |
-| `domainTerms` | string[] |
-| `words` | `WordEntry[]`, from prompt 2 — the words of its name and its parameters' |
+| `handles` | `{command: entity \| null, name}` \| null — the command this operation handles, when it is a command handler |
+| `emits` | `{event: entity \| null, name, kind, at: line \| null}[]` where `kind` is an `EVENT_KINDS` member; an exception thrown to reject a request is an `error` event |
+| `preconditions` | `{name, predicate, violationReason, at: line \| null}[]` |
+| `usesSpi` | `{port: entity \| null, name, capability}[]` — external capabilities the operation needs, and the interface it reaches them through |
 | `rules` | `Rule[]`, optional — the [rules](/docs/reference/cli/explain/#rules) the operation holds. Absent: not asked (a templated member, a record from before, `--no-rules`); `[]`: asked, none found |
+| `words` | `WordEntry[]` — the words of its name and its parameters' |
 | `confidence` | number |
 
 ### `TypeBlock`
@@ -120,35 +117,50 @@ Every block carries a `name` — the ubiquitous-language name the model proposes
 | `concept` | one of `DOMAIN_CONCEPTS` |
 | `eventKind` | `EVENT_KINDS` member \| null |
 | `interfaceRole` | `INTERFACE_ROLES` member \| null |
-| `aggregateRoot` | boolean \| null |
-| `containedIn` | string \| null |
-| `syncPattern` | `SYNC_PATTERNS` member \| null |
-| `identity` | string \| null — the identity field, for entities |
-| `fields` | `{name, type, kind}[]` where `kind` is a `FIELD_KINDS` member |
-| `invariants` | `{name, predicate, enforcement}[]` where `enforcement` is an `ENFORCEMENTS` member |
-| `stateMachine` | `{states, transitions: {from, to, operation}[]}` \| null |
-| `relatesTo` | `{name, concept}[]` |
-| `exposes` | string[] — operations that form this type's public surface |
-| `dependsOn` | `{name, role}[]` — ports this type needs from others |
-| `domainTerms` | string[] |
-| `words` | `WordEntry[]`, from prompt 2 — the words of its name and its fields' |
+| `syncPattern` | `SYNC_PATTERNS` member \| null — a read-only entity's |
+| `identity` | field \| null — the identity field, for entities |
+| `contains` | entity[] — an aggregate's: the entities and value types inside its boundary |
+| `repositoryFor` | entity \| null — a repository's: the entity or aggregate it stores |
+| `about` | entity \| null — an event's: the entity it is about |
+| `sourcedFrom` | string \| null — a read-only entity's: the system that owns its state |
+| `invariants` | `{name, predicate, enforcement, over: field[], enforcedBy: entity[]}[]` where `enforcement` is an `ENFORCEMENTS` member |
+| `stateMachine` | `{field, states, transitions: {from, to, operation: entity}[]}` \| null |
+| `words` | `WordEntry[]` — the words of its name and its fields' |
 | `confidence` | number |
 
-### `ModuleBlock`
+### `ModuleBlock` (a module's, and a directory's)
 
 | Field | Type |
 |---|---|
 | `name`, `description` | string |
-| `apis` | `{name, operations: string[]}[]` |
-| `spis` | `{name, capability}[]` |
-| `dependsOn` | string[] |
-| `concepts` | `{name, concept}[]` |
+| `serviceKind` | one of `SERVICE_KINDS` \| null — what the operations written directly in it, outside any type, form together; null when it holds none |
 | `boundedContextHint` | `{name, rationale}` \| null |
 | `sharedKernelHint` | string \| null — for a module in a dependency cycle: why the group is inseparable, or how to split it |
 | `ubiquitousLanguage` | `{term, definition}[]` — terms the model proposes, in its own words |
-| `words` | `WordEntry[]`, from prompt 2 — the words of its name |
-| `glossary` | `GlossaryEntry[]`, from prompt 2 — its types' senses of the words they spell, reconciled |
+| `words` | `WordEntry[]` — the words of its name |
+| `glossary` | `GlossaryEntry[]` — its types' senses of the words they spell, reconciled (a directory's is empty) |
 | `confidence` | number |
+
+### What the checks removed: `metadata`
+
+| Key | Value |
+|---|---|
+| `checks.dropped` | list items dropped on receipt (rules, `contains`, an invariant's `over` or `enforcedBy` names, transitions) |
+| `checks.nulled` | values nulled on receipt (a reference, a line, `identity`, a state machine whose field the type does not hold) |
+| `checks.field.NAME` | the kinds checked in that field: `entity`, `field`, `line`, or `anchor` for `rules` |
+| `checks.field.NAME.lost` | what that field lost |
+
+A field that lost nothing writes no key (the rules' keys are written on every operation asked its rules). A prompt-3 record with no `checks.field.*` key other than the rules' lost nothing; a record of before prompt 3 had its references never checked. [`codegraph insights --id`](/docs/reference/cli/insights/) says which, in words.
+
+### Blocks of before prompt 3
+
+A store and its side-car keep a record of prompt 1 or 2 — no `prompt` key — until a run replaces it, and decode it to its bytes. Its blocks:
+
+- `OperationBlock` (prompt 2): `name`, `description`, `safe`, `idempotent`, `owner` (an `OPERATION_OWNERS` member), `handlesCommand` (string \| null), `emits` (`{name, kind}[]`), `preconditions` (`{name, predicate, violationReason}[]`), `postconditions` (`{name, predicate}[]`), `invariantsEnforced` (string[]), `usesSpi` (`{name, capability}[]`), `rules` (optional, the input role `field`), `domainTerms` (string[]), `words`, `confidence`.
+- `TypeBlock` (prompt 2): `name`, `description`, `concept`, `eventKind`, `interfaceRole`, `aggregateRoot` (boolean \| null), `containedIn` (string \| null), `syncPattern`, `identity`, `fields` (`{name, type, kind}[]`, `kind` a `FIELD_KINDS` member), `invariants` (`{name, predicate, enforcement}[]`), `stateMachine` (`{states, transitions}` \| null), `relatesTo` (`{name, concept}[]`), `exposes` (string[]), `dependsOn` (`{name, role}[]`), `domainTerms`, `words`, `confidence`.
+- `ModuleBlock` (prompt 2): `name`, `description`, `apis` (`{name, operations}[]`), `spis` (`{name, capability}[]`), `dependsOn` (string[]), `concepts` (`{name, concept}[]`), `boundedContextHint`, `sharedKernelHint`, `ubiquitousLanguage`, `words`, `glossary`, `confidence`.
+
+A record of prompt 1 also lacks `words` and `glossary`.
 
 ### `WordEntry` and `GlossaryEntry`
 
@@ -180,7 +192,7 @@ One conditional construct an operation holds itself, as the model read it ([what
 | `name` | string — the rule as the business would say it |
 | `kind` | `guard` \| `branch` \| `loop` |
 | `when` | string — the predicate, in domain words |
-| `inputs` | `{name, role}[]` — `role` one of `parameter`, `field`, `local`, `result`, `constant` |
+| `inputs` | `{name, role}[]` — `role` one of `parameter`, `receiverField` (a field of the object the operation runs on), `argumentField` (a field of an object passed in), `local`, `result`, `constant`; a record of before has `field` for either field |
 | `effects` | `RuleEffect[]` — what happens when the predicate holds |
 | `otherwise` | `RuleEffect[]` — the else arm; empty without one |
 | `token` | string — a name or literal on the deciding line |
@@ -197,10 +209,11 @@ Closed enums, restated as literals in `ddd.ts` with the source cited.
 | `DOMAIN_CONCEPTS` | `boundedContext`, `module`, `interface`, `operation`, `command`, `query`, `reaction`, `entity`, `readOnlyEntity`, `aggregate`, `stateMachine`, `repository`, `event`, `valueType`, `enum`, `domainService`, `applicationService`, `infrastructureService`, `invariant`, `precondition`, `postcondition`, `agreement`, `reconciliation`, `notDomain`, `unknown` |
 | `EVENT_KINDS` | `internal`, `external`, `error`, `temporal` |
 | `INTERFACE_ROLES` | `API`, `SPI` |
-| `OPERATION_OWNERS` | `entity`, `aggregate`, `domainService`, `applicationService`, `infrastructureService`, `repository`, `valueType`, `unknown` |
+| `SERVICE_KINDS` | `domainService`, `applicationService`, `infrastructureService`, `repository`, `notDomain` |
+| `OPERATION_OWNERS` | `entity`, `aggregate`, `domainService`, `applicationService`, `infrastructureService`, `repository`, `valueType`, `unknown` — a prompt-2 record's `owner` |
 | `ENFORCEMENTS` | `rejection`, `compensation`, `alert` |
 | `SYNC_PATTERNS` | `synchronous-query`, `asynchronous-projection` |
-| `FIELD_KINDS` | `primitive`, `valueType`, `entityReference`, `enum`, `collection`, `unknown` |
+| `FIELD_KINDS` | `primitive`, `valueType`, `entityReference`, `enum`, `collection`, `unknown` — a prompt-2 record's `fields` |
 | `WORD_CONCERNS` | `domain`, `technical`, `ambiguous` |
 
 ## Strict structured output
@@ -211,7 +224,7 @@ One exception, by version: `words` and `glossary` arrived with prompt 2, so a re
 
 ## Fingerprints
 
-Every record carries a sha256 over what it was computed from: the prompt version, the model slug, the level, the source slices, the comments, the signatures, a digest of the facts shown, the words its prompt asked to define (and a module's glossary words), the **fingerprints of the units it depended on**, and the ids of dependencies that had no record. Merkle-style: change one leaf's source and exactly its transitive dependents and containers change.
+Every record carries a sha256 over what it was computed from: the prompt version (explain's, `3`; a walk's, the engine's `2`), the model slug, the level, the source slices, the comments, the signatures, a digest of the facts shown, the words its prompt asked to define (and a module's glossary words), the **fingerprints of the units it depended on**, and the ids of dependencies that had no record. Merkle-style: change one leaf's source and exactly its transitive dependents and containers change.
 
 The explanation text is deliberately **not** hashed — a non-deterministic answer must never cascade re-runs. A re-run plans `reuse` for every unit whose members' records match; `--force` overrides. Because a missing dependency is part of the fingerprint, a dependent explained while its callee had failed or was out of scope is redone once the callee exists.
 
@@ -237,4 +250,4 @@ Record, failure and trailer lines are the envelopes above. The `block` is the wa
 
 ## Templated records
 
-A getter, setter, `equals`/`hashCode`/`toString`/`compareTo`, or a field-assigning constructor is described by a template with `origin: "template"`, `confidence` 1, no `words` and no model call — decided from facts only: no throw site, no corpus call, `cyclomatic ≤ 1`, and at most one field touched. Anything with a `throws` fact or a corpus call is never trivial, however short.
+A getter, setter, `equals`/`hashCode`/`toString`/`compareTo`, or a field-assigning constructor is described by a template with `origin: "template"`, `prompt: "3"`, `handles` null, no event, precondition or port, `confidence` 1, no `words` and no model call — decided from facts only: no throw site, no corpus call, `cyclomatic ≤ 1`, and at most one field touched. Anything with a `throws` fact or a corpus call is never trivial, however short.

@@ -304,7 +304,9 @@ describe("a run: what the store holds of a fabricating model", () => {
     expect(others.length).toBeGreaterThan(0);
     for (const record of others) {
       expect("rules" in record.block, record.id).toBe(false);
-      expect(record.metadata, record.id).toBeUndefined();
+      // No rule, no rule check; a type's references are checked on their own (M31b), so its metadata may count those.
+      expect(Object.keys(record.metadata ?? {}).filter((key) => key.includes("rules")), record.id).toEqual([]);
+      if (record.origin === "template") expect(record.metadata, record.id).toBeUndefined();
     }
   });
 

@@ -393,6 +393,47 @@ export function conceptLabel(level: Level, block: { concept?: string | undefined
   }
 }
 
+/** What a reader's list shows of a record (`listLabel`): the keys it reads, as JSON values. */
+export interface ListedBlock {
+  /** A prompt-2 operation's owner. */
+  readonly owner?: unknown;
+  /** A prompt-3 operation's command handled, `{ command, name }` or null. */
+  readonly handles?: unknown;
+  readonly safe?: unknown;
+  readonly concept?: unknown;
+  /** A module's or directory's bounded-context hint's name. */
+  readonly context?: unknown;
+}
+
+/**
+ * The label a reader's LIST shows beside a record (`codegraph insights --level …`, the store's rows): a type's concept
+ * and a module's context hint, as a prompt quotes them; an operation's — which a prompt no longer quotes (`conceptLabel`)
+ * — the most a block holds without a model read: a prompt-3 operation's `handles <name>`, else `safe` or `unsafe`; a
+ * record of before keeps the label it always had, `owned by <owner>` (none for `unknown`). One rule: the store's SQL
+ * projection and a record held whole both feed it.
+ */
+export function listLabel(level: Level, block: ListedBlock): string | undefined {
+  const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+  if (level !== "operation") return conceptLabel(level, { concept: text(block.concept), context: text(block.context) });
+  const owner = text(block.owner);
+  if (owner !== undefined) return owner === "unknown" ? undefined : `owned by ${owner}`;
+  const handles = block.handles;
+  if (handles !== null && typeof handles === "object" && typeof (handles as { name?: unknown }).name === "string") return `handles ${(handles as { name: string }).name}`;
+  return block.safe === true ? "safe" : block.safe === false ? "unsafe" : undefined;
+}
+
+/** A block's `ListedBlock`, read whole (the in-memory side of `listLabel`; the store's SQL reads the same keys). */
+export function listedOf(block: Readonly<Record<string, unknown>>): ListedBlock {
+  const hint = block["boundedContextHint"];
+  return {
+    owner: block["owner"],
+    handles: block["handles"],
+    safe: block["safe"],
+    concept: block["concept"],
+    context: hint !== null && typeof hint === "object" ? (hint as { name?: unknown }).name : undefined,
+  };
+}
+
 /**
  * Which prompt a stored block was asked under, read off the block: a prompt-3 block holds a key no block of before
  * holds (`handles`, `contains`, `serviceKind`), and each shape's schema refuses the other's. The store keeps no column

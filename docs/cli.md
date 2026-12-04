@@ -729,8 +729,8 @@ its rules. A file handed to `--walk` turns the rules off with
 members a selector selects) and `answer.rules`, and is refused for `prompt.task`,
 any other `answer` key, `trivial`, another name or version; a flag replaces the file's key. Trivial
 members stay templated whatever the selection. A customized run keeps kind
-`codegraph.insights/1` and `<model>.insights.db`; its header gains `walk: {
-name: "explain", version: "2", digest }` (the digest over the instructions,
+`codegraph.insights/2` and `<model>.insights.db`; its header gains `walk: {
+name: "explain", version: "3", digest }` (the digest over the instructions,
 and `context: { directories: false }` under `--no-directories`; a plain
 explain, the section shown, writes no `walk` key),
 and a unit no instruction reaches keeps its fingerprint. When the store already
@@ -855,15 +855,25 @@ invocation:
   once an operation was asked its rules, `rules: R held by K of the N
   operations asked`, and whenever some were not, `N operations explained
   without their rules (before rules were asked, or with --no-rules):
-  'codegraph explain' asks them again, --no-rules keeps them`;
+  'codegraph explain' asks them again, --no-rules keeps them`; and the
+  records per prompt, `prompts: N records of prompt 3, M from before it —
+  'codegraph explain' replaces those M` (docs/insights.md IN-18);
 - `--level operation|type|module|directory`, `--concept NAME` (types: `aggregate`,
   `entity`, `valueType`, `repository`…), `--min-confidence X` /
   `--max-confidence X` (what deserves a second look), `--limit N` — a list,
-  one tab-separated line per record: id, concept, confidence, the
-  description's first line. Made for `cut`, `sort` and a spreadsheet;
-- `--id ID` — one explanation whole: envelope, description, block (an
-  operation's rules among it, each effect with its `matched`; `rules: not
-  asked — …` on an operation a model explained without them). An id that
+  one tab-separated line per record: id, label, confidence, the
+  description's first line. The label is a type's concept, a module's
+  context hint, a prompt-3 operation's `handles <name>` (else `safe` or
+  `unsafe`), a record of before's `owned by <owner>`. Made for `cut`, `sort`
+  and a spreadsheet;
+- `--id ID` — one explanation whole: envelope with the record's prompt, what
+  the checks removed on receipt (`checks: 1 removed on receipt: emits 1
+  (entity, line)`, `nothing removed`, or for a record of before prompt 3
+  that its references were never checked), description, block. A prompt-3
+  block is printed field by field, a reference as its id (the join key for
+  another `--id`); a record of before prints its block as JSON. An
+  operation's rules are among it, each effect with its `matched`; `rules: not
+  asked — …` on an operation a model explained without them. An id that
   was asked for and **failed** is answered with the reason, exit `3`; an id the
   store has never heard of is a usage error;
 - `--word WORD` — every explained entity whose names spell the word (looked up

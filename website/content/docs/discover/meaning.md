@@ -63,13 +63,13 @@ codegraph explain app.jsonl --src ~/src/app/src/main/java --dry-run
 
 ```text
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~104953 prompt tokens
-  type          17 units     17 calls ~31003 prompt tokens
-  module         3 units      3 calls ~4990 prompt tokens
+  operation     57 units     48 calls ~121542 prompt tokens
+  type          17 units     17 calls ~35984 prompt tokens
+  module         3 units      3 calls ~5356 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
   rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~140946 prompt tokens in, ~54800 completion tokens out
+  total: 68 calls, ~162882 prompt tokens in, ~54800 completion tokens out
 ```
 
 `llm` is a unit that would be sent to the model, `template` one described
@@ -85,7 +85,7 @@ codegraph explain app.jsonl --src ~/src/app/src/main/java \
 ```
 
 ```text
-  cost at $0.1/M in, $0.6/M out: $0.0429
+  cost at $0.1/M in, $0.6/M out: $0.0492
 ```
 
 Prices are dollars per million tokens for the model you intend to use, read
@@ -200,13 +200,15 @@ of types in three groups:
 | `repository`, `infrastructureService`, `notDomain` | persistence, transport, framework glue | **infrastructure** |
 | `unknown` | the model could not decide from the code | read it yourself |
 
-An operation's record (`--id` on the operation) names its `owner`;
-`handlesCommand`, the command it handles when it is an entry point from
-step 4; `emits`, the events it raises and their kind (`internal`, `external`,
-`error`, `temporal`); `preconditions`, the checks it makes, each with the
-reason a violation is refused; `usesSpi`, the ports it needs (a clock, a
-ledger, a store). Together, that is the operation described as a domain
-expert would.
+An operation's record (`--id` on the operation) names `handles`, the
+command it handles when it is an entry point from step 4 (the command's type
+id when its prompt showed one); `emits`, the events it raises, their kind
+(`internal`, `external`, `error`, `temporal`) and the line; `preconditions`,
+the checks it makes, each with the reason a violation is refused and its line;
+`usesSpi`, the ports it needs (a clock, a ledger, a store). Its owner is its
+type's concept. Together, that is the operation described as a domain expert
+would. A record of before prompt 3 still names its `owner` and
+`handlesCommand`, and `--id` says its references were never checked.
 
 It also holds its **rules**: one per `if`, `switch` clause, loop and early
 exit the operation holds itself, each with the predicate that decides it, the

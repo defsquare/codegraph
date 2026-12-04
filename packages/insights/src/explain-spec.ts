@@ -18,9 +18,10 @@ import {
 import { trivialKindOf } from "./plan.js";
 import { FENCE, type Prompt } from "./prompt.js";
 import type { RecordSummary } from "./records.js";
+import { keepReferences } from "./references.js";
 import { keepRules } from "./rules.js";
 import { ANSWER_BLOCKS, PROMPT_VERSION, RULES_ANSWER_BLOCKS, clampConfidence, conceptLabel, type Block, type Level } from "./schema.js";
-import type { Expected, QuotedRecord, WalkSpec } from "./spec.js";
+import type { Expected, Kept, QuotedRecord, WalkSpec } from "./spec.js";
 import { templateBlock } from "./template.js";
 import type { UnitSet } from "./units.js";
 
@@ -240,8 +241,9 @@ export const EXPLAIN_WALK: WalkSpec = {
   system: systemPrompt,
   memberLines: wordLines,
   answer: ANSWER_BLOCKS,
-  // Confidence is a hint, brought into range; the words are restated from the split.
-  keep: (block, member) => ({ block: restateWords(clampConfidence(block as Block), member) }),
+  // Confidence is a hint, brought into range; the words are restated from the split; a reference is kept only where
+  // the prompt showed it (references.ts, PLAN.md §31.5).
+  keep: (block, member, shown) => keepReferences(restateWords(clampConfidence(block as Block), member), member, shown, undefined),
   quote: summaryOf,
   quoted: EXPLAIN_QUOTED,
   completionTokens: estimateCompletionTokens,
@@ -299,8 +301,10 @@ export function explainWithRules(units: UnitSet): WalkSpec {
     system: (level, shape) => (level === "operation" ? `${systemPrompt(level, shape)}\n${RULES_SECTION}\n` : systemPrompt(level, shape)),
     answer: RULES_ANSWER_BLOCKS,
     keep: (block, member, shown) => {
-      const kept = EXPLAIN_WALK.keep(block, member, shown);
-      return shown.level === "operation" ? keepRules(kept.block, member, shown) : kept;
+      const restated = restateWords(clampConfidence(block as Block), member);
+      // The rules' checks first, so the references' counts add to theirs (`checks.dropped`, `checks.nulled`).
+      const ruled: Kept = shown.level === "operation" ? keepRules(restated, member, shown) : { block: restated };
+      return keepReferences(ruled.block, member, shown, ruled.metadata);
     },
     asks: (pack) => (pack.level === "operation" && trivialKindOf(pack.unit, units) === undefined ? RULES_ASKED : undefined),
     expects: expectedRules,
