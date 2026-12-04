@@ -14,7 +14,8 @@ is the domain model underlying the code?
 commands, its reading rules. You execute it; you add none.
 
 **Cost.** The facts, the three measures, the verdicts and the lowered model:
-free, seconds, no call. The extraction is the Specy plugin's skill, run in this session by this
+free, seconds, no call. A proposed contexts file is one model call, asked
+for first. The extraction is the Specy plugin's skill, run in this session by this
 session's model: no second provider, no spend in `spend`. It writes `specy/`
 at the repository root, which `git status` shows: that directory is the
 person's.
@@ -123,6 +124,23 @@ explanation.
 codegraph serve "$MODEL" --internal-only --host 127.0.0.1
 ```
 
+**The contexts**, when the person wants the modules split into bounded
+contexts: a model proposes `codegraph.contexts/1` from the modules' hints, the
+imports and the words used in two senses, with the provider allowed at intake
+(`intake.provider`, `$PROVIDER`; with none, skip this). The estimate is free;
+show its figure and ask whether to pay for that one call. Only after an
+explicit yes, the second line:
+
+```bash
+codegraph domain contexts "$MODEL" --provider "$PROVIDER" --estimate
+codegraph domain contexts "$MODEL" --provider "$PROVIDER" --out "$WS/$ROOT.contexts.json" --yes
+```
+
+The summary lists what the checks dropped. The person reads and edits the
+file (an edited file is never replaced: a new proposal goes beside it). Then
+add `--contexts "$WS/$ROOT.contexts.json"` to the line below; without it, one
+context named after the model holds every module.
+
 **The lowered model**, after the verdicts are written (**Write**). With the
 boundaries file step 5 recorded (`steps.meaning.boundaries`, relative to
 `$WS`; `$BOUNDARIES` below), so each entry point gives its command or its
@@ -184,7 +202,9 @@ From the saved files, never from memory. Per main root:
 5. With Specy: the `.domain` by construct (contexts, aggregates, entities,
    value types, events), what `specy validate` said, and the first smells of
    the refactoring report with the hotspot rank of their file.
-6. **The context map**: each candidate context with the evidence it rests on.
+6. **The context map**: with a contexts file, the `map` of `$ROOT.domain` and
+   its `unqualified-dependency` and `mutual-dependency` findings; else each
+   candidate context with the evidence it rests on.
 7. **The URL** of the picture.
 
 Repeat `corpus.excluded` first: an excluded path is shown as excluded.
@@ -217,7 +237,8 @@ The page's rules, and only those. Define each term once (`words.md`).
   hotspot it is the first refactoring, untouched for years it is a note.
 - **The context map**: modules that cluster by chain, change together and
   share a vocabulary are one context; two joined by a cycle of step 1 are
-  not two.
+  not two. In the lowered map the pattern is the person's (`said`) and the
+  position the imports' (the context that depends is downstream).
 
 Say what this language does not give (`capabilities.md`): no enum kind, no
 `state`; no annotation, no framework role.
@@ -244,7 +265,7 @@ each key:
 | `model` | `$ROOT.domain`, lowered: its elements by kind, findings by code, what was not lowered; with Specy, its `.domain` path, counts by construct, what `specy validate` said | `derived` for the lowered file (its `claimed` elements are explain's answers); `explanation`, origin `session`, for Specy's | `$ROOT.domain-summary.txt`; `../specy/<name>.domain` |
 | `toConfirm` | the aggregates, invariants and events to confirm first | `explanation`, origin `session` | `../specy/<name>.domain` |
 | `refactoring` | each smell, its file, its hotspot rank, first ones first | `explanation`, origin `session` | the report, `../specy/…` |
-| `contextMap` | candidate contexts and the evidence of each boundary | `explanation`, origin `explain` | `reports/$ROOT.insights-modules.txt` |
+| `contextMap` | candidate contexts and the evidence of each boundary; with a contexts file, its path and the map's findings | `explanation`, origin `explain`; the file a person kept, `said` | `reports/$ROOT.insights-modules.txt`; `$ROOT.contexts.json` |
 
 Write `verdicts` before the hand-over: the extraction reads them. Without the
 Specy plugin, `model` holds the lowered file alone, `toConfirm` and

@@ -172,7 +172,7 @@ describe("the hazards a command line can carry (PLAN.md §24.9)", () => {
    */
   it("answers a confirmation only after the person's yes, for a stated scope, provider and bound", () => {
     const confirmed = cliLines.filter((line) => line.words.includes("--yes") || line.words.includes("-y"));
-    expect(confirmed.map((line) => line.at.replace(/:\d+$/, ""))).toEqual(["skills/discover-5-meaning/SKILL.md"]);
+    expect(confirmed.map((line) => line.at.replace(/:\d+$/, ""))).toEqual(["skills/discover-5-meaning/SKILL.md", "skills/discover-6-domain/SKILL.md"]);
     const [run] = confirmed;
     const invocation = parse(run!);
     if (invocation.kind !== "run" || invocation.command !== "explain") throw new Error(`${run!.at} is not an explain run`);
@@ -199,6 +199,26 @@ describe("the hazards a command line can carry (PLAN.md §24.9)", () => {
       expect(flags.dryRun || flags.estimate, `${line.at} would make calls`).toBe(true);
     }
     expect(explains[0]!.words, "the plan comes first").toContain("--dry-run");
+  });
+
+  /**
+   * The same principle on step 6's one paid line (PLAN.md §31.8): `domain contexts` is one call, so its bound is
+   * the command's own; it states the provider agreed at intake, an estimate with that provider stands before it,
+   * and the prose between the two asks for an explicit yes.
+   */
+  it("proposes a contexts file only after the person's yes, with a stated provider, its estimate first", () => {
+    const skill = skills().find((candidate) => candidate.name === "discover-6-domain")!;
+    const lines = commandLines(skill.path, skill.text).filter((line) => line.words[1] === "domain" && line.words[2] === "contexts");
+    expect(lines).toHaveLength(2);
+    const [estimate, run] = lines.map((line) => {
+      const parsed = parse(line);
+      if (parsed.kind !== "run" || parsed.command !== "domain-contexts") throw new Error(`${line.at} is not domain contexts`);
+      return { line, options: parsed.options as { provider: string; estimate: boolean; dryRun: boolean; yes: boolean } };
+    });
+    expect([estimate!.options.estimate, estimate!.options.yes]).toEqual([true, false]);
+    expect([run!.options.estimate, run!.options.dryRun, run!.options.yes]).toEqual([false, false, true]);
+    for (const item of [estimate!, run!]) expect(item.options.provider, `${item.line.at}: a stated provider`).not.toBe("auto");
+    expect(prose(skill.text).replace(/\s+/gu, " ")).toMatch(/Only after an explicit yes/);
   });
 
   /**
