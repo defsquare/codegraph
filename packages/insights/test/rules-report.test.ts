@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadSqlite } from "@codegraph/analyzer";
 import { rulesReport } from "../src/rules-report.js";
-import { INSIGHTS_GENERATOR, INSIGHTS_KIND, INSIGHTS_METAMODEL, PROMPT_VERSION, type InsightRecord, type InsightsHeader, type OperationBlock, type Rule, type RuleEffect, type TypeBlock } from "../src/schema.js";
+import { INSIGHTS_GENERATOR, INSIGHTS_KIND, INSIGHTS_METAMODEL, PROMPT_VERSION, type InsightRecord, type InsightsHeader, type Prompt2OperationBlock, type Prompt2Rule, type RuleEffect, type Prompt2TypeBlock } from "../src/schema.js";
 import { decodeInsights, encodeInsightsToString } from "../src/sidecar.js";
 import { sqliteInsightsStore } from "../src/store-sqlite.js";
 
@@ -17,18 +17,18 @@ const HEADER: InsightsHeader = {
   models: { leaf: "m", rollup: "m" }, provider: "openrouter", depth: 1,
   source: { paths: ["model.jsonl"], langs: ["java"], view: { name: "all", filters: [] } },
 };
-const OPERATION: OperationBlock = {
+const OPERATION: Prompt2OperationBlock = {
   name: "f", description: "Does f.", safe: true, idempotent: null, owner: "entity", handlesCommand: null,
   emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], domainTerms: [], words: [], confidence: 0.5,
 };
-const TYPE: TypeBlock = {
+const TYPE: Prompt2TypeBlock = {
   name: "T", description: "A type.", concept: "aggregate", eventKind: null, interfaceRole: null, aggregateRoot: true,
   containedIn: null, syncPattern: null, identity: "id", fields: [], invariants: [], stateMachine: null, relatesTo: [],
   exposes: [], dependsOn: [], domainTerms: [], words: [], confidence: 0.9,
 };
 
 const effect = (kind: RuleEffect["kind"], target: string, matched: boolean | null, value: string | null = null): RuleEffect => ({ kind, target, value, matched });
-const rule = (name: string, kind: Rule["kind"], line: number, effects: RuleEffect[], otherwise: RuleEffect[] = []): Rule => ({
+const rule = (name: string, kind: Prompt2Rule["kind"], line: number, effects: RuleEffect[], otherwise: RuleEffect[] = []): Prompt2Rule => ({
   name, kind, when: `${name} holds`, inputs: [{ name: "x", role: "parameter" }], effects, otherwise, token: "x", at: { file: "src/Order.java", line },
 });
 

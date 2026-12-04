@@ -8,16 +8,17 @@ import { loadSqlite, type SqliteDatabase } from "@codegraph/analyzer";
 import {
   INSIGHTS_GENERATOR,
   INSIGHTS_KIND,
+  INSIGHTS_KIND_1,
   INSIGHTS_METAMODEL,
   PROMPT_VERSION,
   type FailureRecord,
   type InsightRecord,
   type InsightsEof,
   type InsightsHeader,
-  type ModuleBlock,
-  type OperationBlock,
-  type Rule,
-  type TypeBlock,
+  type Prompt2ModuleBlock,
+  type Prompt2OperationBlock,
+  type Prompt2Rule,
+  type Prompt2TypeBlock,
   type WordEntry,
 } from "../src/schema.js";
 import { decodeInsights, encodeInsightsToString } from "../src/sidecar.js";
@@ -41,16 +42,16 @@ const HEADER: InsightsHeader = {
   source: { paths: ["model.jsonl"], langs: ["java"], view: { name: "all", filters: [] } },
 };
 
-const OPERATION: OperationBlock = {
+const OPERATION: Prompt2OperationBlock = {
   name: "f", description: "Does f.", safe: true, idempotent: null, owner: "entity", handlesCommand: null,
   emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], domainTerms: [], confidence: 0.5,
 };
-const TYPE: TypeBlock = {
+const TYPE: Prompt2TypeBlock = {
   name: "T", description: "A type.", concept: "aggregate", eventKind: null, interfaceRole: null, aggregateRoot: true,
   containedIn: null, syncPattern: null, identity: "id", fields: [], invariants: [], stateMachine: null, relatesTo: [],
   exposes: [], dependsOn: [], domainTerms: [], confidence: 0.9,
 };
-const MODULE: ModuleBlock = {
+const MODULE: Prompt2ModuleBlock = {
   name: "M", description: "A module.", apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null,
   sharedKernelHint: null, ubiquitousLanguage: [], confidence: 0.4,
 };
@@ -110,21 +111,58 @@ const blockArb = {
   module: fc.record({ name: text, description: wild, confidence, sharedKernelHint: fc.option(text, { nil: null }), boundedContextHint: fc.option(fc.record({ name: wild, rationale: wild }), { nil: null }), words: wordsArb, glossary: maybe(fc.array(glossaryArb, { maxLength: 2 })) }).map((b) => strip({ ...MODULE, ...b })),
 };
 
+// Prompt 3 (PLAN.md §31.3): the blocks reshaped, references as ids, lines as numbers.
+const ref = fc.option(wild, { nil: null });
+const line = fc.option(fc.nat(), { nil: null });
+const rule3Arb = ruleArb.chain((rule) =>
+  fc.array(fc.record({ name: wild, role: fc.constantFrom("parameter", "receiverField", "argumentField", "local", "result", "constant") }), { maxLength: 2 }).map((inputs) => ({ ...rule, inputs })),
+);
+const module3Arb = fc.record({
+  name: wild, description: wild, serviceKind: fc.option(fc.constantFrom("domainService", "applicationService", "infrastructureService", "repository", "notDomain"), { nil: null }),
+  boundedContextHint: fc.option(fc.record({ name: wild, rationale: wild }), { nil: null }), sharedKernelHint: fc.option(wild, { nil: null }),
+  ubiquitousLanguage: fc.array(fc.record({ term: wild, definition: wild }), { maxLength: 2 }), words: wordsArb, glossary: maybe(fc.array(glossaryArb, { maxLength: 2 })), confidence,
+}).map(strip);
+const block3Arb = {
+  operation: fc.record({
+    name: wild, description: wild, safe: fc.boolean(), idempotent: fc.option(fc.boolean(), { nil: null }),
+    handles: fc.option(fc.record({ command: ref, name: wild }), { nil: null }),
+    emits: fc.array(fc.record({ event: ref, name: wild, kind: fc.constantFrom("internal", "external", "error", "temporal"), at: line }), { maxLength: 2 }),
+    preconditions: fc.array(fc.record({ name: wild, predicate: wild, violationReason: wild, at: line }), { maxLength: 2 }),
+    usesSpi: fc.array(fc.record({ port: ref, name: wild, capability: wild }), { maxLength: 2 }),
+    rules: maybe(fc.array(rule3Arb, { maxLength: 2 })), words: wordsArb, confidence,
+  }).map(strip),
+  type: fc.record({
+    name: wild, description: wild, concept: fc.constantFrom("entity", "aggregate", "repository", "event"), eventKind: fc.option(fc.constantFrom("internal", "error"), { nil: null }),
+    interfaceRole: fc.option(fc.constantFrom("API", "SPI"), { nil: null }), syncPattern: fc.option(fc.constantFrom("synchronous-query", "asynchronous-projection"), { nil: null }),
+    identity: ref, contains: fc.array(wild, { maxLength: 2 }), repositoryFor: ref, about: ref, sourcedFrom: ref,
+    invariants: fc.array(fc.record({ name: wild, predicate: wild, enforcement: fc.constantFrom("rejection", "compensation", "alert"), over: fc.array(wild, { maxLength: 2 }), enforcedBy: fc.array(wild, { maxLength: 2 }) }), { maxLength: 2 }),
+    stateMachine: fc.option(fc.record({ field: wild, states: fc.array(wild, { maxLength: 2 }), transitions: fc.array(fc.record({ from: wild, to: wild, operation: wild }), { maxLength: 2 }) }), { nil: null }),
+    words: wordsArb, confidence,
+  }).map(strip),
+  module: module3Arb,
+  directory: module3Arb,
+};
+
 // Built once, never per draw: a regex arbitrary costs a parse, and drawing a fresh one per record timed this suite out on CI.
 const fingerprintArb = fc.stringMatching(/^[0-9a-f]{64}$/u);
-const envelopeArb = (level: "operation" | "type" | "module") =>
+const envelopeArb = (block: fc.Arbitrary<unknown>, prompt: "3" | undefined) =>
   fc.record({
     key: maybe(keyArb), kind: text, name: maybe(text), file: maybe(text), scc: maybe(fc.array(text, { maxLength: 3 })),
-    origin: fc.constantFrom("llm", "template"), block: blockArb[level as "operation"], fingerprint: fingerprintArb,
+    origin: fc.constantFrom("llm", "template"), prompt: fc.constant(prompt), block, fingerprint: fingerprintArb,
     model: maybe(text), usage: maybe(usageArb), metadata: maybe(fc.dictionary(text, text, { maxKeys: 3 })),
   });
-const ENVELOPES = { operation: envelopeArb("operation"), type: envelopeArb("type"), module: envelopeArb("module") };
+// A record of before (prompts 1 and 2), or of prompt 3 at any level, a directory's included.
+const ENVELOPES = {
+  operation: envelopeArb(blockArb.operation, undefined), type: envelopeArb(blockArb.type, undefined), module: envelopeArb(blockArb.module, undefined),
+};
+const ENVELOPES_3 = {
+  operation: envelopeArb(block3Arb.operation, "3"), type: envelopeArb(block3Arb.type, "3"), module: envelopeArb(block3Arb.module, "3"), directory: envelopeArb(block3Arb.directory, "3"),
+};
+const recordOf = (id: string, level: string, r: object): InsightRecord => strip({ t: "i", id, level, ...r }) as unknown as InsightRecord;
+const prompt2RecordArb = (id: string): fc.Arbitrary<InsightRecord> =>
+  fc.oneof(...(["operation", "type", "module"] as const).map((level) => ENVELOPES[level].map((r) => recordOf(id, level, r))));
 const recordArb = (id: string): fc.Arbitrary<InsightRecord> =>
-  fc.oneof(
-    ...(["operation", "type", "module"] as const).map((level) =>
-      ENVELOPES[level].map((r) => strip({ t: "i", id, level, ...r }) as unknown as InsightRecord),
-    ),
-  );
+  fc.oneof(prompt2RecordArb(id), ...(["operation", "type", "module", "directory"] as const).map((level) => ENVELOPES_3[level].map((r) => recordOf(id, level, r))));
 
 const failureArb = (id: string): fc.Arbitrary<FailureRecord> =>
   fc
@@ -137,14 +175,24 @@ const failureArb = (id: string): fc.Arbitrary<FailureRecord> =>
     .map((f) => strip({ t: "f", id, ...f }) as unknown as FailureRecord);
 
 const ids = fc.uniqueArray(text.filter((s) => s !== ""), { maxLength: 8 });
-const fileArb = fc
-  .tuple(ids, ids)
-  .chain(([recordIds, failureIds]) => fc.tuple(fc.tuple(...recordIds.map(recordArb)), fc.tuple(...failureIds.map(failureArb)), usageArb))
-  .map(([records, failures, usage]) =>
-    encodeInsightsToString(HEADER, records, { ...eof(records.length, failures.length), usage }, failures));
+// The M31d stamp (PLAN.md §31.6): a header with it and one without, which keeps the bytes of before.
+const entriesArb = maybe(fc.record({ count: fc.integer({ min: 1, max: 999 }), digest: fingerprintArb }));
+/**
+ * Any side-car: of kind 2, holding records of both shapes; or of kind 1, as every file of before, holding no record of
+ * prompt 3. Either with the entries stamp or without it.
+ */
+const fileArb = fc.boolean().chain((before) =>
+  fc
+    .tuple(ids, ids)
+    .chain(([recordIds, failureIds]) => fc.tuple(fc.tuple(...recordIds.map(before ? prompt2RecordArb : recordArb)), fc.tuple(...failureIds.map(failureArb)), usageArb, entriesArb))
+    .map(([records, failures, usage, entries]) => {
+      const header: InsightsHeader = before ? { ...HEADER, kind: INSIGHTS_KIND_1 } : HEADER;
+      return encodeInsightsToString(entries === undefined ? header : { ...header, entries }, records, { ...eof(records.length, failures.length), usage }, failures);
+    }),
+);
 
 describe("the side-car is the store's export: decode → import → export is the identity", () => {
-  it("for any side-car the schema admits", () => {
+  it("for any side-car the schema admits, records of both prompts and files of both kinds", () => {
     fc.assert(
       fc.property(fileArb, (sidecar) => {
         const store = memory();
@@ -182,6 +230,20 @@ describe("the side-car is the store's export: decode → import → export is th
     const sidecar = decodeInsights(encodeInsightsToString(HEADER, [op("o/a\u0000b")], eof(1)));
     expect(() => store.importFile(sidecar)).toThrow(/U\+0000/u);
     expect(store.isEmpty()).toBe(true);
+  });
+
+  it("carries the entries stamp last in the header, and a header without one keeps its bytes (M31d)", () => {
+    const entries = { count: 2, digest: "c".repeat(64) };
+    const stamped = encodeInsightsToString({ ...HEADER, entries }, [op("a")], eof(1));
+    expect(stamped.split("\n")[0]).toMatch(/"source":\{.*\},"entries":\{"count":2,"digest":"c{64}"\}\}$/u);
+    const plain = encodeInsightsToString(HEADER, [op("a")], eof(1));
+    expect(plain.split("\n")[0]).not.toContain("entries");
+    for (const sidecar of [stamped, plain]) {
+      const store = memory();
+      store.importFile(decodeInsights(sidecar));
+      expect(exportOf(store)).toBe(sidecar);
+      store.close();
+    }
   });
 
   it("an empty store says so, and an imported one does not", () => {
@@ -233,7 +295,8 @@ describe("storeBook (M16b): the walk reads the store, one record at a time", () 
     expect(book.fingerprint("o/b")).toBe("b".repeat(64));
     expect(book.fingerprint("nope")).toBeUndefined();
     expect(book.summary("t/A")).toEqual({ description: "A type.", concept: "aggregate" });
-    expect(book.summary("o/a")).toEqual({ description: "Does f.", concept: "owned by entity" });
+    // An operation is quoted by its description alone since prompt 3, a record of before (an `owner`) included.
+    expect(book.summary("o/a")).toEqual({ description: "Does f.", concept: undefined });
     expect(book.summary("nope")).toBeUndefined();
     expect(book.all().map((r) => r.id)).toEqual(["o/a", "o/b", "t/A"]);
   });
@@ -319,7 +382,7 @@ describe("storeBook (M16b): the walk reads the store, one record at a time", () 
     store.fail(run, failure("o/c"));
     void book.put("o/c", [op("o/c", { fingerprint: "c".repeat(64) })]);
     expect(book.fingerprint("o/c")).toBe("c".repeat(64));
-    expect(book.summary("o/c")).toEqual({ description: "Does f.", concept: "owned by entity" });
+    expect(book.summary("o/c")).toEqual({ description: "Does f.", concept: undefined });
     expect(book.size()).toBe(4);
     expect(store.failures()).toEqual([]);
     // Re-explaining a unit replaces, it does not grow the book.
@@ -365,7 +428,7 @@ describe("a reader's questions (M16c): projections, never blocks — and a store
     t: "i", id, level: "module", kind: "package", origin: "llm", fingerprint: FP,
     block: { ...MODULE, boundedContextHint: context === null ? null : { name: context, rationale: "r" } },
   });
-  const typed = (id: string, concept: TypeBlock["concept"], confidence: number, extra: Partial<InsightRecord> = {}): InsightRecord =>
+  const typed = (id: string, concept: Prompt2TypeBlock["concept"], confidence: number, extra: Partial<InsightRecord> = {}): InsightRecord =>
     ({ ...type(id), block: { ...TYPE, concept, confidence, description: `About ${id}.` }, ...extra }) as InsightRecord;
   const seeded = () => {
     const store = memory();
@@ -393,7 +456,7 @@ describe("a reader's questions (M16c): projections, never blocks — and a store
   it("a row's concept is THE label a prompt would quote — one rule, whoever asks", () => {
     const store = seeded();
     const byId = new Map(store.query({}).map((r) => [r.id, r.concept]));
-    expect(byId.get("o/b")).toBe("owned by entity");
+    expect(byId.get("o/b")).toBeUndefined();
     expect(byId.get("m/order")).toBe("context: Ordering");
     for (const row of store.query({})) expect(row.concept).toBe(store.summary(row.id)?.concept);
   });
@@ -706,7 +769,7 @@ describe("version 2 (M19c): insight_word, a projection of every record's words",
     it("a reader refuses it, names the way to migrate without a call, and leaves its bytes alone", () => {
       const path = v1Store();
       const before = readFileSync(path);
-      expect(() => open(path, true)).toThrow(/at version 1 and this build reads 2 to 3.*--dry-run/u);
+      expect(() => open(path, true)).toThrow(/at version 1 and this build reads 2 to 4.*--dry-run/u);
       expect(readFileSync(path).equals(before)).toBe(true);
     });
 
@@ -733,7 +796,7 @@ describe("version 3 (M30): an operation's block may hold rules, and a build that
    * read: its export of a store that was PAID for would lose them without a word. Version 3 is the refusal. It
    * changes no table, so a store this build wrote, stamped back to 2, IS a version-2 store.
    */
-  const RULE: Rule = {
+  const RULE: Prompt2Rule = {
     name: "A negative quantity is refused", kind: "guard", when: "the quantity is negative", inputs: [{ name: "quantity", role: "parameter" }],
     effects: [{ kind: "raise", target: "EmptyBasket", value: null, matched: true }], otherwise: [], token: "quantity", at: { file: "src/Order.java", line: 12 },
   };
@@ -766,8 +829,8 @@ describe("version 3 (M30): an operation's block may hold rules, and a build that
     }
   };
 
-  it("is this build's version, and a reader reads from 2: version 3 moved no table", () => {
-    expect(INSIGHTS_DB_VERSION).toBe(3);
+  it("a reader reads from 2: version 3 moved no table", () => {
+    expect(INSIGHTS_DB_VERSION).toBeGreaterThanOrEqual(3);
     expect(INSIGHTS_DB_READS_FROM).toBe(2);
   });
 
@@ -781,7 +844,7 @@ describe("version 3 (M30): an operation's block may hold rules, and a build that
     expect(versionOf(path)).toBe(2);
   });
 
-  it("a writer stamps it 3 and exports the bytes it held", () => {
+  it("a writer stamps it this build's version and exports the bytes it held", () => {
     const path = v2Store();
     const reader = sqliteInsightsStore(loadSqlite().open(path), { readOnly: true });
     const before = exportOf(reader);
@@ -790,7 +853,72 @@ describe("version 3 (M30): an operation's block may hold rules, and a build that
     expect(exportOf(store)).toBe(before);
     expect(before).toContain('"rules":[{');
     store.close();
+    expect(versionOf(path)).toBe(INSIGHTS_DB_VERSION);
+  });
+});
+
+/* ── version 4 (M31a): no table moved; a block may be of prompt 3 ── */
+
+describe("version 4 (M31a): a block may be of prompt 3, and a build that reads 3 must not open it", () => {
+  /*
+   * A build that reads version 3 parses every block with prompt 2's schema: a prompt-3 block would fail on read, or
+   * lose its keys. Version 4 is the refusal, as version 3 was for rules (PLAN.md §31.4). No table moves, so a reader
+   * still reads from 2, and a store of before (version 3, prompt-2 records) is migrated with every record kept.
+   */
+  let dir: string | undefined;
+  afterEach(() => {
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+  const v3Store = (): string => {
+    dir = mkdtempSync(join(tmpdir(), "insights-v3-"));
+    const path = join(dir, "model.insights.db");
+    const store = sqliteInsightsStore(loadSqlite().open(path));
+    const run = store.beginRun({ header: HEADER, startedAt: "t" });
+    store.putUnit(run, "o/place", [op("o/place")]);
+    store.putUnit(run, "t/Order", [type("t/Order")]);
+    store.close();
+    const stamp = loadSqlite().open(path);
+    stamp.exec("PRAGMA user_version = 3");
+    stamp.close();
+    return path;
+  };
+  const versionOf = (path: string): unknown => {
+    const db = loadSqlite().open(path);
+    try {
+      return db.prepare("PRAGMA user_version").get()?.["user_version"];
+    } finally {
+      db.close();
+    }
+  };
+
+  it("is this build's version, and a reader still reads from 2", () => {
+    expect(INSIGHTS_DB_VERSION).toBe(4);
+    expect(INSIGHTS_DB_READS_FROM).toBe(2);
+  });
+
+  it("a store of before is read as it is by a reader, migrated to 4 by a writer, its records' bytes kept", () => {
+    const path = v3Store();
+    const reader = sqliteInsightsStore(loadSqlite().open(path), { readOnly: true });
+    const before = exportOf(reader);
+    reader.close();
     expect(versionOf(path)).toBe(3);
+    const store = sqliteInsightsStore(loadSqlite().open(path));
+    expect(store.records().map((r) => r.id)).toEqual(["o/place", "t/Order"]);
+    expect(exportOf(store)).toBe(before);
+    store.close();
+    expect(versionOf(path)).toBe(4);
+  });
+
+  it("a build that reads up to 3 refuses it, untouched: as this one refuses a store of version 5", () => {
+    const path = v3Store();
+    const stamp = loadSqlite().open(path);
+    stamp.exec(`PRAGMA user_version = ${INSIGHTS_DB_VERSION + 1}`);
+    stamp.close();
+    const bytes = readFileSync(path);
+    expect(() => sqliteInsightsStore(loadSqlite().open(path))).toThrow(new RegExp(`store version ${INSIGHTS_DB_VERSION + 1}, this build reads up to ${INSIGHTS_DB_VERSION}\\); it was left untouched`, "u"));
+    expect(() => sqliteInsightsStore(loadSqlite().open(path), { readOnly: true })).toThrow(/newer codegraph/u);
+    expect(readFileSync(path).equals(bytes)).toBe(true);
   });
 });
 
@@ -857,7 +985,7 @@ describe("insightsStorePathFor", () => {
 });
 
 describe("directory records (M27d): the fourth level, stored as index 3", () => {
-  const DIRECTORY: ModuleBlock = { ...MODULE, name: "Orders", boundedContextHint: { name: "Ordering", rationale: "its own words" }, words: [], glossary: [] };
+  const DIRECTORY: Prompt2ModuleBlock = { ...MODULE, name: "Orders", boundedContextHint: { name: "Ordering", rationale: "its own words" }, words: [], glossary: [] };
   const directory = (id: string): InsightRecord => ({ t: "i", id, level: "directory", kind: "directory", name: id, origin: "llm", block: DIRECTORY, fingerprint: FP }) as InsightRecord;
   const moduleRecord = (id: string): InsightRecord => ({ t: "i", id, level: "module", kind: "module", origin: "llm", block: MODULE, fingerprint: FP });
 

@@ -419,6 +419,7 @@ claude plugin tag plugin --push                            # at a release: codeg
 #   `matched` true | false | null from the facts, never from the model. `rules` absent = not asked, [] = none found.
 #   The plan's `rules:` line prices them (265 output tokens per expected rule, fitted on two live runs) and counts the operations a store explained
 #   before is asked again; --no-rules (a --walk file: answer.rules false) keeps every byte of before
+./bin/codegraph explain model.jsonl --src DIR --no-boundaries --estimate   # a store whose header names `entries` refuses a run without its file; this folds them back (IN-15, PLAN §31.6; walk too)
 ./bin/codegraph insights model.jsonl --rules [--kind guard|branch|loop] [--unmatched] [--json]
 #   every rule of explain's store, one line each, effects marked [matched] / [unmatched] / [unchecked]; the summary
 #   and --id say which operations were explained without their rules

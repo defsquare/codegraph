@@ -1,6 +1,7 @@
 import { EXPLAIN_RECORDS, describeWalk, mismatchPhrase, storedWalkOf, walkMismatch, type RecordFormat } from "./format.js";
 import {
   FailureRecord,
+  INSIGHTS_KIND_1,
   InsightRecord,
   InsightsEof,
   type InsightsHeader,
@@ -34,6 +35,12 @@ import {
  * the same for all, the block is checked by the walk's own schema on the way in
  * and out, and a file whose header names another walk is refused at line 1.
  * The `…Insights` functions are explain's instance of it.
+ *
+ * TWO KINDS OF EXPLAIN FILE (PLAN.md §31.4). `codegraph.insights/1` holds
+ * records of before prompt 3 only; `codegraph.insights/2`, written from the
+ * first run under prompt 3, may hold both shapes. A `/1` file holding a
+ * prompt-3 record is refused both ways: an older build reads `/1`, and must
+ * refuse such a record by the file's kind rather than fail on the record.
  */
 
 /** A record's place in the side-car, and a level's index in the store: `LEVELS` order, `directory` last. */
@@ -81,6 +88,12 @@ export function mergeRecords<R extends WalkRecord>(base: Iterable<R>, journal: I
   return sortRecords(merged.values());
 }
 
+/** Why a record may not sit under a header: one of prompt 3 under `codegraph.insights/1`. Undefined when it may. */
+function promptBeyondKind(header: StoreHeader, record: WalkRecord): string | undefined {
+  if (header.kind !== INSIGHTS_KIND_1 || record.prompt === undefined) return undefined;
+  return `is of prompt ${record.prompt}, which a ${INSIGHTS_KIND_1} file never holds: a file of prompt 3 is of a later kind`;
+}
+
 /** Key order normalized through the schema: a record built in memory and one read back serialize alike. */
 export function encodeRecord(record: InsightRecord): string {
   return JSON.stringify(InsightRecord.parse(record));
@@ -107,8 +120,14 @@ export function* encodeRecords<R extends WalkRecord, H extends StoreHeader>(
   if (mismatch !== undefined) {
     throw new InsightsFileError(found === undefined ? `this header is no walk's, not of ${describeWalk(format)}` : `this header is ${mismatchPhrase(found, format, mismatch)}`);
   }
-  yield JSON.stringify(format.header.parse(header));
-  for (const record of sortRecords(records)) yield JSON.stringify(format.record.parse(record));
+  const parsedHeader = format.header.parse(header);
+  yield JSON.stringify(parsedHeader);
+  for (const record of sortRecords(records)) {
+    const parsed = format.record.parse(record);
+    const misfiled = promptBeyondKind(parsedHeader, parsed);
+    if (misfiled !== undefined) throw new InsightsFileError(`the record ${parsed.id} ${misfiled}`);
+    yield JSON.stringify(parsed);
+  }
   for (const failure of sortFailures(failures)) yield JSON.stringify(FailureRecord.parse(failure));
   yield JSON.stringify(InsightsEof.parse(eof));
 }
@@ -217,6 +236,8 @@ export function decodeRecords<R extends WalkRecord, H extends StoreHeader>(forma
     if (!parsed.success) {
       throw new InsightsFileError(`line ${i + 1}: invalid ${format.noun}: ${issueOf(parsed.error, withPath)}`);
     }
+    const misfiled = promptBeyondKind(header.data, parsed.data);
+    if (misfiled !== undefined) throw new InsightsFileError(`line ${i + 1}: ${misfiled}`);
     records.push(parsed.data);
   }
   return {

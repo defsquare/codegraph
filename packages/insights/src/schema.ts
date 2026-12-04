@@ -7,9 +7,11 @@ import {
   FIELD_KINDS,
   INTERFACE_ROLES,
   OPERATION_OWNERS,
+  PROMPT2_RULE_INPUT_ROLES,
   RULE_EFFECT_KINDS,
   RULE_INPUT_ROLES,
   RULE_KINDS,
+  SERVICE_KINDS,
   SYNC_PATTERNS,
 } from "./ddd.js";
 
@@ -37,9 +39,24 @@ import {
  * was explained before, templated, or asked with `--no-rules` — and the
  * default answer may not (`RULES_ANSWER_BLOCKS`). ABSENT IS NOT ASKED; an empty
  * list is asked, and none found.
+ *
+ * TWO SHAPES, TOLD APART BY THE RECORD (PLAN.md §31.3). Prompt 3 reshaped
+ * every block: what the code model holds left it, a reference became an id
+ * the prompt wrote. A record of prompt 3 says so with `prompt: "3"` after
+ * `origin`; a record of before has no such key and keeps its prompt-2 shape
+ * (`Prompt2OperationBlock`, …), decoded and re-encoded to its bytes. The store
+ * keeps it until its unit is asked again: it is not a cache.
  */
 
-export const INSIGHTS_KIND = "codegraph.insights/1";
+/** Explain's side-car kind since prompt 3: a file that may hold a prompt-3 record. An older build refuses it by its kind. */
+export const INSIGHTS_KIND = "codegraph.insights/2";
+/** The kind of every explain side-car written before prompt 3: prompt-1 and prompt-2 records only, read as it was. */
+export const INSIGHTS_KIND_1 = "codegraph.insights/1";
+/** Every kind an explain side-car or store header may carry. */
+export const INSIGHTS_KINDS = [INSIGHTS_KIND_1, INSIGHTS_KIND] as const;
+export type InsightsKind = (typeof INSIGHTS_KINDS)[number];
+/** Whether a header's kind is explain's, of either version. */
+export const isInsightsKind = (kind: unknown): kind is InsightsKind => (INSIGHTS_KINDS as readonly unknown[]).includes(kind);
 /** A walk's side-car (PLAN.md §22.4) — not `codegraph.walk/1`, which is a definition FILE's kind: two formats, two kinds. */
 export const WALK_RECORDS_KIND = "codegraph.walkRecords/1";
 /** The built-in walk's name: its store is `<model>.insights.db`, its kind `INSIGHTS_KIND`. */
@@ -47,8 +64,16 @@ export const EXPLAIN_WALK_NAME = "explain";
 export const INSIGHTS_GENERATOR = "@codegraph/insights";
 /** The vocabulary a side-car speaks (see ddd.ts). */
 export const INSIGHTS_METAMODEL = "specy.domain/3";
-/** Bump whenever the prompt or a block shape changes: every fingerprint includes it. */
-export const PROMPT_VERSION = "2";
+/**
+ * Explain's prompt version. Bump whenever explain's prompt or a block shape changes: every fingerprint of explain
+ * includes it, and a record asked under "3" or later carries it (`prompt`). Explain's spec says it (`WalkSpec.prompt`).
+ */
+export const PROMPT_VERSION = "3";
+/**
+ * The engine's prompt version: what a walk's fingerprint hashes when its spec says none, and a walk's header carries.
+ * Explain's moved to 3 with its blocks (PLAN.md §31.4); no walk's prompt moved, so no walk's store is asked again.
+ */
+export const WALK_PROMPT_VERSION = "2";
 
 /** What every walk walks: the default of every selection, definition and flag. */
 export const BASE_LEVELS = ["operation", "type", "module"] as const;
@@ -125,15 +150,17 @@ export type RuleEffect = z.infer<typeof RuleEffect>;
  * One conditional construct an operation holds ITSELF (PLAN.md §30.1): its
  * predicate over inputs and the effects it has. A language model's reading —
  * the code model holds no data flow — carried with the line that decides it.
+ * The roles of its inputs are prompt 3's (`receiverField`, `argumentField`) or,
+ * on a record of before, prompt 2's (`field`).
  */
-const ruleOf = <E extends z.ZodType>(effect: E) =>
+const ruleOf = <E extends z.ZodType, R extends readonly [string, ...string[]]>(effect: E, roles: R) =>
   z.object({
     name,
     kind: z.enum(RULE_KINDS),
     /** The predicate, in domain words. */
     when: z.string(),
     /** The names the predicate reads, as written. */
-    inputs: z.array(z.object({ name, role: z.enum(RULE_INPUT_ROLES) })),
+    inputs: z.array(z.object({ name, role: z.enum(roles) })),
     effects: z.array(effect),
     /** The else arm; empty when there is none. */
     otherwise: z.array(effect),
@@ -142,75 +169,89 @@ const ruleOf = <E extends z.ZodType>(effect: E) =>
     /** The deciding line. */
     at: z.object({ file: z.string(), line: z.number() }),
   });
-export const Rule = ruleOf(RuleEffect);
+export const Rule = ruleOf(RuleEffect, RULE_INPUT_ROLES);
 export type Rule = z.infer<typeof Rule>;
+/** A rule as prompt 2 recorded it: one `field` role. */
+export const Prompt2Rule = ruleOf(RuleEffect, PROMPT2_RULE_INPUT_ROLES);
+export type Prompt2Rule = z.infer<typeof Prompt2Rule>;
+/** A rule as a store holds it: of either prompt. */
+export type StoredRule = Rule | Prompt2Rule;
 /** A rule as the model answers it: its effects carry no `matched`. */
-const AnsweredRule = ruleOf(AnsweredEffect);
+const AnsweredRule = ruleOf(AnsweredEffect, RULE_INPUT_ROLES);
+const Prompt2AnsweredRule = ruleOf(AnsweredEffect, PROMPT2_RULE_INPUT_ROLES);
 
-/** Specy § Operation. */
+/**
+ * AN ENTITY REFERENCE (prompt 3): an id the prompt wrote, in the parentheses where IN-10 writes one, copied as it is
+ * — or null when the thing was not shown. Beside a null reference, a `name` is the model's proposal for something
+ * the code does not declare (a command that is only a handler's parameters). Checked on receipt by M31b, not here.
+ */
+const entity = z.string();
+/** A field of the type, by its name as the prompt showed it. */
+const field = z.string();
+/** A line of the member's own shown source, by its file line number. */
+const line = z.number();
+
+/** Specy § Operation, prompt 3 (PLAN.md §31.3). */
 export const OperationBlock = z.object({
   name,
   description,
   /** Read-only (no state mutation) or not. */
   safe: z.boolean(),
   idempotent: z.boolean().nullable(),
-  owner: z.enum(OPERATION_OWNERS),
-  /** The command this operation handles, when it is a command handler. */
-  handlesCommand: z.string().nullable(),
-  emits: z.array(z.object({ name, kind: z.enum(EVENT_KINDS) })),
-  preconditions: z.array(z.object({ name, predicate: z.string(), violationReason: z.string() })),
-  postconditions: z.array(z.object({ name, predicate: z.string() })),
-  invariantsEnforced: z.array(z.string()),
-  /** External capabilities the operation needs (persistence, messaging, a gateway…), as SPIs. */
-  usesSpi: z.array(z.object({ name, capability: z.string() })),
+  /** The command this operation handles, when it is a command handler: the command's type when one was shown. */
+  handles: z.object({ command: entity.nullable(), name }).nullable(),
+  /** The events it emits; an exception thrown to reject a request is an error event. */
+  emits: z.array(z.object({ event: entity.nullable(), name, kind: z.enum(EVENT_KINDS), at: line.nullable() })),
+  /** The predicates it checks before acting, each with the reason a violation is refused with. */
+  preconditions: z.array(z.object({ name, predicate: z.string(), violationReason: z.string(), at: line.nullable() })),
+  /** External capabilities the operation needs (persistence, messaging, a gateway…), as SPIs: the port it reaches them through. */
+  usesSpi: z.array(z.object({ port: entity.nullable(), name, capability: z.string() })),
   /** The conditional constructs it holds itself. Absent: not asked (see the head of this file). */
   rules: z.array(Rule).optional(),
-  domainTerms: z.array(z.string()),
   words,
   confidence,
 });
 export type OperationBlock = z.infer<typeof OperationBlock>;
 
-/** Specy § Entity / Aggregate / Value Type / … — which concept a type realizes, and its structure. */
+/** Specy § Entity / Aggregate / Value Type / … — which concept a type realizes, prompt 3: what the model does not hold. */
 export const TypeBlock = z.object({
   name,
   description,
   concept: z.enum(DOMAIN_CONCEPTS),
   eventKind: z.enum(EVENT_KINDS).nullable(),
   interfaceRole: z.enum(INTERFACE_ROLES).nullable(),
-  /** For an aggregate: this type is the root. For an entity: it is inside `containedIn`. */
-  aggregateRoot: z.boolean().nullable(),
-  containedIn: z.string().nullable(),
   syncPattern: z.enum(SYNC_PATTERNS).nullable(),
   /** The identity field, for entities. */
-  identity: z.string().nullable(),
-  fields: z.array(z.object({ name, type: z.string(), kind: z.enum(FIELD_KINDS) })),
-  invariants: z.array(z.object({ name, predicate: z.string(), enforcement: z.enum(ENFORCEMENTS) })),
+  identity: field.nullable(),
+  /** An aggregate's: the entities and value types inside its boundary. */
+  contains: z.array(entity),
+  /** A repository's: the entity or aggregate it stores. */
+  repositoryFor: entity.nullable(),
+  /** An event's: the entity it is about. */
+  about: entity.nullable(),
+  /** A read-only entity's: the system that owns its state. */
+  sourcedFrom: z.string().nullable(),
+  /** `over`: the fields its predicate reads; `enforcedBy`: the operations that check it. */
+  invariants: z.array(z.object({ name, predicate: z.string(), enforcement: z.enum(ENFORCEMENTS), over: z.array(field), enforcedBy: z.array(entity) })),
   stateMachine: z
     .object({
+      /** The field whose value is the state. */
+      field,
       states: z.array(z.string()),
-      transitions: z.array(z.object({ from: z.string(), to: z.string(), operation: z.string() })),
+      transitions: z.array(z.object({ from: z.string(), to: z.string(), operation: entity })),
     })
     .nullable(),
-  relatesTo: z.array(z.object({ name, concept: z.enum(DOMAIN_CONCEPTS) })),
-  /** Operations that form this type's public surface (its API). */
-  exposes: z.array(z.string()),
-  /** Ports this type needs from others, with the role they play for it. */
-  dependsOn: z.array(z.object({ name, role: z.enum(INTERFACE_ROLES) })),
-  domainTerms: z.array(z.string()),
   words,
   confidence,
 });
 export type TypeBlock = z.infer<typeof TypeBlock>;
 
-/** Specy § Module. */
+/** Specy § Module, prompt 3: a directory answers the same block. */
 export const ModuleBlock = z.object({
   name,
   description,
-  apis: z.array(z.object({ name, operations: z.array(z.string()) })),
-  spis: z.array(z.object({ name, capability: z.string() })),
-  dependsOn: z.array(z.string()),
-  concepts: z.array(z.object({ name, concept: z.enum(DOMAIN_CONCEPTS) })),
+  /** What the operations it holds directly, outside any type, form together; null when it holds none. */
+  serviceKind: z.enum(SERVICE_KINDS).nullable(),
   boundedContextHint: z.object({ name, rationale: z.string() }).nullable(),
   /** For a module in a dependency cycle: why the group is inseparable, or how to split it. */
   sharedKernelHint: z.string().nullable(),
@@ -222,14 +263,82 @@ export const ModuleBlock = z.object({
 });
 export type ModuleBlock = z.infer<typeof ModuleBlock>;
 
-/** A directory answers a module's block: a Specy Module made of the files and directories below it. */
+/** Specy § Operation, as prompts 1 and 2 asked it: read on a record of before, asked no more. */
+export const Prompt2OperationBlock = z.object({
+  name,
+  description,
+  safe: z.boolean(),
+  idempotent: z.boolean().nullable(),
+  owner: z.enum(OPERATION_OWNERS),
+  handlesCommand: z.string().nullable(),
+  emits: z.array(z.object({ name, kind: z.enum(EVENT_KINDS) })),
+  preconditions: z.array(z.object({ name, predicate: z.string(), violationReason: z.string() })),
+  postconditions: z.array(z.object({ name, predicate: z.string() })),
+  invariantsEnforced: z.array(z.string()),
+  usesSpi: z.array(z.object({ name, capability: z.string() })),
+  rules: z.array(Prompt2Rule).optional(),
+  domainTerms: z.array(z.string()),
+  words,
+  confidence,
+});
+export type Prompt2OperationBlock = z.infer<typeof Prompt2OperationBlock>;
+
+/** A type's block as prompts 1 and 2 asked it. */
+export const Prompt2TypeBlock = z.object({
+  name,
+  description,
+  concept: z.enum(DOMAIN_CONCEPTS),
+  eventKind: z.enum(EVENT_KINDS).nullable(),
+  interfaceRole: z.enum(INTERFACE_ROLES).nullable(),
+  aggregateRoot: z.boolean().nullable(),
+  containedIn: z.string().nullable(),
+  syncPattern: z.enum(SYNC_PATTERNS).nullable(),
+  identity: z.string().nullable(),
+  fields: z.array(z.object({ name, type: z.string(), kind: z.enum(FIELD_KINDS) })),
+  invariants: z.array(z.object({ name, predicate: z.string(), enforcement: z.enum(ENFORCEMENTS) })),
+  stateMachine: z
+    .object({
+      states: z.array(z.string()),
+      transitions: z.array(z.object({ from: z.string(), to: z.string(), operation: z.string() })),
+    })
+    .nullable(),
+  relatesTo: z.array(z.object({ name, concept: z.enum(DOMAIN_CONCEPTS) })),
+  exposes: z.array(z.string()),
+  dependsOn: z.array(z.object({ name, role: z.enum(INTERFACE_ROLES) })),
+  domainTerms: z.array(z.string()),
+  words,
+  confidence,
+});
+export type Prompt2TypeBlock = z.infer<typeof Prompt2TypeBlock>;
+
+/** A module's (and a directory's) block as prompts 1 and 2 asked it. */
+export const Prompt2ModuleBlock = z.object({
+  name,
+  description,
+  apis: z.array(z.object({ name, operations: z.array(z.string()) })),
+  spis: z.array(z.object({ name, capability: z.string() })),
+  dependsOn: z.array(z.string()),
+  concepts: z.array(z.object({ name, concept: z.enum(DOMAIN_CONCEPTS) })),
+  boundedContextHint: z.object({ name, rationale: z.string() }).nullable(),
+  sharedKernelHint: z.string().nullable(),
+  ubiquitousLanguage: z.array(z.object({ term: z.string(), definition: z.string() })),
+  words,
+  glossary: z.array(GlossaryEntry).optional(),
+  confidence,
+});
+export type Prompt2ModuleBlock = z.infer<typeof Prompt2ModuleBlock>;
+
+/** A directory answers a module's block: a Specy Module made of the files and directories below it. Prompt 3's. */
 export const BLOCKS = { operation: OperationBlock, type: TypeBlock, module: ModuleBlock, directory: ModuleBlock } as const;
-export type Block = OperationBlock | TypeBlock | ModuleBlock;
+/** The blocks a record of before holds. */
+export const PROMPT2_BLOCKS = { operation: Prompt2OperationBlock, type: Prompt2TypeBlock, module: Prompt2ModuleBlock, directory: Prompt2ModuleBlock } as const;
+/** Any explain block a record may hold, of either prompt. */
+export type Block = OperationBlock | TypeBlock | ModuleBlock | Prompt2OperationBlock | Prompt2TypeBlock | Prompt2ModuleBlock;
 export type BlockOf<L extends Level> = z.infer<(typeof BLOCKS)[L]>;
 
 /**
- * What a model must answer under prompt 2 as it was, before an operation was asked its rules (`--no-rules`): the
- * blocks with every field prompt 2 added required, and no `rules` key at all — the schema sent keeps its bytes.
+ * What a model must answer without the rules (`--no-rules`): the blocks with every field prompt 2 added required,
+ * and no `rules` key at all.
  */
 export const ANSWER_BLOCKS = {
   operation: OperationBlock.omit({ rules: true }).required({ words: true }),
@@ -244,6 +353,18 @@ export const RULES_ANSWER_BLOCKS = {
   operation: OperationBlock.required({ words: true }).extend({ rules: z.array(AnsweredRule) }),
 } as const;
 
+/** Prompt 2's answers, `--no-rules` and default: what was asked before prompt 3, kept for what pins it. */
+export const PROMPT2_ANSWER_BLOCKS = {
+  operation: Prompt2OperationBlock.omit({ rules: true }).required({ words: true }),
+  type: Prompt2TypeBlock.required({ words: true }),
+  module: Prompt2ModuleBlock.required({ words: true, glossary: true }),
+  directory: Prompt2ModuleBlock.required({ words: true, glossary: true }),
+} as const;
+export const PROMPT2_RULES_ANSWER_BLOCKS = {
+  ...PROMPT2_ANSWER_BLOCKS,
+  operation: Prompt2OperationBlock.required({ words: true }).extend({ rules: z.array(Prompt2AnsweredRule) }),
+} as const;
+
 /** What the model returns for a unit whose members form a cycle: one block per member id. Any walk's block. */
 export function cycleResponseSchema<B extends z.ZodType>(block: B) {
   return z.object({ members: z.array(z.object({ id: z.string(), block })) });
@@ -255,20 +376,32 @@ export function sccResponseSchema<L extends Level>(level: L) {
 }
 
 /**
- * The label a prompt quotes of an explain record (the type's concept, the
- * operation's owner, the module's context hint): one rule, whoever asks — the
- * explain spec's quote and the store's SQL projection both feed it.
+ * The label a prompt quotes of an explain record (the type's concept, the module's context hint): one rule, whoever
+ * asks — the explain spec's quote and the store's SQL projection both feed it. An operation has none since prompt 3:
+ * its owner is its type's concept once the type is answered (PLAN.md §31.3), and a record of before that still
+ * holds an `owner` is quoted as one of prompt 3 is, by its description alone.
  */
-export function conceptLabel(level: Level, block: { owner?: string | undefined; concept?: string | undefined; context?: string | undefined }): string | undefined {
+export function conceptLabel(level: Level, block: { concept?: string | undefined; context?: string | undefined }): string | undefined {
   switch (level) {
     case "operation":
-      return block.owner === undefined || block.owner === "unknown" ? undefined : `owned by ${block.owner}`;
+      return undefined;
     case "type":
       return block.concept;
     case "module":
     case "directory":
       return block.context === undefined ? undefined : `context: ${block.context}`;
   }
+}
+
+/**
+ * Which prompt a stored block was asked under, read off the block: a prompt-3 block holds a key no block of before
+ * holds (`handles`, `contains`, `serviceKind`), and each shape's schema refuses the other's. The store keeps no column
+ * for it (version 4 moved no table), so a record read back takes its `prompt` from here.
+ */
+export function promptOfBlock(level: Level, block: unknown): "3" | undefined {
+  if (block === null || typeof block !== "object") return undefined;
+  const key = level === "operation" ? "handles" : level === "type" ? "contains" : "serviceKind";
+  return Object.hasOwn(block, key) ? "3" : undefined;
 }
 
 /** The natural key (core's `NaturalKey`), carried so a re-extraction re-joins without parsing ids. */
@@ -294,9 +427,11 @@ export type Origin = (typeof ORIGINS)[number];
  * One record shape per level. The KEY ORDER here is the order on the wire:
  * `encodeInsights` re-parses every record through this schema before
  * stringifying, so a record built in memory and one read back from disk
- * serialize to the same bytes.
+ * serialize to the same bytes. `prompt` sits after `origin`: absent on a
+ * walk's record and on every explain record of before, `"3"` on one asked
+ * under prompt 3 (PLAN.md §31.4).
  */
-function recordShape<L extends Level, B extends z.ZodType>(level: L, block: B) {
+function recordShape<L extends Level, B extends z.ZodType, P extends z.ZodType>(level: L, block: B, prompt: P) {
   return z.object({
     t: z.literal("i"),
     /** The rendered entity id — compared as an opaque token, never parsed. */
@@ -310,6 +445,8 @@ function recordShape<L extends Level, B extends z.ZodType>(level: L, block: B) {
     /** Present when the unit sits in a dependency cycle: every member, sorted, this id included. */
     scc: z.array(z.string()).optional(),
     origin: z.enum(ORIGINS),
+    /** The prompt the block was asked under, from prompt 3 on; absent before, and on a walk's record. */
+    prompt,
     block,
     /** sha256 hex of everything the explanation was computed from — see fingerprint.ts. */
     fingerprint: z.string().length(64),
@@ -320,24 +457,52 @@ function recordShape<L extends Level, B extends z.ZodType>(level: L, block: B) {
   });
 }
 
+/** No `prompt` key: a record of before prompt 3, and a walk's. */
+const NO_PROMPT = z.undefined().optional();
+/** A record of prompt 3. */
+const PROMPT_3 = z.literal("3");
+
+/** Each level's explain record: the shape of prompt 3, or the one of before, told apart by `prompt`. */
 export const InsightRecord = z.discriminatedUnion("level", [
-  recordShape("operation", OperationBlock),
-  recordShape("type", TypeBlock),
-  recordShape("module", ModuleBlock),
-  recordShape("directory", ModuleBlock),
+  z.discriminatedUnion("prompt", [recordShape("operation", OperationBlock, PROMPT_3), recordShape("operation", Prompt2OperationBlock, NO_PROMPT)]),
+  z.discriminatedUnion("prompt", [recordShape("type", TypeBlock, PROMPT_3), recordShape("type", Prompt2TypeBlock, NO_PROMPT)]),
+  z.discriminatedUnion("prompt", [recordShape("module", ModuleBlock, PROMPT_3), recordShape("module", Prompt2ModuleBlock, NO_PROMPT)]),
+  z.discriminatedUnion("prompt", [recordShape("directory", ModuleBlock, PROMPT_3), recordShape("directory", Prompt2ModuleBlock, NO_PROMPT)]),
 ]);
 export type InsightRecord = z.infer<typeof InsightRecord>;
+/** An explain record of prompt 3, and one of before. */
+export type Prompt3Record = Extract<InsightRecord, { prompt: "3" }>;
+export type Prompt2Record = Exclude<InsightRecord, { prompt: "3" }>;
+
+/**
+ * An explain record READ BACK from a store: the store keeps no column for `prompt` (version 4 moved no table), so it
+ * is restated from the block (`promptOfBlock`) before the record schema reads it.
+ */
+export const StoredInsightRecord: z.ZodType<InsightRecord> = z.preprocess((row) => {
+  if (row === null || typeof row !== "object") return row;
+  const { level, block, prompt } = row as { level?: unknown; block?: unknown; prompt?: unknown };
+  if (prompt !== undefined || !(LEVELS as readonly unknown[]).includes(level)) return row;
+  const found = promptOfBlock(level as Level, block);
+  if (found === undefined) return row;
+  // Rebuilt in envelope order, so the record reads as one decoded from a side-car.
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (key === "block") out["prompt"] = found;
+    out[key] = value;
+  }
+  return out;
+}, InsightRecord) as z.ZodType<InsightRecord>;
 
 /** A record of ANY walk: explain's envelope, its block opaque. `InsightRecord` is explain's instance of it. */
-export type WalkRecord = z.output<ReturnType<typeof recordShape<Level, z.ZodType<AnswerBlock>>>>;
+export type WalkRecord = z.output<ReturnType<typeof recordShape<Level, z.ZodType<AnswerBlock>, z.ZodOptional<z.ZodString>>>>;
 
-/** A walk's record schema: the same envelope, each level's block checked by the walk's own (compiled) schema. */
+/** A walk's record schema: the same envelope, each level's block checked by the walk's own (compiled) schema, no `prompt`. */
 export function walkRecordSchema(blocks: Readonly<Record<Level, z.ZodType<AnswerBlock>>>): z.ZodType<WalkRecord> {
   return z.discriminatedUnion("level", [
-    recordShape("operation", blocks.operation),
-    recordShape("type", blocks.type),
-    recordShape("module", blocks.module),
-    recordShape("directory", blocks.directory),
+    recordShape("operation", blocks.operation, NO_PROMPT),
+    recordShape("type", blocks.type, NO_PROMPT),
+    recordShape("module", blocks.module, NO_PROMPT),
+    recordShape("directory", blocks.directory, NO_PROMPT),
   ]);
 }
 
@@ -403,9 +568,18 @@ export const WalkIdentity = z.object({
 });
 export type WalkIdentity = z.infer<typeof WalkIdentity>;
 
+/**
+ * Which entries a boundaries file stood apart as operation units in the last run that WROTE (PLAN.md §31.6,
+ * docs/insights.md IN-15): how many, and `entriesStamp`'s digest of their ids. Absent when none stood alone or no file
+ * was read, so every header of before keeps its bytes; last in both headers for the same reason.
+ */
+export const EntriesStamp = z.object({ count: z.int().positive(), digest: z.string() });
+export type EntriesStamp = z.infer<typeof EntriesStamp>;
+
 export const InsightsHeader = z.object({
   t: z.literal("header"),
-  kind: z.literal(INSIGHTS_KIND),
+  /** `codegraph.insights/2` from the first run under prompt 3 that writes; a file of before keeps 1 (PLAN.md §31.4). */
+  kind: z.enum(INSIGHTS_KINDS),
   /**
    * Only a CUSTOMIZED explain writes it (PLAN.md §22.4): explain's name and prompt version, and the digest of what it
    * added to explain's prompt. A plain explain writes none, so its header keeps its bytes; an older build strips it.
@@ -423,6 +597,7 @@ export const InsightsHeader = z.object({
     langs: z.array(z.string()),
     view: ViewDescriptorSchema,
   }),
+  entries: EntriesStamp.optional(),
 });
 export type InsightsHeader = z.infer<typeof InsightsHeader>;
 
@@ -442,6 +617,8 @@ export const WalkRecordsHeader = z.object({
     langs: z.array(z.string()),
     view: ViewDescriptorSchema,
   }),
+  /** The engine's, as explain's: a walk's store says which entries stood alone too. */
+  entries: EntriesStamp.optional(),
 });
 export type WalkRecordsHeader = z.infer<typeof WalkRecordsHeader>;
 

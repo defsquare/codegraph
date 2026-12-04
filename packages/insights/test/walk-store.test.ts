@@ -206,8 +206,8 @@ describe("the generic record codec: the block is checked by the walk's compiled 
     const explainText = encodeInsightsToString(EXPLAIN_HEADER, [explainOperation("o/a")], eof(1));
     const risk = compiledOf(RISK);
     expect(() => decodeInsights(txText)).toThrow(InsightsFileError);
-    expect(() => decodeInsights(txText)).toThrow(/line 1 is the header of the walk "tx-boundaries" \(codegraph\.walkRecords\/1\), not of the walk "explain" \(codegraph\.insights\/1\)/u);
-    expect(() => decodeRecords(format, explainText)).toThrow(/line 1 is the header of the walk "explain" \(codegraph\.insights\/1\), not of the walk "tx-boundaries" \(codegraph\.walkRecords\/1\)/u);
+    expect(() => decodeInsights(txText)).toThrow(/line 1 is the header of the walk "tx-boundaries" \(codegraph\.walkRecords\/1\), not of the walk "explain" \(codegraph\.insights\/2\)/u);
+    expect(() => decodeRecords(format, explainText)).toThrow(/line 1 is the header of the walk "explain" \(codegraph\.insights\/2\), not of the walk "tx-boundaries" \(codegraph\.walkRecords\/1\)/u);
     expect(() => decodeRecords(walkRecords(risk), txText)).toThrow(/line 1 is the header of the walk "tx-boundaries" .*, not of the walk "risk-review"/u);
     // A header that is no walk's at all is still told as before.
     expect(() => decodeRecords(format, '{"t":"header","kind":"codegraph.navigator/1"}\n')).toThrow(/line 1 is not a codegraph\.walkRecords\/1 header/u);

@@ -8,6 +8,8 @@ import {
   InsightsHeader,
   LEVELS,
   STORED_BLOCK,
+  StoredInsightRecord,
+  isInsightsKind,
   WALK_RECORDS_KIND,
   WalkRecordsHeader,
   strictJsonSchema,
@@ -27,9 +29,9 @@ import type { AnswerBlock } from "./spec.js";
  * a format; it never guesses one from the file, it only checks that the file
  * agrees with it.
  *
- * WHICH WALK A FILE BELONGS TO is read from its header: `codegraph.insights/1`
- * is explain's (a header with no `walk` key — every store written before M21 —
- * included); `codegraph.walkRecords/1` names its walk in `walk.name`. A file of
+ * WHICH WALK A FILE BELONGS TO is read from its header: `codegraph.insights/2`
+ * and `codegraph.insights/1` (every file of before prompt 3) are explain's (a
+ * header with no `walk` key — every store written before M21 — included); `codegraph.walkRecords/1` names its walk in `walk.name`. A file of
  * another walk is refused as a foreign one is, bytes untouched — and so is a
  * file of the same name under other ANSWER fields (`answerDigest`): the
  * fingerprint hashes the answer schema, so every unit would be asked again
@@ -67,14 +69,17 @@ export interface RecordFormat<R extends WalkRecord = WalkRecord, H extends Store
   readonly readOnly?: boolean;
 }
 
-/** Explain's: the Specy blocks, `codegraph.insights/1`, no `walk` key. */
+/**
+ * Explain's: the Specy blocks of both prompts, `codegraph.insights/2` (a file of before keeps `/1`, read as it is), no
+ * `walk` key. A record read back from the store takes its `prompt` from its block (`StoredInsightRecord`).
+ */
 export const EXPLAIN_RECORDS: RecordFormat<InsightRecord, InsightsHeader> = Object.freeze({
   name: EXPLAIN_WALK_NAME,
   kind: INSIGHTS_KIND,
   walk: undefined,
   header: InsightsHeader,
   record: InsightRecord,
-  stored: InsightRecord,
+  stored: StoredInsightRecord,
   noun: "insight record",
 });
 
@@ -165,7 +170,7 @@ export interface StoredWalk {
 export function storedWalkOf(header: unknown): StoredWalk | undefined {
   if (header === null || typeof header !== "object") return undefined;
   const { kind, walk } = header as { kind?: unknown; walk?: unknown };
-  if (kind === INSIGHTS_KIND) return { kind, name: EXPLAIN_WALK_NAME };
+  if (isInsightsKind(kind)) return { kind, name: EXPLAIN_WALK_NAME };
   if (kind !== WALK_RECORDS_KIND) return undefined;
   const { name, answerDigest, direction } = walk !== null && typeof walk === "object" ? (walk as { name?: unknown; answerDigest?: unknown; direction?: unknown }) : {};
   return {
@@ -181,9 +186,10 @@ export function describeWalk(walk: { readonly kind: string; readonly name: strin
   return walk.name === undefined ? `a walk's file that names no walk (${walk.kind})` : `the walk "${walk.name}" (${walk.kind})`;
 }
 
-/** Whether a header found belongs to `format`'s walk: same kind, same name. */
+/** Whether a header found belongs to `format`'s walk: same kind — explain's of either version — same name. */
 export function sameWalk(found: StoredWalk, format: Pick<RecordFormat, "name" | "kind">): boolean {
-  return found.name !== undefined && found.kind === format.kind && found.name === format.name;
+  const kinds = found.kind === format.kind || (isInsightsKind(found.kind) && isInsightsKind(format.kind));
+  return found.name !== undefined && kinds && found.name === format.name;
 }
 
 /** Why a file found is not `format`'s: another walk, the same walk under other answer fields, or walking the other way. */

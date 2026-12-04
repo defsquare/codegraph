@@ -401,7 +401,7 @@ describe("a store is opened only by the walk, and the answer, that wrote it", ()
     expect(await explainCommand(explainOptions(["--scope", "java:com.acme.order/Reporting", "--yes"]), io, m.seam)).toBe(EXIT.OK);
     const explainSha = m.storeSha(storePathForModel(FIXTURE));
     const onExplain = await refusal(m, ["--prompt", TASK, "--out", resolve(FIXTURE, "../model.insights.jsonl"), "--dry-run"]);
-    expect(onExplain.message).toContain('of the walk "explain" (codegraph.insights/1), not of the walk "adhoc" (codegraph.walkRecords/1)');
+    expect(onExplain.message).toContain('of the walk "explain" (codegraph.insights/2), not of the walk "adhoc" (codegraph.walkRecords/1)');
     expect(m.storeSha(storePathForModel(FIXTURE))).toBe(explainSha);
     await expect(explainCommand(explainOptions(["--out", ADHOC_SIDECAR, "--dry-run"]), captureIo(), m.seam)).rejects.toThrow(/of the walk "adhoc" \(codegraph\.walkRecords\/1\), not of the walk "explain"/u);
   });
@@ -523,7 +523,7 @@ describe("walk --walk explain is explain", () => {
     // A walk's documents add who (`walk`) and the selection's price; explain's keep their shape.
     const { kind, walk: identity, price, ...rest } = customWalk;
     expect(kind).toBe("codegraph.walkPlan/1");
-    expect(identity).toMatchObject({ name: "explain", version: "2" });
+    expect(identity).toMatchObject({ name: "explain", version: "3" });
     expect(price).toMatchObject({ closure: "none" });
     expect({ kind: "codegraph.explainPlan/1", ...rest }).toEqual(JSON.parse(custom.stdout()));
   });

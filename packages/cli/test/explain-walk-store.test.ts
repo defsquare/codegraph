@@ -81,13 +81,13 @@ describe("explain refuses a walk's store, naming both walks, bytes untouched", (
 
     for (const argv of [["--dry-run"], ["--export"], ["--import", out, "--yes"]]) {
       const run = explainCommand(options(["--out", out, ...argv]), captureIo(), seam);
-      await expect(run, argv.join(" ")).rejects.toThrow(/the walk "tx-boundaries" \(codegraph\.walkRecords\/1\), not of the walk "explain" \(codegraph\.insights\/1\)/u);
+      await expect(run, argv.join(" ")).rejects.toThrow(/the walk "tx-boundaries" \(codegraph\.walkRecords\/1\), not of the walk "explain" \(codegraph\.insights\/2\)/u);
       expect(sha256(store), argv.join(" ")).toBe(before.store);
       expect(sha256(out), argv.join(" ")).toBe(before.out);
       expect(readdirSync(dir).sort(), argv.join(" ")).toEqual(before.entries);
     }
     // The store's refusal says each walk keeps its own; the side-car's (--import reads it first) says what it is.
     await expect(explainCommand(options(["--out", out, "--dry-run"]), captureIo(), seam)).rejects.toMatchObject({ hint: expect.stringMatching(/Each walk keeps its own store/u) });
-    await expect(explainCommand(options(["--out", out, "--import", out, "--yes"]), captureIo(), seam)).rejects.toThrow(/is not a codegraph\.insights\/1 side-car: line 1 is the header of the walk "tx-boundaries"/u);
+    await expect(explainCommand(options(["--out", out, "--import", out, "--yes"]), captureIo(), seam)).rejects.toThrow(/is not a codegraph\.insights\/2 side-car: line 1 is the header of the walk "tx-boundaries"/u);
   });
 });

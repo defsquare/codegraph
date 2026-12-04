@@ -15,6 +15,9 @@ import {
   estimateTokens,
   insightsStorePathFor,
   responseJsonSchema,
+  RULES_ANSWER_BLOCKS,
+  cycleResponseSchema,
+  strictJsonSchema,
   sqliteInsightsStore,
   type InsightRecord,
   type InsightsStore,
@@ -80,13 +83,13 @@ function answer(request: LlmRequest): unknown {
     const short = id.slice(id.lastIndexOf("/") + 1);
     const words = [...wordsAsked(request.user, id)].map(([word, identifiers]) => ({ word, in: identifiers, concern: "domain", sense: `${word} in ${short}`, meaning: `What ${word} means in ${short}.`, confidence: 0.7 }));
     if (level === "operation") {
-      return { name: short, description: `Explains ${short}.`, safe: false, idempotent: null, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], ...(JSON.stringify(request.schema.jsonSchema).includes('"rules"') ? { rules: [] } : {}), domainTerms: [], words, confidence: 0.6 };
+      return { name: short, description: `Explains ${short}.`, safe: false, idempotent: null, handles: null, emits: [], preconditions: [], usesSpi: [], ...(JSON.stringify(request.schema.jsonSchema).includes('"rules"') ? { rules: [] } : {}), words, confidence: 0.6 };
     }
     if (level === "type") {
-      return { name: short, description: `Type ${short}.`, concept: "entity", eventKind: null, interfaceRole: null, aggregateRoot: null, containedIn: null, syncPattern: null, identity: null, fields: [], invariants: [], stateMachine: null, relatesTo: [], exposes: [], dependsOn: [], domainTerms: [], words, confidence: 0.6 };
+      return { name: short, description: `Type ${short}.`, concept: "entity", eventKind: null, interfaceRole: null, syncPattern: null, identity: null, contains: [], repositoryFor: null, about: null, sourcedFrom: null, invariants: [], stateMachine: null, words, confidence: 0.6 };
     }
     const glossary = glossaryAsked(request.user).map((word) => ({ word, concern: "domain", sense: `${word} in ${short}`, meaning: `What ${word} means in ${short}.`, polysemous: false, senses: [] }));
-    return { name: short, description: `Module ${short}.`, apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words, glossary, confidence: 0.5 };
+    return { name: short, description: `Module ${short}.`, serviceKind: null, boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words, glossary, confidence: 0.5 };
   };
   const cycle = /Return one entry per id: (.+)\./u.exec(request.user)?.[1];
   return cycle === undefined ? block(unitId) : { members: cycle.split(", ").map((id) => ({ id, block: block(id) })) };
@@ -293,7 +296,7 @@ describe("explain runs the walk against the model client", () => {
     const text = disk.get(OUT);
     expect(text).toBeDefined();
     const file = decodeInsights(text!);
-    expect(file.header.kind).toBe("codegraph.insights/1");
+    expect(file.header.kind).toBe("codegraph.insights/2");
     expect(file.header.metamodel).toBe("specy.domain/3");
     expect(file.truncated).toBe(false);
     expect(file.eof?.generatedAt).toBe("2026-09-02T10:00:00.000Z");
@@ -625,7 +628,7 @@ describe("explain works against the insights store; the side-car is its export (
     const empty = seamWith({});
     await expect(explainCommand(options(["--out", OUT, "--export"]), captureIo(), empty.seam)).rejects.toThrow(/no insights store/u);
     const junk = seamWith({}, new Map([[resolve("/virtual/junk.jsonl"), "{}\n"]]));
-    await expect(explainCommand(options(["--out", OUT, "--import", "/virtual/junk.jsonl"]), captureIo(), junk.seam)).rejects.toThrow(/not a codegraph\.insights\/1 side-car/u);
+    await expect(explainCommand(options(["--out", OUT, "--import", "/virtual/junk.jsonl"]), captureIo(), junk.seam)).rejects.toThrow(/not a codegraph\.insights\/2 side-car/u);
     expect(junk.stores.size).toBe(0);
   });
 
@@ -705,7 +708,7 @@ describe("explain asks an operation its rules (PLAN.md §30)", () => {
       expect(asksRules(call)).toBe(false);
     }
     const file = decodeInsights(machine.disk.get(OUT)!);
-    expect(file.header.walk).toMatchObject({ name: "explain", version: "2" });
+    expect(file.header.walk).toMatchObject({ name: "explain", version: "3" });
     expect(file.records.every((record) => !("rules" in record.block))).toBe(true);
     // The two questions differ in the operation's system message alone.
     const byDefault = seamWith({ OPENROUTER_API_KEY: KEY });
@@ -1101,7 +1104,9 @@ describe("explain runs the installed Claude Code as a provider (PLAN.md §21, M2
     expect(local.calls).toBe(keyed.calls);
     expect(local.completionTokens).toBe(keyed.completionTokens);
     const levels = ["operation", "type", "module"] as const;
-    const schemas = levels.flatMap((level) => (["block", "scc"] as const).map((shape) => estimateTokens(JSON.stringify(responseJsonSchema(level, shape)))));
+    // Explain asks an operation its rules by default: that schema is sent, and it is the largest since prompt 3.
+    const ruled = [RULES_ANSWER_BLOCKS.operation, cycleResponseSchema(RULES_ANSWER_BLOCKS.operation)].map((zod) => estimateTokens(JSON.stringify(strictJsonSchema(zod))));
+    const schemas = [...ruled, ...levels.flatMap((level) => (["block", "scc"] as const).map((shape) => estimateTokens(JSON.stringify(responseJsonSchema(level, shape)))))];
     const added = local.promptTokens - keyed.promptTokens;
     expect(added).toBeGreaterThan(keyed.calls * CLAUDE_CODE_SCAFFOLD_TOKENS);
     expect(added).toBeLessThanOrEqual(keyed.calls * (CLAUDE_CODE_SCAFFOLD_TOKENS + Math.max(...schemas)));

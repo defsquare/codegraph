@@ -35,6 +35,7 @@ The side-car is an export. A run works against a SQLite store beside it, `<model
 | `provider` | string | which adapter served the calls (`openrouter`, `cloudflare`, `claude-code`); absent on files written before it was recorded |
 | `depth` | integer ≥ 0 | how many levels of dependency explanations each prompt carried |
 | `source` | `{paths, langs, view}` | the models explained, their languages, and the view |
+| `entries` | `{count, digest}`, optional | the entries of a boundaries file that stood alone as operation units in the last run that wrote: how many, and the sha256 of the JSON array of their ids sorted. Absent when none did (no file, or every entry a method), so every side-car of before keeps its bytes. A store or side-car that carries it refuses a run that reads no boundaries file; `--no-boundaries` folds them back and drops the key ([entry points as units](/docs/reference/cli/explain/#entry-points-as-units)) |
 
 ## `i` — one insight record
 
@@ -224,6 +225,7 @@ The explanation text is deliberately **not** hashed — a non-deterministic answ
 | `walk.version` | string | the definition's `version` |
 | `walk.digest` | 64-char hex | the digest of the effective definition (flags folded in, defaults applied, keys sorted): a change is reported before a run, never refused |
 | `walk.answerDigest` | 64-char hex | the digest of the answer schemas as sent: a store or side-car of this name under other answer fields is refused |
+| `entries` | `{count, digest}`, optional | as in explain's header: the entries that stood alone in the last run that wrote, last in the header |
 
 Record, failure and trailer lines are the envelopes above. The `block` is the walk's own: `answer`, the fields its [definition](/docs/reference/walk-definition/#the-field-grammar) declares by name, `description`, `confidence`; it is validated against the definition's compiled schema, not against the Specy blocks below. `decode → import → export` is the identity for a walk's side-car as for explain's.
 

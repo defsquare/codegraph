@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Edge, Entity } from "@codegraph/core";
-import { contextPackFor, type Speller } from "../src/context.js";
+import { contextPackFor, packInputs, type Speller } from "../src/context.js";
 import { fingerprintOf } from "../src/fingerprint.js";
 import { buildWalk } from "../src/order.js";
 import { planRun, retryScope, type PlanEnv, type PlanOptions, type RunPlan } from "../src/plan.js";
@@ -53,13 +53,13 @@ const OPTIONS: PlanOptions = {
 };
 
 function operationBlock(name: string): OperationBlock {
-  return { name, description: `Explains ${name}.`, safe: true, idempotent: true, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], domainTerms: [], words: [], confidence: 0.7 };
+  return { name, description: `Explains ${name}.`, safe: true, idempotent: true, handles: null, emits: [], preconditions: [], usesSpi: [], words: [], confidence: 0.7 };
 }
 function typeBlock(name: string): TypeBlock {
-  return { name, description: `Type ${name}.`, concept: "entity", eventKind: null, interfaceRole: null, aggregateRoot: null, containedIn: null, syncPattern: null, identity: "total", fields: [], invariants: [], stateMachine: null, relatesTo: [], exposes: [], dependsOn: [], domainTerms: [], words: [], confidence: 0.6 };
+  return { name, description: `Type ${name}.`, concept: "entity", eventKind: null, interfaceRole: null, syncPattern: null, identity: "total", contains: [], repositoryFor: null, about: null, sourcedFrom: null, invariants: [], stateMachine: null, words: [], confidence: 0.6 };
 }
 function moduleBlock(name: string): ModuleBlock {
-  return { name, description: `Module ${name}.`, apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.5 };
+  return { name, description: `Module ${name}.`, serviceKind: null, boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.5 };
 }
 
 /** The words a prompt lists for one member, by identifier: the lines under its "Words to define". */
@@ -358,7 +358,8 @@ describe("records stamped before the split (every dependent hashed its dependenc
       const { sources, comments, signatures, factsDigest, words } = pack;
       const model = unit.level === "operation" ? OPTIONS.models.leaf : OPTIONS.models.rollup;
       const dependencyFingerprints = unit.deps.map((d) => before.get(d) ?? "").sort();
-      before.set(unit.id, fingerprintOf({ level: unit.level, members: unit.members, model, sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words }));
+      // What the pack adds of its own (prompt 3's `## Types named`) is not what the split changed: hashed as now.
+      before.set(unit.id, fingerprintOf({ level: unit.level, members: unit.members, model, sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words, ...packInputs(pack) }, EXPLAIN.prompt));
     }
     return new Map([...records].map(([id, r]) => [id, { ...r, fingerprint: before.get(walk.unitOf.get(id)?.id ?? "") ?? "" }]));
   }

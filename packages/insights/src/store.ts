@@ -12,7 +12,7 @@ import {
   type Origin,
   type RecordKey,
   type RecordUsage,
-  type Rule,
+  type StoredRule,
   type StoreHeader,
   type WalkRecord,
   type WordConcern,
@@ -48,11 +48,13 @@ import type { QuotedRecord } from "./spec.js";
  * Bumped with every migration appended to the adapter's ladder — never regenerated. 2: `insight_word` (M19c).
  * 3 (M30): no table moves; the number says an operation's block may hold `rules`, which a build that reads 2
  * would drop on read and export without. That build now refuses the store instead.
+ * 4 (M31a): no table moves; the number says a block may be of prompt 3 (PLAN.md §31.4), which a build that reads
+ * 3 parses with prompt 2's schema. That build refuses the store instead.
  */
-export const INSIGHTS_DB_VERSION = 3;
+export const INSIGHTS_DB_VERSION = 4;
 
 /**
- * The oldest version a READER of this build reads as it is. A reader never migrates, and version 3 moved no
+ * The oldest version a READER of this build reads as it is. A reader never migrates, and versions 3 and 4 moved no
  * table: a version-2 store is read whole, so upgrading costs no page its explanations. Raise it with the first
  * migration that changes what a reader's SQL sees.
  */
@@ -200,7 +202,7 @@ export interface RulesHit {
   readonly file: string | undefined;
   readonly model: string | undefined;
   /** As stored, in block order; empty when the operation was asked and holds none. */
-  readonly rules: readonly Rule[];
+  readonly rules: readonly StoredRule[];
 }
 
 /** A word and a concern some record gave it, with that record's module (its natural key's). */

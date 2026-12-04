@@ -1646,11 +1646,73 @@ decided so:
   moves (the holder's facts, the new dependencies). The plan says the rest
   every time S2 applies: `note: N entries of the boundaries file stand as
   operation units of their own, out of the operation they are written in; a
-  run that reads no boundaries file folds them back, and asks that operation
-  again.` A walk that alternates runs with and without the file pays for the
-  holders each time; the note is there so that it is no surprise. Explain's
-  identity hashes its instructions alone, as before (and, since M27d,
-  `context.directories: false` when set: IN-16).
+  store this run writes records them, and a later run that reads no
+  boundaries file is refused (--no-boundaries folds them back, and asks that
+  operation again).` Until M31d the note's tail was the only guard: a walk
+  that alternated runs with and without the file paid for the holders each
+  time, unseen; the stamp below now refuses that. Explain's identity hashes
+  its instructions alone, as before (and, since M27d, `context.directories:
+  false` when set: IN-16).
+
+### Which entries a store was built with (M31d, PLAN.md §31.6)
+
+The constraint above was a sentence in a note, and the plugin's step 5 passed
+no file at all: on the TypeScript back office of §27, the store held a record
+for the own operation of 63 of its 210 entry points; the other 147 had been
+explained as part of the function that registers them. A store now says which
+entries it was built with, and a run that would fold them back unseen is
+refused.
+
+- **The stamp.** Both headers (explain's `codegraph.insights/1`, a walk's
+  `codegraph.walkRecords/1`) end with an optional `entries: { count, digest }`:
+  the operation units of rule `standalone` in the last run that WROTE — the
+  entries S2 stood apart, not every id the file classifies (a member or a
+  module's function is a unit with or without the file) — and the sha256 of
+  the canonical JSON of their ids sorted (`sortIds`). Absent when none stood
+  alone, so every header, side-car and golden of before keeps its bytes; a
+  Spring table on a Java corpus stands nothing apart and writes none. It is
+  written by `beginRun` with the rest of the header, so `--dry-run` and
+  `--estimate` write nothing, and travels in the side-car: `decode → import →
+  export` stays the identity with and without it (the property draws both).
+  The header is JSON in `meta`, so the key needs no store migration. An older
+  build never rewrites it: this build's store is version 4 (IN-18), which a
+  build that reads up to 3 refuses untouched, and its side-car is of kind
+  `codegraph.insights/2`, which such a build refuses by its kind (a walk's
+  store is version 4 as well).
+- **The comparison** (`entriesChange`, `entries.ts`, pure), made after the
+  store or side-car is read and before any plan, estimate or run, from the
+  stored stamp, this run's set and how the run stands to a file — read,
+  declined (`--no-boundaries`), or none:
+  - equal, or the store names none: nothing new (a store of before meeting a
+    file is the M26 notes' to count);
+  - a file naming another set, or none: `note: this store was built with N
+    entries of a boundaries file standing alone as operation units; this
+    run's file names M, a different set: K units holding a record are asked
+    again and their records REPLACED (docs/insights.md IN-15).` (or `names
+    none, so they fold back into the operations they are written in: …`),
+    first among the notes; K counts every unit the plan asks that holds a
+    record (`recordsAskedAgain`), as the digest notice does;
+  - no file and no `--no-boundaries`: **refused**, a usage error (exit 2)
+    thrown before the plan, the store's and the side-car's bytes untouched:
+    `this insights store (PATH) was built with N entries of a boundaries file
+    standing alone as operation units, and this run reads no boundaries
+    file`, the hint naming the two ways on, `--boundaries FILE` or
+    `--no-boundaries`. A side-car with no store is refused on its header the
+    same way;
+  - `--no-boundaries`: plans, opening with `note: --no-boundaries: the N
+    entries this store was built with standing alone fold back into the
+    operations they are written in: K units holding a record are asked again
+    and their records REPLACED …`; a run that writes records no stamp.
+- **Refuse, not warn.** The brief of §31.6 left both open; refusing was
+  chosen because the records a fold replaces were paid for (the store is not
+  a cache), and the way on is one flag either way.
+- **`codegraph insights`** prints `entries: N standing alone as operation
+  units, from a boundaries file (set <12 hex>): run with that file, or
+  --no-boundaries to fold them back` after the models line, for explain's
+  store and a walk's; `--json` carries it in `header`.
+- **The plugin** (step 5, `discover-5-meaning`) passes `--boundaries` to its
+  four `explain` commands — the behaviour skill's file, else step 4's stack
+  table — and records which in `discovery.json` (`steps.meaning.boundaries`).
 
 ### Compatibility, counted
 
@@ -2316,3 +2378,153 @@ at 0.76 and 0.70 of their estimate. Neither figure was moved here.
   its state machine from them. It would put rules in the chain.
 - **The behaviour page and `.dataop`**: neither reads explain's store, and a
   guard read by a language model is not what the lowering states (§26).
+
+## IN-18 · Prompt 3: the blocks reshaped (M31a)
+
+Explain's blocks spoke Specy's vocabulary one unit at a time, and three things
+kept them from being a model (PLAN.md §31): they asked a language model for
+what the code model holds (a type's fields, a module's imports), they referred
+to other elements by a name the model made up, and nothing assembled them.
+Prompt 3 is the first of the three answers. **Each source answers what it is
+the authority for, and a claim refers to an entity, never to a name.** The
+census that decided the shape is `packages/cli/scripts/explain-census.mjs`
+(§31.1 quotes its figures).
+
+### The answer
+
+    operation: { name, description, safe, idempotent,
+                 handles:       { command: entity | null, name } | null,
+                 emits:         [{ event: entity | null, name, kind, at: line | null }],
+                 preconditions: [{ name, predicate, violationReason, at: line | null }],
+                 usesSpi:       [{ port: entity | null, name, capability }],
+                 rules,         // IN-17, the input roles split (below)
+                 words, confidence }
+    type:      { name, description, concept, eventKind, interfaceRole, syncPattern,
+                 identity: field | null, contains: [entity], repositoryFor: entity | null,
+                 about: entity | null, sourcedFrom: string | null,
+                 invariants: [{ name, predicate, enforcement, over: [field], enforcedBy: [entity] }],
+                 stateMachine: { field, states, transitions: [{ from, to, operation: entity }] } | null,
+                 words, confidence }
+    module, directory: { name, description,
+                 serviceKind: domainService | applicationService | infrastructureService
+                              | repository | notDomain | null,
+                 boundedContextHint, sharedKernelHint, ubiquitousLanguage, words, glossary, confidence }
+
+- **An `entity` is an id the prompt wrote**, a string copied from the
+  parentheses where IN-10 writes one, and `null` when the thing was not shown.
+  Beside a null reference, `name` is a proposal for something the code does
+  not declare (a command that is only a handler's parameters). A `field` is a
+  field name as the type's Fields list showed it; a `line` the number printed
+  before a line of the operation's numbered source. Nothing checks them yet:
+  that is M31b (§31.5), which reads `Shown.ids` and `Shown.fields`.
+- **Gone, because the model holds them:** a type's `fields`, `relatesTo`,
+  `exposes`, `dependsOn`; a module's `dependsOn`, `apis`, `spis`, `concepts`.
+  **Gone, asked at the wrong unit:** an operation's `owner` (its type's
+  concept, once the type is answered) and `invariantsEnforced` (the invariant
+  names its operations); a type's `aggregateRoot` and `containedIn` (the
+  aggregate says what it `contains`). **Gone:** `postconditions` (no fact
+  checks one) and `domainTerms` (unread since prompt 2 asked the words).
+- **New:** `handles` for `handlesCommand`; `repositoryFor`, `about`,
+  `sourcedFrom`; `over` on an invariant (the fields its predicate reads);
+  `field` on a state machine; `serviceKind` on a module (what the operations
+  written directly in it, outside any type, form together; `null` when it
+  holds none) and on a directory (its files' functions).
+- **A rule's inputs** split prompt 2's `field` role in two: `receiverField`,
+  a field of the object the operation runs on (`P(state)`, an invariant's
+  shape), and `argumentField`, a field of an object passed in (`P(state,
+  arguments)`, a precondition's). `RULES_ASKED` moved to `"2"` with it.
+- **Strict-schema compatible as before:** nullable, never optional. `handles`
+  is a nullable object, sent as an `anyOf` with `null`, as `stateMachine` and
+  `boundedContextHint` already were. `packages/llm/test/response-schemas.test.ts`
+  sends every schema of the golden suite through each adapter's fake
+  transport and checks the strict dialect; a live call per provider is M31i's.
+
+### What the prompt shows
+
+- **`## Types named`**, in an operation's prompt: the corpus types its return
+  and parameter types, field accesses, calls and throw sites name, each once,
+  `- Name (id)`, sorted by id, after the unit and before what its
+  dependencies do. An operation is asked before its types, so nothing is
+  quoted of them and no unit order moves; without the ids no operation could
+  refer to a command or an event. A spec opts in per level
+  (`WalkSpec.namesTypes`); explain does for operations, a walk does not.
+- **An operation's source is numbered** under `--no-rules` too: an emitted
+  event and a precondition cite a line.
+- **What a dependent quotes of an operation** is its description alone: the
+  `owned by …` label is gone, for a record of before that still holds an
+  `owner` as for one of prompt 3. A type's concept and a module's context
+  hint are quoted as before (`conceptLabel`, `EXPLAIN_QUOTED`, the store's
+  SQL projection).
+- **The task texts** say what each field is, that a reference is an id from
+  the parentheses or `null`, and what the analysis already holds and the
+  answer does not restate. **Templates** (IN-7) take the new shape: `handles`
+  null, no event, no precondition, no port; their records carry `prompt: "3"`.
+
+### Records, side-car, store
+
+- **`prompt: "3"`** sits after `origin` on a record of prompt 3. A record of
+  before has no such key and keeps its prompt-2 shape. `InsightRecord` is the
+  two shapes per level, told apart by that key (a Zod discriminated union on
+  `prompt` inside the one on `level`): a prompt-2 block under the key, or a
+  prompt-3 block without it, is refused, so a record never loses a byte to the
+  other reading. Re-encoding parses each record through its own shape.
+- **The store holds no column for it.** Version 4 moved no table: a record
+  read back takes its `prompt` from its block (`promptOfBlock`: a block of
+  prompt 3 holds `handles`, `contains` or `serviceKind`, which no block of
+  before holds, and each shape's schema refuses the other's).
+- **The side-car's kind is `codegraph.insights/2`**, written by every run
+  under prompt 3 (the run's header). A side-car of before keeps
+  `codegraph.insights/1` and its bytes through `decode → import → export`;
+  both kinds are read. A kind-1 file holding a prompt-3 record is refused by
+  the decoder and the encoder: a build that reads kind 1 refuses kind 2 by
+  its kind, and must never meet a prompt-3 record in a kind-1 file. A store
+  that holds both shapes exports the kind its header carries: the kind of the
+  last run or import that wrote it, so kind 2 from the first run under
+  prompt 3.
+- **Store version 4** (`INSIGHTS_DB_VERSION`), one migration that moves no
+  table, as version 3 did for rules: a build that reads up to 3 would parse a
+  prompt-3 block with prompt 2's schema, and refuses the store instead.
+  `INSIGHTS_DB_READS_FROM` stays 2.
+- Committed and tested forever: `packages/insights/test/fixtures/prompt2.insights.jsonl`
+  and `prompt2-rules.insights.jsonl` (the Java golden's side-cars as prompt 2
+  wrote them) and `store-v1.insights.jsonl` each decode, re-encode, import
+  and export to their bytes; the side-car identity property generates both
+  shapes and both kinds.
+
+### What moves, and what a store pays
+
+`PROMPT_VERSION` is `"3"` and is now **the explain spec's** (`WalkSpec.prompt`):
+every explain fingerprint and chain hashes it, and every unit a model
+explained is asked again, once. A walk's spec names none and its hashes take
+the engine's `WALK_PROMPT_VERSION` (`"2"`): no walk's prompt moved, so no walk's
+store is asked again, and a walk's header keeps writing `"2"` (the M27d gate
+proves it: only explain's entries moved).
+
+The plan counts what a run replaces: `estimates.reasked`, the units to ask
+that hold a record, present only when there is one, printed in the plan, the
+estimate and on stderr before the `[y/N]`:
+
+    reasked: 106 of the 106 units to ask hold a record this run replaces (paid for before; on a store of an earlier prompt, every unit a model explained)
+
+That line is PetClinic's store of §30.10, copied and planned for free: 106
+calls, the 106 its last run recorded. `--no-rules` keeps its meaning (the
+operation block without `rules`); there is no way to ask prompt 2 again.
+
+The per-block completion figures were fitted on prompt 2; the constants stay
+and the estimate says they are assumptions under prompt 3 until a live run
+fits them (M31i). The rendered prompts grew: on the Java fixture, 114 154 to
+134 514 prompt tokens without rules (operations 78 161 to 93 174, types
+31 003 to 35 984, modules 4 990 to 5 356), from the numbered source, the
+`## Types named` section and the longer task texts.
+
+The golden suite (`packages/cli/test/golden/explain/`) was regenerated whole.
+
+### Left for the next steps
+
+- **M31b**: the checks on receipt of §31.5, in explain's `keep`.
+- **M31c**: the readers (`insights --id`, the summary, `--concept`, the
+  navigator's panel) and every page that restates the blocks: the sections
+  above in IN-3, IN-4 and IN-7, the website's side-car, explain and discover
+  pages, `discover-5-meaning` and `discover-6-domain`, Specy's
+  `heuristics/codegraph.md`.
+- **M31i**: a live run per provider, the figures fitted, the census run again.

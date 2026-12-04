@@ -3,7 +3,7 @@ import {
   DEFAULT_WALK_DEFINITION,
   EXPLAIN_WALK_DEFINITION,
   INSIGHTS_GENERATOR,
-  PROMPT_VERSION,
+  WALK_PROMPT_VERSION,
   WALK_COMPLETION_TOKENS_PER_BLOCK,
   WALK_DEFINITION_KIND,
   WALK_RECORDS_KIND,
@@ -69,7 +69,7 @@ export async function walkCommand(options: WalkOptions, io: IoSink, seam?: WalkS
   const given = boundariesFor(selectors, options.boundaries, options.walk ?? "the default definition with these flags", fs);
   const boundaries = given.selectors;
   const concepts = conceptsFor(selectors, boundaries, options.models[0] ?? "", options.insights, (line) => errLine(io, line));
-  const run = { ...definedRun(compileDefinition(definition, boundaries === undefined ? {} : { boundaries }), options, boundaries, concepts), entriesOnly: given.entriesOnly };
+  const run = { ...definedRun(compileDefinition(definition, boundaries === undefined ? {} : { boundaries }), options, boundaries, concepts), entriesOnly: given.entriesOnly, noBoundaries: options.noBoundaries };
   const runner = await import("./walk-run.js");
   return runner.runWalk(options, run, io, seam ?? runner.realSeam());
 }
@@ -211,11 +211,12 @@ function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Bo
       kind: WALK_RECORDS_KIND,
       walk: { name: compiled.name, version: compiled.version, digest: compiled.digest, answerDigest, ...(compiled.direction === "down" ? { direction: "down" as const } : {}) },
       generatedBy: INSIGHTS_GENERATOR,
-      promptVersion: PROMPT_VERSION,
+      promptVersion: WALK_PROMPT_VERSION,
       models: { leaf: run.models.leaf, rollup: run.models.rollup },
       ...(run.provider === undefined ? {} : { provider: run.provider }),
       depth: run.depth,
       source: { paths: [...run.paths], langs: [...run.langs], view: { name: run.view.name, filters: [...run.view.filters] } },
+      ...(run.entries === undefined ? {} : { entries: { count: run.entries.count, digest: run.entries.digest } }),
     }),
   };
 }

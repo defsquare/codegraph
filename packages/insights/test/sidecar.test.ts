@@ -9,7 +9,7 @@ import {
   type InsightRecord,
   type InsightsEof,
   type InsightsHeader,
-  type OperationBlock,
+  type Prompt2OperationBlock,
 } from "../src/schema.js";
 import {
   decodeInsights,
@@ -31,7 +31,7 @@ const HEADER: InsightsHeader = {
   source: { paths: ["model.jsonl"], langs: ["java"], view: { name: "all", filters: [] } },
 };
 
-const BLOCK: OperationBlock = {
+const BLOCK: Prompt2OperationBlock = {
   name: "f",
   description: "Does f.",
   safe: true,

@@ -22,6 +22,12 @@ export interface Shown {
   readonly level: Level;
   readonly slices: readonly SourceSlice[];
   readonly ids: ReadonlySet<EntityId>;
+  /**
+   * Per member shown in full, the field names its Fields list showed (a type's), as written: what a prompt-3 `field`
+   * answer (`identity`, an invariant's `over`, a state machine's `field`) is checked against (PLAN.md §31.5). Absent
+   * from a Shown built by hand: no field was shown.
+   */
+  readonly fields?: ReadonlyMap<EntityId, readonly string[]>;
 }
 
 /** A prompt that showed nothing: every anchor and entity fails. */

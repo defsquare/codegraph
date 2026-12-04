@@ -22,7 +22,7 @@ import {
   type ClaimsDocument,
   type InsightStats,
   type InsightsStore,
-  type Rule,
+  type StoredRule,
   type RuleEffect,
   type RunRow,
   type StoreHeader,
@@ -155,6 +155,7 @@ function summary(store: InsightsStore, path: string, options: InsightsOptions, i
       `(${byOrigin.llm} explained, ${byOrigin.template} templated)`,
   );
   if (header !== undefined) lines.push(modelsLine(header));
+  lines.push(...entriesLines(header));
   const concepts = Object.entries(stats.byConcept);
   if (concepts.length > 0) lines.push(`  concepts: ${concepts.map(([name, count]) => `${name} ${count}`).join(", ")}`);
   lines.push(stats.failures === 0 ? NOTHING_OWED : `  ${plural(stats.failures, "failure")} owed — 'codegraph insights --failures' lists them, 'codegraph explain --retry-failed' redoes them`);
@@ -180,6 +181,17 @@ const NOTHING_OWED = "  nothing owed: every unit asked for has a record";
 
 function modelsLine(header: StoreHeader): string {
   return `  models: ${header.models.leaf} (operations), ${header.models.rollup} (types, modules); depth ${header.depth}${header.provider === undefined ? "" : `; provider ${header.provider}`}`;
+}
+
+/** The entries the last run that wrote stood alone (PLAN.md §31.6): a line only on a store that names some, so every other summary keeps its bytes. */
+function entriesLines(header: StoreHeader | undefined): string[] {
+  const entries = header?.entries;
+  if (entries === undefined) return [];
+  const one = entries.count === 1;
+  return [
+    `  entries: ${entries.count} standing alone as ${one ? "an operation unit" : "operation units"}, from a boundaries file (set ${entries.digest.slice(0, 12)}): ` +
+      `run with that file, or --no-boundaries to fold ${one ? "it" : "them"} back`,
+  ];
 }
 
 function costLine(stats: InsightStats): string {
@@ -208,6 +220,7 @@ function walkSummary(store: InsightsStore<WalkRecord, WalkRecordsHeader>, walk: 
       `(${byOrigin.llm} answered${byOrigin.template === 0 ? "" : `, ${byOrigin.template} templated`})`,
   ];
   if (header !== undefined) lines.push(modelsLine(header));
+  lines.push(...entriesLines(header));
   lines.push(
     stats.failures === 0
       ? NOTHING_OWED
@@ -410,7 +423,7 @@ function effectText(effect: RuleEffect): string {
 const cell = (text: string): string => text.replace(/\s+/gu, " ");
 
 /** Tab-separated: operation, file:line, kind, name, predicate, effects, the else arm (empty without one). */
-function ruleLine(id: string, rule: Rule): string {
+function ruleLine(id: string, rule: StoredRule): string {
   const arm = (effects: readonly RuleEffect[]): string => effects.map(effectText).join("; ");
   return [id, `${rule.at.file}:${rule.at.line}`, rule.kind, rule.name, rule.when, arm(rule.effects), rule.otherwise.length === 0 ? "" : `else: ${arm(rule.otherwise)}`].map(cell).join("\t");
 }

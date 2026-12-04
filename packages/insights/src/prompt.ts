@@ -1,6 +1,6 @@
 import type { EntityId } from "@codegraph/core";
 import type { Shown } from "./checks.js";
-import type { AccessSummary, CallFact, ContextPack, DependencySummary, DirectoryAbove, MemberPack, QuotedPack, ReachingPack } from "./context.js";
+import type { AccessSummary, CallFact, ContextPack, DependencySummary, DirectoryAbove, MemberPack, QuotedPack, ReachingPack, TypeNamed } from "./context.js";
 import { responseSchemaName } from "./schema.js";
 import type { SourceSlice } from "./source.js";
 import type { WalkSpec } from "./spec.js";
@@ -187,6 +187,8 @@ function userPrompt(pack: ContextPack, full: readonly MemberPack[], signaturesOn
     for (const member of signaturesOnly) lines.push(...memberSection(member, false, pack.spec));
     lines.push("");
   }
+  const named = typesNamedBy(full);
+  if (named.length > 0) lines.push(...typesNamedSection(named, full.length), "");
   if (pack.directories !== undefined) lines.push(...directoriesSection(pack.directories), "");
   if (pack.reaching !== undefined) lines.push(...reachingSection(pack.reaching), "");
   lines.push("## What the dependencies do");
@@ -210,6 +212,26 @@ export function directoriesSection(directories: readonly DirectoryAbove[]): stri
     DIRECTORIES_HEADING,
     "Each directory above this unit, outermost first, with the names written directly in it (a trailing / is a directory):",
     ...directories.map((d) => `- \`${d.name}\` (${d.id}): ${d.holds.join(", ")}${d.more === 0 ? "" : ` (+${d.more} more)`}`),
+  ];
+}
+
+/** The heading an operation's prompt lists the corpus types it names under (prompt 3, `WalkSpec.namesTypes`). */
+export const TYPES_NAMED_HEADING = "## Types named";
+
+/** The types the fully shown members name, each once, sorted by id. */
+function typesNamedBy(members: readonly MemberPack[]): TypeNamed[] {
+  const byId = new Map<string, TypeNamed>();
+  for (const member of members) for (const type of member.typesNamed ?? []) byId.set(type.id, type);
+  return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** Each type by name and id, nothing else of it: an operation is asked before its types (PLAN.md §31.3). */
+export function typesNamedSection(types: readonly TypeNamed[], members: number): string[] {
+  const whose = members > 1 ? "these operations'" : "this operation's";
+  return [
+    TYPES_NAMED_HEADING,
+    `The corpus types ${whose} signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):`,
+    ...types.map((type) => `- ${type.name} (${type.id})`),
   ];
 }
 
@@ -250,18 +272,22 @@ function idsOf(items: readonly DependencySummary[], into: Set<EntityId>): void {
 
 /**
  * What a prompt rendered by `renderPrompts` shows, as `keep` checks it (checks.ts): the source slices of the members it
- * shows in full (`memberIds`), and every id it writes — each member's, full or by signature, its full members' parts
- * and the dependencies, nested. It reads the pack as `userPrompt` lays it out, and renders nothing.
+ * shows in full (`memberIds`), every id it writes — each member's, full or by signature, its full members' parts, the
+ * types they name and the dependencies, nested — and the field names each full member's Fields list shows. It reads
+ * the pack as `userPrompt` lays it out, and renders nothing.
  */
 export function shownBy(pack: ContextPack, prompt: Pick<Prompt, "memberIds">): Shown {
   const full = new Set(prompt.memberIds);
   const ids = new Set<EntityId>();
   const slices: SourceSlice[] = [];
+  const fields = new Map<EntityId, readonly string[]>();
   for (const member of pack.members) {
     ids.add(member.id);
     if (!full.has(member.id)) continue;
     if (member.source !== undefined && !member.source.missing) slices.push(member.source);
     idsOf(member.parts, ids);
+    for (const type of member.typesNamed ?? []) ids.add(type.id);
+    if (member.fields.length > 0) fields.set(member.id, member.fields.map((f) => f.name));
   }
   idsOf(pack.dependencies, ids);
   if (pack.reaching !== undefined) {
@@ -271,7 +297,7 @@ export function shownBy(pack: ContextPack, prompt: Pick<Prompt, "memberIds">): S
   }
   if (pack.quoted !== undefined) idsOf([...pack.quoted.members, ...pack.quoted.callees], ids);
   for (const directory of pack.directories ?? []) ids.add(directory.id);
-  return { level: pack.level, slices, ids };
+  return { level: pack.level, slices, ids, fields };
 }
 
 /**

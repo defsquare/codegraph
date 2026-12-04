@@ -1,4 +1,4 @@
-import type { EntityId, Literal, NamedArgument, SourceAnchor } from "@codegraph/core";
+import { typeExprReferences, type EntityId, type Literal, type NamedArgument, type SourceAnchor, type TypeExpr } from "@codegraph/core";
 import {
   directoriesAbove,
   entityName,
@@ -52,6 +52,11 @@ import type { DirectoryUnit, UnitSet } from "./units.js";
  * WHERE A UNIT IS WRITTEN (M27d, `context.directories`): each directory above
  * its members with the names written directly in it. Absent, never empty: a
  * unit under no directory has no key, so no section and no fingerprint input.
+ *
+ * THE TYPES AN OPERATION NAMES (prompt 3, `WalkSpec.namesTypes`): the corpus
+ * types its signature, field accesses, calls and throw sites name, each once,
+ * by id and name. An operation is asked before its types, so nothing is
+ * quoted of them: the section gives the ids an answer may refer to.
  */
 
 /** What a unit's names spell, injected: `@codegraph/vocabulary` through the CLI, a toy in tests. */
@@ -163,6 +168,14 @@ export interface MemberPack {
   readonly names: readonly NameWords[];
   /** A module's: the words its types spell, heaviest first, cut at `terms`. Empty below a module. */
   readonly glossary: readonly GlossaryWord[];
+  /** An operation's, under a spec that names types (`WalkSpec.namesTypes`): the corpus types it names, sorted by id. Absent otherwise. */
+  readonly typesNamed?: readonly TypeNamed[];
+}
+
+/** A corpus type an operation names, as its prompt lists it under `## Types named`. */
+export interface TypeNamed {
+  readonly id: EntityId;
+  readonly name: string;
 }
 
 /** A dependent listed by its signature: in reach, not quoted (not asked yet when this unit is). */
@@ -476,6 +489,34 @@ function constructsOf(env: Pick<ContextEnv, "graph" | "units">, id: EntityId): S
   return [...found.values()].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.span[0] - b.span[0] || a.span[1] - b.span[1]));
 }
 
+/** The ids an entity's declared type names: its erased head and every id of its written type expression. */
+function typedIds(env: Pick<ContextEnv, "graph">, id: EntityId): EntityId[] {
+  const entity = env.graph.entity(id) as Record<string, unknown> | undefined;
+  if (entity === undefined) return [];
+  const declared = typeof entity["declaredType"] === "string" ? [entity["declaredType"]] : [];
+  const expr = entity["typeExpr"] as TypeExpr | undefined;
+  return [...declared, ...(expr === undefined ? [] : typeExprReferences(expr).map((r) => r.id))];
+}
+
+/**
+ * The corpus types an operation names (PLAN.md §31.3): its return and parameter types, the types declaring the
+ * fields it accesses, the types of what it calls, the types it throws — each once, sorted by id, a corpus type being
+ * one the walk holds a dossier of. Nothing else of them.
+ */
+function typesNamedOf(env: ContextEnv, id: EntityId, fact: OperationFact): TypeNamed[] {
+  const named = new Set<EntityId>([
+    ...typedIds(env, id),
+    ...parametersOf(env, id).flatMap((parameter) => typedIds(env, parameter)),
+    ...fact.accesses.flatMap((a) => (a.ownerType === undefined ? [] : [a.ownerType])),
+    ...fact.invocations.flatMap((c) => (c.targetType === undefined ? [] : [c.targetType])),
+    ...fact.throws.map((t) => t.to),
+  ]);
+  return [...named]
+    .filter((type) => env.units.types.has(type))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .map((type) => ({ id: type, name: env.units.types.get(type)?.name ?? displayName(env.graph, type) }));
+}
+
 /** `dossier`: the type above it; undefined for an operation no type holds (M26: a module's function). */
 function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossier: TypeDossier | undefined): MemberPack {
   const folder = folderFor(env.graph);
@@ -519,6 +560,7 @@ function operationPack(env: ContextEnv, id: EntityId, fact: OperationFact, dossi
     imports: [],
     names: namesOf(env, [id, ...parametersOf(env, id)]),
     glossary: [],
+    ...(env.spec.namesTypes?.("operation") === true ? { typesNamed: typesNamedOf(env, id, fact) } : {}),
   };
 }
 
@@ -812,15 +854,18 @@ function quotedOf(env: ContextEnv, quotes: QuotedWalk, unit: Unit, listed: reado
 /**
  * What a pack adds to its unit's hashes beyond the engine's inputs: a down walk's listed dependents (by id and
  * signature) and whether it is a hub — the dependents it quotes are hashed as its dependencies — a quoting walk's
- * quoted fingerprints, and the directories a pack shows (M27d). Nothing for an up walk that quotes none and shows no
- * directory, so its hashes keep their bytes.
+ * quoted fingerprints, the directories a pack shows (M27d) and the types an operation's prompt names (prompt 3).
+ * Nothing for an up walk that quotes none, shows no directory and names no type, so its hashes keep their bytes.
  */
-export function packInputs(pack: ContextPack): { readonly reaching?: JsonValue; readonly quotes?: JsonValue; readonly directories?: JsonValue } {
+export function packInputs(pack: ContextPack): { readonly reaching?: JsonValue; readonly quotes?: JsonValue; readonly directories?: JsonValue; readonly typesNamed?: JsonValue } {
   const { reaching, quoted, directories } = pack;
+  const named = pack.spec.namesTypes?.(pack.level) === true;
   return {
     ...(reaching === undefined ? {} : { reaching: { also: reaching.also.map((d) => [d.id, d.signature ?? null]), hub: reaching.hub !== undefined } }),
     ...(quoted === undefined ? {} : { quotes: { walk: quoted.walk, records: quoted.fingerprints.map(([id, fingerprint]) => [id, fingerprint]) } }),
     // What the section shows; absent with no section, so every other pack hashes as before.
     ...(directories === undefined ? {} : { directories: directories.map((d) => [d.id, [...d.holds], d.more]) }),
+    // Per member, what `## Types named` lists: a type renamed, moved, or newly named re-asks the operation.
+    ...(named ? { typesNamed: pack.members.map((m) => (m.typesNamed ?? []).map((t) => [t.id, t.name])) } : {}),
   };
 }
