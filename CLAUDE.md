@@ -99,6 +99,19 @@ packages/dataop/     @codegraph/dataop — the model LOWERED into a Specy Data &
                      or a finding where it holds no fact. Per-language type
                      tables are data. A projection, never read back. Pure
                      computation (PLAN §26, docs/dataop.md).
+packages/domain/     @codegraph/domain — the model and explain's READINGS lowered
+                     into a Specy domain model (`.domain`, an `observed` level
+                     Specy has not ruled yet): `lower(graph, readings)` → a
+                     typed DomainModel built on dataop's lowering (modules,
+                     concept elements, enums, fields, references, identity,
+                     an aggregate's entities, `for`, `about`), each element
+                     and clause with its code entities, anchor and basis
+                     (declared | derived | claimed | said); `print(model)` →
+                     the text. The readings are DECLARED here (never
+                     @codegraph/insights). Structure only (M31e); behaviour
+                     is M31f; `codegraph domain` is NOT wired yet. Imports
+                     core, analyzer and dataop alone (a boundary test).
+                     Pure computation (PLAN §31.7, docs/domain.md).
 packages/behaviour/  @codegraph/behaviour — WHAT THE CODE DOES WHEN THE OUTSIDE
                      CALLS IT: `buildBehaviour(graph, boundaries)` → a
                      `codegraph.behaviour/1` document (every classified entry
@@ -169,7 +182,7 @@ fixtures/            Reference corpora + expected model.jsonl snapshots.
 
 ### Hard boundaries (convenience does not override architecture)
 
-- **`core`, `analyzer`, `city`, `navigator`, `vocabulary` and `dataop` never import Three.js or React**
+- **`core`, `analyzer`, `city`, `navigator`, `vocabulary`, `dataop` and `domain` never import Three.js or React**
   — they must run in Node with no DOM. `viz` reads the city model and
   `navigator-ui` the navigator model; neither mutates its model and neither
   re-derives graph facts the analyzer already computes.
