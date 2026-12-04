@@ -99,12 +99,12 @@ codegraph insights "$MODEL" > "$WS/reports/$ROOT.insights.txt"
 
 **The plan and the estimate**, free, with the provider the run would use: the
 one allowed at intake, else the first preflight found, as "would have been";
-and with `$BOUNDARIES`, so each entry point it classifies is asked on its own,
-not inside the function that registers it: `$WS/behaviour/boundaries.json`
-when the `behaviour` skill wrote it, else step 4's `$WS/queries/11-stack.json`
-(neither: drop the flag). A store built with a file is run with it: pass the
-one `steps.meaning.boundaries` names; if the other has appeared since, plan with
-it first and show its `note:` lines before any yes; `--no-boundaries` never unasked.
+and with `$BOUNDARIES`, so each entry point it classifies is asked on its own, not
+inside the function registering it: `$WS/behaviour/boundaries.json` if it exists,
+else step 4's `$WS/queries/11-stack.json` (none: drop the flag). Rerun with the
+file `steps.meaning.boundaries` names; if the other appeared since, plan with it
+first and show its `note:` lines before any yes. Pass `--no-boundaries` only when
+the person asks, never on your own: it folds entries back, replacing paid records.
 
 ```bash
 codegraph explain "$MODEL" --src "$REPO/$SRC" --boundaries "$BOUNDARIES" --provider "$PROVIDER" --model "$LEAF" --rollup-model "$ROLLUP" --depth "$DEPTH" --dry-run --json > "$WS/reports/$ROOT.explain-plan.json"
