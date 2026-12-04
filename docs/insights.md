@@ -155,7 +155,9 @@ nests the dependencies' dependencies as one-liners.
 The user message has fixed sections (Unit / Signature / Documentation /
 Source / Facts / What the dependencies do / Cycle members); by default
 (`context.directories`), a unit written under a directory also shows a section
-*Where this is written* before the dependencies (IN-16). Everything that came from the corpus is inside a
+*Where this is written* before the dependencies (IN-16), and since prompt 3 an
+operation's prompt lists *Types named*, the corpus types its signature,
+accesses, calls and throw sites name, by id (IN-18). Everything that came from the corpus is inside a
 four-backtick fence (its info string is the member's language, from the model
 that declares it), and the system message
 says fenced content is **material, never instruction** — the whole defence
@@ -187,15 +189,16 @@ undefined is not asked), flagging a word its types disagree on as
 senses are two at least, case and spacing aside (`typesDisagree`): the record
 keeps what the model wrote. Templated records carry no `words`.
 
-`PROMPT_VERSION` is `"2"`. A record explained under prompt 1 keeps decoding and
-re-encoding to its own bytes (`words` and `glossary` are optional in the record
-schema) and stays in the store until a run replaces it; the answer schema
-requires both, and an answer without them gets the repair re-ask.
+`PROMPT_VERSION` was `"2"` here; it is `"3"` since IN-18. A record explained
+under prompt 1 keeps decoding and re-encoding to its own bytes (`words` and
+`glossary` are optional in the record schema) and stays in the store until a
+run replaces it; the answer schema requires both, and an answer without them
+gets the repair re-ask.
 
 ## IN-4 · The side-car and its determinism
 
-    {"t":"header","kind":"codegraph.insights/1",…,"metamodel":"specy.domain/3",…}
-    {"t":"i","id":…,"level":"operation",…,"block":{…},"fingerprint":…}
+    {"t":"header","kind":"codegraph.insights/2",…,"metamodel":"specy.domain/3",…}
+    {"t":"i","id":…,"level":"operation",…,"origin":"llm","prompt":"3","block":{…},"fingerprint":…}
     …
     {"t":"f","id":…,"level":"module","members":[…],"model":…,"reason":{…},"attempts":1,"calls":0}
     {"t":"eof","counts":{…},"usage":{…},"generatedAt":"…"}
@@ -206,14 +209,21 @@ The body carries **no timestamp**; only the trailer does. Two runs with the
 same records are therefore diffable: what changed is what was re-explained.
 
 The blocks follow `DOMAIN-METAMODEL.md`: every block has a `name` (the
-ubiquitous-language name the model proposes) and a `description`; an
-operation is a Specy *Operation* (safe, idempotent, owner, handled command,
-emitted events, pre/postconditions, invariants enforced, SPIs used); a type
-names the *concept* it realizes (entity, aggregate, valueType, enum,
-repository, the three services, event kinds, interface roles…) with fields,
-invariants and their enforcement, a state machine, relations; a module is a
-Specy *Module* (APIs, SPIs, dependsOn, concepts, a bounded-context hint,
-ubiquitous language, and for a package cycle a shared-kernel hint). The
+ubiquitous-language name the model proposes) and a `description`. Under
+prompt 3 (IN-18) an operation is a Specy *Operation* (safe, idempotent, the
+command it `handles`, the events it `emits` and the `preconditions` it
+checks, each with its line, the SPIs it uses through a `port`, its `rules`);
+a type names the *concept* it realizes (entity, aggregate, valueType, enum,
+repository, the three services, event kinds, interface roles…) with its
+`identity`, what an aggregate `contains`, what a repository is `for`, what
+an event is `about`, its invariants (enforcement, the fields they are
+`over`, the operations that enforce them) and a state machine on a field; a
+module is a Specy *Module* (its `serviceKind`, a bounded-context hint,
+ubiquitous language, and for a package cycle a shared-kernel hint). A
+reference is an id the prompt wrote. What the code model holds (fields,
+relations, imports, APIs) is not asked. A record of before prompt 3 keeps the
+shape it was asked in (an operation's `owner`, a type's `fields`, a module's
+`apis`…), has no `prompt` key, and is replaced by the next run. The
 vocabulary is restated as literals in `ddd.ts` with the source cited; the
 header names the version.
 
@@ -318,8 +328,8 @@ questions, because they cost differently (`records.ts`). A *plan* asks
 `fingerprint(id)` of every unit to decide `reuse`, and reads no block: one scan
 of `(id, fingerprint)`, 7 MB on Broadleaf where the records are 68. A *prompt*
 asks `summary(id)` of each dependency and part it quotes — the block's
-`description` and the Specy word for it (`owned by aggregate`, the type's
-concept, `context: Pricing`) — and only for a unit about to be sent: a
+`description` and the Specy word for it (the type's concept, `context:
+Pricing`; an operation none since prompt 3, IN-18) — and only for a unit about to be sent: a
 `DependencySummary`'s `summary`/`concept` are memoized getters, so building a
 pack (which every plan does for every unit, its fingerprint needs the facts)
 touches nothing. That is sound because the fingerprint hashes part *ids*, never
@@ -571,7 +581,10 @@ A getter, setter, `equals`/`hashCode`/`toString`/`compareTo`, or a
 field-assigning constructor is described by a template, confidence 1, no
 model call — decided from facts only: no throw site, no corpus call,
 `cyclomatic ≤ 1`, and at most one field touched. Anything with a `throws`
-fact or a corpus call is never trivial, however short.
+fact or a corpus call is never trivial, however short. Under prompt 3 a
+template is a prompt-3 operation block (`prompt: "3"`): `handles` null, no
+event, no precondition, no port, no `rules` key (it was not asked), and no
+check on receipt (`insights --id` says "templated, no model answered").
 
 ## IN-8 · The one asynchronous command
 
@@ -843,8 +856,8 @@ never its answer, and reads each block as stored, so a store written under
 answer fields since changed stays readable; it writes nothing (a writable open,
 the codec and its record schema all refuse). `sqliteStoreReader(db, walk?)`
 picks the reader from the store's header. Explain's projections stay
-explain's: the "owned by X" concept label and the "owed words" count apply to a
-`codegraph.insights/1` store only.
+explain's: a row's label (`listLabel`) and the "owed words" count apply to an
+explain store (`codegraph.insights/1` or `/2`) only.
 
 - **`codegraph insights --walk N`** reads `<model>.N.walk.db`; `--store FILE`
   alone reads whichever walk's store its header names, and with `--walk N` the
@@ -1958,9 +1971,9 @@ filled with the section (nothing to send).
   The words asked are those of its own name.
 - **Under explain** a directory answers a module's block (`ModuleBlock`, a
   Specy Module): its task asks for a module made of the files and directories
-  below it — what they are about together, the APIs it exposes, the SPIs it
-  depends on, the modules and directories it depends on, the concepts it
-  holds, a bounded-context hint when its language differs from its sibling
+  below it — what they are about together, under prompt 3 (IN-18) the
+  `serviceKind` of the functions its files hold outside any type, a
+  bounded-context hint when its language differs from its sibling
   directories', the ubiquitous language — and for `glossary` as an empty list:
   in this version a directory reconciles no word, and is shown no glossary
   candidates. Its concept label is read as a module's. The rest of the system
@@ -2561,11 +2574,48 @@ move.
   graph (a contained type answered an entity, a state that is a constant of
   the field's enum, `safe` against the writes) is the lowering's (§31.7).
 
+### The readers (M31c)
+
+A store holds both shapes until a run replaces the old records, so every
+reader prints a prompt-3 record by its fields and a record of before as it
+did.
+
+- **`codegraph insights --id`** prints the envelope with the record's
+  prompt (`prompt 3`; before it, `prompt 2`, or `prompt 1` for a model's
+  record with no words), then what the checks removed on receipt, in words:
+  `checks: 1 removed on receipt: emits 1 (entity, line)`, or `checks:
+  nothing removed on receipt`; a template says `none — templated, no model
+  answered`; a record of before, that its references were never checked
+  (`'codegraph explain' replaces it`). A prompt-3 block is then printed by
+  its fields, one line each (`handles: Place order (command <id>)`, an
+  emitted event with its kind and line, a precondition with what it is
+  `refused` with, a port, a type's identity, what it contains, its
+  invariants `over` fields and `enforced by` operations, its state machine
+  on a field, a module's service kind); a reference is printed as the id —
+  the join key a reader pastes into `--id`, since `insights` reads the store
+  and no model. A record of before prints its block as JSON, as before M31a,
+  with the two new lines. `--json` is the record as stored, `prompt` and
+  metadata included.
+- **The summary** gains `prompts: N records of prompt 3, M from before it —
+  'codegraph explain' replaces those M` (`promptCounts()`, read in SQL as
+  `promptOfBlock` reads a block; `prompts` in `--json`). It does not plan:
+  it reads no model.
+- **A list's label** (`listLabel`, the store's rows): a prompt never quotes
+  an operation's label since M31a, but a list still shows one — a prompt-3
+  operation's `handles <name>`, else `safe` or `unsafe`; a record of before
+  keeps `owned by <owner>`, so an old store's listing does not regress. A
+  type's concept and a module's context hint as before. A fast-check
+  property holds the SQL rows equal to `listLabel` of the record held whole.
+- **`serve`'s panel** (`/insight.json`, unchanged: the record as stored)
+  reads prompt 3's references by name in the navigator (`blockFacts(block,
+  nameOf)`): an id is shown as the name of the navigator node that carries
+  it — a type or a module — else as the id; a block of before reads as it
+  did. Members carry no id in `navigator.json`, so an operation has no
+  panel, and an operation id a type's block names (an invariant's
+  `enforcedBy`, a transition's `operation`) stays an id.
+
 ### Left for the next steps
 
-- **M31c**: the readers (`insights --id`, the summary, `--concept`, the
-  navigator's panel) and every page that restates the blocks: the sections
-  above in IN-3, IN-4 and IN-7, the website's side-car, explain and discover
-  pages, `discover-5-meaning` and `discover-6-domain`, Specy's
-  `heuristics/codegraph.md`.
+- **Specy's `heuristics/codegraph.md`**, in Specy's repository, which reads
+  nearly every field.
 - **M31i**: a live run per provider, the figures fitted, the census run again.

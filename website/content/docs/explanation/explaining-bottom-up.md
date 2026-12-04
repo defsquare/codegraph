@@ -146,12 +146,18 @@ and one read back from disk are the same bytes. The body carries **no timestamp*
 what was re-explained.
 
 The structured block follows a domain-modelling metamodel: every block has a
-proposed ubiquitous-language name and a description; an operation carries safety,
-idempotence, owner, handled command, emitted events, pre- and postconditions and
-the invariants it enforces; a type names the concept it realizes — entity,
-aggregate, value type, repository, service, event — with its fields, invariants,
-state machine and relations; a module carries its APIs, its SPIs, what it depends
-on, and a bounded-context hint. Strict structured output requires every property
+proposed ubiquitous-language name and a description. Since prompt 3 a block asks
+only what the language model is the authority for, and refers to another element
+by the id its prompt wrote, never by a name it made up: an operation carries
+safety, idempotence, the command it handles, the events it emits and the
+preconditions it checks (each with its line), the ports it uses and its rules; a
+type names the concept it realizes — entity, aggregate, value type, repository,
+service, event — with its identity, what an aggregate contains, its invariants
+over its fields and the operations that enforce them, and its state machine; a
+module carries its service kind and a bounded-context hint. A type's fields and a
+module's dependencies are not asked: the code model holds them. A record of
+before prompt 3 keeps the shape it was asked in until a run replaces it.
+Strict structured output requires every property
 to be present, so "optional" is expressed as nullable, and a test asserts the
 generated schema is strict-compatible.
 
@@ -303,7 +309,7 @@ because neither was measured.
 The side-car is designed to be consumed, not just read — a domain-extraction step
 takes it instead of the source. What is not settled is how much of the explanation
 layer should feed back into the analysis: an explained module knows things about
-itself (its APIs, its bounded-context hint) that the structural graph does not,
+itself (its service kind, its bounded-context hint) that the structural graph does not,
 and there is no principled way yet to use those without letting a generated claim
 sit beside a measured one.
 

@@ -141,8 +141,8 @@ codegraph insights "$MODEL" --glossary 'java:com.acme.order' > "$WS/reports/$ROO
 codegraph insights "$MODEL" --id 'java:com.acme.order/Order' > "$WS/reports/$ROOT.insights-type-1.txt"
 ```
 
-`--glossary` takes a module id from `--level module`, `--id` a type id; one
-file per id you read. A module's `ubiquitousLanguage` is in its `--id`.
+`--glossary` takes a module id from `--level module`, `--id` a type id; one file per id. A module's `ubiquitousLanguage` and
+`serviceKind` are in its `--id`; a prompt-3 record names ids and what its checks removed, a record of before is its block as JSON.
 `--rules` lists what the operations decide, one line per rule with its
 source line; its `.log` holds the count, the meaning of the three marks and
 how many operations were explained without their rules. An operation's

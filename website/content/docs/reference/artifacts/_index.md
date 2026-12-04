@@ -14,7 +14,7 @@ The files codegraph writes that are not the interchange model. Each is a **deriv
 | [`history.jsonl`](/docs/reference/artifacts/history-jsonl/) | [`scm`](/docs/reference/cli/scm/) | `"artifact": "history"` | JSONL, section-ordered |
 | [`<model>.history-metrics.jsonl`](/docs/reference/artifacts/history-metrics-jsonl/) | [`codegraph-metrics --history`](/docs/reference/metrics-pass/) | `codegraph.history-metrics/1` | JSONL, section-ordered |
 | [`domain-facts.json`](/docs/reference/artifacts/domain-facts/) | [`domain-facts`](/docs/reference/cli/domain-facts/) | `codegraph.domainFacts/1` | one JSON document |
-| [`<model>.insights.jsonl`](/docs/reference/artifacts/insights-jsonl/) | [`explain`](/docs/reference/cli/explain/) | `codegraph.insights/1` | JSONL, header/records/trailer |
+| [`<model>.insights.jsonl`](/docs/reference/artifacts/insights-jsonl/) | [`explain`](/docs/reference/cli/explain/) | `codegraph.insights/2` (`/1` before prompt 3) | JSONL, header/records/trailer |
 | [`<model>.N.walk.jsonl`](/docs/reference/artifacts/insights-jsonl/#a-walks-side-car) | [`walk`](/docs/reference/cli/walk/) | `codegraph.walkRecords/1` | JSONL, header/records/trailer |
 
 Two more files are not artifacts in this sense: [`model.jsonl`](/docs/reference/model-jsonl/) is the interchange contract, and [`model.db`](/docs/reference/model-db/) is a derived, disposable cache.

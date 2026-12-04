@@ -67,25 +67,25 @@ codegraph explain order.jsonl --src "$SRC" --dry-run
 
 ```text
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~104953 prompt tokens
-  type          17 units     17 calls ~31003 prompt tokens
-  module         3 units      3 calls ~4990 prompt tokens
+  operation     57 units     48 calls ~121542 prompt tokens
+  type          17 units     17 calls ~35984 prompt tokens
+  module         3 units      3 calls ~5356 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
   rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~140946 prompt tokens in, ~54800 completion tokens out
+  total: 68 calls, ~162882 prompt tokens in, ~54800 completion tokens out
 
-llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2161tok
-llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) calls=1 ~2201tok
+llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2473tok
+llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) calls=1 ~2570tok
 template    L0 operation java:com.acme.order.legacy/List.<init>(java.lang.String,com.acme.order.legacy.List)
 template    L0 operation java:com.acme.order.legacy/List.head()
-llm         L0 operation java:com.acme.order.legacy/List.length() calls=1 ~1422tok
-llm         L0 operation java:com.acme.order/AbstractOrder.price() calls=1 ~1424tok
+llm         L0 operation java:com.acme.order.legacy/List.length() calls=1 ~2501tok
+llm         L0 operation java:com.acme.order/AbstractOrder.price() calls=1 ~2514tok
 template    L0 operation java:com.acme.order/AbstractOrder.reference()
 ...
-llm         L1 type      java:com.acme.order.adapter/LedgerAdapter calls=1 ~1534tok
-llm         L1 type      java:com.acme.order.legacy/List calls=1 ~1575tok
-llm         L1 operation java:com.acme.order/Basket.add(com.acme.order.Basket.Line) calls=1 ~1469tok
+llm         L1 type      java:com.acme.order.adapter/LedgerAdapter calls=1 ~1997tok
+llm         L1 type      java:com.acme.order.legacy/List calls=1 ~2037tok
+llm         L1 operation java:com.acme.order/Basket.add(com.acme.order.Basket.Line) calls=1 ~2561tok
 ```
 
 Four things are worth reading closely.
@@ -126,13 +126,13 @@ explain estimate: order.jsonl
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
 
   level        calls   input tokens  output tokens
-  operation       48        104 953         32 505
-  type            17         31 003         15 470
-  module           3          4 990          6 825
-  total           68        140 946         54 800
+  operation       48        121 542         32 505
+  type            17         35 984         15 470
+  module           3          5 356          6 825
+  total           68        162 882         54 800
 
-  cost at $0.1/M in, $0.6/M out: $0.0470
-  input ≈ rendered prompts at 4 characters per token; output ≈ measured on a live run: operation 470, type 530, module 530 tokens per block asked for, plus 120 per word and 125 per glossary entry asked to define (gpt-5.6-luna, reasoning included); plus 265 per rule an operation is expected to answer (its cyclomatic complexity less one where measured, 1 where not), fitted on two live runs (gpt-5.6-luna; a Java application, a TypeScript bounded context).
+  cost at $0.1/M in, $0.6/M out: $0.0492
+  input ≈ rendered prompts at 4 characters per token; output ≈ measured on a live run: operation 470, type 530, module 530 tokens per block asked for, plus 120 per word and 125 per glossary entry asked to define (gpt-5.6-luna, reasoning included); plus 265 per rule an operation is expected to answer (its cyclomatic complexity less one where measured, 1 where not), fitted on two live runs (gpt-5.6-luna; a Java application, a TypeScript bounded context); every figure was fitted on prompt 2's blocks, and is an assumption under prompt 3 until a live run fits it.
   not included: repair re-asks, rate-limit retries. Records already in the side-car are reused, not re-sent.
 ```
 
@@ -158,10 +158,10 @@ codegraph explain order.jsonl --src "$SRC" --estimate --scope java:com.acme.orde
   calls: 3 (template 9, reuse 0, skipped 65)
 
   level        calls   input tokens  output tokens
-  operation        1          1 584            480
-  type             1          1 744            740
-  module           1          1 594          1 050
-  total            3          4 922          2 270
+  operation        1          2 501            855
+  type             1          2 037            890
+  module           1          1 678          1 025
+  total            3          6 216          2 770
 ```
 
 Sixty-eight calls became three.
@@ -218,18 +218,21 @@ beside it rather than in it.
 trailer:
 
 ```text
-{"t":"header","kind":"codegraph.insights/1",…,"metamodel":"specy.domain/3",…}
-{"t":"i","id":…,"level":"operation",…,"block":{…},"fingerprint":…}
+{"t":"header","kind":"codegraph.insights/2",…,"metamodel":"specy.domain/3",…}
+{"t":"i","id":…,"level":"operation",…,"origin":"llm","prompt":"3","block":{…},"fingerprint":…}
 …
 {"t":"eof","counts":{…},"usage":{…},"generatedAt":"…"}
 ```
 
 Every record carries a prose description and a structured `block` in the
 vocabulary of the Specy domain metamodel: an operation is an *Operation* (safe,
-idempotent, owner, handled command, emitted events, pre- and postconditions);
-a type names the concept it realises (entity, aggregate, value type, repository,
-service…) with its fields, invariants and relations; a module is a *Module*
-with its APIs, SPIs, concepts and a bounded-context hint.
+idempotent, the command it handles, the events it emits and the preconditions it
+checks, each with its line, the ports it uses); a type names the concept it
+realises (entity, aggregate, value type, repository, service…) with its
+identity, what it contains, its invariants and its state machine; a module is a
+*Module* with its service kind and a bounded-context hint. A reference to another
+element is the id the prompt wrote, checked on receipt; what the code model holds
+(fields, relations, imports) is not asked.
 
 Records are sorted and re-serialised through their schema, and the body carries
 no timestamp — only the trailer does. Two runs are therefore diffable: what
@@ -248,7 +251,7 @@ rewritten at every layer, so an interrupted run resumes where it stopped.
 
 **What it cost, measured.** A full live run over this corpus with
 `openai/gpt-5.6-luna`, under prompt 1 (before units were asked to define their
-words), was **77 units, 68 calls, about six cents**, and produced
+words, and before prompt 3 reshaped the blocks), was **77 units, 68 calls, about six cents**, and produced
 blocks in the Specy vocabulary — `Order` recognised as an entity with an
 identity, the module `com.acme.order` described by its APIs and the SPI it
 depends on.

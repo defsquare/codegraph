@@ -1268,8 +1268,10 @@ export const INSIGHTS_SPEC: CommandSpec = {
       name: "id",
       type: "string",
       describe:
-        "Print ONE explanation in full — envelope, description, block — for this entity id, exactly as the model " +
-        "renders it. An id that failed is answered with the reason (exit 3).",
+        "Print ONE explanation in full — envelope with the record's prompt, what the checks removed on receipt, " +
+        "description, block — for this entity id, exactly as the model renders it. A prompt-3 block is printed field by " +
+        "field, a reference as its id; a record of before prompt 3 prints its block as JSON. An id that failed is " +
+        "answered with the reason (exit 3).",
       placeholder: "ID",
     },
     {

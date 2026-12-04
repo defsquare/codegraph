@@ -20,15 +20,15 @@ codegraph explain model.jsonl --src fixtures/java/src --dry-run
 
 ```text
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~104953 prompt tokens
-  type          17 units     17 calls ~31003 prompt tokens
-  module         3 units      3 calls ~4990 prompt tokens
+  operation     57 units     48 calls ~121542 prompt tokens
+  type          17 units     17 calls ~35984 prompt tokens
+  module         3 units      3 calls ~5356 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
   rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~140946 prompt tokens in, ~54800 completion tokens out
+  total: 68 calls, ~162882 prompt tokens in, ~54800 completion tokens out
 
-llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2161tok
+llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2473tok
 template    L0 operation java:com.acme.order.legacy/List.head()
 ```
 
@@ -48,13 +48,13 @@ codegraph explain model.jsonl --src fixtures/java/src \
 
 ```text
   level        calls   input tokens  output tokens
-  operation       48        104 953         32 505
-  type            17         31 003         15 470
-  module           3          4 990          6 825
-  total           68        140 946         54 800
+  operation       48        121 542         32 505
+  type            17         35 984         15 470
+  module           3          5 356          6 825
+  total           68        162 882         54 800
 
-  cost at $0.1/M in, $0.6/M out: $0.0470
-  input ≈ rendered prompts at 4 characters per token; output ≈ measured on a live run: operation 470, type 530, module 530 tokens per block asked for, plus 120 per word and 125 per glossary entry asked to define (gpt-5.6-luna, reasoning included); plus 265 per rule an operation is expected to answer (its cyclomatic complexity less one where measured, 1 where not), fitted on two live runs (gpt-5.6-luna; a Java application, a TypeScript bounded context).
+  cost at $0.1/M in, $0.6/M out: $0.0492
+  input ≈ rendered prompts at 4 characters per token; output ≈ measured on a live run: operation 470, type 530, module 530 tokens per block asked for, plus 120 per word and 125 per glossary entry asked to define (gpt-5.6-luna, reasoning included); plus 265 per rule an operation is expected to answer (its cyclomatic complexity less one where measured, 1 where not), fitted on two live runs (gpt-5.6-luna; a Java application, a TypeScript bounded context); every figure was fitted on prompt 2's blocks, and is an assumption under prompt 3 until a live run fits it.
   not included: repair re-asks, rate-limit retries. Records already in the side-car are reused, not re-sent.
 ```
 
@@ -125,21 +125,22 @@ codegraph explain fixtures/typescript/expected/model.jsonl --src fixtures/typesc
   units: 107 (operation 51, type 23, module 25, directory 8) in 11 layers
   calls: 104 (template 3, reuse 0, skipped 0)
   directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
+  rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~3445 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
 
   level        calls   input tokens  output tokens
-  operation       48         84 003         31 680
-  type            23         40 562         18 190
-  module          25         43 555         22 975
-  directory        8         13 450          5 200
-  total          104        181 570         78 045
+  operation       48        127 633         35 125
+  type            23         47 301         18 190
+  module          25         46 605         22 975
+  directory        8         14 362          5 200
+  total          104        235 901         81 490
 
-  cost at $0.1/M in, $0.6/M out: $0.0650
+  cost at $0.1/M in, $0.6/M out: $0.0725
 ```
 
 **The section costs on every run, not once.** It adds input tokens (on this
-fixture, without the level: 168 120 against 155 931 with `--no-directories`,
-for the same 96 calls), and what it shows is part of each fingerprint: adding,
+fixture, without the level and with `--no-rules`: 193 171 against 180 976
+with `--no-directories`, for the same 96 calls), and what it shows is part of each fingerprint: adding,
 removing or renaming a file asks again every unit written below its directory,
 and what depends on them. On a codebase whose files move between runs,
 `--no-directories` turns it off. Choose once per store: a store keeps the
