@@ -173,6 +173,9 @@ INSERT INTO insight_word (id, entry)
   // Version 3 (M30) moves no table. The stamp alone is the change: a build that reads up to 2 drops an operation's
   // `rules` on read, so it must refuse a store that may hold them. One statement, so the rung is not empty.
   "SELECT 1;",
+  // Version 4 (M31a) moves no table either: a block may be of prompt 3, which a build that reads up to 3 would parse
+  // with prompt 2's schema. A record's `prompt` has no column: it is read back off its block (schema.ts).
+  "SELECT 1;",
 ];
 
 const INSIGHT_COLUMNS =

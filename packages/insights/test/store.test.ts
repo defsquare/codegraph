@@ -706,7 +706,7 @@ describe("version 2 (M19c): insight_word, a projection of every record's words",
     it("a reader refuses it, names the way to migrate without a call, and leaves its bytes alone", () => {
       const path = v1Store();
       const before = readFileSync(path);
-      expect(() => open(path, true)).toThrow(/at version 1 and this build reads 2 to 3.*--dry-run/u);
+      expect(() => open(path, true)).toThrow(/at version 1 and this build reads 2 to 4.*--dry-run/u);
       expect(readFileSync(path).equals(before)).toBe(true);
     });
 
@@ -766,8 +766,8 @@ describe("version 3 (M30): an operation's block may hold rules, and a build that
     }
   };
 
-  it("is this build's version, and a reader reads from 2: version 3 moved no table", () => {
-    expect(INSIGHTS_DB_VERSION).toBe(3);
+  it("a reader reads from 2: version 3 moved no table", () => {
+    expect(INSIGHTS_DB_VERSION).toBeGreaterThanOrEqual(3);
     expect(INSIGHTS_DB_READS_FROM).toBe(2);
   });
 
@@ -781,7 +781,7 @@ describe("version 3 (M30): an operation's block may hold rules, and a build that
     expect(versionOf(path)).toBe(2);
   });
 
-  it("a writer stamps it 3 and exports the bytes it held", () => {
+  it("a writer stamps it this build's version and exports the bytes it held", () => {
     const path = v2Store();
     const reader = sqliteInsightsStore(loadSqlite().open(path), { readOnly: true });
     const before = exportOf(reader);
@@ -790,7 +790,72 @@ describe("version 3 (M30): an operation's block may hold rules, and a build that
     expect(exportOf(store)).toBe(before);
     expect(before).toContain('"rules":[{');
     store.close();
+    expect(versionOf(path)).toBe(INSIGHTS_DB_VERSION);
+  });
+});
+
+/* ── version 4 (M31a): no table moved; a block may be of prompt 3 ── */
+
+describe("version 4 (M31a): a block may be of prompt 3, and a build that reads 3 must not open it", () => {
+  /*
+   * A build that reads version 3 parses every block with prompt 2's schema: a prompt-3 block would fail on read, or
+   * lose its keys. Version 4 is the refusal, as version 3 was for rules (PLAN.md §31.4). No table moves, so a reader
+   * still reads from 2, and a store of before (version 3, prompt-2 records) is migrated with every record kept.
+   */
+  let dir: string | undefined;
+  afterEach(() => {
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+  const v3Store = (): string => {
+    dir = mkdtempSync(join(tmpdir(), "insights-v3-"));
+    const path = join(dir, "model.insights.db");
+    const store = sqliteInsightsStore(loadSqlite().open(path));
+    const run = store.beginRun({ header: HEADER, startedAt: "t" });
+    store.putUnit(run, "o/place", [op("o/place")]);
+    store.putUnit(run, "t/Order", [type("t/Order")]);
+    store.close();
+    const stamp = loadSqlite().open(path);
+    stamp.exec("PRAGMA user_version = 3");
+    stamp.close();
+    return path;
+  };
+  const versionOf = (path: string): unknown => {
+    const db = loadSqlite().open(path);
+    try {
+      return db.prepare("PRAGMA user_version").get()?.["user_version"];
+    } finally {
+      db.close();
+    }
+  };
+
+  it("is this build's version, and a reader still reads from 2", () => {
+    expect(INSIGHTS_DB_VERSION).toBe(4);
+    expect(INSIGHTS_DB_READS_FROM).toBe(2);
+  });
+
+  it("a store of before is read as it is by a reader, migrated to 4 by a writer, its records' bytes kept", () => {
+    const path = v3Store();
+    const reader = sqliteInsightsStore(loadSqlite().open(path), { readOnly: true });
+    const before = exportOf(reader);
+    reader.close();
     expect(versionOf(path)).toBe(3);
+    const store = sqliteInsightsStore(loadSqlite().open(path));
+    expect(store.records().map((r) => r.id)).toEqual(["o/place", "t/Order"]);
+    expect(exportOf(store)).toBe(before);
+    store.close();
+    expect(versionOf(path)).toBe(4);
+  });
+
+  it("a build that reads up to 3 refuses it, untouched: as this one refuses a store of version 5", () => {
+    const path = v3Store();
+    const stamp = loadSqlite().open(path);
+    stamp.exec(`PRAGMA user_version = ${INSIGHTS_DB_VERSION + 1}`);
+    stamp.close();
+    const bytes = readFileSync(path);
+    expect(() => sqliteInsightsStore(loadSqlite().open(path))).toThrow(new RegExp(`store version ${INSIGHTS_DB_VERSION + 1}, this build reads up to ${INSIGHTS_DB_VERSION}\\); it was left untouched`, "u"));
+    expect(() => sqliteInsightsStore(loadSqlite().open(path), { readOnly: true })).toThrow(/newer codegraph/u);
+    expect(readFileSync(path).equals(bytes)).toBe(true);
   });
 });
 
