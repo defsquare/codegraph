@@ -1,0 +1,119 @@
+// A domain model lowered by codegraph from a code graph and explain's readings (observed, PLAN.md §31.7).
+// basis, after each anchor: declared, a fact of the code model; derived, computed from facts; claimed, an answer whose references passed their checks; said, a person's file.
+// beyond domain.ebnf until Specy rules (PLAN.md §31.9): the level after a context's name, opaque "…" where its type language has no word, @"…" names, and these comments.
+// contexts: no contexts file was given, so one context, named after the model, holds every module.
+// a concept answered below confidence 0.5 is written with the finding candidate-concept.
+// not lowered yet: operations, preconditions, invariants, state machines, events emitted, commands from entry points.
+
+context Src observed {
+  // basis: derived
+
+  module @"com.acme.order" :: "Orders, baskets and money, and the services that bill, guard and notify around them." {
+    // basis: declared
+    // description: claimed
+
+    enum Channel :: "Where an order came from: the web, the phone or a store." {
+      // source: com/acme/order/Channel.java:4-13 declared
+      // description: claimed
+      WEB
+        // source: com/acme/order/Channel.java:5-5 declared
+      PHONE
+        // source: com/acme/order/Channel.java:6-6 declared
+      STORE
+        // source: com/acme/order/Channel.java:7-7 declared
+    }
+
+    value Batch :: "Counts and prices carried together, read like one bundle of values." {
+      // source: com/acme/order/Batch.java:20-62 claimed
+      // FINDING: candidate-concept: answered valueType with confidence 0.35, below 0.5
+      fields {
+        counts : list<int>
+          // source: com/acme/order/Batch.java:22-22 declared
+        prices : list<Money>
+          // source: com/acme/order/Batch.java:24-24 declared
+      }
+    }
+
+    value Money :: "An amount of money in minor units, with no currency." {
+      // source: com/acme/order/Money.java:4-18 claimed
+      fields {
+        cents : long
+          // source: com/acme/order/Money.java:4-18 declared
+      }
+    }
+
+    entity @"Basket.Line" :: "One line of a basket, with its amount." {
+      // source: com/acme/order/Basket.java:27-46 claimed
+      // FINDING: no-identity: entity with no identity: none was answered and no field carries an identity annotation
+      fields {
+        amount : long
+          // source: com/acme/order/Basket.java:29-29 declared
+      }
+    }
+
+    entity Order :: "A customer order placed through a channel, identified by its reference, which can be marked down." {
+      // source: com/acme/order/Order.java:6-35 claimed
+      identity @"reference" : string
+        // source: com/acme/order/AbstractOrder.java:8-8 claimed
+      fields {
+        channel : Channel
+          // source: com/acme/order/Order.java:14-14 declared
+        trail : opaque "java.lang.StringBuilder"
+          // source: com/acme/order/Order.java:12-12 declared
+        total : Money
+          // source: com/acme/order/AbstractOrder.java:6-6 declared
+      }
+    }
+
+    aggregate Basket :: "A basket being filled with lines, which keeps their running total." {
+      // source: com/acme/order/Basket.java:7-57 claimed
+      // FINDING: no-identity: aggregate with no identity: none was answered and no field carries an identity annotation
+      fields {
+        total : long
+          // source: com/acme/order/Basket.java:9-9 declared
+      }
+      entities {
+        @"Basket.Line"
+          // source: com/acme/order/Basket.java:11-11 claimed
+      }
+      references {
+        lines : @"Basket.Line" 0..n
+          // source: com/acme/order/Basket.java:11-11 derived
+      }
+    }
+
+    error event EmptyBasketException :: "Raised when a quantity cannot be taken: the basket would hold a negative quantity." {
+      // source: com/acme/order/EmptyBasketException.java:4-9 claimed
+      fields { }
+    }
+
+    domain service StockGuard :: "Refuses a quantity before stock is taken." {
+      // source: com/acme/order/StockGuard.java:9-24 claimed
+      // FINDING: candidate-concept: answered domainService with confidence 0.45, below 0.5
+      operations { }
+    }
+
+    application service OrderService :: "Bills an order by posting its invoice to the ledger, and archives orders there." {
+      // source: com/acme/order/OrderService.java:9-32 claimed
+      operations { }
+    }
+
+    infrastructure service Notifications :: "Delivery hooks: logs that an order is being packed, shipped, or given away free." {
+      // source: com/acme/order/Notifications.java:6-39 claimed
+      operations { }
+    }
+
+    api interface Discountable :: "What an order offers to be marked down by a percentage." {
+      // source: com/acme/order/Discountable.java:4-7 claimed
+    }
+  }
+
+  module @"com.acme.order.adapter" :: "The adapter through which orders and their documents reach the external ledger." {
+    // basis: declared
+    // description: claimed
+
+    repository LedgerAdapter for Order :: "Posts documents to the ledger where orders are archived, keeping a local audit trail." {
+      // source: com/acme/order/adapter/LedgerAdapter.java:6-15 claimed
+    }
+  }
+}
