@@ -108,7 +108,7 @@ describe("the census of a prompt-3 side-car", () => {
     expect(doc.modules.serviceKind).toEqual({ domainService: 3 });
     expect(doc.modules.distinctHintNames).toEqual(["Ordering"]);
     expect(doc.usage["operation"]!.completionTokens.sum).toBe(48 * 300);
-    expect(doc.facts.cells["unsafe & no write"] + doc.facts.cells["unsafe & write"]).toBe(doc.facts.compared);
+    expect((doc.facts.cells["unsafe & no write"] ?? 0) + (doc.facts.cells["unsafe & write"] ?? 0)).toBe(doc.facts.compared);
   });
 
   it("prints the same as tables", () => {
