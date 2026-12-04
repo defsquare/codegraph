@@ -94,6 +94,11 @@ entry's reach (its `rules`, request or stored):
 - a **code**: every rule within reach that carries it;
 - **`CODE@file:line`**: the rule of that code raised at that place.
 
+**A number holds for one `--via` and one set of `--exclude`.** Rules are
+numbered by file and line over the whole document (BH-4), so another `--via`
+or leaving a directory out renumbers them; `CODE@file:line` is the selector
+that survives. The usage error for a number that names no rule says so.
+
 A rule named both ways is asked both ways (`asked`: `fail` then `pass`).
 With no selector at all, every request-path rule is asked both ways. Targets
 stay in flow order whatever order the selectors came in.
@@ -110,7 +115,10 @@ stay in flow order whatever order the selectors came in.
   listed.
 - The **entry** is found by its id, the name it declares (`declared.name`) or
   its label, exactly. None, or several, is an error that lists the
-  candidates: every entry for none, the ones that answered for several.
+  candidates: every entry for none, the ones that answered for several. The
+  command prints at most 20 of the first list (those that declare a name
+  first, each group in the document's order) and says how many more there
+  are; `codegraph behaviour` lists every entry.
 
 `targetsOf` returns errors as values (`{ error }`), never throws them.
 

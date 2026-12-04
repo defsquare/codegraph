@@ -530,7 +530,8 @@ unknown verb is a usage error that lists it; `write` and `run` come later.
 does (`--boundaries` required, `--via` and `--exclude` the same, same
 defaults), then reads one entry's targets off it: `--entry` is the entry's
 id, the name it declares or its label, exactly; none, or several, is a usage
-error that lists the candidates. A target is a rule on the entry's request
+error that lists the candidates (for none, at most 20, those that declare a
+name first). A target is a rule on the entry's request
 path (BH-5), in flow order, with its path from the entry, the conditions a
 run must pass on the way (`outer`), the site's own condition (`own`, a
 reading), the request rules met before it (`before`, a reading), and how many
@@ -538,7 +539,9 @@ request-side calls enter its operation. A path through a dispatch candidate
 is marked `candidate`, not refused. `--fail RULE` and `--pass RULE`
 (repeatable) select rules: a rule number, a code (every rule within reach
 that carries it) or `CODE@file:line`; with neither, every request-path rule,
-both ways. A selector naming no rule within reach is a usage error that lists
+both ways. A number holds for one `--via` and one set of `--exclude`: rules
+are numbered by file and line over the whole document, so leaving a
+directory out renumbers them; `CODE@file:line` survives. A selector naming no rule within reach is a usage error that lists
 the entry's codes; one naming a `stored` rule is listed under `refused`, and
 the stored rules nobody named are counted. Text on stdout by default,
 `--json` the `codegraph.scenarios/1` document; `--out FILE` also writes the
