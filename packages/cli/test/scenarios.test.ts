@@ -2,8 +2,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SCENARIOS_KIND, type ScenariosDocument } from "@codegraph/scenarios";
+import type { BehaviourDocument, BehaviourEntry } from "@codegraph/behaviour";
+import { SCENARIOS_KIND, targetsOf, type ScenariosDocument } from "@codegraph/scenarios";
 import { parseInvocation, SCENARIOS_SPEC, UsageError } from "../src/args.js";
+import { usageOf } from "../src/commands/scenarios.js";
 import { EXIT } from "../src/exit.js";
 import { captureIo } from "../src/io.js";
 import { runSync } from "../src/main.js";
@@ -118,13 +120,41 @@ describe("scenarios targets: usage errors", () => {
   it("an entry nobody answers to lists every entry; one two answer to lists both", () => {
     const none = refused([...BASE, "--entry", "complete"]);
     expect(none).toContain('--entry "complete": no entry has this id, name or label');
-    expect(none).toContain("The entries (3):");
+    expect(none).toContain("The entries (3), those that declare a name first:");
     expect(none).toContain("  complete_order  ts:app%2Froutes.ts/routes#11:13");
     const several = refused([...BASE, "--entry", "cancel_order"]);
     expect(several).toContain('--entry "cancel_order": 2 entries answer to it');
     expect(several).toContain("  cancel_order  ts:app%2Froutes-v2.ts/routesV2#10:13");
     expect(several).toContain("  cancel_order  ts:app%2Froutes.ts/routes#26:13");
     expect(scenarios([...BASE, "--entry", "ts:app%2Froutes.ts/routes#26:13"]).code).toBe(EXIT.OK);
+  });
+
+  it("a number that names no rule says a number holds for one --via and --exclude set; a code does not", () => {
+    expect(refused([...BASE, "--entry", "complete_order", "--fail", "0"])).toContain("A number holds for one --via and --exclude set: rules are numbered over the whole document, so CODE@file:line is the selector that survives.");
+    expect(refused([...BASE, "--entry", "complete_order", "--fail", "NOPE"])).not.toContain("A number holds");
+  });
+
+  it("an unknown entry among many lists at most 20, those that declare a name first, then says how many more", () => {
+    const entry = (index: number, named: boolean): BehaviourEntry =>
+      ({ id: `ts:m/e${index}`, label: named ? `op_${index}` : `GET /e${index}`, ...(named ? { declared: { name: `op_${index}` } } : {}), rules: [] }) as unknown as BehaviourEntry;
+    // 30 entries, the named ones (every third) scattered: 10 named, 20 not.
+    const entries = Array.from({ length: 30 }, (_, index) => entry(index, index % 3 === 2));
+    const document = { kind: "codegraph.behaviour/1", corpus: { name: "c", producer: "p", excluded: [] }, entries, operations: {}, rules: [], structures: {}, unreached: [] } as unknown as BehaviourDocument;
+    const result = targetsOf(document, { entry: "nothing", fail: [], pass: [] });
+    if (!("error" in result)) throw new Error("expected an error");
+    expect(result.error.kind === "no-entry" && result.error.candidates.length).toBe(30);
+    const hint = usageOf(result.error, document).hint ?? "";
+    const listed = hint.split("\n").filter((line) => line.startsWith("  "));
+    expect(listed).toHaveLength(20);
+    expect(listed.slice(0, 10).map((line) => line.trim().split(" ")[0])).toEqual(entries.filter((_, index) => index % 3 === 2).map((e) => e.label));
+    expect(listed.slice(10).map((line) => line.trim().split("  ")[0])).toEqual(entries.filter((_, index) => index % 3 !== 2).slice(0, 10).map((e) => e.label));
+    expect(hint.split("\n")[0]).toBe("The entries (30), those that declare a name first:");
+    expect(hint.split("\n").at(-1)).toBe("… and 10 more: codegraph behaviour lists every entry.");
+  });
+
+  it("an unknown entry among few lists them all, with no line about more", () => {
+    const hint = refused([...BASE, "--entry", "complete"]);
+    expect(hint).not.toContain("more:");
   });
 
   it("refuses a --via it does not know and a selector it cannot read, by name", () => {

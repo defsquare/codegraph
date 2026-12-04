@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { entityName, flowLabel, hasTrait, type CodeGraph } from "@codegraph/analyzer";
 import type { BehaviourDocument } from "@codegraph/behaviour";
-import { targetsOf, type PlacedCondition, type ScenariosDocument, type Target, type TargetsError } from "@codegraph/scenarios";
+import { targetsOf, type EntryCandidate, type PlacedCondition, type ScenariosDocument, type Target, type TargetsError } from "@codegraph/scenarios";
 import type { ScenariosOptions } from "../args.js";
 import { EXIT, UsageError, type ExitCode } from "../exit.js";
 import { errLine, errLines, outLines, type IoSink } from "../io.js";
@@ -47,19 +47,29 @@ export function scenariosCommand(options: ScenariosOptions, io: IoSink): ExitCod
   return loaded.clean ? EXIT.OK : EXIT.FINDINGS;
 }
 
+/** How many entries an unknown `--entry` lists; the document holds them all, `codegraph behaviour` prints them. */
+const LISTED_ENTRIES = 20;
+
 /** The selection error, worded with what the document holds. */
-function usageOf(error: TargetsError, behaviour: BehaviourDocument): UsageError {
+export function usageOf(error: TargetsError, behaviour: BehaviourDocument): UsageError {
   if (error.kind === "no-rule") {
     const label = behaviour.entries.find((entry) => entry.id === error.entry)?.label ?? error.entry;
+    // Rules are numbered by file and line over the whole document (BH-4): another --via or --exclude renumbers them.
+    const number = /^[0-9]+$/u.test(error.selector) ? " A number holds for one --via and --exclude set: rules are numbered over the whole document, so CODE@file:line is the selector that survives." : "";
     return new UsageError(
       `--fail/--pass ${JSON.stringify(error.selector)} names no rule within reach of ${label}`,
-      `A rule is its number, a code, or CODE@file:line. Codes within reach: ${error.codes.length === 0 ? "none" : error.codes.join(", ")}.`,
+      `A rule is its number, a code, or CODE@file:line.${number} Codes within reach: ${error.codes.length === 0 ? "none" : error.codes.join(", ")}.`,
     );
   }
-  const lines = error.candidates.map((candidate) => `  ${candidate.label}${candidate.name === undefined || candidate.name === candidate.label ? "" : ` (${candidate.name})`}  ${candidate.id}`);
-  return error.kind === "no-entry"
-    ? new UsageError(`--entry ${JSON.stringify(error.entry)}: no entry has this id, name or label`, `The entries (${error.candidates.length}):\n${lines.join("\n")}`)
-    : new UsageError(`--entry ${JSON.stringify(error.entry)}: ${error.candidates.length} entries answer to it`, `Name one by its id:\n${lines.join("\n")}`);
+  const line = (candidate: EntryCandidate): string => `  ${candidate.label}${candidate.name === undefined || candidate.name === candidate.label ? "" : ` (${candidate.name})`}  ${candidate.id}`;
+  if (error.kind === "several-entries") {
+    return new UsageError(`--entry ${JSON.stringify(error.entry)}: ${error.candidates.length} entries answer to it`, `Name one by its id:\n${error.candidates.map(line).join("\n")}`);
+  }
+  // Every entry is a candidate: those that declare a name first, each group in the document's order, at most LISTED_ENTRIES.
+  const ordered = [...error.candidates.filter((candidate) => candidate.name !== undefined), ...error.candidates.filter((candidate) => candidate.name === undefined)];
+  const more = ordered.length - LISTED_ENTRIES;
+  const lines = [`The entries (${ordered.length}), those that declare a name first:`, ...ordered.slice(0, LISTED_ENTRIES).map(line), ...(more > 0 ? [`… and ${more} more: codegraph behaviour lists every entry.`] : [])];
+  return new UsageError(`--entry ${JSON.stringify(error.entry)}: no entry has this id, name or label`, lines.join("\n"));
 }
 
 /** An operation's display name: the document's, else the graph's (a declaration dispatch went through has no steps, so no row). */
