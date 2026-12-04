@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { WALK_PROMPT_VERSION, type Level } from "./schema.js";
+import { PROMPT_VERSION, type Level } from "./schema.js";
 
 /**
  * WHAT A RECORD IS A FUNCTION OF. The fingerprint is a sha256 over every input
@@ -95,14 +95,13 @@ export function digestOf(value: unknown): string {
 }
 
 /**
- * `promptVersion`: the walk's (`WalkSpec.prompt`), the engine's when it says none. Explain's moved to 3 with its
- * blocks (PLAN.md §31.4) and every explain fingerprint with it; no walk's prompt moved, so none of theirs did.
+ * `promptVersion`: `PROMPT_VERSION`, explain's and every walk's (PLAN.md §31.14, ruling 10).
  */
-export function fingerprintOf(inputs: FingerprintInputs, promptVersion: string = WALK_PROMPT_VERSION): string {
+export function fingerprintOf(inputs: FingerprintInputs, promptVersion: string = PROMPT_VERSION): string {
   return digestOf({ promptVersion, ...inputs });
 }
 
 /** A unit as its word-blind dependents see it: every input but the words and what only it is asked, over its dependencies' chains. */
-export function chainOf(inputs: Omit<FingerprintInputs, "words" | "asks">, promptVersion: string = WALK_PROMPT_VERSION): string {
+export function chainOf(inputs: Omit<FingerprintInputs, "words" | "asks">, promptVersion: string = PROMPT_VERSION): string {
   return digestOf({ promptVersion, chain: true, ...inputs });
 }

@@ -115,7 +115,7 @@
    "walk/1": {
     "units": "5d824f1bdc576959c85e47929e25b8cc0573ae5d4badb5f5898184719cca6c76",
     "walk": "9282810e4cc34c87e95dbb446a8145df1cab738cbba66ec6ee02f7abb4fabddf",
-    "steps": "2e2724a6548d1de2ee07f298c5ccfcb7bde3c1f4622a254f5cecda4ad2d64582",
+    "steps": "629ee3d93fc3a3240d0f5c2a3fd67022d8e6a3bf243fc89c15aa75b8cfa51d90",
     "estimates": "{\"calls\":77,\"promptTokens\":47700,\"completionTokens\":42140,\"byLevel\":{\"operation\":{\"calls\":57,\"promptTokens\":32669,\"completionTokens\":28500,\"units\":57},\"type\":{\"calls\":17,\"promptTokens\":13260,\"completionTokens\":11780,\"units\":17},\"module\":{\"calls\":3,\"promptTokens\":1771,\"completionTokens\":1860,\"units\":3}},\"byStatus\":{\"llm\":77,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "0dcc758200ca49d44f6da12359ff2a043e67cea6538a4e6e5df9b016a643c814",
     "count": 77
@@ -123,7 +123,7 @@
    "walk/2": {
     "units": "5d824f1bdc576959c85e47929e25b8cc0573ae5d4badb5f5898184719cca6c76",
     "walk": "9282810e4cc34c87e95dbb446a8145df1cab738cbba66ec6ee02f7abb4fabddf",
-    "steps": "114794f15d1a4d97a29d2a868deee70d5596b692393b414ca839e511d9c0474e",
+    "steps": "cd9b9bfbaf98a8ef99c4e84404f12c115c4fb077446033fd54937d3c78b9daca",
     "estimates": "{\"calls\":77,\"promptTokens\":50433,\"completionTokens\":42140,\"byLevel\":{\"operation\":{\"calls\":57,\"promptTokens\":32864,\"completionTokens\":28500,\"units\":57},\"type\":{\"calls\":17,\"promptTokens\":15798,\"completionTokens\":11780,\"units\":17},\"module\":{\"calls\":3,\"promptTokens\":1771,\"completionTokens\":1860,\"units\":3}},\"byStatus\":{\"llm\":77,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "97fce0597fc42a582271f26f32033eee754c449122ad1e88f8dca55e86f0b4ed",
     "count": 77
@@ -149,7 +149,7 @@
    "walk/1": {
     "units": "d6f97ad3768882810e97e81156b6fb31c6af164b53fe2f5cea3c802c3ee3c687",
     "walk": "a72d0ceb83bae0e2ecfac669b1e309faf43d815012002dbf9adf880d9bbb75bc",
-    "steps": "901cef8481a999e10448a72e059c7e91beebd56466db119ca149a2b182d6de12",
+    "steps": "88716334485c8d3cbc63dcfb894b194a873a29d47cbe0ad0915dc1c7a2c34c69",
     "estimates": "{\"calls\":97,\"promptTokens\":58953,\"completionTokens\":53100,\"byLevel\":{\"operation\":{\"calls\":69,\"promptTokens\":38463,\"completionTokens\":34500,\"units\":69},\"type\":{\"calls\":24,\"promptTokens\":18134,\"completionTokens\":16120,\"units\":24},\"module\":{\"calls\":4,\"promptTokens\":2356,\"completionTokens\":2480,\"units\":4}},\"byStatus\":{\"llm\":97,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "81fed8b958e364e9ebd894ad5e81f77f063edb1c53f79ea0d57d7da05aebc571",
     "count": 97
@@ -157,7 +157,7 @@
    "walk/2": {
     "units": "d6f97ad3768882810e97e81156b6fb31c6af164b53fe2f5cea3c802c3ee3c687",
     "walk": "a72d0ceb83bae0e2ecfac669b1e309faf43d815012002dbf9adf880d9bbb75bc",
-    "steps": "15599fd8af0e0eb9abf0e980124952342ff3eaf24a7a3b74cbc7f51bd30f9474",
+    "steps": "c1aef9117df345d24d277b42289a6236c4d99d4537c4af0234321269917a0d68",
     "estimates": "{\"calls\":97,\"promptTokens\":63034,\"completionTokens\":53100,\"byLevel\":{\"operation\":{\"calls\":69,\"promptTokens\":38668,\"completionTokens\":34500,\"units\":69},\"type\":{\"calls\":24,\"promptTokens\":22010,\"completionTokens\":16120,\"units\":24},\"module\":{\"calls\":4,\"promptTokens\":2356,\"completionTokens\":2480,\"units\":4}},\"byStatus\":{\"llm\":97,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "3eef26b40087600b9327e8ce97b2fe12b62e84db14a30a4b9625285bbadf2746",
     "count": 97
@@ -183,7 +183,7 @@
    "walk/1": {
     "units": "1ceaaf159703df8b3338dd3a8fe13ea02018bac1834964d353a6d4c83b9c7c10",
     "walk": "a88a5430402228bf92266076e33ecdfbc684e9126627dd21e51ebb60a7e69bf8",
-    "steps": "b6de0c4555b729ab1474a3d5e2af8510202f230ec2ca1263ad1c9cf07f549e68",
+    "steps": "d867f7caf8b9c3a88cc226c4d05d11aee54231f4210cc7c6eb0fa73826f2a012",
     "estimates": "{\"calls\":99,\"promptTokens\":56222,\"completionTokens\":55260,\"byLevel\":{\"operation\":{\"calls\":51,\"promptTokens\":28885,\"completionTokens\":25500,\"units\":51},\"type\":{\"calls\":23,\"promptTokens\":13871,\"completionTokens\":14260,\"units\":23},\"module\":{\"calls\":25,\"promptTokens\":13466,\"completionTokens\":15500,\"units\":25}},\"byStatus\":{\"llm\":99,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "2a98334ca0947da6934599b6509328586acb92044d17c9bd7742c68df9905b78",
     "count": 99
@@ -191,7 +191,7 @@
    "walk/2": {
     "units": "1ceaaf159703df8b3338dd3a8fe13ea02018bac1834964d353a6d4c83b9c7c10",
     "walk": "a88a5430402228bf92266076e33ecdfbc684e9126627dd21e51ebb60a7e69bf8",
-    "steps": "e034fc0bd3e1fa693f63c959dbe2157efbfa357c22621cb2e014d59791ea1515",
+    "steps": "9bd04cf6f2e1f76c461586c273d6e6a8be03c9bd72d0ea3c9b54891b43e37cc5",
     "estimates": "{\"calls\":99,\"promptTokens\":58616,\"completionTokens\":55260,\"byLevel\":{\"operation\":{\"calls\":51,\"promptTokens\":28953,\"completionTokens\":25500,\"units\":51},\"type\":{\"calls\":23,\"promptTokens\":14668,\"completionTokens\":14260,\"units\":23},\"module\":{\"calls\":25,\"promptTokens\":14995,\"completionTokens\":15500,\"units\":25}},\"byStatus\":{\"llm\":99,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "c1c366aa331fe4ee00db103d9975c9be18fbc2e892f3c93b03f693ac894d1c79",
     "count": 99
@@ -217,7 +217,7 @@
    "walk/1": {
     "units": "cbaa247e1a3e452bd2d7dd097eebe7def61fd4238ccd797fe8646d33a2d83f0f",
     "walk": "5b08770f0f1a93629385a1d135e56902fdd6c241d0fab1c79c1e3e666c23e4eb",
-    "steps": "575f9003df468f12e54570140fef5e6c290be6e04187b5087311e0a3d61a81cd",
+    "steps": "66415ca649e35621a83e4a356994ef2cf5740dd6ff72c49f170b9a75db461cc2",
     "estimates": "{\"calls\":106,\"promptTokens\":63189,\"completionTokens\":60120,\"byLevel\":{\"operation\":{\"calls\":57,\"promptTokens\":32238,\"completionTokens\":28500,\"units\":57},\"type\":{\"calls\":26,\"promptTokens\":18655,\"completionTokens\":17360,\"units\":26},\"module\":{\"calls\":23,\"promptTokens\":12296,\"completionTokens\":14260,\"units\":23}},\"byStatus\":{\"llm\":106,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "56a72b1624f1adb2ad7b86cb3ee91ffae8f560fdb450a3bd5dd24673b042d4ba",
     "count": 106
@@ -225,7 +225,7 @@
    "walk/2": {
     "units": "cbaa247e1a3e452bd2d7dd097eebe7def61fd4238ccd797fe8646d33a2d83f0f",
     "walk": "5b08770f0f1a93629385a1d135e56902fdd6c241d0fab1c79c1e3e666c23e4eb",
-    "steps": "7143401f826f7937ec26759464bcc211a2211e999c554211f7ea07c26755e2cc",
+    "steps": "4f1119268846b5495d770a529f447e93ab56828d697d0b7517a8d9e499126282",
     "estimates": "{\"calls\":106,\"promptTokens\":76429,\"completionTokens\":60120,\"byLevel\":{\"operation\":{\"calls\":57,\"promptTokens\":32433,\"completionTokens\":28500,\"units\":57},\"type\":{\"calls\":26,\"promptTokens\":26756,\"completionTokens\":17360,\"units\":26},\"module\":{\"calls\":23,\"promptTokens\":17240,\"completionTokens\":14260,\"units\":23}},\"byStatus\":{\"llm\":106,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "0aeb1a77776729a8d1ba6e085fc4eb1376bf75fc94b447d5f032cea7d6d19463",
     "count": 106
@@ -251,7 +251,7 @@
    "walk/1": {
     "units": "28990b2abd92c4905abd10414f6376c3b61e1fb2cee0d419550c1fbfeb8e17d9",
     "walk": "b182acc2c8186e32e683a97558e128342bec2437195a047cb9c69318694a50ef",
-    "steps": "08497aa3fabfd9d53661c1cc75202ff0733a904c73e01d082533fc4fcf721cf3",
+    "steps": "260bba76b98eceae749968f2cbe8231dddf816cde523b6916548bde6d813f83c",
     "estimates": "{\"calls\":105,\"promptTokens\":61036,\"completionTokens\":62060,\"byLevel\":{\"operation\":{\"calls\":45,\"promptTokens\":25070,\"completionTokens\":23000,\"units\":45},\"type\":{\"calls\":32,\"promptTokens\":19960,\"completionTokens\":19840,\"units\":32},\"module\":{\"calls\":28,\"promptTokens\":16006,\"completionTokens\":19220,\"units\":27}},\"byStatus\":{\"llm\":104,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "72eaa00613f71e60fc8aa490c497dc7ea6898d4d78e10a9cc3001065183e2515",
     "count": 104
@@ -259,7 +259,7 @@
    "walk/2": {
     "units": "28990b2abd92c4905abd10414f6376c3b61e1fb2cee0d419550c1fbfeb8e17d9",
     "walk": "b182acc2c8186e32e683a97558e128342bec2437195a047cb9c69318694a50ef",
-    "steps": "5777ed9d42ab3d702b94c07c21cee9e7c01857ffbe08a9daf0400dae95ac2d05",
+    "steps": "b1adec67091e99a600cfc72dd228a411fa16d33ac986ab96546a4e7a46ce0b61",
     "estimates": "{\"calls\":105,\"promptTokens\":77487,\"completionTokens\":62060,\"byLevel\":{\"operation\":{\"calls\":45,\"promptTokens\":25205,\"completionTokens\":23000,\"units\":45},\"type\":{\"calls\":32,\"promptTokens\":21265,\"completionTokens\":19840,\"units\":32},\"module\":{\"calls\":28,\"promptTokens\":31017,\"completionTokens\":19220,\"units\":27}},\"byStatus\":{\"llm\":104,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "e4f5e4757109fd0af29e7d1486e23bf7ddde343513670147f05a0b83dc2b600d",
     "count": 104
@@ -285,7 +285,7 @@
    "walk/1": {
     "units": "4a143fd6966d2143909a3aa08d1723979daf79e7006e50a66c68b7c39c46ab14",
     "walk": "4ef3f5cb7531bd1fa44a2f6bbf7f15a43f0a2d8bf1e0fc99efac48ae423c550a",
-    "steps": "d764a08e1939b70ca5342a11b67fe9fe5eec9a823c73a031356f8ec4c3601cba",
+    "steps": "d87dfd1933380583c58c2c9ec91c751356e3a8174ecb3a073532fe7282ff6bc9",
     "estimates": "{\"calls\":194,\"promptTokens\":107363,\"completionTokens\":113100,\"byLevel\":{\"operation\":{\"calls\":65,\"promptTokens\":35728,\"completionTokens\":32500,\"units\":65},\"type\":{\"calls\":79,\"promptTokens\":43563,\"completionTokens\":48980,\"units\":79},\"module\":{\"calls\":50,\"promptTokens\":28072,\"completionTokens\":31620,\"units\":50}},\"byStatus\":{\"llm\":194,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "148aac60aee3bba3c299c1eeda55203fa19fa135d4cf0d55a18833b93269e166",
     "count": 194
@@ -293,7 +293,7 @@
    "walk/2": {
     "units": "4a143fd6966d2143909a3aa08d1723979daf79e7006e50a66c68b7c39c46ab14",
     "walk": "4ef3f5cb7531bd1fa44a2f6bbf7f15a43f0a2d8bf1e0fc99efac48ae423c550a",
-    "steps": "6e325293e7f9e007535d670fdcaa1a1da1d65d8b3ca73c5f51f8df8869a1565c",
+    "steps": "ffd1cab95617d46dfcc08bb857a3de339ed6b799496a7cf84df2150ab4276938",
     "estimates": "{\"calls\":194,\"promptTokens\":110677,\"completionTokens\":113100,\"byLevel\":{\"operation\":{\"calls\":65,\"promptTokens\":35803,\"completionTokens\":32500,\"units\":65},\"type\":{\"calls\":79,\"promptTokens\":45004,\"completionTokens\":48980,\"units\":79},\"module\":{\"calls\":50,\"promptTokens\":29870,\"completionTokens\":31620,\"units\":50}},\"byStatus\":{\"llm\":194,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
     "prompts": "1216f4920e13b41252126881568de564fe20d78e2a0461ce1184ab11168c4e7c",
     "count": 194

@@ -65,15 +65,12 @@ export const INSIGHTS_GENERATOR = "@codegraph/insights";
 /** The vocabulary a side-car speaks (see ddd.ts). */
 export const INSIGHTS_METAMODEL = "specy.domain/3";
 /**
- * Explain's prompt version. Bump whenever explain's prompt or a block shape changes: every fingerprint of explain
- * includes it, and a record asked under "3" or later carries it (`prompt`). Explain's spec says it (`WalkSpec.prompt`).
+ * THE prompt version, explain's and every walk's (PLAN.md §31.14, ruling 10): every fingerprint hashes it and every
+ * header carries it, so a bump asks every unit a model answered again, once, in explain's store and in a walk's.
+ * Bump whenever the engine's prompt or explain's block shapes change. An explain record asked under "3" or later
+ * also carries it (`prompt`, `WalkSpec.prompt`); a walk's record carries none (its blocks are its definition's).
  */
 export const PROMPT_VERSION = "3";
-/**
- * The engine's prompt version: what a walk's fingerprint hashes when its spec says none, and a walk's header carries.
- * Explain's moved to 3 with its blocks (PLAN.md §31.4); no walk's prompt moved, so no walk's store is asked again.
- */
-export const WALK_PROMPT_VERSION = "2";
 
 /** What every walk walks: the default of every selection, definition and flag. */
 export const BASE_LEVELS = ["operation", "type", "module"] as const;

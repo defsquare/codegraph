@@ -1195,7 +1195,7 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
     lines.push(`  ${level.padEnd(9)} ${String(e.units).padStart(6)} units ${String(e.calls).padStart(6)} calls ~${e.promptTokens} prompt tokens`);
   }
   lines.push(`  statuses: llm ${estimates.byStatus.llm}, template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skip-scope ${estimates.byStatus["skip-scope"]}, skip-budget ${estimates.byStatus["skip-budget"]}`);
-  lines.push(...reaskedLines(estimates));
+  lines.push(...reaskedLines(estimates, walk));
   lines.push(...priced);
   lines.push(...depthLines(depths, options));
   lines.push(...coneLines(cone));
@@ -1231,11 +1231,13 @@ function directoriesLines(estimates: RunPlan["estimates"]): string[] {
  * something they were asked from moved; on a store of an earlier prompt, every unit a model explained. Present exactly
  * when there is one, so it stands in the plan, the estimate and the question before any call.
  */
-function reaskedLines(estimates: RunPlan["estimates"]): string[] {
+function reaskedLines(estimates: RunPlan["estimates"], walk: WalkRun): string[] {
   const { reasked } = estimates;
   if (reasked === undefined) return [];
   const asked = estimates.byStatus.llm;
-  return [`  reasked: ${reasked} of the ${asked} unit${asked === 1 ? "" : "s"} to ask hold${reasked === 1 ? "s" : ""} a record this run replaces (paid for before; on a store of an earlier prompt, every unit a model explained)`];
+  return [
+    `  reasked: ${reasked} of the ${asked} unit${asked === 1 ? "" : "s"} to ask hold${reasked === 1 ? "s" : ""} a record this run replaces (paid for before; on a store of an earlier prompt, every unit a model ${walk.words.answered})`,
+  ];
 }
 
 /** What the rules cost (PLAN §30.4), already inside the totals: present exactly when a prompt to send asks an operation its rules. */
@@ -1315,7 +1317,7 @@ function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
   const b = estimates.byLevel;
   lines.push(`  units: ${plan.steps.length} (${levelsIn(b).map((level) => `${level} ${b[level]?.units ?? 0}`).join(", ")}) in ${layers} layers`);
   lines.push(`  calls: ${estimates.calls} (template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skipped ${estimates.byStatus["skip-scope"] + estimates.byStatus["skip-budget"]})`);
-  lines.push(...reaskedLines(estimates));
+  lines.push(...reaskedLines(estimates, walk));
   lines.push(...priceLines(price));
   lines.push(...depthLines(depths, options));
   lines.push(...coneLines(cone));
