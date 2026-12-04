@@ -2736,7 +2736,7 @@ under one command-line contract (§13.5, schemas/README.md §8) exactly so
 this could be true: the app needs to know nothing about them but that
 contract and the file extensions they claim.
 
-Locked decisions, each with its reason (the delta table in §32 repeats them):
+Locked decisions, each with its reason (the delta table in §33 repeats them):
 
 - **Tauri is the shell, not a runtime.** Window, native menu, folder dialog,
   drag-and-drop, sidecar lifecycle, bundling, signing and notarization. No
@@ -3642,7 +3642,7 @@ file without one of them lying, so they do not share one:
 | will not open | degrade to the `.jsonl`, silently | a usage error naming the file; never overwritten |
 | committed / shared | never | never — the JSONL export is what is committed, diffed and handed to Specy |
 
-Locked decisions, each with its reason (the delta table in §32 repeats them):
+Locked decisions, each with its reason (the delta table in §33 repeats them):
 
 - **The db is the working copy; the JSONL becomes its deterministic export.**
   `<model>.insights.jsonl` keeps its format, its byte-determinism and its
@@ -10476,7 +10476,614 @@ until the live runs of M30e fitted them (265, and 1: §30.10), and
   same bytes, rules included; the version-1 fixture climbs both rungs.
   **Not covered:** a side-car with rules imported by an older build.
 
-## 31. Milestones
+## 31. Phase 28 — The domain model: explain reshaped, a code graph lowered into Specy's `.domain` (M31)
+
+> Asked by the owner on 2026-12-04: extract a domain model, in Specy's domain
+> metamodel (`DOMAIN-METAMODEL.md`), with the built-in `explain` walk, from
+> the code model, the Data & Operation model where it helps, and the
+> insights; stay within the metamodel and say where it would have to grow.
+> Three rulings the same day (§31.14): explain's answer blocks are reshaped,
+> not extended; the `.domain` is assembled by a deterministic lowering in
+> codegraph, which Specy's skill then tightens; the architecture model and a
+> UI model are left for later (§31.15). The same day the owner added the
+> brief of the boundaries-view exploration, a purpose for every entry point
+> (§31.6). Planned on `main`. Nothing is built. The questions of §31.14 are
+> open.
+
+Explain's blocks speak Specy's domain vocabulary since M11, one unit at a
+time. Three things keep them from being a model. They ask a language model
+for what the code model already holds: a type's fields, a module's imports.
+They refer to other elements by a name the model made up, and nothing checks
+that the name is anyone's. And no step assembles them: Specy's
+`domain-extract-from-code` reads the side-car and the fact dossiers, and
+writes the `.domain` by reading, a second time, with a second model.
+
+**The rule of the phase: each source answers what it is the authority for,
+and a claim refers to an entity, never to a name.** The code model states
+structure. Boundaries state what is outside. The language model states what
+a thing means and which concept it is, and says so about an entity the
+prompt showed it. The lowering joins the three and writes what it could not
+join as a finding.
+
+### 31.1 The census: what today's answers restate, and where names fail
+
+Counted before any change, on two stores written under prompt 2 with rules
+by `openai/gpt-5.6-luna`: Spring PetClinic (Java, 139 records) and a
+TypeScript back office (4,043 records). The script reads a side-car and the
+fact dossiers of its model, and calls nothing. The checks that need a fact
+cover the operations written in a type: all of PetClinic's, 706 of the
+TypeScript corpus's 2,574.
+
+| Check | PetClinic | TypeScript |
+|---|---|---|
+| answered fields that are fields of the model | 33/33 | 2,198/2,576 |
+| a module's answered `dependsOn` that are its imports | 4/4 | 2,880/3,139 |
+| `containedIn`, when answered, names a type | 0/23 | 6/584 |
+| `invariantsEnforced` names an invariant its type answered | 0/4 | 0/183 |
+| an operation's `owner` is the concept answered for its type | 40/76 | 272/706 |
+| an operation's `owner` is `unknown` (every operation) | 28/76 | 1,743/2,574 |
+| `relatesTo` names one corpus type | 41/59 | 1,246/1,427 |
+| `safe` answered on an operation the model holds a write of | 2 | 62 |
+| preconditions / guard rules | 29 / 19 | 535 / 429 |
+| error events answered with no throw site in the operation | 6 of 11 operations | 17 of 82 |
+
+What it says:
+
+- **The fields that restate facts are exact, and cheap.** They are under a
+  fifth of a type block's bytes and a few percent of an operation's
+  (`words` is 38 to 54% of a type block, `postconditions` 14 to 16% of an
+  operation's). They leave because the model holds them, not for their cost.
+- **`containedIn` fails by construction.** A type is asked before the types
+  that reference it, so a child is asked for a parent its prompt never
+  showed, and answers the one container it sees: its package or its file.
+- **`owner` is asked too early.** An operation is asked before its type. In
+  functional TypeScript most operations have no type at all.
+- **Names do not link.** An operation names the invariants it enforces in
+  sentences; none equals a name its type answered.
+- **A guard rule does not replace a precondition** (the first list is the
+  longer), **and an error event is not always a throw**: a refusal may be a
+  returned error.
+
+The script and the figures are in `explorations/domain-lowering/`
+(untracked). M31a moves the script under `packages/cli/scripts/` and M31i
+runs it again on what prompt 3 answers.
+
+### 31.2 Who answers what
+
+| Source | The authority for | Its nature |
+|---|---|---|
+| the code model | fields and their types, containment, calls, accesses with their receiver, throw sites, annotations, imports | fact |
+| boundaries (§25) | entry points by kind of stimulus, outbound systems by kind, reach and flow | a rule applied to facts |
+| the Data & Operation model (§26) | per operation: what it reads, writes, raises and uses; what is attached to what; the type language | fact, normalized |
+| explain | which concept a thing is, its name in the ubiquitous language, a predicate in domain words, what belongs together | claim |
+| a person | the organization, the contexts, a context map pattern, a subdomain's classification | said |
+
+A claim never becomes a fact (§25.4). The lowering keeps the three apart on
+every element it writes (§31.7, the basis).
+
+### 31.3 The answer reshaped: prompt 3
+
+```
+operation: {
+  name, description, safe, idempotent,
+  handles:       { command: entity | null, name } | null,
+  emits:         [{ event: entity | null, name, kind, at: line | null }],
+  preconditions: [{ name, predicate, violationReason, at: line | null }],
+  usesSpi:       [{ port: entity | null, name, capability }],
+  rules:         [ … §30.1 ],
+  words, confidence
+}
+type: {
+  name, description, concept, eventKind, interfaceRole, syncPattern,
+  identity:      field | null,
+  contains:      [entity],          // an aggregate's: the entities in its boundary
+  repositoryFor: entity | null,     // a repository's
+  about:         entity | null,     // an event's
+  sourcedFrom:   string | null,     // a read-only entity's: the system that owns it
+  invariants:    [{ name, predicate, enforcement, over: [field], enforcedBy: [entity] }],
+  stateMachine:  { field, states: [name],
+                   transitions: [{ from, to, operation: entity }] } | null,
+  words, confidence
+}
+module, directory: {
+  name, description,
+  serviceKind:   domainService | applicationService | infrastructureService
+                 | repository | notDomain | null,
+  boundedContextHint, sharedKernelHint, ubiquitousLanguage,
+  words, glossary, confidence
+}
+```
+
+- **An `entity` is an id the prompt wrote**, in the parentheses where IN-10
+  writes it, checked on receipt (`checks.ts`, the kind walks have had since
+  M24). A `{ entity | null, name }` pair says both things a name used to
+  blur: a reference when the thing is in the code and was shown, a name
+  alone when the model proposes something the code does not declare (a
+  command that is only a handler's parameters).
+- **A `field` is a field of the type as its prompt showed it**, checked the
+  same way; a `line` is a line of the member's own shown source (§30.3).
+- **Gone, because the model holds them:** a type's `fields`, `relatesTo`,
+  `exposes` and `dependsOn`; a module's `dependsOn`, `apis`, `spis` and
+  `concepts`. The lowering derives each (§31.7).
+- **Gone, because they were asked at the wrong unit:** an operation's
+  `owner` (its type's concept, once the type is answered) and
+  `invariantsEnforced` (the invariant now names its operations, and the
+  type's prompt shows them); a type's `aggregateRoot` and `containedIn` (the
+  aggregate says what it `contains`, and its prompt shows the types it
+  references).
+- **Gone, with the owner's yes:** `postconditions`. No fact checks one and
+  they cost what a description costs. **Gone, unread:** `domainTerms`, which
+  nothing reads since prompt 2 asked the words.
+- **New.** `handles` for `handlesCommand`. `repositoryFor`, `about` and
+  `sourcedFrom`, which the metamodel requires and nothing asked. `over` on an
+  invariant: the fields its predicate reads, which is what makes "an
+  operation writes one of them and checks nothing" computable. `field` on a
+  state machine. `serviceKind` on a module: what the operations written
+  directly in it, outside any type, form together; `null` when it holds
+  none. It is what gives an owner to the 68% of §31.1.
+- **`safe` stays asked.** The lowering sets it against the writes the code
+  model holds and reports the disagreements (§31.7).
+- **Rules** keep §30.1, with one role split: `field` becomes `receiverField`
+  (a field of the receiver) and `argumentField` (a field of an object passed
+  in). They were one role, and they are the difference between a predicate
+  over the state, `P(state)`, an invariant's shape, and one that reads an
+  argument, `P(state, arguments)`, a precondition's. On the stores of §31.1,
+  337 of 448 guard rules read no input of role `parameter`, and nothing said
+  whose field they read.
+- **An operation's prompt gains one section**, `## Types named`: the corpus
+  types its signature, accesses, calls and throw sites name, each once, with
+  its id and nothing else. A type is asked after its operations, so nothing
+  is quoted of it and no unit order moves; without the id, no operation
+  could reference a command or an event.
+- **A templated member** (IN-7) takes the same shape with no call.
+
+### 31.4 What moves, and what a store pays
+
+- **`PROMPT_VERSION` is `"3"`.** Every fingerprint moves: every unit a model
+  explained is asked again, once. The estimate and its `[y/N]` stand before
+  any call and count them (`reasked`, as §30.4 counts the operations asked
+  their rules). For scale, what the two stores of §31.1 record as spent:
+  $0.15 for PetClinic's 106 calls, $6.47 for the TypeScript corpus's 4,000.
+- **There is no way to ask prompt 2 again.** `--no-rules` keeps its meaning
+  (the operation block without `rules`) under prompt 3. The golden suite of
+  §22.6 is regenerated whole in M31a, and read once by a person.
+- **A record says which shape it holds:** an optional `prompt: "3"` after
+  `origin`, absent on every record written before. The record schema is the
+  two shapes, told apart by that key. A record of prompt 1 or 2 decodes and
+  re-encodes to its bytes, and a store keeps it until its unit is asked
+  again: the store is not a cache.
+- **The side-car's kind is `codegraph.insights/2`** from the first run under
+  prompt 3, so that an older build refuses the file by its kind instead of
+  failing on a record. A side-car of before keeps kind 1 and its bytes
+  through `decode → import → export`.
+- **The store's version is 4.** No table moves and a reader still reads from
+  2; a build that reads up to 3 refuses a store that may hold a block it
+  would misread, as §30.10 ruled for rules.
+- **What a dependent quotes of an operation** loses its label (`owned by
+  …`); a type's concept and a module's context hint are quoted as before.
+- **The estimate's per-block figures** were fitted on prompt 2. Under prompt
+  3 they are assumptions until M31i fits them, and `--estimate` says so.
+- **Who reads a block field outside `packages/insights`:** `docs/insights.md`
+  and the website's side-car, explain and discover pages, which restate the
+  blocks; the `discover-5-meaning` and `discover-6-domain` skills and the
+  plugin's example discovery file, for three fields that stay
+  (`ubiquitousLanguage`, `preconditions`, `boundedContextHint`); Specy's
+  `domain-extract-from-code/heuristics/codegraph.md`, for nearly all of
+  them. The store's own SQL reads one field that moves, `owner`, for the
+  label above. Boundary `concepts` (BD-11) read a type's `concept`, which
+  does not move. The entry-point page of `explorations/boundaries-view`
+  (untracked) reads `owner`, `handlesCommand` and `postconditions`, and
+  follows by hand.
+
+### 31.5 What is kept: the checks on receipt
+
+Nothing new in kind; `keep` applies to explain's own block what M24 gave a
+walk's, and counts what it removes in the record's metadata (`checks.*`).
+
+| Field | Check | On failure |
+|---|---|---|
+| an `entity` in a list (`contains`, `enforcedBy`) | an id the prompt wrote | the item is dropped |
+| a single `entity` (`command`, `event`, `port`, `repositoryFor`, `about`, a transition's `operation`) | the same | nulled; a transition is dropped |
+| `identity`, `over`, a state machine's `field` | a field the prompt showed of this type | nulled, or the item dropped |
+| `at` on an emitted event or a precondition | a line of the member's own shown source | nulled |
+| a rule | §30.3, unchanged | dropped |
+
+What needs more than the member is checked by the lowering, which holds the
+graph: that a contained type was answered an entity, that a state is a
+constant of the enum its field is typed by, that `safe` agrees with the
+writes.
+
+### 31.6 Entry points are units: explain reads the boundaries file
+
+> Added by the owner the same day, from the brief the
+> `explorations/boundaries-view` session wrote
+> (`CHANGE-entry-purpose-from-explain.md`). Its two estimates were run
+> again for this section, on scratch copies, with no call.
+
+The exploration's page shows, for each entry point, what explain says its
+operation is for. On the TypeScript corpus the store holds a record for the
+own operation of 63 of 210 entry points. The other 147 are handlers written
+as arguments inside the function that registers them, and what explain was
+told of them it was told of that function.
+
+The engine lacks nothing. Since M26 an invocable that a boundaries file
+classifies as an entry is an operation unit of its own (§27.5, IN-15), and
+explain reads `--boundaries` for that alone. The store was built without the
+file:
+
+| | without the file | with it |
+|---|---|---|
+| operation units | 2,619 | 2,792: 173 entries stand alone |
+| entry points that are units | 63 of 210 | 210 of 210 |
+| calls the store of §31.1 owes on today's build | 135 | 525 |
+| tokens, in + out | 669,296 + 109,750 | 2,079,725 + 546,585 |
+
+The 135 are owed whatever is decided here: the directories above a unit
+are shown by default since M27, which asks 130 units again, and one
+module-level operation has no record. With the file, 204 units that hold a
+record are asked again and their records replaced: the functions the
+handlers leave, and the modules above them. Where every entry point is a
+method the file moves nothing: PetClinic with the Spring table plans the
+same 139 units and no call.
+
+**What changes.**
+
+1. **Step 5 of the plugin passes the file.** `discover-5-meaning` writes
+   `codegraph explain` four times (the plan, the estimate, the scoped
+   estimate, the run) and none reads a boundaries file. Each takes
+   `--boundaries`: `$WS/behaviour/boundaries.json` when the `behaviour`
+   skill has written it (both halves, confirmed by a person), else step 4's
+   stack table, `$WS/queries/11-stack.json`, which reads as its inbound
+   half. The skill records which one in `discovery.json`, and a later visit
+   passes the same. When the other file has appeared since, it plans with
+   it first and shows what the switch asks again before any yes.
+2. **A store says which entries it was built with.** Today the constraint
+   is a sentence in a note: "a run that reads no boundaries file folds them
+   back, and asks that operation again". The header of a store and of its
+   side-car gains an optional `entries: { count, digest }`, the digest of
+   the sorted ids that stood alone in the last run that wrote. It is absent
+   when none did, so every file of before keeps its bytes. A run whose set
+   differs says so before the estimate, with what it asks again and
+   replaces. A run that reads no file, on a store that names entries, is
+   refused with the store untouched, and says the two ways on: pass the
+   file, or `--no-boundaries`. The stamp is the engine's: a walk's store
+   carries it as explain's does, and `codegraph insights` prints it.
+3. **The pages say so.** IN-15, `docs/cli.md`, the website's explain
+   reference and the notes on `--export` and `--import`: a store built with
+   a file is run with it.
+
+**One paid run, not two.** Prompt 3 asks every model-written unit again
+(§31.4). The run that brings a store to prompt 3 is the one to give the
+file to: on this corpus 4,169 calls with it against 3,996 without. Bringing
+the store up before prompt 3 costs the 525 calls above, which prompt 3 then
+asks a second time; in tokens that is between an eighth and a sixth of what
+the store records as spent ($6.47). Which of the two is the owner's
+(§31.14).
+
+**What the lowering takes from it.** A command no type declares is named by
+what its entry point answered (§31.7), which needs the entry point to be a
+unit. `codegraph domain --boundaries FILE` sets the entries of its file
+against the store's stamp and counts those with no reading of their own. It
+does not name forty commands after the one function that registers their
+handlers.
+
+**Local functions stay where they are.** With the file, the brief counts 50
+of the 945 operations of the corpus's behaviour document that are still no
+unit: functions declared inside another operation (44 arrows bound to a
+local `const`, 6 `function`s). They hold 1 of 348 raise sites and no exit,
+and 99 of 210 entry points pass through one. By IN-15 they roll up to the
+unit above, whose prompt already shows their source. They are not made
+units: every enclosing operation would be asked again, for one raise site.
+A reader attributes such an operation to the unit that encloses it
+(`UnitSet.enclosingOperation`). The lowering does: what a local function
+reads, writes and raises counts for that unit, and it is no domain
+operation of its own.
+
+### 31.7 The lowering: `@codegraph/domain`
+
+A pure package beside `@codegraph/dataop`: `lower(graph, readings,
+options)` returns a typed `DomainModel`, each element with its anchor, its
+basis and the code entities it was lowered from; `print(model)` returns the
+`.domain` text. It depends on `core`, `analyzer` and `dataop`. It opens no
+store and reads no source. The CLI hands it the graph, the parsed
+boundaries and contexts files as options, and the **readings**: a
+projection of explain's prompt-3 records that the package declares itself
+and a test pins to explain's block schema, as BD-11 hands boundary rules
+their `concepts`. It lowers the graph to the Data & Operation model first
+(§26.4) and reads the graph directly only for what that model does not
+carry: throw sites by line, enum constants, annotations, the import graph,
+and what the boundaries rules classify and reach.
+
+The Data & Operation model is its fact layer: it has already flattened
+inherited fields, decided what is attached to what and what stands on its
+own (§26.4), rendered every type through the language's table, and
+attributed a write through a parameter. Every declaration of it carries its
+entity, which is the join with the readings.
+
+**What becomes what.**
+
+| In the `.domain` | From |
+|---|---|
+| `module` | a code module, or a directory with `--level directory [--depth N]` (the fold of §28); its `depends on` is the import graph, folded |
+| `entity`, `aggregate`, `value`, `read-only entity`, the three services, `repository`, `event` and its kinds, `command`, `query`, `api` / `spi interface` | a struct whose type was answered that concept; its description is the answer's |
+| `enum` | a struct of an enum kind, its values the constants the model holds; no answer needed |
+| `fields`, `references` | the struct's schema: a field typed by a struct answered an entity or an aggregate is a reference, its cardinality from the type expression (`array<T>`, `T?`); any other is a field, typed through the language's table |
+| `identity` | the answered field; without one, the field an identity annotation marks |
+| an aggregate's `entities` | `contains`, kept where the contained type was answered an entity |
+| a repository's `for` | `repositoryFor` |
+| an operation, in its owner's `operations` | the Data & Operation operation, labelled by the answer's `name`; `safe`, `idempotent` |
+| `precondition … rejects … raising` | an answered precondition; on its line, the guard rule and the throw site the model holds, which gives `raising` |
+| `error event` | an emitted event of kind `error`, named by the answer; its evidence is the throw site on its line when there is one |
+| `emits` | an emitted event that references an event type |
+| `"Label" on Command` | `handles`: a referenced command type, or a command named by the answer on an entry point (below) |
+| `invariants` | the type's answer; each anchored on the guard rules of the operations it names |
+| `states`, transitions | the answered state machine, each transition set against the rules of its operation |
+| a context's `map` | the folded import graph between contexts gives the position; a pattern is printed only where the contexts file states one (§31.8) |
+
+**The owner of an operation,** in this order, the first that decides:
+
+1. the type it is written in, when that type was answered a domain concept;
+2. for one written in no type: the one corpus type, answered an entity, an
+   aggregate or a value, whose fields it writes through a parameter (§26.4);
+3. else the one such type that is both its first parameter's and its
+   return's (the metamodel's "takes the entity as its first argument and
+   returns it in its next state");
+4. else the service its module forms (`serviceKind`), named after the
+   module;
+5. else it is not lowered, and counted.
+
+Rules 2 and 3 are derivations and are printed as such; M31i counts how many
+of §31.1's 1,743 each one settles.
+
+**Commands and queries,** with a boundaries file. A type answered `command`
+or `query` is one. An entry point of stimulus `inbound command` with no
+command type gives a command named by its `handles.name`, its fields the
+entry's parameters, and a finding (`implied-command`). An `inbound request`
+is a command when its reach (BD-7, facts) holds a write and a query when it
+holds none. Without a boundaries file, only the types and the answers
+speak. An entry point with no reading of its own (a store built without the
+file, §31.6) is counted and gives no command.
+
+**The basis.** Every element and every clause the lowering writes carries
+`// source: path:start-end` and one word: `declared` (a fact of the code
+model), `derived` (computed from facts: an owner by rule 3, a cardinality),
+`claimed` (an answer whose reference passed its check), `said` (the contexts
+file). A predicate is always `claimed`.
+
+**Findings,** a closed list, written `// FINDING: <code>: <text>` after
+what they are about, as §26 writes them:
+
+| Code | Reported when |
+|---|---|
+| `candidate-concept` | a concept answered below the confidence floor, or against a fact (a `value` with an identity annotation) |
+| `no-identity` | an entity with neither an answered nor an annotated identity |
+| `unowned-operation` | no rule above gives an owner |
+| `misplaced-behaviour` | an operation owned by a service writes the fields of an entity |
+| `safe-disagrees` | `safe` answered where the operation, or what it reaches in the corpus, writes; `unsafe` where nothing is written and no call leaves the corpus |
+| `implied-command` | a command that no type declares |
+| `unraised-event` | an event type no operation emits |
+| `unanchored-precondition` | a precondition with no line |
+| `unguarded-write` | an operation writes a field an invariant is `over` and is not among those that enforce it |
+| `unevidenced-transition` | no rule of the transition's operation writes the state field |
+| `unknown-state` | an answered state is no constant of the enum its field is typed by |
+| `unqualified-dependency`, `mutual-dependency` | a dependency between two contexts with no pattern stated; one in both directions |
+
+**What is not lowered,** each counted by reason on stderr, as §26.5 does:
+types and modules answered `notDomain` or `unknown`; templated accessors
+(their field is already in the type); functions declared inside an
+operation (counted for the unit that encloses them, §31.6); a unit with no
+prompt-3 record (never explained, or explained under an older prompt: the
+count is what a run would re-ask); agreements, reconciliations, reactions
+and temporal events (§31.15); `satisfies`, since no requirement is an
+input.
+
+### 31.8 Contexts: a file, proposed then ruled
+
+A bounded context is not a unit of the walk. A module answers a hint for
+itself: on PetClinic one module of five gave one, and on the TypeScript
+corpus 182 of 702 did, under 16 names. Which modules form one context, how
+two contexts stand to each other, and what a subdomain is worth are
+statements a person makes and a codebase only suggests. They are rules as
+data, as boundaries are (§25.2):
+
+```
+{ "kind": "codegraph.contexts/1",
+  "organization": "Acme",
+  "contexts": { "Ordering": { "shortname": "ORD", "modules": ["com.acme.order*"] } },
+  "map": [{ "from": "Ordering", "to": "Billing", "pattern": "ACL" }],
+  "subdomains": { "OrderTaking": { "classification": "core", "contexts": ["Ordering"] } } }
+```
+
+- A module pattern is a boundaries pattern (BD-4). Every corpus module the
+  lowering writes belongs to exactly one context: a module two contexts
+  name is a fault of the file; a module none names is listed.
+- `map` states a pattern only. The position is a fact: the context that
+  depends is downstream.
+- `codegraph domain contexts model.jsonl [--out FILE] --estimate` has a
+  model write the file in one call, from the modules' names and hints, the
+  folded import graph and the words two modules use in two senses. It is
+  checked on receipt as BD-10 checks a proposed boundaries file (a module it
+  names that the model does not hold is dropped and listed), and a file a
+  person edited is never replaced.
+- Without a file the lowering writes one context, named after the model,
+  and says so.
+
+### 31.9 What Specy has to say first
+
+The v3 grammar cannot hold an extracted model: it requires an expression
+where a predicate goes and the lowering has a sentence; it requires an
+identity on an entity and on a command, a source on a read-only entity, a
+repository and a return on a query. `.dataop` met the same wall and Specy
+gave it a level (§26.1). Asked of Specy, in its own repository, each for
+the owner to rule:
+
+1. **A conformance level.** `context Ordering observed { … }`; `strict`
+   when omitted. Under `observed` the clauses above are optional and their
+   absence is a recomputable finding.
+2. **`opaque "…"`** where an expression is expected, under `observed` only:
+   the predicate as the code or the answer words it.
+3. **Findings and evidence** as `.dataop` has them: `// FINDING: code:
+   text` with the list of §31.7, and the basis word after an evidence
+   anchor (`claimed` and `said` beside `derived` and `generated`).
+
+Three more would let the model say what the lowering otherwise leaves in a
+comment, and none blocks the phase: a glossary term in a context (explain's
+`glossary` and `ubiquitousLanguage` have no element to land on), an
+"enforced in" relation from an invariant to operations, and a guard on
+`emits` and on a service call (a `branch` rule that emits under a condition
+has no clause).
+
+Until Specy has the level, `specy validate` cannot be the gate, and §31.11
+stands in for it.
+
+### 31.10 `codegraph domain`, and who reads what it writes
+
+```
+codegraph domain model.jsonl [--out FILE] [--boundaries FILE] [--contexts FILE]
+                 [--insights FILE] [--level module|directory] [--depth N]
+                 [--scope SEL] [--min-confidence X]
+codegraph domain contexts model.jsonl [--out FILE] [--estimate]
+```
+
+- The store beside the model is opened read-only, as `analyze` opens it for
+  boundary `concepts`; without one the command stops and says that explain
+  has not run. The summary of what was not lowered goes to stderr.
+- The `discover-6-domain` skill runs it after its verdicts and hands the
+  file to Specy. `domain-extract-from-code` then starts from that file: it
+  confirms or corrects each `claimed` element with a domain expert, turns
+  an `opaque` predicate into an expression, and resolves findings. Its
+  table from block fields to constructs (`heuristics/codegraph.md` §3) goes.
+- Docs: `docs/domain.md` (the design record, DM-n), `docs/insights.md`
+  IN-18 (prompt 3), `docs/cli.md`, `CLAUDE.md`, the website's explain,
+  insights and side-car reference pages and a page for the command.
+
+### 31.11 Checking the output
+
+Until a parser accepts the level, four properties stand in for it, run on
+every fixture that has readings:
+
+1. **Lexical:** every name printed is a name the grammar can read, quoted or
+   bare; every keyword of `domain.ebnf` is tried as a name (§26.6).
+2. **Closure:** every name the text references is declared in the text or is
+   a primitive of the type language.
+3. **Realization:** every element carries at least one code entity; an
+   implied command carries its entry point. An element with none is
+   unwritable.
+4. **Agreement with the Data & Operation model:** every field printed is a
+   field of the struct, every `raising` error is among the operation's
+   `errors`, every owner by rule 2 is a write the model declares.
+
+And two that hold the lowering to its inputs: a model whose rendered ids
+are scrambled prints the same text (§26.9); a reading whose reference was
+nulled prints nothing that depends on it.
+
+Readings for the fixtures are written by hand (`fixtures/java/readings.json`
+first): the fake client's answers mean nothing. The snapshot is
+`fixtures/java/expected/model.domain`.
+
+### 31.12 Milestone split — nine steps, each with its verification
+
+| Step | What | Verification |
+|---|---|---|
+| M31a | Prompt 3: the three blocks of §31.3 in `schema.ts` beside the shapes of before, `prompt` on the record, the vocabularies and task texts, `## Types named`, the templates, the side-car's kind, store version 4, the census script under `packages/cli/scripts/` | red first: a prompt-3 block round-trips; every committed side-car of prompt 1 and 2, and the PetClinic store of §30.10, decode → import → export to their bytes. A store of before plans every model-written unit `llm` and prints the count before any call. The golden suite regenerated; its diff read by the owner. The side-car identity property generates both shapes |
+| M31b | The checks of §31.5 in explain's `keep` | a fabricating fake client: an id never written, a field the type does not hold, a line of another cycle member, each nulled or dropped and counted; a templated member untouched; a walk definition's pinned digests untouched |
+| M31c | The readers follow: `insights` (`--id`, the summary, `--concept`), what `serve` hands the navigator's explanation panel, `conceptLabel`, `docs/insights.md` and the website pages that restate the blocks | text and JSON pinned over a hand-built store holding both shapes; `plugin-commands.test.ts`; a record of prompt 2 still prints |
+| M31d | Entries as units (§31.6): step 5 of the plugin passes the boundaries file and records which; `entries` in the header of a store and of its side-car; the line when the set differs, the refusal with no file, `--no-boundaries`; `insights` prints the stamp | red first: a store built with a file and planned without one is refused, its bytes untouched; with `--no-boundaries` it plans and prints what it folds back. A side-car with the stamp round-trips; one without keeps its bytes, as every golden does. PetClinic with the Spring table writes no stamp and plans no call. `plugin-commands.test.ts` parses the four commands |
+| M31e | `@codegraph/domain`, structure: modules, the struct concepts, enums, fields, references, identity, `contains`, `repositoryFor`, the basis, the summary; `codegraph domain` | the snapshot of the Java fixture from hand-written readings; properties 1 to 3 of §31.11 and the two on inputs; the boundary test: the package imports `core`, `analyzer` and `dataop` only |
+| M31f | Behaviour: owners, operations, preconditions joined to rules and throw sites, error events, `emits`, invariants with what they are `over`, state machines, commands and queries with `--boundaries`, the findings of §31.7 | each finding from a fixture written to produce it, red first; property 4; the TypeScript fixture, where most operations have no type |
+| M31g | Contexts: the file, its faults, the fold into contexts, the map's positions, `domain contexts` | the parser collects every fault with its path (BD-2); a module named twice refused, one named by none listed; the proposal against a fake client that names a module the model does not hold |
+| M31h | Specy (its repositories, after the rulings of §31.9): the level, `opaque`, the findings, in the metamodel, the EBNF, the Langium and tree-sitter grammars; `domain-extract-from-code` starting from the lowered file | `specy validate` accepts the two fixture snapshots and rejects them under `strict`; every Specy example still validates and round-trips |
+| M31i | Two live runs under prompt 3, read by the owner: PetClinic, and the TypeScript corpus or one context of it, with its boundaries file | the census of §31.1 on the new stores: references kept and dropped per field, owners settled per rule, findings per code; twenty elements of each `.domain` read against their source; the per-block figures fitted; the cost against the runs of before |
+
+M31a to M31c are explain's and can ship alone. M31d depends on none of
+them and can ship first. M31e and M31f need no provider. M31h waits on the
+owner's rulings and does not hold M31e to M31g.
+
+### 31.13 Hazards, each with the test that pins it
+
+| Hazard | Test |
+|---|---|
+| a store paid for is re-asked unseen | M31a: the plan counts the re-ask and the `[y/N]` stands before any call; `--yes` is required without a terminal, as today |
+| a record of before loses a byte | M31a: decode → import → export of every committed side-car and of the PetClinic store |
+| an older build reads a prompt-3 store or side-car | the store's version and the side-car's kind: both refused, bytes untouched |
+| a strict-schema provider refuses a nullable object (`handles`) | `response-schemas.jsonl` regenerated and validated by each adapter's fake transport; a live call per provider in M31i |
+| the model writes an id it was not shown | M31b; M31i counts the dropped per field. A field that loses most of its answers was asked badly, and is restated before the phase closes |
+| a reference that is real and wrong (`contains` a type it merely uses) | the lowering keeps `contains` only for a type answered an entity, and prints the composition field as its evidence; without one, `candidate-concept` |
+| an owner by rule 3 that is a coincidence | printed `derived`, never `declared`; counted and read in M31i |
+| the lowering invents a name | property 3 of §31.11, and the scrambled-ids property |
+| a claim printed as a fact | every clause carries its basis; a test walks the typed model and fails on an element with none |
+| a store built with a boundaries file is run without it, and records paid for are replaced unseen | M31d: refused, bytes untouched, until the file or `--no-boundaries` is given |
+| the skill passes step 4's table on one visit and the behaviour skill's file on the next | the stamp differs: the plan says what the switch asks again before the estimate; pinned on a store stamped with one set and planned with another |
+| the stamp costs a file of before a byte | absent when no entry stood alone: every committed side-car and golden keeps its bytes |
+| the fold to directories gives one module two contexts | M31g refuses the file, naming the module and both patterns |
+
+### 31.14 Decided by the owner, and what is open
+
+Decided on 2026-12-04:
+
+1. **Reshape.** Explain's blocks are reshaped under a new prompt version;
+   fields are not added beside the old ones.
+2. **Where the model is assembled.** A lowering in codegraph, at an observed
+   level. Specy's skill tightens it.
+3. **Later.** The architecture model and a UI model (§31.15).
+4. **The shape.** The table of dropped, changed and added fields shown that
+   day, and `postconditions` out of the block: accepted with the order to
+   write this section. §31.3 is that table, less what item 2 below moves
+   and plus what item 1 below adds.
+
+5. **Entry points as units** are part of this phase (§31.6), on the brief
+   of the boundaries-view exploration.
+
+Open, each proposed in this section and not yet ruled:
+
+1. **Three fields the table did not hold:** `serviceKind` on a module,
+   `over` on an invariant, and the role split of a rule's inputs.
+2. **Contexts as a file** (§31.8), where the table of ruling 4 had a unit
+   asked last in the walk. A file is a person's to edit and survives a
+   re-ask; a unit would be asked again whenever any module changes.
+3. **The three changes asked of Specy** (§31.9), and whether any of the
+   three others goes with them.
+4. **The side-car's kind** moving to 2 (§31.4).
+5. **Refusing** a run with no boundaries file on a store that names entries
+   (§31.6), where the brief left refuse or warn open; and `--no-boundaries`
+   as the way on.
+6. **Which file step 5 passes** (§31.6): the behaviour skill's when it
+   exists, else step 4's table.
+7. **When the TypeScript store pays for its entries:** with prompt 3, once,
+   or before it, for 525 calls that prompt 3 asks again.
+
+### 31.15 Deferred, explicitly
+
+- **The architecture model and a UI model.** Recorded in Specy's
+  repository, `proposals/architecture-refactoring-and-ui-model.md`: what a
+  lowering to `.arch` would read, six suggestions on the metamodel, a
+  sketch of a UI model. The owner holds that the architecture metamodel
+  needs a refactoring; which one is the first question there.
+- **Reactions, temporal events, agreements.** A reaction is an entry point
+  of an event stimulus whose flow (BD-12) reaches an operation that handles
+  a command; a recurring temporal event is a `temporal` entry with its
+  schedule literal. Both are derivable and wait for M31f to be read first.
+- **Predicates in Specy's expression language.** Asked as an expression and
+  parsed on receipt, a predicate's paths could be checked against the
+  fields the model holds. It needs Specy's parser at hand.
+- **Contracts in the `.dataop`.** §30.9 keeps a guard read by a language
+  model out of it, and this phase does not move that.
+- **`implements` in the `.dataop`** naming the domain element each
+  declaration realizes. The lowering holds the pairs.
+- **Explaining directories by default** where the domain module is a
+  directory: today the level is opt-in (§28), and an unexplained directory
+  is a module with no description.
+- **The rules roll-up** of §30.9: a type's prompt quoting its operations'
+  rules.
+- **Local functions as units** (§31.6). If it is ever wanted: opt-in by a
+  definition key, off by default, since it moves the fingerprint of every
+  enclosing operation; the `standalone` option of `buildDomainFacts` with a
+  second source of ids, a fourth unit rule, a container that is never the
+  operation it is written in (IN-15 says why); the Java, C# and Elixir
+  fixtures' plans and goldens byte for byte, and IN-15's departure at type
+  level kept.
+
+## 32. Milestones
 
 | # | Milestone | Definition of done |
 |---|---|---|
@@ -10567,8 +11174,17 @@ until the live runs of M30e fitted them (265, and 1: §30.10), and
 | M30c | Rules — the estimate | built on `worktree-explain-walk` (§30.10 as built): a figure per expected rule, from `cyclomatic` where measured, both figures assumed until M30e; the plan line that tells a store what it is asked again |
 | M30d | Rules — the readers and the docs | built on `worktree-explain-walk` (§30.10 as built): `insights --rules [--kind K] [--unmatched]`, the summary's and `--id`'s not-asked count, the three marks, IN-17, the CLI and website pages, the skill |
 | M30e | Rules — two live runs | run on `worktree-explain-walk` (§30.10 as built): PetClinic and one bounded context of the back office, no call failed; the per-rule figure fitted (110 → 265, unmeasured 2 → 1); 20 rules of each read by the builder and accepted by the owner (predicate and effects 40 of 40, line 39). Owed: the Cloudflare call |
+| M31a | Domain — prompt 3 | planned (§31.3, §31.4): explain's blocks reshaped (no field the model holds, references as checked entity ids, an aggregate says what it `contains`), `prompt` on the record, both shapes decoded, side-car kind 2, store version 4; every model-written unit re-asked once, counted before any call |
+| M31b | Domain — the checks | planned (§31.5): an entity the prompt did not write, a field the type does not hold, a line not shown: nulled or dropped, and counted |
+| M31c | Domain — the readers follow | planned (§31.12): `insights`, `serve`, the skills and the reference pages over a store that holds both shapes |
+| M31d | Domain — entries as units | planned (§31.6): the plugin's step 5 passes the boundaries file to explain; a store and its side-car name the entries they were built with, and a run with no file on such a store is refused; on the TypeScript corpus 210 of 210 entry points become units, from 63 |
+| M31e | Domain — the lowering, structure | planned (§31.7): `@codegraph/domain` over the Data & Operation model and the readings; modules, concepts, fields, references, identity, the basis; `codegraph domain`; the Java fixture's `model.domain` |
+| M31f | Domain — the lowering, behaviour | planned (§31.7): owners, operations, preconditions joined to rules and throw sites, events, invariants, state machines, commands and queries from entry points, the closed list of findings |
+| M31g | Domain — contexts | planned (§31.8), if ruled: `codegraph.contexts/1`, proposed by a model, ruled by a person; the map's positions from the import graph |
+| M31h | Domain — Specy's side | planned (§31.9), after the owner's rulings: an `observed` level, `opaque` predicates and findings in `.domain`; `domain-extract-from-code` tightens the lowered file |
+| M31i | Domain — two live runs | planned (§31.12): PetClinic and the TypeScript corpus under prompt 3; the census of §31.1 again, twenty elements of each `.domain` read by the owner, the estimate refitted |
 
-## 32. Decisions made in this plan (deltas vs. the design doc)
+## 33. Decisions made in this plan (deltas vs. the design doc)
 
 | Topic | Decision | Rationale |
 |---|---|---|
@@ -10712,3 +11328,11 @@ until the live runs of M30e fitted them (265, and 1: §30.10), and
 | Literal types (M28) | a ninth `TypeExpr` form, `literal`, whose value is a scalar Literal; `null` and `undefined` stay `primitive` | owner ruling: a TypeScript domain model writes its enumerations as literal unions; as `unevaluated` text they could not be read as values |
 | A written `void` (M28) | `primitive void` where a return may go unwritten (TypeScript); none where every return is written (Java) | absence must keep one meaning per language: "not written" in TypeScript, "returns nothing" in Java |
 | Inferred types (M29, planned) | a separate key, `inferredType`, never on an entity that writes its type | owner ruling to plan them; MM-7's "written, never inferred" keeps its meaning, as `derived` sits beside `declared` on an edge |
+| Explain's blocks (M31, planned) | reshaped under prompt 3, not extended: no field the code model holds, a reference is an entity id the prompt wrote, checked on receipt | owner ruling; on two stores the names answered linked nothing where it mattered (`containedIn` 6 of 607, `invariantsEnforced` 0 of 187), and two fields beside each other would keep the unchecked one alive |
+| Which unit is asked what (M31, planned) | the aggregate says what it `contains`, the invariant which operations enforce it; an operation's owner is derived after its type | the walk is bottom-up: a child was asked for a parent its prompt never showed, an operation for an owner not yet explained (68% `unknown` on the TypeScript corpus) |
+| A store under a new prompt (M31, planned) | every model-written unit re-asked once, counted before any call; a record states its prompt and one of before keeps its bytes; side-car kind 2, store version 4 | the store is not a cache: what was paid for is kept until its unit is asked again, and an older build must refuse what it would misread |
+| The `.domain` (M31, planned) | a deterministic lowering in codegraph, `@codegraph/domain`, at an observed level, over the Data & Operation model and the readings; never stored, never read back | owner ruling; today a second language model assembles it by reading, and a claim could not be told from a fact in what it wrote |
+| Basis on every element (M31, planned) | `declared`, `derived`, `claimed` or `said`, beside the evidence anchor | invariant 2 carried into the projection: an edge states its provenance, so does a domain element |
+| Bounded contexts (M31, proposed) | a `codegraph.contexts/1` file a model proposes and a person rules, not a unit of the walk | strategic design is a person's statement the code only suggests; a file survives a re-ask and a unit would not |
+| A store and its entries (M31, proposed) | the header names the entries that stood alone (count, digest); a run with no boundaries file on such a store is refused until it says `--no-boundaries` | folding them back asks again, and replaces, records that were paid for; a sentence in a note does not stop a scripted run |
+| Local functions (M31) | not units: read through the unit that encloses them | on the TypeScript corpus they hold 1 of 348 raise sites, and making them units asks every enclosing operation again |
