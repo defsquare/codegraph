@@ -352,7 +352,7 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       }));
       const findings: Finding[] = [];
       if (kind === "command") findings.push({ code: "no-identity", text: "command with no identity: the entry point's parameters hold none" });
-      findings.push({ code: "implied-command", text: `implied by the entry point ${labelOf(row.entry)} (${row.stimulus}): no type declares this ${kind}` });
+      findings.push({ code: kind === "command" ? "implied-command" : "implied-query", text:`implied by the entry point ${labelOf(row.entry)} (${row.stimulus}): no type declares this ${kind}` });
       const ref = imply({ kind, name, module: info.module.entity, entities: [row.entry], anchor: info.op.anchor, description: undefined, fields, findings });
       if (ref === undefined) continue;
       impliedByEntry.add(row.entry);

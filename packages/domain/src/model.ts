@@ -24,6 +24,7 @@ export const FINDING_CODES = [
   "misplaced-behaviour",
   "safe-disagrees",
   "implied-command",
+  "implied-query",
   "unraised-event",
   "unanchored-precondition",
   "unguarded-write",

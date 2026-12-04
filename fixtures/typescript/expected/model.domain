@@ -379,7 +379,7 @@ context Src observed {
 
     query AuditOrder {
       // source: packages/order/src/routes.ts:18-18 claimed
-      // FINDING: implied-command: implied by the entry point audit#18 (packages/order/src/routes.ts) (inbound request): no type declares this query
+      // FINDING: implied-query: implied by the entry point audit#18 (packages/order/src/routes.ts) (inbound request): no type declares this query
       fields {
         order : Order
           // source: packages/order/src/routes.ts:18-18 declared
@@ -388,7 +388,7 @@ context Src observed {
 
     query GetOrderLabel {
       // source: packages/order/src/routes.ts:14-16 claimed
-      // FINDING: implied-command: implied by the entry point label (packages/order/src/routes.ts) (inbound request): no type declares this query
+      // FINDING: implied-query: implied by the entry point label (packages/order/src/routes.ts) (inbound request): no type declares this query
       fields {
         order : Order
           // source: packages/order/src/routes.ts:14-16 declared

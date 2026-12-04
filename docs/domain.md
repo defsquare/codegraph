@@ -156,7 +156,8 @@ counted.
 ## DM-8 · Findings
 
 Written `// FINDING: <code>: <text>` after the evidence of what they are
-about. The closed list of §31.7 is `FINDING_CODES`; the structure writes two
+about. The closed list is `FINDING_CODES`: §31.7's thirteen, and
+`implied-query` (DM-16); the structure writes two
 (the behaviour's are DM-13 to DM-20):
 
 - **`candidate-concept`**: a concept answered below `minConfidence` (the
@@ -346,7 +347,8 @@ writes a field of a type lowered as an entity kind.
   inbound query, and for an inbound request a command when its reach (facts)
   holds a write (the ledger's, or an outbound `write` effect) and a query
   when it holds none. Its fields are the entry's parameters; its findings
-  `implied-command` (and `no-identity` on a command); its entity the entry
+  `implied-command` and `no-identity` on a command, `implied-query` on a
+  query (a code of its own, added to §31.7's list); its entity the entry
   point. An entry with no reading of its own, or whose reading names none,
   or that is no operation of the model, is counted and implies nothing.
   The entries are also handed to dataop, so that a handler written inside a

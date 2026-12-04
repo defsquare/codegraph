@@ -371,7 +371,10 @@ describe("commands and queries from entry points", () => {
 
   it("an inbound request is a command when its reach writes, a query when it does not", () => {
     expect(element(model, "CreditAccount").kind).toBe("command");
+    expect(codes(element(model, "CreditAccount"))).toEqual(["no-identity", "implied-command"]);
     expect(element(model, "OpenAccount").kind).toBe("query");
+    // A query has a code of its own: `implied-command` stays for commands.
+    expect(codes(element(model, "OpenAccount"))).toEqual(["implied-query"]);
     expect(text).toContain('"Credit" on CreditAccount');
     expect(model.summary.notLowered["query: reads-from and returns not stated"]).toBe(1);
   });
