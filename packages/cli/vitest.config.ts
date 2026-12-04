@@ -20,6 +20,8 @@ export default defineConfig({
       "@codegraph/insights": fileURLToPath(new URL("../insights/src/index.ts", import.meta.url)),
       "@codegraph/llm": fileURLToPath(new URL("../llm/src/index.ts", import.meta.url)),
       "@codegraph/navigator": fileURLToPath(new URL("../navigator/src/index.ts", import.meta.url)),
+      "@codegraph/behaviour": fileURLToPath(new URL("../behaviour/src/index.ts", import.meta.url)),
+      "@codegraph/scenarios": fileURLToPath(new URL("../scenarios/src/index.ts", import.meta.url)),
       "@codegraph/scm": fileURLToPath(new URL("../scm/src/index.ts", import.meta.url)),
       "@codegraph/vocabulary": fileURLToPath(new URL("../vocabulary/src/index.ts", import.meta.url)),
     },

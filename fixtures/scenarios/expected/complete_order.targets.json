@@ -1,0 +1,342 @@
+{
+  "kind": "codegraph.scenarios/1",
+  "corpus": {
+    "name": "fixtures/scenarios/src",
+    "producer": "codegraph-typescript 0.5.0",
+    "excluded": [
+      "file:test/**"
+    ]
+  },
+  "entry": {
+    "id": "ts:app%2Froutes.ts/routes#11:13",
+    "label": "complete_order",
+    "verb": "POST",
+    "route": "/orders/{id}/complete",
+    "declared": {
+      "name": "complete_order",
+      "method": "POST",
+      "path": "/orders/{id}/complete"
+    },
+    "at": {
+      "file": "app/routes.ts",
+      "line": 11,
+      "endLine": 19
+    }
+  },
+  "targets": [
+    {
+      "rule": 1,
+      "operation": "ts:app%2Froutes.ts/routes",
+      "error": "DomainError",
+      "code": "UNAUTHORIZED",
+      "message": "Sign in first",
+      "at": {
+        "file": "app/routes.ts",
+        "line": 13
+      },
+      "asked": [
+        "fail",
+        "pass"
+      ],
+      "path": [],
+      "own": {
+        "k": "if",
+        "source": "context.user === undefined",
+        "branch": "then",
+        "at": {
+          "file": "app/routes.ts",
+          "line": 12
+        }
+      },
+      "outer": [],
+      "before": [],
+      "entered": 0
+    },
+    {
+      "rule": 2,
+      "operation": "ts:app%2Froutes.ts/routes",
+      "error": "DomainError",
+      "code": "INPUT_INVALID",
+      "message": "An order id is required",
+      "at": {
+        "file": "app/routes.ts",
+        "line": 16
+      },
+      "asked": [
+        "fail",
+        "pass"
+      ],
+      "path": [],
+      "own": {
+        "k": "if",
+        "source": "input.id === \"\"",
+        "branch": "then",
+        "at": {
+          "file": "app/routes.ts",
+          "line": 15
+        }
+      },
+      "outer": [],
+      "before": [
+        1
+      ],
+      "entered": 0
+    },
+    {
+      "rule": 5,
+      "operation": "ts:app%2Fservice.ts/complete",
+      "error": "DomainError",
+      "code": "INPUT_INVALID",
+      "message": "The note is too long",
+      "at": {
+        "file": "app/service.ts",
+        "line": 22
+      },
+      "asked": [
+        "fail",
+        "pass"
+      ],
+      "path": [
+        {
+          "operation": "ts:app%2Fservice.ts/complete",
+          "at": {
+            "file": "app/routes.ts",
+            "line": 18
+          }
+        }
+      ],
+      "own": {
+        "k": "if",
+        "source": "input.note.length > 200",
+        "branch": "then",
+        "at": {
+          "file": "app/service.ts",
+          "line": 21
+        }
+      },
+      "outer": [
+        {
+          "k": "if",
+          "source": "input.note !== undefined",
+          "branch": "then",
+          "at": {
+            "file": "app/service.ts",
+            "line": 20
+          }
+        }
+      ],
+      "before": [
+        1,
+        2
+      ],
+      "entered": 1
+    },
+    {
+      "rule": 4,
+      "operation": "ts:app%2Fservice.ts/missing",
+      "error": "NotFound",
+      "at": {
+        "file": "app/service.ts",
+        "line": 16
+      },
+      "asked": [
+        "fail",
+        "pass"
+      ],
+      "path": [
+        {
+          "operation": "ts:app%2Fservice.ts/complete",
+          "at": {
+            "file": "app/routes.ts",
+            "line": 18
+          }
+        },
+        {
+          "operation": "ts:app%2Fservice.ts/missing",
+          "at": {
+            "file": "app/service.ts",
+            "line": 27
+          }
+        }
+      ],
+      "outer": [
+        {
+          "k": "if",
+          "source": "order === undefined",
+          "branch": "then",
+          "at": {
+            "file": "app/service.ts",
+            "line": 26
+          }
+        }
+      ],
+      "before": [
+        1,
+        2,
+        5
+      ],
+      "entered": 1
+    },
+    {
+      "rule": 7,
+      "operation": "ts:domain%2Forder.ts/Order.complete",
+      "error": "DomainError",
+      "code": "ORDER_ALREADY_COMPLETED",
+      "message": "The order is already completed",
+      "at": {
+        "file": "domain/order.ts",
+        "line": 14
+      },
+      "asked": [
+        "fail",
+        "pass"
+      ],
+      "path": [
+        {
+          "operation": "ts:app%2Fservice.ts/complete",
+          "at": {
+            "file": "app/routes.ts",
+            "line": 18
+          }
+        },
+        {
+          "operation": "ts:domain%2Forder.ts/Order.complete",
+          "at": {
+            "file": "app/service.ts",
+            "line": 30
+          }
+        }
+      ],
+      "own": {
+        "k": "if",
+        "source": "this.state === \"done\"",
+        "branch": "then",
+        "at": {
+          "file": "domain/order.ts",
+          "line": 13
+        }
+      },
+      "outer": [
+        {
+          "k": "if",
+          "source": "input.force !== true",
+          "branch": "then",
+          "at": {
+            "file": "app/service.ts",
+            "line": 29
+          }
+        }
+      ],
+      "before": [
+        1,
+        2,
+        5,
+        4
+      ],
+      "entered": 1
+    },
+    {
+      "rule": 6,
+      "operation": "ts:domain%2Fmoney.ts/Money.of",
+      "error": "DomainError",
+      "code": "AMOUNT_NEGATIVE",
+      "message": "An amount cannot be negative",
+      "at": {
+        "file": "domain/money.ts",
+        "line": 8
+      },
+      "asked": [
+        "fail",
+        "pass"
+      ],
+      "path": [
+        {
+          "operation": "ts:app%2Fservice.ts/complete",
+          "at": {
+            "file": "app/routes.ts",
+            "line": 18
+          }
+        },
+        {
+          "operation": "ts:domain%2Fmoney.ts/Money.of",
+          "at": {
+            "file": "app/service.ts",
+            "line": 32
+          }
+        }
+      ],
+      "own": {
+        "k": "if",
+        "source": "cents < 0",
+        "branch": "then",
+        "at": {
+          "file": "domain/money.ts",
+          "line": 7
+        }
+      },
+      "outer": [],
+      "before": [
+        1,
+        2,
+        5,
+        4,
+        7
+      ],
+      "entered": 2
+    },
+    {
+      "rule": 8,
+      "operation": "ts:infra%2Fmailer.ts/Mailer.send",
+      "error": "DomainError",
+      "code": "MAIL_REJECTED",
+      "message": "The order has no address to write to",
+      "at": {
+        "file": "infra/mailer.ts",
+        "line": 8
+      },
+      "asked": [
+        "fail",
+        "pass"
+      ],
+      "path": [
+        {
+          "operation": "ts:app%2Fservice.ts/complete",
+          "at": {
+            "file": "app/routes.ts",
+            "line": 18
+          }
+        },
+        {
+          "operation": "ts:infra%2Fmailer.ts/Mailer.send",
+          "at": {
+            "file": "app/service.ts",
+            "line": 34
+          },
+          "via": "ts:domain%2Fport.ts/Notifier.send"
+        }
+      ],
+      "candidate": true,
+      "own": {
+        "k": "if",
+        "source": "order.email === undefined",
+        "branch": "then",
+        "at": {
+          "file": "infra/mailer.ts",
+          "line": 7
+        }
+      },
+      "outer": [],
+      "before": [
+        1,
+        2,
+        5,
+        4,
+        7,
+        6
+      ],
+      "entered": 1
+    }
+  ],
+  "refused": [],
+  "stored": 1
+}

@@ -189,6 +189,9 @@ importers:
       '@codegraph/navigator-ui':
         specifier: workspace:*
         version: link:../navigator-ui
+      '@codegraph/scenarios':
+        specifier: workspace:*
+        version: link:../scenarios
       '@codegraph/scm':
         specifier: workspace:*
         version: link:../scm

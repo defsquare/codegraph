@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { applyBoundaries, buildGraph } from "@codegraph/analyzer";
+import { applyBoundaries, buildGraph, type BoundaryResult, type CodeGraph } from "@codegraph/analyzer";
 import { buildBehaviour, renderPage, type BehaviourDocument } from "@codegraph/behaviour";
 import type { BehaviourOptions } from "../args.js";
 import { EXIT, type ExitCode } from "../exit.js";
@@ -26,21 +26,7 @@ const count = (n: number, word: string, plural = `${word}s`): string => `${n} ${
  * the edge (MM-9).
  */
 export function behaviourCommand(options: BehaviourOptions, io: IoSink): ExitCode {
-  // A faulty boundaries file is refused before any model is read.
-  const boundaries = readBoundaries(options.boundaries);
-  const loaded = loadModelFiles(options.models);
-  const graph = buildGraph(loaded.union);
-  const result = applyBoundaries(graph, boundaries);
-
-  const models = loaded.union.models;
-  const roots = [...new Set(models.map((model) => model.root))];
-  const producers = [...new Set(models.map((model) => `${model.extractor.name} ${model.extractor.version}`))];
-  let document: BehaviourDocument;
-  try {
-    document = buildBehaviour(graph, result, { name: roots.join(", "), producer: producers.join(", "), exclude: options.exclude, via: options.via });
-  } catch (error) {
-    throw asUsageError(error, "--exclude");
-  }
+  const { document, loaded, result } = behaviourDocumentOf(options);
 
   if (!loaded.clean) {
     errLines(io, ["warning: the models are not clean; the document was built anyway.", `Run 'codegraph validate ${loaded.paths.join(" ")}' for the detail.`]);
@@ -68,4 +54,30 @@ export function behaviourCommand(options: BehaviourOptions, io: IoSink): ExitCod
     errLine(io, `wrote ${Buffer.byteLength(page, "utf8")} bytes to ${options.html}.`);
   }
   return loaded.clean ? EXIT.OK : EXIT.FINDINGS;
+}
+
+/**
+ * The behaviour document of the models under a boundaries file, as this
+ * command builds it: `codegraph scenarios` reads the same one. A faulty
+ * boundaries file is refused before any model is read.
+ */
+export function behaviourDocumentOf(options: Pick<BehaviourOptions, "models" | "boundaries" | "via" | "exclude">): {
+  readonly document: BehaviourDocument;
+  readonly loaded: ReturnType<typeof loadModelFiles>;
+  readonly result: BoundaryResult;
+  readonly graph: CodeGraph;
+} {
+  const boundaries = readBoundaries(options.boundaries);
+  const loaded = loadModelFiles(options.models);
+  const graph = buildGraph(loaded.union);
+  const result = applyBoundaries(graph, boundaries);
+
+  const models = loaded.union.models;
+  const roots = [...new Set(models.map((model) => model.root))];
+  const producers = [...new Set(models.map((model) => `${model.extractor.name} ${model.extractor.version}`))];
+  try {
+    return { document: buildBehaviour(graph, result, { name: roots.join(", "), producer: producers.join(", "), exclude: options.exclude, via: options.via }), loaded, result, graph };
+  } catch (error) {
+    throw asUsageError(error, "--exclude");
+  }
 }
