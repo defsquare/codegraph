@@ -45,9 +45,9 @@ write on stderr).
 - **Options.** `name`, the model's kebab-case name (as `.dataop`'s), from
   which the context takes its own (`order-service` → `OrderService`; default:
   the model root's last segment). `minConfidence` (default 0.5). `scope`, as
-  `codegraph dataop` takes it. Two slots are declared and refused until they
-  are built: `level: "directory"` (the fold of §28, the CLI step) and
-  `contexts` (M31g).
+  `codegraph dataop` takes it. `level` (`module`, the default, or
+  `directory`) and `depth`: DM-22. `boundaries`: DM-16. One slot is declared
+  and refused until it is built: `contexts` (M31g).
 
 ## DM-2 · The Data & Operation model is the fact layer
 
@@ -251,8 +251,9 @@ rewrites it.
   `--boundaries` file: `parseBoundaries`); print to `--out` or stdout,
   `formatSummary` to stderr. Setting a file's entries against a store's stamp
   (§31.6) is the CLI's: the lowering only counts an entry point with no
-  reading. `--level directory` needs the fold in `lower` (the option is
-  declared and refused).
+  reading. `--level module|directory` and `--depth N` map onto `level` and
+  `depth` (DM-22); a depth at level module, or one that is not a whole number
+  above 0, is a `DomainError` the CLI reports as a usage error.
 - **M31g**: `options.contexts` is the slot; `unqualified-dependency` and
   `mutual-dependency` are declared.
 
@@ -415,3 +416,40 @@ reading, whose reading names no command, or that is no operation; an implied
 element whose name another holds. Not lowered at all (§31.15): reactions,
 temporal events, agreements and reconciliations, postconditions, `resolves`,
 `creates`, `sets`, service calls.
+
+## DM-22 · The directory fold: `level: "directory"`, `depth`
+
+PLAN.md §31.7's first row: a domain module is a code module, or with
+`level: "directory"` the directory of its file, the fold of §28.3. The
+lowering asks the analyzer (`containingDirectory(graph, module, depth)`),
+the function `analyze --level directory [--depth N]` folds with, and folds
+nothing of its own:
+
+- **Each code module goes to its directory**, `depth` directories below the
+  root when given (an integer >= 1, checked by `checkFoldDepth`; a depth at
+  level `module` is refused), else the file's own directory. A module under
+  no directory (a file at the root, an ambient module, a Java package) folds
+  to itself: on a model whose extractor writes no directory (Java, C#, …)
+  the text at level `directory` is the text at level `module`, to the byte
+  (a test). The header says when a printed module is a directory.
+- **A folded module is named after its directory** (its `name`, quoted
+  when needed), anchored on it (a directory has no anchor: `// basis:
+  declared`), and holds the elements and the module findings of every
+  file in it; its entities are the directory, then those files.
+- **Its description** is the reading of the directory entity (level
+  `directory`) when there is one: explaining directories is opt-in (§28,
+  IN-16), so a folded module with none has no description, and the summary
+  counts it (`folded module: its directory has no reading`). A directory
+  reading is then read, not counted as a level the lowering does not read.
+- **Its `depends on`** is the import graph folded the same way, a folded
+  module's dependency on itself dropped, with DM-7's evidence and basis.
+- **Owner rule 4** still reads the CODE module's `serviceKind`: the file is
+  what explain asked, so a file that forms a service gives one service,
+  named after the file, inside its folded module, as at level `module`.
+- **Element names** stay unique in the context, so in a folded module too:
+  two elements of one name, in two files of one directory or anywhere, are
+  each printed qualified by their file's module name (`@"src/sales/a.ts.Foo"`,
+  DM-3). No name is made up. The two snapshots are
+  `fixtures/typescript/expected/model.directory.domain` (each file's own
+  directory) and `model.directory-depth-2.domain` (`depth: 2`); the
+  properties of §31.11, determinism and scrambled ids hold on both.
