@@ -470,16 +470,17 @@ calls it will make, the estimated prompt tokens per level — and makes no call;
 it needs no key. `--estimate` prints only the volume: calls, input and output
 tokens per level, and a cost when `--price-in`/`--price-out` (USD per million
 tokens) are given. Input is the rendered prompts at four characters per token,
-plus what the transport adds to every prompt — nothing on the key providers;
-on Claude Code its scaffolding (1 850 tokens a call) and the response schema,
-which it sends as prompt (fitted on the Java fixture, where operations then
-land within 1 % of what was billed);
-output is a measured figure per block asked for (operation 470, type 530,
-module 530 tokens), plus 120 per word and 125 per glossary entry asked to
-define — fitted on a live prompt-2 run of gpt-5.6-luna over Spring PetClinic,
-reasoning tokens included (PLAN.md §20.3) — so a cycle call counts once per
-member. Those figures are explain's; a defined walk's are its own, measured on
-one live run (IN-9). Repair re-asks and rate-limit retries
+plus what the transport adds to every prompt — on OpenRouter 250 tokens a call
+(its envelope and the response schema, measured on the two live runs of prompt 3;
+nothing on Cloudflare, never measured); on Claude Code its scaffolding (1 850
+tokens a call) and the response schema, which it sends as prompt (fitted on the
+Java fixture, where operations then land within 1 % of what was billed);
+output is a measured figure per block asked for (operation 645, type 385,
+module 660 tokens), plus 65 per word and 50 per glossary entry asked to define
+and 145 per rule expected — one fit on two live runs of prompt 3 of gpt-5.6-luna,
+reasoning tokens included (IN-9, "Explain's figures, refitted") — so a cycle
+call counts once per member. Those figures are explain's; a defined walk's are
+its own, measured on one live run (IN-9). Repair re-asks and rate-limit retries
 are not counted, and records already in the side-car are not re-sent. A real
 run shows that same estimate on stderr and asks for confirmation before the
 first call; `--yes` skips the question, and with no terminal to ask on the run
@@ -907,6 +908,79 @@ its output by construction (43 900 against 43 814); they say nothing yet about
 another corpus, model or question. One run, on one corpus, with one model and
 one question, is their whole basis.
 
+### Explain's figures, refitted on prompt 3 (M31i)
+
+Prompt 3 reshaped every block (IN-18), so the figures fitted on prompt 2 were
+assumptions until two live runs, both `openai/gpt-5.6-luna` through
+OpenRouter, rules on, the directories shown, with prices $0.25 / $0.75 per
+million tokens:
+
+| | Spring PetClinic (Java) | a TypeScript corpus |
+|---|---|---|
+| records / written by a model / templates | 139 / 106 / 33 | 4 220 / 4 177 / 43 |
+| calls compared by the fit | 106 of 106 | 4 169 of 4 169 |
+| estimate before the run, prompt + completion | 296 355 + 110 605 | 13 452 695 + 4 604 630 |
+| the records' usage, prompt + completion | 322 996 + 89 551, $0.1347 | 14 479 868 + 3 853 015, $5.9970 |
+
+**Two tools, run on the stores and writing nothing.**
+`packages/cli/scripts/estimate-fit.mjs MODEL --src DIR` rebuilds explain's
+plan (every unit asked, the flags of the run) for the store beside the model,
+opened read-only; it compares only the units whose fingerprint is their
+records', so each prompt priced is the one sent, and prints per level the
+estimated and actual sums and a least-squares fit of the completion
+constants, per level and joint, with the residual; a column the data cannot
+separate is said, not fitted. `packages/cli/scripts/explain-census.mjs` is
+the census of IN-18 below. Its tests run on the fake client's store over the
+Java fixture: the fit recovers the price the fake charges.
+
+**The joint fit**, per block by level, then per rule, word and glossary
+entry (before → PetClinic → the corpus): operation 470 → 357 → 645, type
+530 → 387 → 384, module 530 → 486 → 659, rule 265 → 160 → 145, word 120 →
+124 → 64, glossary 125 → 57 → 52. Residual per unit (RMS): 252 tokens (30 %
+of the mean) and 375 (41 %): one unit's output is not predictable to better
+than a third; a run's is. The corpus has 39 times PetClinic's units, so its
+fit is taken, rounded to 5: **operation 645, type 385, module 660, rule 145,
+word 65, glossary 50**. They give the corpus 3 852 395 output tokens against
+3 853 015 received (−0.02 %) and PetClinic 92 965 against 89 551 (+3.8 %:
+operations 72 020 for 63 934, types 15 020 for 19 953, modules 5 925 for
+5 664); the figures of before gave +19 % and +23 %. `estimate-refit.test.ts`
+holds both. A directory was asked on neither run: its block keeps the module
+figure of prompt 2 (530), and the estimate says it is unmeasured.
+
+**The prompt side.** The provider counts more than characters / 4 on
+operations and types and less on modules: per call, +329, +153, −176 on
+PetClinic and +345, +223, −94 on the corpus — an operation's response schema
+holds the rules, and a module's long text tokenizes below characters / 4. Over
+every call it is +264 and +250 (the fit's per-level figures, weighted by
+calls; the runs' totals against the estimate made before them, whose roll-up
+prompts lacked the answers not yet written, give +251 and +246). OpenRouter's
+`promptOverhead` is now **250 tokens a call** (`OPENROUTER_ENVELOPE_TOKENS`:
+the request's envelope and the response schema it sends as a response
+format), so an estimate on OpenRouter adds it to every prompt and says so;
+Cloudflare's gateway sends the same request and adds nothing, unmeasured.
+`boundaries propose` adds the same figure, over a character count that
+already holds its schema.
+
+**What the estimate says.** `output ≈ measured on a live run: operation 645,
+type 385, module 660 tokens per block asked for, plus 65 per word and 50 per
+glossary entry asked to define; plus 145 per rule … fitted on two live runs
+of prompt 3 (gpt-5.6-luna through OpenRouter, reasoning included; a Java
+application, a TypeScript corpus), not measured again for sonnet through
+claude-code`. Under a later prompt it adds that the figures are an assumption
+until a live run fits them.
+
+**A completion can run to the model's limit.** One call of 106 on PetClinic
+(no cap: 65 536 tokens) and 8 of 4 169 on the corpus at `--max-tokens 16000`
+(7 operations, 1 module) came back cut at the cap; `--retry-failed` answered
+all nine on one retry. `--max-tokens` bounds what one runaway costs; no
+default cap is set.
+
+**A defined walk's figures** (operation 500, type 620, above) are unchanged:
+they were measured on a walk that declares no field, whose prompt prompt 3
+leaves as it was (numbering and `## Types named` come with a declared anchor
+or entity field, IN-18 "Walks follow"). Its input takes OpenRouter's 250 a
+call as explain's does.
+
 ### Not supported (PLAN.md §22.7)
 
 Planning only the selection's dependency cone (a plan still builds a context
@@ -930,7 +1004,7 @@ entity, lives in its walk's store, and never enters `model.jsonl`.
 |---|---|---|
 | `"anchor"`, `{ "type": "anchor" }` | `{ file, line }` (`line` an integer) | the line is one a source slice of the prompt showed |
 | `{ "anchor": { "mentions": "key" } }` | the same | and the line contains the text of the sibling field `key` |
-| `"entity"`, `{ "type": "entity" }` | an entity id | the id is one the prompt wrote |
+| `"entity"`, `{ "type": "entity" }` | an entity id | the id is one the prompt wrote (since prompt 3, an operation level that declares one is shown `## Types named`: "Walks follow", IN-18) |
 
 Both are legal as a block field and as a list item; `mentions` names a string
 or enum field of the same object (the block's, or the item's inside a list),
@@ -1231,9 +1305,9 @@ $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --pr
     --estimate --price-in 0.10 --price-out 0.60
   reach: from entry:unclassified (32 root units) via facts, max depth 1; the reach ends at depth 2
     depth        units   calls   input tokens  output tokens       cost
-    0               49      49         29 102         28 020    $0.0197
-    ≤ 1             56      56         32 697         31 640    $0.0223
-    all (≤ 2)       58      58         33 728         32 640    $0.0230
+    0               49      49         41 368         28 020    $0.0209
+    ≤ 1             56      56         46 713         31 640    $0.0237
+    all (≤ 2)       58      58         48 244         32 640    $0.0244
 ```
 
 A document without roots has no `reach` key, and its selection price no
@@ -1876,8 +1950,8 @@ everything below the parent. Editing a file's content moves no section. On a
 codebase where files come and go between runs, `--no-directories` keeps those
 sub-trees from being re-asked for a change no unit's source shows; the
 section also adds input tokens to every prompt that shows it (on the
-TypeScript fixture, 12 151 over 91 prompts: a walk's estimate goes from 50 142
-input tokens to 62 329, explain's from 155 931 to 168 120).
+TypeScript fixture, 12 151 over 91 prompts: a walk's estimate goes from 74 142
+input tokens to 86 329, explain's from 233 344 to 245 539).
 
 **A store keeps the choice it was filled with.** A store filled with the
 section must keep being run with it, and a store filled without it must keep
@@ -2051,9 +2125,10 @@ walk estimate (adhoc): fixtures/typescript/expected/model.jsonl
 ```
 
 **The completion figures are borrowed, not measured.** A directory block is
-priced at the module's figure: 530 tokens under explain (plus 120 per word
-asked, as at every level; `directory 530 (the module's figure, unmeasured)`
-in the `output ≈` line), 620 under a walk, the type's figure a module already
+priced at the module's figure of prompt 2: 530 tokens under explain (plus 65
+per word asked, as at every level; `directory 530 (the module figure of
+prompt 2, unmeasured)` in the `output ≈` line; no live run of prompt 3 asked
+a directory, IN-9), 620 under a walk, the type's figure a module already
 takes (`no module nor directory was measured, each takes the type's figure`).
 One live run says the figure is low. On one domain context of the back
 office of §27 (explain, OpenRouter, `gpt-5.6-luna`, 113 calls, the section
@@ -2228,17 +2303,19 @@ a claim.
 answer: `cyclomatic − 1` where the metrics pass measured it (§18), a flat
 `RULES_PER_UNMEASURED_OPERATION` (1) where it did not. `Prompt.asked.rules`
 is their sum; `estimateCompletionTokens` adds `COMPLETION_TOKENS_PER_RULE`
-(265) each. **Both constants were fitted on two live runs** (below,
-"Measured"), one model's, and the estimate's last line says so.
+(265 under prompt 2, below, "Measured"; 145 since prompt 3, refitted with the
+other figures, IN-9) each. **Both constants were fitted on live runs**, one
+model's, and the estimate's last line says so.
 
 The plan holds `estimates.rules` exactly when a prompt to send asks a rule,
 built as `estimates.directories` is (IN-16), and prints one line:
 
-    rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+    rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
 
 The last count is what tells a store explained before what its first default
-run costs. On the fixtures the rules weigh little (Java 2 385 output tokens
-of 54 800, TypeScript 3 445 of 76 290): they hold few decisions. On the two
+run costs. On the fixtures the rules weigh little (Java 1 305 output tokens
+of 50 725, TypeScript 1 885 of 70 790, at prompt 3's figures): they hold few
+decisions. On the two
 live runs they were a fifth and nearly half of the operations' output.
 
 ### The readers
@@ -2326,7 +2403,7 @@ called: no account was configured.
 **The count holds.** An operation answers about one rule per decision the
 metrics pass counted: 57 for 60, 78 for 74.
 
-**The per-rule figure was 110 and is 265.** On the operations that answered
+**The per-rule figure was 110 and became 265** (145 since prompt 3, IN-9). On the operations that answered
 no rule, the base figure (470 a block, 120 a word) predicted 37 270 and
 11 470 tokens and they received 37 896 and 11 529: the base stands, and
 what the others received over it is the rules'. Per expected rule: 264 on
@@ -2506,12 +2583,11 @@ census that decided the shape is `packages/cli/scripts/explain-census.mjs`
 
 ### What moves, and what a store pays
 
-`PROMPT_VERSION` is `"3"` and is now **the explain spec's** (`WalkSpec.prompt`):
-every explain fingerprint and chain hashes it, and every unit a model
-explained is asked again, once. A walk's spec names none and its hashes take
-the engine's `WALK_PROMPT_VERSION` (`"2"`): no walk's prompt moved, so no walk's
-store is asked again, and a walk's header keeps writing `"2"` (the M27d gate
-proves it: only explain's entries moved).
+`PROMPT_VERSION` is `"3"`: every explain fingerprint and chain hashes it, and
+every unit a model explained is asked again, once. As first built, a walk of
+one's own kept `"2"`; the owner ruled one version for both (PLAN.md §31.14,
+ruling 10), so a walk's fingerprints and headers take `"3"` too ("Walks
+follow", below).
 
 The plan counts what a run replaces: `estimates.reasked`, the units to ask
 that hold a record, present only when there is one, printed in the plan, the
@@ -2523,9 +2599,9 @@ That line is PetClinic's store of §30.10, copied and planned for free: 106
 calls, the 106 its last run recorded. `--no-rules` keeps its meaning (the
 operation block without `rules`); there is no way to ask prompt 2 again.
 
-The per-block completion figures were fitted on prompt 2; the constants stay
-and the estimate says they are assumptions under prompt 3 until a live run
-fits them (M31i). The rendered prompts grew: on the Java fixture, 114 154 to
+The completion figures were fitted on prompt 2; M31i refitted them on two
+live runs of prompt 3 (IN-9, "Explain's figures, refitted"). The rendered
+prompts grew: on the Java fixture, 114 154 to
 134 514 prompt tokens without rules (operations 78 161 to 93 174, types
 31 003 to 35 984, modules 4 990 to 5 356), from the numbered source, the
 `## Types named` section and the longer task texts.
@@ -2614,8 +2690,103 @@ did.
   panel, and an operation id a type's block names (an invariant's
   `enforcedBy`, a transition's `operation`) stays an id.
 
+### Walks follow (ruling 10)
+
+One prompt version, `PROMPT_VERSION`, for explain and for a walk of one's
+own: a walk's fingerprints hash it, its store's header and side-car say
+`"promptVersion":"3"`, and every unit a model answered in a walk's store of
+before is asked again once on its next run. The plan counts it before any
+call, in the walk's words:
+
+    reasked: 65 of the 65 units to ask hold a record this run replaces (paid for before; on a store of an earlier prompt, every unit a model answered)
+
+(The `refs` walk's store of version 2, `packages/insights/test/fixtures/walk-refs-v2.walk.jsonl`,
+planned over the Java fixture.) A walk's record carries no `prompt` key: its
+blocks are its definition's and did not change shape, so a store of before
+decodes and re-encodes to its bytes, and is refused to no walk it was not
+refused to before. On the fixtures, every walk's steps keep their ids,
+statuses and calls; only their fingerprints move (the M27d gate).
+
+What prompt 3 gave explain's prompt, a walk gets where its answer can use it:
+
+| In explain's prompt 3 | In a walk's | Why |
+|---|---|---|
+| the operation's source numbered | a level that declares an `anchor` field (IN-10), as before | a line is cited only by an anchor; numbering every operation of a walk asked for none would cost tokens and buy nothing |
+| `## Types named` on an operation | on an operation whose level declares an `entity` field (`WalkSpec.namesTypes`) | the ids an answer may cite of types asked after the operation; a walk asked for no entity keeps its prompt byte for byte |
+| how a reference is written (an id copied from the parentheses, else `null`) | the `## Evidence` line of each `entity` field: copied, never composed nor a name in its place; `null` where the field may be null, left out where a list item may not | the same rule, said per field as a walk's Evidence says every check |
+| an operation quoted without a label | a walk's own records quoted by `description` and its `label` field, as before; `--quotes explain` quotes explain's records as explain's prompts do: a prompt-3 or prompt-2 operation by its description alone, a type by its concept, a module by its context hint | a quote is the quoted walk's, not the quoting one's |
+| the Specy task texts, words, rules, the checks of §31.5 | none | they are explain's question; a walk asks its own |
+
+A claim (`insights --claims`) names the walk, its definition `version` and
+digest: a walk store holding answers of both versions (a run cut short by
+`--max-calls`) is not told apart there, as no walk record carries its prompt;
+the store's header says the version of the last run that wrote.
+
+### The census of prompt 3 (M31i)
+
+`packages/cli/scripts/explain-census.mjs SIDECAR [--facts FILE]
+[--domain-summary FILE] [--json]` reads a side-car and, from its records,
+picks its mode: a side-car holding prompt-3 records gets the census below; one
+without runs the census of PLAN.md §31.1 as it was run
+(`explain-census-prompt2.mjs`). It calls no provider and writes nothing.
+`--facts` is `codegraph domain-facts`' output (for `safe` against the writes
+the model holds), `--domain-summary` the stderr of `codegraph domain` (owners
+per rule, findings per code, the reasons not lowered, copied in). On the two
+live runs of IN-9, over the prompt-3 records a model wrote:
+
+| | PetClinic | TypeScript corpus |
+|---|---|---|
+| checks on receipt: items dropped / values nulled | 0 / 0 | 88 / 19 (the 88 are rules; the 19: `usesSpi` 17, `preconditions` 1, `stateMachine` 1) |
+| `handles`: none / with a command id / a name alone | 65 / 0 / 11 | 2 486 / 61 / 204 |
+| a `handles.name` that says nothing (none, null, n/a, unknown, empty) | 1 | 64 |
+| `emits`: items / with an event id | 14 / 0 | 434 / 176 (error 365, internal 69) |
+| `preconditions`: items / with a line kept | 24 / 23 | 585 / 584 |
+| `usesSpi`: items / with a port id | 25 / 10 | 2 220 / 1 490 |
+| types: `identity` kept | 0 of 25 | 18 of 724 |
+| types: `contains` items | 2 | 0 |
+| types: `repositoryFor` kept | 3 | 44 |
+| types: `about` kept | 0 | 0 |
+| invariants (all `rejection`) / names in `over` / in `enforcedBy` | 7 / 5 / 5 | 68 / 87 / 74 |
+| state machines / transitions | 0 / 0 | 7 / 16 |
+| `safe` / `unsafe`; `idempotent` yes / no / null | 33 / 43; 42 / 8 / 26 | 1 548 / 1 203; 1 785 / 465 / 501 |
+| rules: guard / branch / loop | 22 / 29 / 4 | 564 / 1 964 / 431 |
+| rule effects: matched / unmatched / unchecked | 16 / 6 / 49 | 1 301 / 295 / 2 228 |
+| `safe` answered where the model holds a write (operations in a type dossier) | 1 of 76 | 63 of 709 |
+| `unsafe`, no write held, no call leaving the corpus | 16 | 45 |
+| modules: `serviceKind` null / notDomain / applicationService / repository / domainService / infrastructureService | 4 / 1 / 0 / 0 / 0 / 0 | 120 / 448 / 96 / 14 / 7 / 17 |
+| modules with a `boundedContextHint` (distinct names) | 2 (2) | 289 (21) |
+| where an operation's bytes go | words 41 %, rules 24 %, description 17 % | rules 32 %, words 27 %, description 18 %, `usesSpi` 8 % |
+| where a type's bytes go | words 49 %, description 20 %, invariants 10 % | words 71 %, description 12 % |
+| where a module's bytes go | glossary 68 %, `ubiquitousLanguage` 12 %, description 10 % | glossary 31 %, words 24 %, `ubiquitousLanguage` 22 %, description 14 % |
+
+"Answered", "kept" and "items" count the values the stored block holds: an
+item a check dropped is gone from the block and counted only in the metadata.
+
+**What the metadata allows.** `checks.field.NAME.lost` is one total per
+top-level field, the items dropped and the values nulled together, and
+`checks.dropped` / `checks.nulled` are per record: the census says what the
+checks removed per field (`emits`, `invariants`, `stateMachine`), never per
+sub-field (an event's id against its line, `over` against `enforcedBy`), and
+a null the model wrote cannot be told from one a check wrote, but by that
+total. A record's usage is its call's, shared evenly among a cycle's members;
+a repaired answer holds its last call's usage alone.
+
+**Two findings.**
+
+- **A field answered null is a question the code rarely answers.** `about` was
+  kept on no type of either run, `handles.command` on 0 of 11 named commands
+  and 61 of 265, `contains` 2 and 0 times. These were answered null by the
+  model, not removed by a check, so §31.13's hazard — "a field that loses
+  most of its answers was asked badly" — does not apply: the code mostly does
+  not declare an event's subject, a command type or a composition the prompt
+  shows.
+- **The checks removed 19 references in 4 283 records**, all on the corpus
+  (`usesSpi` 17, `preconditions` 1, `stateMachine` 1), and 88 rules on lines
+  their own source did not show.
+
 ### Left for the next steps
 
 - **Specy's `heuristics/codegraph.md`**, in Specy's repository, which reads
   nearly every field.
-- **M31i**: a live run per provider, the figures fitted, the census run again.
+- **A live run on another provider** (Cloudflare, Claude Code) under prompt 3:
+  M31i ran OpenRouter alone.

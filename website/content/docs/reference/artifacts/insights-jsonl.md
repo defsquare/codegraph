@@ -224,7 +224,7 @@ One exception, by version: `words` and `glossary` arrived with prompt 2, so a re
 
 ## Fingerprints
 
-Every record carries a sha256 over what it was computed from: the prompt version (explain's, `3`; a walk's, the engine's `2`), the model slug, the level, the source slices, the comments, the signatures, a digest of the facts shown, the words its prompt asked to define (and a module's glossary words), the **fingerprints of the units it depended on**, and the ids of dependencies that had no record. Merkle-style: change one leaf's source and exactly its transitive dependents and containers change.
+Every record carries a sha256 over what it was computed from: the prompt version (`3`, explain's and every walk's), the model slug, the level, the source slices, the comments, the signatures, a digest of the facts shown, the words its prompt asked to define (and a module's glossary words), the **fingerprints of the units it depended on**, and the ids of dependencies that had no record. Merkle-style: change one leaf's source and exactly its transitive dependents and containers change.
 
 The explanation text is deliberately **not** hashed — a non-deterministic answer must never cascade re-runs. A re-run plans `reuse` for every unit whose members' records match; `--force` overrides. Because a missing dependency is part of the fingerprint, a dependent explained while its callee had failed or was out of scope is redone once the callee exists.
 
@@ -243,7 +243,7 @@ The explanation text is deliberately **not** hashed — a non-deterministic answ
 Record, failure and trailer lines are the envelopes above. The `block` is the walk's own: `answer`, the fields its [definition](/docs/reference/walk-definition/#the-field-grammar) declares by name, `description`, `confidence`; it is validated against the definition's compiled schema, not against the Specy blocks below. `decode → import → export` is the identity for a walk's side-car as for explain's.
 
 ```json
-{"t":"header","kind":"codegraph.walkRecords/1","walk":{"name":"risk-review","version":"1","digest":"774bdb0ad59cbffd8cfdfe3a1630842915096912f7412e35af8dcc41da11c308","answerDigest":"56e34c47a3eac0f5417be6e8d9a0fbd39a299e97897e6dc4cd6861b1d71893ef"},"generatedBy":"@codegraph/insights","promptVersion":"2","models":{"leaf":"fake/leaf","rollup":"fake/rollup"},"provider":"openrouter","depth":1,"source":{"paths":["model.jsonl"],"langs":["java"],"view":{"name":"all","filters":[]}}}
+{"t":"header","kind":"codegraph.walkRecords/1","walk":{"name":"risk-review","version":"1","digest":"774bdb0ad59cbffd8cfdfe3a1630842915096912f7412e35af8dcc41da11c308","answerDigest":"56e34c47a3eac0f5417be6e8d9a0fbd39a299e97897e6dc4cd6861b1d71893ef"},"generatedBy":"@codegraph/insights","promptVersion":"3","models":{"leaf":"fake/leaf","rollup":"fake/rollup"},"provider":"openrouter","depth":1,"source":{"paths":["model.jsonl"],"langs":["java"],"view":{"name":"all","filters":[]}}}
 ```
 
 (A header from a test run against the deterministic fake client, its `source.paths` shortened; no live walk has been recorded for this page.)

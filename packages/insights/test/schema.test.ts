@@ -12,7 +12,6 @@ import {
   PROMPT_VERSION,
   RULES_ANSWER_BLOCKS,
   StoredInsightRecord,
-  WALK_PROMPT_VERSION,
   promptOfBlock,
   WORD_CONCERNS,
   clampConfidence,
@@ -201,9 +200,8 @@ const P3_RECORDS = [
 ] as const;
 
 describe("prompt 3: the reshaped blocks", () => {
-  it("is a new prompt: every explain fingerprint moves, and no walk's", () => {
+  it("is a new prompt: every fingerprint moves, explain's and every walk's (ruling 10)", () => {
     expect(PROMPT_VERSION).toBe("3");
-    expect(WALK_PROMPT_VERSION).toBe("2");
   });
 
   it.each(P3_RECORDS.map((record) => [record.level, record] as const))("a %s record round-trips to its bytes, `prompt` after `origin`", (_level, record) => {

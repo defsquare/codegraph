@@ -48,37 +48,31 @@ import type { UnitSet } from "./units.js";
  */
 
 /**
- * Completion tokens one block costs, per level, before its words — fitted
- * with the two figures below on a live prompt-2 run (PLAN.md §20.3:
- * gpt-5.6-luna, Spring PetClinic, 106 calls, reasoning tokens included). A
- * cycle prompt returns one block per member, so the estimate scales with the
- * members asked for. Prompt 3 reshaped every block: under it these are
- * ASSUMPTIONS until a live run fits them (PLAN.md §31.4, M31i), and the
- * estimate says so.
+ * Completion tokens one block costs, per level, before its words, its glossary entries and its rules — with the three
+ * figures below, ONE least-squares fit (scripts/estimate-fit.mjs, M31i) on the larger of the two live runs of prompt 3
+ * (gpt-5.6-luna through OpenRouter, rules on, reasoning tokens included: 4,169 calls over a TypeScript corpus), rounded
+ * to 5. They give that run's completion to 0.02% and Spring PetClinic's (106 calls) to +3.8% (docs/insights.md IN-9).
+ * A cycle prompt returns one block per member, so the estimate scales with the members asked for.
  */
 export const COMPLETION_TOKENS_PER_BLOCK: Readonly<Record<Level, number>> = {
-  operation: 470,
-  type: 530,
-  module: 530,
-  // A directory answers a module's block: the module's figure, unmeasured for a directory (M27d).
+  operation: 645,
+  type: 385,
+  module: 660,
+  // A directory answers a module's block: the prompt-2 module figure, never asked in a live run (M27d).
   directory: 530,
 };
 
-/**
- * Completion tokens per word asked to define and per glossary entry asked to
- * reconcile, from the same fit. The glossary figure rests on five module calls.
- */
-export const COMPLETION_TOKENS_PER_WORD = 120;
-export const COMPLETION_TOKENS_PER_GLOSSARY_ENTRY = 125;
+/** Completion tokens per word asked to define and per glossary entry asked to reconcile, from the same fit. */
+export const COMPLETION_TOKENS_PER_WORD = 65;
+export const COMPLETION_TOKENS_PER_GLOSSARY_ENTRY = 50;
 
 /**
- * Completion tokens per rule an operation is EXPECTED to answer (`cyclomatic − 1`, one per decision), and the rules
- * expected of an operation the metrics pass did not measure (PLAN.md §30.4). Fitted on the two live runs of M30e
- * (gpt-5.6-luna): what the operations received over their base figure, per expected rule, was 264 on PetClinic
- * (76 operations, 60 expected, 57 answered) and 269 on a TypeScript context (34, 74, 78). The flat figure is the
- * nearest whole number to the mean `cyclomatic − 1` of the operations asked: 0.79 and 1.31 on those two corpora.
+ * Completion tokens per rule an operation is EXPECTED to answer (`cyclomatic − 1`, one per decision), from the same
+ * fit (145; 160 on PetClinic alone; 265 under prompt 2, M30e), and the rules expected of an operation the metrics pass
+ * did not measure (PLAN.md §30.4): the nearest whole number to the mean `cyclomatic − 1` of the operations asked in
+ * M30e's two runs, 0.79 and 1.31.
  */
-export const COMPLETION_TOKENS_PER_RULE = 265;
+export const COMPLETION_TOKENS_PER_RULE = 145;
 export const RULES_PER_UNMEASURED_OPERATION = 1;
 
 export function estimateCompletionTokens(level: Level, blocks: number, asked: Prompt["asked"] = { words: 0, glossary: 0 }): number {

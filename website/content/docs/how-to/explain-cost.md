@@ -20,15 +20,15 @@ codegraph explain model.jsonl --src fixtures/java/src --dry-run
 
 ```text
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~121542 prompt tokens
-  type          17 units     17 calls ~35984 prompt tokens
-  module         3 units      3 calls ~5356 prompt tokens
+  operation     57 units     48 calls ~133542 prompt tokens
+  type          17 units     17 calls ~40234 prompt tokens
+  module         3 units      3 calls ~6106 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
-  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~162882 prompt tokens in, ~54800 completion tokens out
+  total: 68 calls, ~179882 prompt tokens in, ~50725 completion tokens out
 
-llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2473tok
+llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2723tok
 template    L0 operation java:com.acme.order.legacy/List.head()
 ```
 
@@ -48,13 +48,13 @@ codegraph explain model.jsonl --src fixtures/java/src \
 
 ```text
   level        calls   input tokens  output tokens
-  operation       48        121 542         32 505
-  type            17         35 984         15 470
-  module           3          5 356          6 825
-  total           68        162 882         54 800
+  operation       48        133 542         36 360
+  type            17         40 234         10 240
+  module           3          6 106          4 125
+  total           68        179 882         50 725
 
-  cost at $0.1/M in, $0.6/M out: $0.0492
-  input ≈ rendered prompts at 4 characters per token; output ≈ measured on a live run: operation 470, type 530, module 530 tokens per block asked for, plus 120 per word and 125 per glossary entry asked to define (gpt-5.6-luna, reasoning included); plus 265 per rule an operation is expected to answer (its cyclomatic complexity less one where measured, 1 where not), fitted on two live runs (gpt-5.6-luna; a Java application, a TypeScript bounded context); every figure was fitted on prompt 2's blocks, and is an assumption under prompt 3 until a live run fits it.
+  cost at $0.1/M in, $0.6/M out: $0.0484
+  input ≈ rendered prompts at 4 characters per token, plus 250 per call that openrouter adds to every prompt; output ≈ measured on a live run: operation 645, type 385, module 660 tokens per block asked for, plus 65 per word and 50 per glossary entry asked to define; plus 145 per rule an operation is expected to answer (its cyclomatic complexity less one where measured, 1 where not); fitted on two live runs of prompt 3 (gpt-5.6-luna through OpenRouter, reasoning included; a Java application, a TypeScript corpus), not measured again for sonnet through claude-code.
   not included: repair re-asks, rate-limit retries. Records already in the side-car are reused, not re-sent.
 ```
 
@@ -125,17 +125,17 @@ codegraph explain fixtures/typescript/expected/model.jsonl --src fixtures/typesc
   units: 107 (operation 51, type 23, module 25, directory 8) in 11 layers
   calls: 104 (template 3, reuse 0, skipped 0)
   directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
-  rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~3445 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~1885 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
 
   level        calls   input tokens  output tokens
-  operation       48        127 633         35 125
-  type            23         47 301         18 190
-  module          25         46 605         22 975
-  directory        8         14 362          5 200
-  total          104        235 901         81 490
+  operation       48        139 633         37 785
+  type            23         53 051         12 105
+  module          25         52 855         20 900
+  directory        8         16 362          4 760
+  total          104        261 901         75 550
 
-  cost at $0.1/M in, $0.6/M out: $0.0725
+  cost at $0.1/M in, $0.6/M out: $0.0715
 ```
 
 **The section costs on every run, not once.** It adds input tokens (on this
@@ -162,8 +162,8 @@ note: the definition changed since this store was written: no unit it holds is a
 files do not (`domain`, `billing`): each directory is asked once, after the
 files and directories written in it, and nothing else is asked again —
 nothing depends on a directory, so on a store already filled the level costs
-its own calls alone (8 here). Its output is priced at a module's 530 tokens a
-block plus its words, a borrowed figure: on the one live run that asked
+its own calls alone (8 here). Its output is priced at prompt 2's module figure,
+530 tokens a block, plus its words, a borrowed figure: on the one live run that asked
 directories, two blocks came back at 1 275 and 1 301 tokens against the 650
 estimated. Count on about twice the estimate for that row.
 
@@ -187,8 +187,10 @@ reports is the CLI's `total_cost_usd` at list price — and `--max-tokens` does
 not apply. Every `claude -p` prompt carries Claude Code's own scaffolding and
 the response schema, so its estimate adds 1 850 tokens a call plus the schema
 and says so (`plus 1 850 per call and the response schema that claude-code
-adds to every prompt`): on the Java fixture that is 280 481 input tokens
-against 114 136 for a key provider, for the same 68 calls. The fingerprint carries the slug as requested (`sonnet`) and each
+adds to every prompt`): on the Java fixture that is 338 526 input tokens
+against 179 882 on OpenRouter, for the same 68 calls. OpenRouter's estimate
+adds 250 tokens a call, the request's envelope and response schema measured on
+two live runs; Cloudflare's adds nothing, unmeasured (162 882 there). The fingerprint carries the slug as requested (`sonnet`) and each
 record's `model` the id that served (`claude-sonnet-5-5`), so a new Sonnet
 behind the alias does not re-explain what was explained; a full id in `--model`
 does. `--claude-path` implies `--provider claude-code` under `auto` and is

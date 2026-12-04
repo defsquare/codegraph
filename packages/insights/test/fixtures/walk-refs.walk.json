@@ -1,0 +1,33 @@
+{
+  "kind": "codegraph.walk/1",
+  "name": "refs",
+  "version": "1",
+  "levels": [
+    "operation",
+    "type"
+  ],
+  "prompt": {
+    "task": {
+      "operation": "Say which types this operation works on, and where it decides.",
+      "type": "Say which type this one is about."
+    }
+  },
+  "answer": {
+    "fields": {
+      "operation": {
+        "touches": {
+          "list": {
+            "type": "entity"
+          }
+        },
+        "decides": {
+          "type": "anchor",
+          "nullable": true
+        }
+      },
+      "type": {
+        "about": "entity"
+      }
+    }
+  }
+}

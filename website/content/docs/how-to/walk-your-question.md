@@ -18,14 +18,14 @@ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src \
 
 ```text
 walk plan (adhoc): 77 units in 8 layers
-  operation     57 units      2 calls ~1122 prompt tokens
+  operation     57 units      2 calls ~1622 prompt tokens
   type          17 units      0 calls ~0 prompt tokens
   module         3 units      0 calls ~0 prompt tokens
   statuses: llm 2, template 0, reuse 0, skip-scope 75, skip-budget 0
   selection: 1 dependency of the selection is not walked (1 unselected); without a record, shown as NOT EXPLAINED
   --closure dependencies adds 2 units (operation 2, type 0, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 2 calls, ~1122 prompt tokens in, ~1000 completion tokens out
+  total: 2 calls, ~1622 prompt tokens in, ~1000 completion tokens out
 ```
 
 `--prompt` is the task, asked at every level. `--include` takes one [selector term](/docs/reference/walk-definition/#selectors) — here "writes an annotation use whose target is named `Audited`" — and a unit is asked when its member, the member's nearest type or its nearest module matches. Two operations do. The other 75 units are `skip-scope`: never called, and shown to the units above them as NOT EXPLAINED.
@@ -59,13 +59,13 @@ walk estimate (adhoc): fixtures/java/expected/model.jsonl
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
 
   level        calls   input tokens  output tokens
-  operation        4          2 182          2 000
+  operation        4          3 182          2 000
   type             0              0              0
   module           0              0              0
-  total            4          2 182          2 000
+  total            4          3 182          2 000
 
   cost: pass --price-in USD --price-out USD (per million tokens) for a figure
-  input ≈ rendered prompts at 4 characters per token; output ≈ measured on a live run: operation 500, type 620 tokens per block asked for (sonnet through claude-code, on a walk that declares no field: declared fields add to it; no module was measured, it takes the type's figure).
+  input ≈ rendered prompts at 4 characters per token, plus 250 per call that openrouter adds to every prompt; output ≈ measured on a live run: operation 500, type 620 tokens per block asked for (sonnet through claude-code, on a walk that declares no field: declared fields add to it; no module was measured, it takes the type's figure).
   not included: repair re-asks, rate-limit retries. Records already in the side-car are reused, not re-sent.
 ```
 
@@ -120,14 +120,14 @@ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --walk
 
 ```text
 walk plan (audit): 77 units in 8 layers
-  operation     57 units      2 calls ~1250 prompt tokens
-  type          17 units      2 calls ~1792 prompt tokens
+  operation     57 units      2 calls ~1750 prompt tokens
+  type          17 units      2 calls ~2292 prompt tokens
   module         3 units      0 calls ~0 prompt tokens
   statuses: llm 4, template 0, reuse 0, skip-scope 73, skip-budget 0
   selection: 13 dependencies of the selection are not walked (12 unselected, 1 trivial, skipped); without a record, shown as NOT EXPLAINED
   --closure all adds 24 units (operation 19, type 5, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 4 calls, ~3042 prompt tokens in, ~2240 completion tokens out
+  total: 4 calls, ~4042 prompt tokens in, ~2240 completion tokens out
 ```
 
 A flag still wins over the file's key — `--walk audit.json --levels operation` asks the two operations alone — and what is recorded is the definition with the flag folded in. A file with a fault is refused before anything is read, every fault with its path; see [Faults](/docs/reference/walk-definition/#faults).

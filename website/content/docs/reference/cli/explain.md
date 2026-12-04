@@ -91,15 +91,15 @@ On a model whose files are written in directories (TypeScript, Python and Elixir
 ```console
 $ codegraph explain fixtures/typescript/expected/model.jsonl --src fixtures/typescript/src --levels operation,type,module,directory --dry-run
 explain plan: 107 units in 11 layers
-  operation     51 units     48 calls ~127633 prompt tokens
-  type          23 units     23 calls ~47301 prompt tokens
-  module        25 units     25 calls ~46605 prompt tokens
-  directory      8 units      8 calls ~14362 prompt tokens
+  operation     51 units     48 calls ~139633 prompt tokens
+  type          23 units     23 calls ~53051 prompt tokens
+  module        25 units     25 calls ~52855 prompt tokens
+  directory      8 units      8 calls ~16362 prompt tokens
   statuses: llm 104, template 3, reuse 0, skip-scope 0, skip-budget 0
   directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
-  rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~3445 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~1885 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
-  total: 104 calls, ~235901 prompt tokens in, ~81490 completion tokens out
+  total: 104 calls, ~261901 prompt tokens in, ~75550 completion tokens out
 ```
 
 The cache line and the per-unit lines are trimmed; the last unit asked is `ts:packages#dir`. The definition keys are in [Walk definitions](/docs/reference/walk-definition/#directories-where-a-unit-is-written-and-a-level-of-their-own).
@@ -133,10 +133,10 @@ The checks prove the line and the name. They do not prove that the effect happen
 **What they cost.** The plan and the estimate print one line, absent when no prompt to send asks a rule:
 
 ```text
-  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
 ```
 
-An operation is expected to answer its cyclomatic complexity less one where the [metrics pass](/docs/reference/metrics-pass/) measured it, 1 where it did not, at 265 output tokens a rule. Both figures were fitted on two live runs (`openai/gpt-5.6-luna`: Spring PetClinic, and one bounded context of a TypeScript back office), where the operations asked answered 57 rules for 60 expected and 78 for 74, and the refitted estimate of their output lands within 5% of what was received. Another model writes rules of another length: read the figure as that model's. `--json` carries the line as `rules` (`estimates.rules` in a plan).
+An operation is expected to answer its cyclomatic complexity less one where the [metrics pass](/docs/reference/metrics-pass/) measured it, 1 where it did not, at 145 output tokens a rule, fitted with the other output figures on two live runs of prompt 3 (below, *What the estimate rests on*). The expected count was set on two earlier runs, where the operations asked answered 57 rules for 60 expected and 78 for 74. Another model writes rules of another length: read the figure as that model's. `--json` carries the line as `rules` (`estimates.rules` in a plan).
 
 **`--no-rules`** asks the question as it was: the plan, every fingerprint, every prompt and every response schema of before. A `--walk` file says the same with `"answer": { "rules": false }`, and the store's header records it.
 
@@ -160,7 +160,9 @@ Since prompt 3 each block asks the language model only what it is the authority 
   reasked: 106 of the 106 units to ask hold a record this run replaces (paid for before; on a store of an earlier prompt, every unit a model explained)
 ```
 
-(Spring PetClinic's store of prompt 2, planned with `--estimate`.) Prompt 2 cannot be asked again. The per-block output figures of the estimate were fitted on prompt 2: under prompt 3 they are assumptions until a live run fits them, and the estimate says so.
+(Spring PetClinic's store of prompt 2, planned with `--estimate`.) Prompt 2 cannot be asked again.
+
+**What the estimate rests on.** Its output figures — operation 645, type 385, module 660 tokens a block, 65 a word and 50 a glossary entry asked, 145 a rule expected — are one fit on two live runs of prompt 3 (`openai/gpt-5.6-luna` through OpenRouter, reasoning included): a TypeScript corpus of 4,169 calls, whose output they give to 0.02%, and Spring PetClinic's 106 calls, to +3.8%. A directory block keeps the module figure of prompt 2 (530), never measured. Its input adds 250 tokens a call on OpenRouter (the request's envelope and response schema, measured on the same runs; nothing on Cloudflare, unmeasured). Sonnet through `claude-code` was not measured again. A completion can run to the model's limit: 9 of those 4,275 calls did; `--max-tokens` bounds it, and `--retry-failed` answered all nine.
 
 ## Entry points as units
 
@@ -186,13 +188,13 @@ A `401`, `402` or `403` is about the account, not the unit: the run **aborts** �
 $ codegraph explain fixtures/java/expected/model.jsonl --src fixtures/java/src --dry-run
 cache: fixtures/java/expected/model.db
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~121542 prompt tokens
-  type          17 units     17 calls ~35984 prompt tokens
-  module         3 units      3 calls ~5356 prompt tokens
+  operation     57 units     48 calls ~133542 prompt tokens
+  type          17 units     17 calls ~40234 prompt tokens
+  module         3 units      3 calls ~6106 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
-  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~162882 prompt tokens in, ~54800 completion tokens out
+  total: 68 calls, ~179882 prompt tokens in, ~50725 completion tokens out
 ```
 
 Trimmed after the plan summary; one line per unit follows. `--dry-run` needs no API key and no binary; its `models:` line shows the default the resolved provider would run (`sonnet` when `auto` lands on an installed Claude Code).

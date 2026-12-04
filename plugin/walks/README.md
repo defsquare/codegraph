@@ -6,7 +6,9 @@ asks of the units it selects, with claims the engine checks on receipt: an
 mentions, or the item is dropped and counted (`checks.dropped`). A walk calls
 a model provider and costs money: run `--estimate` first, and the step that
 uses one asks for a yes. `codegraph insights MODEL --claims` lists what was
-kept, per entity, as claims, never as facts.
+kept, per entity, as claims, never as facts. A walk's store written before
+prompt 3 (its header's `promptVersion` 2) is asked again once on its next run:
+the estimate's `reasked:` line counts the units it replaces, before the yes.
 
 | File | Asks | Selects | Run with |
 |---|---|---|---|

@@ -23,7 +23,7 @@ import {
   type InsightsStore,
   INSIGHTS_DB_VERSION,
 } from "@codegraph/insights";
-import { CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_SCAFFOLD_TOKENS, LlmError, PROVIDERS, fakeLlmClient, type LlmClient, type LlmRequest, type Provider } from "@codegraph/llm";
+import { CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_SCAFFOLD_TOKENS, LlmError, OPENROUTER_ENVELOPE_TOKENS, PROVIDERS, fakeLlmClient, type LlmClient, type LlmRequest, type Provider } from "@codegraph/llm";
 import { EXIT, UsageError } from "../src/exit.js";
 import { captureIo } from "../src/io.js";
 import { run } from "../src/main.js";
@@ -747,7 +747,8 @@ describe("explain asks an operation its rules (PLAN.md §30)", () => {
     expect(ruled.completionTokens - plain.completionTokens).toBe(ruled.rules.completionTokens);
     expect(ruled.assumptions.completionTokens).toContain(`${COMPLETION_TOKENS_PER_RULE} per rule`);
     // M30e: the figure is no longer an assumption, and the sentence says what it rests on.
-    expect(ruled.assumptions.completionTokens).toContain("fitted on two live runs");
+    expect(ruled.assumptions.completionTokens).toContain("fitted on two live runs of prompt 3");
+    expect(ruled.assumptions.completionTokens).not.toContain("prompt 2");
     expect(ruled.assumptions.completionTokens).not.toContain("no live run");
     expect("rules" in plain).toBe(false);
     expect(plain.assumptions.completionTokens).not.toContain("per rule");
@@ -1093,7 +1094,7 @@ describe("explain runs the installed Claude Code as a provider (PLAN.md §21, M2
     expect(quiet.stderr()).not.toContain("--max-tokens does not apply");
   });
 
-  it("--estimate on claude-code counts the scaffolding and schema Claude Code adds to every prompt, and says so; a key provider adds nothing", async () => {
+  it("--estimate on claude-code counts the scaffolding and schema Claude Code adds to every prompt, and says so; OpenRouter its envelope", async () => {
     const estimate = async (args: string[], machine: ReturnType<typeof seamWith>) => {
       const io = captureIo();
       expect(await explainCommand(options(["--out", OUT, "--estimate", ...args]), io, machine.seam)).toBe(EXIT.OK);
@@ -1107,15 +1108,17 @@ describe("explain runs the installed Claude Code as a provider (PLAN.md §21, M2
     // Explain asks an operation its rules by default: that schema is sent, and it is the largest since prompt 3.
     const ruled = [RULES_ANSWER_BLOCKS.operation, cycleResponseSchema(RULES_ANSWER_BLOCKS.operation)].map((zod) => estimateTokens(JSON.stringify(strictJsonSchema(zod))));
     const schemas = [...ruled, ...levels.flatMap((level) => (["block", "scc"] as const).map((shape) => estimateTokens(JSON.stringify(responseJsonSchema(level, shape)))))];
-    const added = local.promptTokens - keyed.promptTokens;
+    // Over the bare characters / 4: OpenRouter adds its envelope per call, Claude Code its scaffolding and the schema.
+    const bare = keyed.promptTokens - keyed.calls * OPENROUTER_ENVELOPE_TOKENS;
+    const added = local.promptTokens - bare;
     expect(added).toBeGreaterThan(keyed.calls * CLAUDE_CODE_SCAFFOLD_TOKENS);
     expect(added).toBeLessThanOrEqual(keyed.calls * (CLAUDE_CODE_SCAFFOLD_TOKENS + Math.max(...schemas)));
     expect(local.assumptions.promptTokens).toContain(`${CLAUDE_CODE_SCAFFOLD_TOKENS} per call + the response schema (claude-code)`);
-    expect(keyed.assumptions.promptTokens).toBe("characters of the rendered prompts / 4");
+    expect(keyed.assumptions.promptTokens).toBe(`characters of the rendered prompts / 4, + ${OPENROUTER_ENVELOPE_TOKENS} per call (openrouter)`);
 
     const said = `plus ${String(CLAUDE_CODE_SCAFFOLD_TOKENS).replace(/\B(?=(\d{3})+(?!\d))/gu, " ")} per call and the response schema that claude-code adds to every prompt`;
     expect(await estimate(["--provider", "claude-code"], seamWith({ HOME }, binary(KNOWN)))).toContain(said);
-    expect(await estimate([], seamWith({ OPENROUTER_API_KEY: KEY }))).not.toContain("per call");
+    expect(await estimate([], seamWith({ OPENROUTER_API_KEY: KEY }))).toContain(`plus ${OPENROUTER_ENVELOPE_TOKENS} per call that openrouter adds to every prompt`);
   });
 
   it("a 402 from claude-code aborts the run without the --max-tokens hint, which is a key provider's", async () => {

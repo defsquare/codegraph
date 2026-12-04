@@ -746,9 +746,10 @@ the totals); K of them hold a record and are asked again`, a line absent when
 no prompt to send asks a rule (and under `--no-rules`); `--json` carries it
 as `rules` (`estimates.rules` in a plan). An operation is expected to answer
 its cyclomatic complexity less one where the metrics pass measured it, 1
-where it did not, at 265 output tokens a rule: both figures were fitted on
-the two live runs of M30e (docs/insights.md IN-17, "Measured"), and the
-estimate says so.
+where it did not, at 145 output tokens a rule: the count was set on the two
+live runs of M30e (docs/insights.md IN-17, "Measured"), the figure refitted
+with the others on two live runs of prompt 3 (IN-9), and the estimate says
+so.
 **Upgrading:** a store filled before this version asks its asked
 operations again on its first default run, and nothing above them: a type,
 a module and a directory quote an operation's description and owner, never
@@ -790,6 +791,11 @@ optionally `"nullable": true`). Every answer also carries `answer`, a
 and `confidence`. Neither flag: the default definition (name `adhoc`, a neutral
 task). `walk --print-definition` prints it with every key spelled, and
 `walk --print-definition explain` prints explain's; neither reads a model.
+One prompt version, `3`, is explain's and every walk's: a walk's store written
+under version 2 is asked again once on its next run, and the plan, the
+estimate and the question count it first (`reasked: N of the N units to ask
+hold a record this run replaces …`). An operation level that asks for an
+`entity` field is shown `## Types named`, as explain's operations are.
 
 `--include SEL` / `--exclude SEL` take one selector term each, repeatable —
 `id:ID`, `kind:K`, `trait:T`, `lang:L`, `name:GLOB`, `module:GLOB`,

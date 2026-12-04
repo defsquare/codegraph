@@ -67,25 +67,25 @@ codegraph explain order.jsonl --src "$SRC" --dry-run
 
 ```text
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~121542 prompt tokens
-  type          17 units     17 calls ~35984 prompt tokens
-  module         3 units      3 calls ~5356 prompt tokens
+  operation     57 units     48 calls ~133542 prompt tokens
+  type          17 units     17 calls ~40234 prompt tokens
+  module         3 units      3 calls ~6106 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
-  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~162882 prompt tokens in, ~54800 completion tokens out
+  total: 68 calls, ~179882 prompt tokens in, ~50725 completion tokens out
 
-llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2473tok
-llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) calls=1 ~2570tok
+llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2723tok
+llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) calls=1 ~2820tok
 template    L0 operation java:com.acme.order.legacy/List.<init>(java.lang.String,com.acme.order.legacy.List)
 template    L0 operation java:com.acme.order.legacy/List.head()
-llm         L0 operation java:com.acme.order.legacy/List.length() calls=1 ~2501tok
-llm         L0 operation java:com.acme.order/AbstractOrder.price() calls=1 ~2514tok
+llm         L0 operation java:com.acme.order.legacy/List.length() calls=1 ~2751tok
+llm         L0 operation java:com.acme.order/AbstractOrder.price() calls=1 ~2764tok
 template    L0 operation java:com.acme.order/AbstractOrder.reference()
 ...
-llm         L1 type      java:com.acme.order.adapter/LedgerAdapter calls=1 ~1997tok
-llm         L1 type      java:com.acme.order.legacy/List calls=1 ~2037tok
-llm         L1 operation java:com.acme.order/Basket.add(com.acme.order.Basket.Line) calls=1 ~2561tok
+llm         L1 type      java:com.acme.order.adapter/LedgerAdapter calls=1 ~2247tok
+llm         L1 type      java:com.acme.order.legacy/List calls=1 ~2287tok
+llm         L1 operation java:com.acme.order/Basket.add(com.acme.order.Basket.Line) calls=1 ~2811tok
 ```
 
 Four things are worth reading closely.
@@ -122,17 +122,17 @@ codegraph explain order.jsonl --src "$SRC" --estimate --price-in 0.10 --price-ou
 explain estimate: order.jsonl
   units: 77 (operation 57, type 17, module 3) in 8 layers
   calls: 68 (template 9, reuse 0, skipped 0)
-  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
 
   level        calls   input tokens  output tokens
-  operation       48        121 542         32 505
-  type            17         35 984         15 470
-  module           3          5 356          6 825
-  total           68        162 882         54 800
+  operation       48        133 542         36 360
+  type            17         40 234         10 240
+  module           3          6 106          4 125
+  total           68        179 882         50 725
 
-  cost at $0.1/M in, $0.6/M out: $0.0492
-  input ≈ rendered prompts at 4 characters per token; output ≈ measured on a live run: operation 470, type 530, module 530 tokens per block asked for, plus 120 per word and 125 per glossary entry asked to define (gpt-5.6-luna, reasoning included); plus 265 per rule an operation is expected to answer (its cyclomatic complexity less one where measured, 1 where not), fitted on two live runs (gpt-5.6-luna; a Java application, a TypeScript bounded context); every figure was fitted on prompt 2's blocks, and is an assumption under prompt 3 until a live run fits it.
+  cost at $0.1/M in, $0.6/M out: $0.0484
+  input ≈ rendered prompts at 4 characters per token, plus 250 per call that openrouter adds to every prompt; output ≈ measured on a live run: operation 645, type 385, module 660 tokens per block asked for, plus 65 per word and 50 per glossary entry asked to define; plus 145 per rule an operation is expected to answer (its cyclomatic complexity less one where measured, 1 where not); fitted on two live runs of prompt 3 (gpt-5.6-luna through OpenRouter, reasoning included; a Java application, a TypeScript corpus), not measured again for sonnet through claude-code.
   not included: repair re-asks, rate-limit retries. Records already in the side-car are reused, not re-sent.
 ```
 
@@ -158,10 +158,10 @@ codegraph explain order.jsonl --src "$SRC" --estimate --scope java:com.acme.orde
   calls: 3 (template 9, reuse 0, skipped 65)
 
   level        calls   input tokens  output tokens
-  operation        1          2 501            855
-  type             1          2 037            890
-  module           1          1 678          1 025
-  total            3          6 216          2 770
+  operation        1          2 751            855
+  type             1          2 287            580
+  module           1          1 928            875
+  total            3          6 966          2 310
 ```
 
 Sixty-eight calls became three.

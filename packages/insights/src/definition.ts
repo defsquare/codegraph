@@ -1086,7 +1086,11 @@ export const EVIDENCE_RULE =
   "Some fields are checked against this prompt when your answer is received; what fails a check is removed (a list item is dropped, any other field is set to null). Fill one only with what the prompt shows:";
 
 function checkedRule(path: string, type: ItemFieldType, mentionPath: (name: string) => string): string | undefined {
-  if (type.kind === "entity") return `- \`${path}\`: an entity id, exactly as this prompt writes one in parentheses after a name.`;
+  if (type.kind === "entity") {
+    // Prompt 3 (PLAN.md §31.3): copied, never composed, never a name in its place; null where the field may be null.
+    const none = type.nullable ? " null when the entity was not shown." : " an item whose entity was not shown is left out.";
+    return `- \`${path}\`: an entity id, exactly as this prompt writes one in parentheses after a name: copied, never an id you compose nor a name in its place;${none}`;
+  }
   if (type.kind !== "anchor") return undefined;
   const mention = type.mentions === undefined ? "" : ` That line must contain the text of \`${mentionPath(type.mentions)}\`, as written.`;
   return (
@@ -1158,6 +1162,9 @@ function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.Z
   const { label } = definition.answer;
   const labelled = new Set(LEVELS.filter((level) => fieldsOf(definition.answer.fields, level).some((field) => field.name === label)));
   const numberedLevels = new Set(LEVELS.filter((level) => fieldsOf(definition.answer.fields, level).some((field) => checkedKinds(field.type).includes("anchor"))));
+  // An operation asked for entities is shown the corpus types it names, by id (prompt 3's `## Types named`): the ids
+  // its answer may cite, of types asked after it. Any other level, and an operation asked for none, keeps its bytes.
+  const namesTypes = fieldsOf(definition.answer.fields, "operation").some((field) => checkedKinds(field.type).includes("entity"));
   const digests = new Map<string, string>();
   const digest = (key: string, make: () => string): string => {
     let found = digests.get(key);
@@ -1184,6 +1191,7 @@ function walkSpec(definition: WalkDefinition, answer: Readonly<Record<Level, z.Z
     },
     // A level that asks for anchors shows each source line's number; any other keeps its bytes.
     ...(numberedLevels.size === 0 ? {} : { numbered: (level: Level) => numberedLevels.has(level) }),
+    ...(namesTypes ? { namesTypes: (level: Level) => level === "operation" } : {}),
     // What `quote` reads: a store answers it in SQL, without parsing a block.
     quoted: label === undefined ? ["description"] : ["description", label],
     completionTokens: (level, blocks) => WALK_COMPLETION_TOKENS_PER_BLOCK[level] * Math.max(1, blocks),
