@@ -11110,18 +11110,20 @@ two lines of commits: the **explain line**
 `186ffbe`, M31b, M31c) and the **domain line**
 (`worktree-agent-af93f32e20cfe4f71`: M31e, M31f, the command). The explain
 line was then merged into the domain line (`d829897`, no conflict), which
-holds everything below (39 commits on top of the plan's, tip `c574423`);
-it is not merged into `feat/m31-domain-model`. No provider was called.
+held M31a to M31f and the command (39 commits on top of the plan's, tip
+`c574423`); no provider was called for them. On the owner's ruling 6
+(§31.14) `feat/m31-domain-model` was fast-forwarded to that tip. What the
+rulings 7 to 10 asked for was built after it, on the same two worktrees,
+and is recorded at the end of this section.
 
 - **M31a — prompt 3.** The three blocks are §31.3's, name for name. The
   shapes of before stay in `schema.ts` (`Prompt2OperationBlock`,
   `Prompt2TypeBlock`, `Prompt2ModuleBlock`, `Prompt2Rule`) and
   `InsightRecord` is a union on `level`, then on `prompt`. Where it departs
   from §31.4, each time narrower than written:
-  - *Walks are not asked again.* `"3"` is explain's alone
-    (`WalkSpec.prompt`); a walk of one's own keeps `WALK_PROMPT_VERSION`
-    `"2"`, since no walk's prompt moved. "Every fingerprint moves" holds
-    for explain's units only.
+  - *Walks were not asked again,* as first built: `"3"` was explain's
+    alone and a walk of one's own kept `WALK_PROMPT_VERSION` `"2"`. The
+    owner's ruling 10 undid it; see "Walks on prompt 3" below.
   - *The store has no `prompt` column.* The key is rebuilt on read from the
     block's shape (`promptOfBlock`), so no table moved under version 4.
   - *An export's kind is the store header's,* written 2 at the start of any
@@ -11279,6 +11281,219 @@ it is not merged into `feat/m31-domain-model`. No provider was called.
   files of the base commit, and the analyzer's `scale.test.ts` times out
   under a parallel run and passes alone.
 
+Built after the rulings 6 to 12 of §31.14, the same day:
+
+- **Walks on prompt 3** (ruling 10; `7c4e557`, `ffdbefc`).
+  `WALK_PROMPT_VERSION` is gone: one `PROMPT_VERSION`, `"3"`, enters every
+  fingerprint, so a walk's store of before is asked again once, whole.
+  `WalkSpec.prompt` only says whose records carry the `prompt` key:
+  explain's; a walk's record has none, its header names its definition.
+  What prompt 3 gave every prompt, a walk has where its definition can use
+  it: an operation's source was already numbered where a field is an
+  `anchor`; `## Types named` is written where an operation level declares
+  an `entity` field, and the `## Evidence` line says the id is copied from
+  the parentheses. A walk that declares neither keeps its prompt's text and
+  moves by its fingerprint alone. The plan's `reasked` line says
+  "answered" for a walk. No explain golden moved; the walk fingerprints of
+  `m27d-before.json` did, on the six fixtures.
+- **M31g — contexts** (ruling 7; `0553ef4` to `8271777`). The file is
+  `codegraph.contexts/1`: `organization`, `contexts` (a `shortname`, module
+  patterns), `map` (`from`, `to`, `pattern`), `subdomains` (a
+  classification, its contexts). Its parser collects every fault with its
+  path; the pattern is the boundaries file's (`namePatternMatcher`, now
+  exported by the analyzer), matched against the folded module and against
+  every code module in it, which is what makes §31.13's hazard seen: a
+  module two contexts name refuses the file, with the module and both
+  patterns. As built beyond §31.8:
+  - *The modules no context names* are one more context, named after the
+    model as the default context is, basis `derived`, printed last and
+    listed in the summary. A file that names a context after the model
+    while a module is unnamed is refused.
+  - *A context whose patterns match nothing* is a listed warning, printed
+    empty so that the map and `models` stay closed.
+  - *The map.* The position is the import graph's: the context whose
+    modules import the other's is downstream, `declared` when every import
+    evidencing it is, else `derived`. The pattern is the file's (`//
+    pattern: said`). An entry is printed in the context whose position its
+    pattern names, whatever the file's `from` and `to`. With no import
+    between the two, the entry is printed as the file states it, `said`;
+    with imports both ways it is `said` and carries `mutual-dependency`.
+    Two contexts that depend on each other with no entry get
+    `unqualified-dependency`, on the one that depends.
+  - *An import between two contexts leaves `depends on`,* which names a
+    module of the same context; the map holds it.
+  - *`subdomains` requires `organization`,* which declares them in the
+    grammar; both are optional.
+  - *`codegraph domain contexts`* proposes the file in one call, as
+    `boundaries propose` does: the census is the printed modules with
+    their element counts, descriptions and hints, the folded imports and
+    the words in two senses; the answer is checked on receipt (a module
+    the model does not hold, a pattern matching nothing, a module in two
+    contexts: the broader pattern dropped, both if equal) and then lowered
+    in rounds until it parses and lowers with no fault, else nothing is
+    written. `--estimate` first; a file a person edited is never replaced
+    (`FILE.proposed`, the diff on stdout). It needs explain's store, as
+    `domain` does. Its output is assumed at 1,500 tokens, not measured: no
+    provider was called.
+  - The TypeScript fixture has a `contexts.json` and two snapshots
+    (`model.contexts.domain`, `model.contexts.directory.domain`). Without
+    the file every earlier snapshot keeps its bytes. The realization
+    property is restated: a node of basis `said` may carry no code entity.
+    The plugin's step 6 runs the estimate and asks before the paid call;
+    the test that allowed one paid line now lists two. `docs/domain.md`
+    DM-24 to DM-26; the website's `reference/contexts` page.
+- **M31h — Specy's side** (ruling 8). Two branches in Specy's
+  repositories, neither merged nor pushed: the merge, the panel's review
+  and the release are the owner's.
+  - *The metamodels* (`domain-observed-level`: `c997995`, `b7274dd`,
+    `b082737`, `2be5b80`, `2d7ffd6`; parser 2.1.0 → 2.2.0, additive).
+    The level is `conformance = "strict" | "observed"`, after the
+    shortname; absent is strict. Under `observed`, what strict requires
+    becomes a finding the validator recomputes: `no-identity` (entity,
+    aggregate, read-only entity, command), `no-source` (a read-only
+    entity's, an external event's), `no-repository`, `no-return`,
+    `no-compensating-command`, `no-provider`, `no-entity` (a repository
+    with no `for`), `no-anchor` (a temporal event), `no-value` (an enum),
+    and `opaque`. `no-entity` came from the TypeScript corpus of M31i: a
+    repository formed by a file of functions names no aggregate, ten
+    times there, and the fixtures have none. `opaque "…"`
+    is a type and an expression, legal under `observed` only. A quoted
+    name `@"…"` takes no escape. Evidence, basis and findings are
+    comments, as in `.dataop`: the validator reads only a `// FINDING:`
+    whose code is not on its list, or written in a strict context. The
+    basis words are one vocabulary with `.dataop`'s (`declared`,
+    `derived`, `generated`, and `claimed`, `said` for the domain). The
+    list holds the fourteen codes the lowering writes as testimony. A
+    capitalised name is taken bare wherever the EBNF takes an identifier
+    (a shortname `ORD`, a function `Button`); a call's named argument and
+    a metadata key still need quotes, and the lowering prints neither.
+    JSON, YAML and Markdown drop the comments, so the testimonies live in
+    the DSL only.
+  - *Checked here, with that branch's `specy validate`:* the six fixture
+    snapshots are accepted as written (17 findings on the Java one, 30 on
+    each TypeScript one), a copy with the word `observed` removed is
+    refused (17 errors), and the live models of M31i are accepted:
+    PetClinic's with 61 findings, the TypeScript corpus's (1 MB, at
+    module and at directory level) with 2,151, no error and no warning.
+    Its own guard: 537 tests, the 15 strict examples in 4 encodings byte
+    for byte as before the change, the RDF projection's checks.
+  - *The printer follows:* a quoted name with no escape, the header
+    sentence, which said "until Specy rules" (§31.16's `ADDITIONS` is now
+    Specy's observed syntax, in one place still).
+  - *The skill* (`~/specy/skills`, `domain-from-lowered`: `29a7378`,
+    `1884f15`, `8d94bad`, `cee4983`; its `dist/` holds the grammar of
+    `2d7ffd6`). `domain-extract-from-code` starts from the lowered file
+    when one is at hand: validate, then work by basis (`declared` and
+    `derived` are not asked again; `claimed` is confirmed, corrected or
+    rejected with a domain expert, its anchor shown, and becomes `said`),
+    write each `opaque`, resolve the findings code by code (a table of
+    every code), find in the code what the lowering does not hold, and remove
+    `observed` only when no `opaque` and no recomputable finding remain.
+    Its table from explain's block fields to constructs is gone. A
+    workspace that holds explain's store and no lowered file sends the
+    user to step 6.
+  - *Owed, the owner's:* the eight questions the metamodels branch leaves
+    to the design-review panel (overloads, `no-provider` as a finding,
+    which codes a validator should recompute, `missing-evidence`, safety
+    on a signature, the parser's two limits, the wording of the rule that
+    lets a tool refuse an observed model), an optional TYPE form (an
+    `Optional<T>` return is printed opaque: the grammar holds `optional`
+    on a field only), synthy's fixtures (it must skip or refuse the two
+    observed examples), the website's and the app's copies, and the
+    skills' `dist/`, built today from the branch and to be rebuilt once
+    it is merged.
+- **M31i — the two live runs** (ruling 9). Both on copies of the stores
+  of §31.1, brought from prompt 2 to prompt 3 by one run each:
+  `openai/gpt-5.6-luna` through OpenRouter, rules on, directories shown.
+  The TypeScript corpus is private: counts only.
+
+  | | PetClinic | TypeScript corpus |
+  |---|---|---|
+  | calls, records | 106, 139 | 4,169, 4,220 |
+  | entries standing alone | none | 173, from its boundaries file |
+  | estimated, prompt + completion | 296,355 + 110,605 | 13,452,695 + 4,604,630 |
+  | the records' own usage | 322,996 + 89,551 | 14,479,868 + 3,853,015 |
+  | recorded cost | $0.13 | $6.00 (estimated $6.82) |
+  | references removed on receipt | 0 | 19 (`usesSpi` 17) |
+  | rules dropped on receipt | 0 | 88 |
+
+  - *The run itself.* Nine completions ran to the limit (one of 106 at
+    the model's 65,536 tokens, eight of 4,169 under `--max-tokens 16000`)
+    and each was answered by one `--retry-failed`; with them the two runs
+    cost about $6.3. The same happened under prompt 2 (4 of 4,004). At
+    32 calls in flight the provider answered 402 once, credits against
+    the requests in flight; the run stopped as designed and resumed where
+    it was, 3,661 units reused.
+  - *What the answers hold.* A reference is mostly null where the code
+    declares no such thing, and the checks have little to remove:
+    `handles.command` is an id in 0 of 11 answers and 61 of 265, an
+    emitted `event` in 0 of 14 and 176 of 434, a `usesSpi` port in 10 of
+    25 and 1,490 of 2,220; `identity` 0 of 25 types (PetClinic's is
+    inherited and annotated: the lowering finds 7) and 18 of 724;
+    `contains` 2 and 0; `repositoryFor` 3 and 44; `about` 0 on both. No
+    command, event or contained type was fabricated. The whole table is
+    IN-18's; the script is `packages/cli/scripts/explain-census.mjs`.
+  - *Lowered and accepted.* PetClinic: 3 modules; 1 aggregate, 6
+    entities, 3 commands and 1 query (all implied by entry points), 7
+    error events, 3 application services, 3 repositories; 47 operations,
+    all owned by rule 1; 22 preconditions, 4 invariants; 19 findings.
+    The corpus, at directory level: 35 modules; 3 aggregates, 16
+    entities, 51 values, 111 commands (59 implied), 63 events, 147 error
+    events, 51 repositories, 137 services, 31 interfaces; 941 operations,
+    517 by rule 1, 0 by rule 2, 1 by rule 3, 423 by rule 4, and 119 with
+    no owner; 464 preconditions, 65 invariants, 6 state machines; 724
+    findings, `safe-disagrees` 212 and `implied-event` 141 first. Rules 2
+    and 3, which §31.13 asked to count, own one operation in 941: in
+    functional code the owner is the file's service. Specy's validator
+    accepts all three texts (M31h).
+  - *Read by the builder, on PetClinic* (the aggregate, the commands and
+    queries, the events, the repositories, the invariants): `Owner`
+    contains `Pet` and `Visit`, the three repositories name what they
+    persist, the identity is the annotated `id`. Three of the
+    four invariants restate Bean Validation annotations exactly
+    (`@NotBlank`, `@Size(max = 30)`), each with `unguarded-write` on its
+    setter: true, and to be expected on every annotated entity. An event
+    is named by its exception's message. A command's fields include the
+    framework's parameters (`BindingResult`), printed `opaque`.
+  - *What the reading changed.* In the lowering: a `handles.name` or an
+    event name that says nothing (`none`, `n/a`, `unknown`…) is read as
+    no name (`d9d6748`; 1 answer on PetClinic, 64 on the corpus). In
+    Specy: the capitalised names and the repository with no `for`, both
+    from real output (M31h). In the plugin: step 6 named the summary's
+    path wrongly (`480f379`).
+  - *Half the corpus's field types are opaque* (356 of 725). Of its
+    2,000 opaque texts, 36% are a named type that was not lowered, 17% a
+    `Promise<…>`, 13% a predicate (a sentence, by design), 9% a type the
+    code does not write. Nothing was changed for it.
+  - *The estimate, refitted* (`ea0355e`; the tool is
+    `packages/cli/scripts/estimate-fit.mjs`, which rebuilds the plan and
+    compares a unit only where its fingerprint is the record's). The
+    constants were 19% and 23% high on the two runs. From the corpus's
+    joint fit: a block is 645 output tokens for an operation, 385 for a
+    type, 660 for a module; a rule 145 (was 265), a word 65, a glossary
+    entry 50; a directory's block stays 530, unmeasured. They give the
+    corpus to 0.02% and PetClinic to +3.8%. OpenRouter adds 250 prompt
+    tokens per call to characters / 4. The residual per unit stays large
+    (41% of the mean): the estimate is a total, not a per-unit figure.
+  - *Not done.* The owner's own reading of twenty elements of each text.
+    `domain contexts` against a provider (one paid call, not asked for).
+    A cap on completions by default.
+  - *For the owner, out of the runs:* `handles` is asked of commands, so
+    an entry point that is a query has no name (13 on PetClinic, 147
+    with the commands unnamed on the corpus); asking it is a prompt
+    change, and every operation is asked again. An async or optional
+    RETURN has no type form in Specy. Whether `unguarded-write` should
+    spare a setter whose field an annotation constrains.
+- **The gate on the tree that holds all of it** (`a3a3c31`: the domain
+  line fast-forwarded, the explain line merged into it, no conflict).
+  Build without the website, typecheck over the 17 packages; CLI 2440
+  tests, analyzer 1216, insights 816, core 708, vocabulary 381, domain
+  368, dataop 206, viz 169, navigator-ui 157, llm 139, the TypeScript
+  extractor 138, city 132, navigator 57, scm 56, behaviour 31, none
+  failing; the single-executable image passes its gates and holds
+  `domain --contexts`. eslint over the packages reports the six errors
+  of the base commit and no other.
+
 ## 32. Milestones
 
 | # | Milestone | Definition of done |
@@ -11370,15 +11585,15 @@ it is not merged into `feat/m31-domain-model`. No provider was called.
 | M30c | Rules — the estimate | built on `worktree-explain-walk` (§30.10 as built): a figure per expected rule, from `cyclomatic` where measured, both figures assumed until M30e; the plan line that tells a store what it is asked again |
 | M30d | Rules — the readers and the docs | built on `worktree-explain-walk` (§30.10 as built): `insights --rules [--kind K] [--unmatched]`, the summary's and `--id`'s not-asked count, the three marks, IN-17, the CLI and website pages, the skill |
 | M30e | Rules — two live runs | run on `worktree-explain-walk` (§30.10 as built): PetClinic and one bounded context of the back office, no call failed; the per-rule figure fitted (110 → 265, unmeasured 2 → 1); 20 rules of each read by the builder and accepted by the owner (predicate and effects 40 of 40, line 39). Owed: the Cloudflare call |
-| M31a | Domain — prompt 3 | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.3, §31.4): explain's blocks reshaped (no field the model holds, references as checked entity ids, an aggregate says what it `contains`), `prompt` on the record, both shapes decoded, side-car kind 2, store version 4; every model-written unit re-asked once, counted before any call |
-| M31b | Domain — the checks | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.5): an entity the prompt did not write, a field the type does not hold, a line not shown: nulled or dropped, and counted |
-| M31c | Domain — the readers follow | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.12): `insights`, `serve`, the skills and the reference pages over a store that holds both shapes |
-| M31d | Domain — entries as units | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.6): the plugin's step 5 passes the boundaries file to explain; a store and its side-car name the entries they were built with, and a run with no file on such a store is refused; on the TypeScript corpus 210 of 210 entry points become units, from 63 |
-| M31e | Domain — the lowering, structure | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.7): `@codegraph/domain` over the Data & Operation model and the readings; modules, concepts, fields, references, identity, the basis; `codegraph domain`; the Java fixture's `model.domain` |
-| M31f | Domain — the lowering, behaviour | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged, with the directory fold and `codegraph domain`; as planned (§31.7): owners, operations, preconditions joined to rules and throw sites, events, invariants, state machines, commands and queries from entry points, the closed list of findings |
-| M31g | Domain — contexts | planned (§31.8), if ruled: `codegraph.contexts/1`, proposed by a model, ruled by a person; the map's positions from the import graph |
-| M31h | Domain — Specy's side | planned (§31.9), after the owner's rulings: an `observed` level, `opaque` predicates and findings in `.domain`; `domain-extract-from-code` tightens the lowered file |
-| M31i | Domain — two live runs | planned (§31.12): PetClinic and the TypeScript corpus under prompt 3; the census of §31.1 again, twenty elements of each `.domain` read by the owner, the estimate refitted |
+| M31a | Domain — prompt 3 | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.3, §31.4): explain's blocks reshaped (no field the model holds, references as checked entity ids, an aggregate says what it `contains`), `prompt` on the record, both shapes decoded, side-car kind 2, store version 4; every model-written unit re-asked once, counted before any call |
+| M31b | Domain — the checks | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.5): an entity the prompt did not write, a field the type does not hold, a line not shown: nulled or dropped, and counted |
+| M31c | Domain — the readers follow | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.12): `insights`, `serve`, the skills and the reference pages over a store that holds both shapes |
+| M31d | Domain — entries as units | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.6): the plugin's step 5 passes the boundaries file to explain; a store and its side-car name the entries they were built with, and a run with no file on such a store is refused; on the TypeScript corpus 210 of 210 entry points become units, from 63 |
+| M31e | Domain — the lowering, structure | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.7): `@codegraph/domain` over the Data & Operation model and the readings; modules, concepts, fields, references, identity, the basis; `codegraph domain`; the Java fixture's `model.domain` |
+| M31f | Domain — the lowering, behaviour | built (§31.16 as built), on `feat/m31-domain-model`, with the directory fold and `codegraph domain`; as planned (§31.7): owners, operations, preconditions joined to rules and throw sites, events, invariants, state machines, commands and queries from entry points, the closed list of findings |
+| M31g | Domain — contexts | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.8): `codegraph.contexts/1`, proposed by a model (`domain contexts`, no provider called yet), ruled by a person; the map's positions from the import graph |
+| M31h | Domain — Specy's side | built (§31.16 as built), on two branches of Specy's repositories, not merged (the owner's, with the panel's review): an `observed` level, `opaque`, quoted names and ten recomputable findings in `.domain`; `domain-extract-from-code` tightens the lowered file |
+| M31i | Domain — two live runs | run (§31.16 as built): PetClinic and the TypeScript corpus under prompt 3, both lowered and accepted by Specy's validator; the census again, the estimate refitted; the owner's reading of twenty elements of each `.domain` is still owed |
 
 ## 33. Decisions made in this plan (deltas vs. the design doc)
 
