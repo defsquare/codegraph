@@ -92,10 +92,16 @@ codegraph dataop   [model.jsonl] [--out FILE] [--name NAME]
                    # observed); what was not lowered is counted on stderr
 
 codegraph domain   [model.jsonl] [--out FILE] [--name NAME] [--boundaries FILE]
-                   [--insights FILE] [--level module|directory] [--depth N]
-                   [--scope SEL]... [--min-confidence X]
+                   [--contexts FILE] [--insights FILE] [--level module|directory]
+                   [--depth N] [--scope SEL]... [--min-confidence X]
                    # the model and explain's answers as a Specy domain model
                    # (.domain, observed); reads the store read-only
+
+codegraph domain contexts [model.jsonl] [--out FILE] [--insights FILE]
+                   [--level module|directory] [--depth N] [--estimate | --dry-run]
+                   [--yes] [--provider P] [--model SLUG] [--json]
+                   # a model writes the contexts file in one call, checked on
+                   # receipt; a file a person edited is never replaced
 
 codegraph behaviour [model.jsonl] --boundaries FILE [--out FILE] [--html FILE]
                    [--via facts|candidates|dispatch] [--exclude SEL]...
@@ -583,8 +589,34 @@ text); `--scope SEL` lowers only the modules it matches; `--min-confidence X`
 `candidate-concept`; `--name` names the model, the context taking it in
 PascalCase. stdout carries the text; stderr the notes and the summary (what
 was lowered, owners by rule, findings by code, what was not lowered by
-reason). Two runs print the same bytes. A contexts file (`--contexts`,
-`domain contexts`) is not built (M31g).
+reason). Two runs print the same bytes.
+`--contexts FILE` reads a `codegraph.contexts/1` file (docs/domain.md DM-24),
+checked before any model or store, every fault listed with its path: each
+module goes into the one context whose patterns (boundaries patterns, BD-4)
+name it, and a module two contexts name refuses the file, also when the
+directory fold brings two contexts' files into one module; the modules no
+context names go into one more context named after the model, listed on
+stderr. The text then holds the `organization` with its `subdomain`s, each
+`context Name (SHORT) observed` with `models` and its `map`: the pattern is
+the file's (`said`), the position the folded import graph's, the context
+that depends being downstream; `unqualified-dependency` and
+`mutual-dependency` are written where the file states no pattern or the two
+import each other (DM-25). Without the flag, one context named after the
+model, as before.
+`domain contexts [model.jsonl]` has a model write that file in ONE call,
+from the modules the lowering prints, their descriptions and their
+bounded-context and shared-kernel hints (the store, read-only), the folded
+imports and the words two modules use in two senses (DM-26). It is
+`boundaries propose` for one call: `--estimate` and `--dry-run` make none,
+the estimate and `[y/N]` come first (`--yes` skips it, no terminal refuses),
+the provider flags are explain's; the answer is checked on receipt (a
+pattern naming a module the model does not hold or matching nothing is
+dropped, of two patterns naming one module the broader is dropped, a
+context left empty goes) and the file that remains parses and lowers with no
+fault; it is written to `--out` (default `<model>.contexts.json`) with a
+`proposal` header, and a file there that a person wrote or edited is left
+as it is: the proposal goes to `FILE.proposed` and the diff to stdout. Each
+form refuses the other's flags.
 
 ### `explain`
 Walks the graph bottom-up — leaf operations, then callers, then owning types,

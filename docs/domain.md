@@ -10,9 +10,10 @@ design is PLAN.md §31.7; the target language is Specy's
 `DOMAIN-METAMODEL.md` and `domain.ebnf`.
 
 > **Status:** the package, structure (M31e) and behaviour (M31f: DM-13 to
-> DM-21), the directory fold (DM-22), and the command `codegraph domain`
-> (DM-23), which hands the package explain's prompt-3 records. A contexts
-> file is M31g.
+> DM-21), the directory fold (DM-22), the command `codegraph domain`
+> (DM-23), which hands the package explain's prompt-3 records, and the
+> contexts (M31g): the file and its fold (DM-24), the map (DM-25), the
+> proposal `codegraph domain contexts` (DM-26).
 
 **The rule: each source answers what it is the authority for.** The code
 model states structure; explain states which concept a type is, what it is
@@ -167,8 +168,8 @@ about. The closed list is `FINDING_CODES`: §31.7's thirteen, and
   holds.
 - **`no-identity`**: DM-5.
 
-`unqualified-dependency` and `mutual-dependency` are about contexts: declared,
-and written by M31g.
+`unqualified-dependency` and `mutual-dependency` are about contexts, and are
+written only with a contexts file (DM-25).
 
 ## DM-9 · What the text prints beyond `domain.ebnf`, until Specy rules
 
@@ -226,9 +227,12 @@ inbound requests, `settle` is an inbound command):
    from `domain.ebnf` (and the additions), accept the text; every keyword is
    tried as every kind of name.
 2. **Closure**: every type and module name the text references is declared
-   in it, or is a primitive.
+   in it, or is a primitive; every context a `map` entry names and every
+   subdomain a `models` clause names is declared in it (DM-24).
 3. **Realization**: every element and clause carries a code entity and a
-   basis; an implied command carries its entry point.
+   basis; an implied command carries its entry point. A node whose basis is
+   `said` (the organization, a subdomain, a context or a map entry no import
+   evidences: a person's file) may carry none.
 4. **Agreement with the Data & Operation model**: every field printed is a
    field of the struct, every `raising` error is among the operation's
    `errors`, every owner by rule 2 is a write through a parameter that model
@@ -254,8 +258,7 @@ rewrites it.
   reading. `--level module|directory` and `--depth N` map onto `level` and
   `depth` (DM-22); a depth at level module, or one that is not a whole number
   above 0, is a `DomainError` the CLI reports as a usage error.
-- **M31g**: `options.contexts` is the slot; `unqualified-dependency` and
-  `mutual-dependency` are declared.
+- **M31g**: built, DM-24 to DM-26.
 
 ## DM-13 · The owner of an operation
 
@@ -465,8 +468,10 @@ nothing of its own:
 ## DM-23 · `codegraph domain`, and the projection of explain's records
 
 ```
-codegraph domain model.jsonl [--out FILE] [--name NAME] [--boundaries FILE] [--insights FILE]
+codegraph domain model.jsonl [--out FILE] [--name NAME] [--boundaries FILE] [--contexts FILE] [--insights FILE]
                  [--level module|directory] [--depth N] [--scope SEL]... [--min-confidence X]
+codegraph domain contexts model.jsonl [--out FILE] [--insights FILE] [--level module|directory] [--depth N]
+                 [--estimate | --dry-run] [--yes] [--provider P] [--model SLUG] [--json]   (DM-26)
 ```
 
 `packages/cli/src/commands/domain.ts`; docs/cli.md has the flags.
@@ -503,6 +508,9 @@ codegraph domain model.jsonl [--out FILE] [--name NAME] [--boundaries FILE] [--i
 - `--level`, `--depth` (with `--level directory` alone), `--scope` (the
   analyzer's selectors, as `dataop`'s), `--min-confidence`, `--name`
   (kebab-case, checked); a `DomainError` is a usage error.
+- **`--contexts FILE`** is read and checked before any model or store
+  (`readContexts`): every fault, one line each with its path, exit 2. A
+  module two contexts name is reported the same way, once the model is read.
 - **Streams.** stdout carries the text, or `--out FILE` does; stderr says
   which store was read and how many readings it gave, the notes, then
   `formatSummary`.
@@ -520,3 +528,162 @@ codegraph domain model.jsonl [--out FILE] [--name NAME] [--boundaries FILE] [--i
   prompt 2 only lowers nothing that needs an answer; the stamp in its three
   cases.
 - **The website page** is `website/content/docs/reference/cli/domain.md` (flags, streams, a real example on the Java fixture, the basis words and finding codes). `dataop` and `behaviour` still have none.
+
+## DM-24 · The contexts file, and each module in one context
+
+```json
+{ "kind": "codegraph.contexts/1",
+  "organization": "Acme",
+  "contexts": { "Ordering": { "shortname": "ORD", "modules": ["packages/order/*"] },
+                "Pricing":  { "shortname": "PRC", "modules": ["packages/pricing/*"] } },
+  "map": [{ "from": "Ordering", "to": "Pricing", "pattern": "ACL" }],
+  "subdomains": { "OrderTaking": { "classification": "core", "contexts": ["Ordering"] } } }
+```
+
+`fixtures/typescript/contexts.json` is this file. A person's statements,
+rules as data as a boundaries file is (PLAN.md §31.8): `parseContexts`
+(`packages/domain/src/contexts.ts`) reads the JSON by hand, collects EVERY
+fault with its path and the valid words (BD-2), and throws them together
+(`ContextsError`). `contexts` holds one context at least; `shortname` is
+optional and an `identifier` of `domain.ebnf` (no keyword); `modules`, one
+pattern at least. `map` and `subdomains` are optional; `subdomains` needs
+`organization`, since `domain.ebnf` declares a subdomain inside
+`organizationDef`. The closed vocabularies are `domain.ebnf`'s:
+`upstreamPattern` `OHS`, `downstreamPattern` `CS | Conformist | ACL`,
+`symmetricPattern` `SharedKernel | PublishedLanguage | Partnership |
+SeparateWays`; `subdomainClassification` `core | supporting | generic`. A
+pattern written twice, or in two contexts, a map entry naming an undeclared
+context or itself, a second entry for one pair in either order: faults. The
+header `proposal: { digest }` is the one `domain contexts` writes (DM-26).
+
+**A module pattern is a boundaries pattern** (BD-4), compiled by the
+analyzer's own `namePatternMatcher` and checked by its `patternFault`: `*`
+crosses separators, `?` `[` `]` are refused. It is matched against each
+module the lowering folds, the folded module itself (a directory's name)
+and every code module in it.
+
+**Each module into one context** (`assignContexts`, `context-map.ts`).
+Every corpus module in the lowering's scope, printed or not, is matched.
+One named by two contexts refuses the file; the fault names the module and
+both patterns, and at `--level directory`, where the module is a directory
+two of whose files two contexts name, says that the fold brought them
+together (PLAN.md §31.13). Every such module is reported at once. A fold
+fault carries the module and the two patterns as data (`conflict`), for a
+reader that settles it (DM-26).
+
+**A module no context names** goes into one more context, named after the
+model as the default context is (`OrderService`), with the basis
+`derived`; the header says so and the summary lists the modules. Leaving
+them out would drop their elements and the imports that reach them; a
+remainder keeps the text whole and says what the file did not decide. A
+file that names a context after the model while some module is named by
+none is refused: the two would be one name.
+
+**A context whose patterns match nothing** is printed empty (`context
+Returns observed { // basis: said }`), so the map and the subdomains that
+name it stay closed, and listed in the summary; a pattern that matches
+nothing, in a context that matches something, is listed too. Not a fault:
+under `--scope`, or at another level, a pattern may rightly match nothing.
+
+**What is printed.** With `organization`, the text is one
+`organization Acme { … }` holding the subdomains first (`subdomain
+OrderTaking core`), then the contexts; without it, the contexts at the top.
+A context of the file is `said`; its header is `context Ordering (ORD)
+observed {`, then `models OrderTaking` (the subdomains whose `contexts`
+list it), then `map { … }` (DM-25), then its modules, all in
+`boundedContextDef`'s order. Contexts by name, the remainder last. The
+header's line becomes `// contexts: a contexts file's, said: …`, plus one
+line naming the remainder when there is one. **Without a file nothing
+moves**: every snapshot of before, byte for byte.
+
+**What moves with a file.** A module's `depends on` keeps the modules of
+its own context; an import between two contexts is the map's evidence
+(DM-25), since `domain.ebnf`'s `depends on` names a module of the same
+context.
+
+## DM-25 · The map: the pattern is the file's, the position the graph's
+
+The file states a pattern; which context is downstream is a fact
+(`contextMap`, `context-map.ts`). The folded import graph between printed
+modules (DM-7), lifted to contexts: **the context whose modules import the
+other's is downstream**. Each entry is printed as `domain.ebnf` states it,
+from the context that holds the position its pattern names: a downstream
+pattern (`CS`, `Conformist`, `ACL`) in the downstream context,
+`downstream Pricing : ACL`; `OHS` in the upstream one, `upstream Ordering :
+OHS`; a symmetric pattern in the one that depends, `symmetric X :
+SharedKernel`. Whether the file writes `from: Ordering` or `from: Pricing`
+does not change the text.
+
+- **The basis is the position's:** `declared` when every import evidencing
+  it is, else `derived`, as DM-7's `depends on`; the evidence is the first
+  of those imports (`// source: packages/order/src/order.ts:1-1 declared`).
+  A line `// pattern: said` follows: the pattern is the person's.
+- **No import between the two:** the entry is printed as the file states
+  it, `from` declaring the position its pattern names, with the basis
+  `said` and `// position: the file's, read from its "from"; no import
+  between the two contexts tells one`. Counted (`map: … said: N with no
+  import between the two`).
+- **Imports both ways:** the graph tells no position either; printed the
+  same way, `said`, its evidence the first import of either direction, and
+  the finding **`mutual-dependency`** on the entry.
+- **A dependency the file gives no entry:** **`unqualified-dependency`** on
+  the context that depends, `Shipping depends on Ordering (first import at
+  Parcel.java:3), and the contexts file states no pattern for the two`.
+  Imports both ways and no entry: both findings, on the first of the two
+  contexts by name.
+
+The summary's line: `contexts file: 1 map entry (positions: 1 declared, 0
+derived, 0 said: 0 with no import between the two, 0 with imports both
+ways), 0 dependencies with no entry.`
+
+## DM-26 · `codegraph domain contexts`: a model writes the file, the engine checks it
+
+```
+codegraph domain contexts model.jsonl [--out FILE] [--insights FILE] [--level module|directory] [--depth N]
+                 [--estimate | --dry-run] [--yes] [--provider P] [--claude-path FILE] [--model SLUG]
+                 [--max-tokens N] [--price-in USD --price-out USD] [--json]
+```
+
+`boundaries propose` (BD-10) in every way, for one call. **What the model is
+shown** (`contextsCensus`, `packages/domain/src/propose.ts`) is what the
+lowering already holds, with no contexts file, at the level asked: each
+module it prints with its element count and description, the
+`boundedContextHint` and `sharedKernelHint` of its own reading and of the
+files folded into it; the folded imports between them; and the words two
+modules use in two senses, `insights --polysemy`'s (`polysemyReport`, read
+by the CLI from the store, opened read-only; at most 60, the most senses
+first). The store is required, as for `codegraph domain`.
+
+**The prompt** (`contextsRequest`): a system text (every module in exactly
+one context; patterns over the listed names, `*` alone; the eight patterns
+by position, the position read from imports and not from the answer; the
+subdomains and their classification; fewer, larger contexts), then three
+sections, `## Modules`, `## Imports between modules`, `## Words in two
+senses`. The answer is the file as lists, under a strict schema
+(`CONTEXTS_ANSWER_SCHEMA`: every key required, `organization` and
+`shortname` nullable, `pattern` and `classification` enums). Output is
+assumed at 1,500 tokens, not measured.
+
+**The checks on receipt** (`receiveContexts`), each dropped item listed
+with its reason (`CONTEXTS_DROP_REASONS`): a context named twice; a
+shortname that is no identifier (nulled); a pattern with a wildcard the
+boundaries do not have, or written twice, or in two contexts; then the file
+is LOWERED, and a pattern that matches no module is dropped (`a module the
+model does not hold` when it has no `*`, `matches no module` when it has
+one); of two patterns that name one module, the broader (more module
+entities matched) is dropped and the narrower kept, both when they are as
+broad; a context left with no pattern goes, and the map entries and
+subdomain entries that named it. The loop ends: each round drops a pattern.
+What remains parses with no fault and lowers with no fault, or the answer
+is refused and nothing is written (also when it is not the schema's shape,
+or keeps no context).
+
+**The file** is written with `kind` first, then the header `proposal: {
+digest }` (`proposalDigest` of the rest, insights' own), then the rest; a
+file at `--out` (default `<model>.contexts.json`) that a person wrote or
+edited is left as it is, the proposal goes beside it as `FILE.proposed` and
+the diff is on stdout (`writeDecision`, insights' own). `--estimate` and
+`--dry-run` make no call; the estimate is printed on stderr and `[y/N]`
+asked before the call; `--yes` skips it; no terminal refuses. The provider
+is reached through `@codegraph/llm`'s client alone; every test runs on the
+fake client (`packages/cli/test/domain-contexts.test.ts`).

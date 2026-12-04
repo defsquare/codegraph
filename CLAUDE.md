@@ -358,11 +358,15 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   model (.dataop, observed): structs, globals, operations with depends on / uses / reads / writes / errors; the summary of
 #   what was not lowered on stderr; docs/dataop.md. Snapshot: fixtures/java/expected/model.dataop
 #   (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/dataop test fixtures)
-./bin/codegraph domain model.jsonl [--boundaries FILE] [--insights FILE] [--level module|directory] [--depth N] [--out FILE]
+./bin/codegraph domain model.jsonl [--boundaries FILE] [--contexts FILE] [--insights FILE] [--level module|directory] [--depth N] [--out FILE]
 #   explain's prompt-3 answers and the model as a Specy domain model (.domain, observed): concepts, fields, operations and
 #   their owners, events, commands, each with its basis and findings; reads <model>.insights.db READ-ONLY and stops without
 #   one; a note when the store's entries are not the file's; docs/domain.md. Snapshots: fixtures/{java,typescript}/expected/
 #   model*.domain (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/domain test)
+#   --contexts: a codegraph.contexts/1 file (fixtures/typescript/contexts.json): each module in ONE context (named twice:
+#   refused), the rest in one named after the model; the map's pattern the file's, its position the import graph's (DM-24/25)
+./bin/codegraph domain contexts model.jsonl [--out FILE] --estimate   # a model proposes the contexts file in one call,
+#   checked on receipt as boundaries propose's; a file a person edited is never replaced (FILE.proposed + a diff); DM-26
 ./bin/codegraph behaviour model.jsonl --boundaries FILE [--out behaviour.json] [--html behaviour.html] [--via dispatch] [--exclude SEL]...
 #   every entry point with its flow, its rules (raise sites: code, message, conditions), its structures and its exits; the page
 #   is one self-contained file; docs/behaviour.md
