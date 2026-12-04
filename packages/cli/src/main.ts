@@ -8,6 +8,7 @@ import { insightsCommand } from "./commands/insights.js";
 import { domainFactsCommand } from "./commands/domain-facts.js";
 import { behaviourCommand } from "./commands/behaviour.js";
 import { dataopCommand } from "./commands/dataop.js";
+import { domainCommand } from "./commands/domain.js";
 import { navigatorCommand } from "./commands/navigator.js";
 import { scmCommand } from "./commands/scm.js";
 import { serveCommand } from "./commands/serve.js";
@@ -116,6 +117,8 @@ function dispatch(invocation: Invocation, io: IoSink): ExitCode | Promise<ExitCo
           return domainFactsCommand(invocation.options, io);
         case "dataop":
           return dataopCommand(invocation.options, io);
+        case "domain":
+          return domainCommand(invocation.options, io);
         case "behaviour":
           return behaviourCommand(invocation.options, io);
         case "explain":

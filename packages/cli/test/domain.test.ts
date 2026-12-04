@@ -1,0 +1,147 @@
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { readModelFileSync } from "@codegraph/core";
+import { buildGraph, loadModels, parseBoundaries } from "@codegraph/analyzer";
+import { parseReadings, type Readings } from "@codegraph/domain";
+import { beforeAll, describe, expect, it } from "vitest";
+import { entriesOfFile, noStoreError, stampLine } from "../src/commands/domain.js";
+import { EXIT } from "../src/exit.js";
+import { captureIo } from "../src/io.js";
+import { runSync } from "../src/main.js";
+import { FIXTURES, importFile, importSidecar, kindsOf, recordsFromReadings, scratchModel, sidecarOf } from "./domain-store.js";
+
+/**
+ * `codegraph domain` END TO END, no provider (PLAN.md §31.10): a store built from the fixtures' hand-written
+ * readings, imported as a person imports a side-car, read by the command, which must print the package's own
+ * snapshots byte for byte. And: no store, a store of prompt 2 only, the stamp in its three cases, and the store
+ * left as it was found.
+ */
+
+const readingsOf = (fixture: string): Readings => parseReadings(JSON.parse(readFileSync(new URL(`${fixture}/readings.json`, FIXTURES), "utf8")));
+const snapshot = (fixture: string, name: string): string => readFileSync(new URL(`${fixture}/expected/${name}`, FIXTURES), "utf8");
+const TS_BOUNDARIES = fileURLToPath(new URL("../../domain/test/typescript.boundaries.json", import.meta.url));
+const sha256 = (path: string): string => createHash("sha256").update(readFileSync(path)).digest("hex");
+
+function domain(args: readonly string[]): { code: number; stdout: string; stderr: string } {
+  const io = captureIo();
+  const code = runSync(["domain", ...args], io);
+  return { code, stdout: io.stdout(), stderr: io.stderr() };
+}
+
+async function storeFor(fixture: string, lang: string, entries?: Parameters<typeof sidecarOf>[2]): Promise<{ dir: string; model: string }> {
+  const scratch = scratchModel(fixture);
+  await importSidecar(scratch.model, sidecarOf(recordsFromReadings(readingsOf(fixture), kindsOf(scratch.model)), lang, entries));
+  return scratch;
+}
+
+describe("domain: the fixtures, from a store built of their readings", () => {
+  let java: { dir: string; model: string };
+  let ts: { dir: string; model: string };
+  beforeAll(async () => {
+    java = await storeFor("java", "java");
+    ts = await storeFor("typescript", "ts");
+  });
+
+  it("java: prints fixtures/java/expected/model.domain, the summary on stderr", () => {
+    const { code, stdout, stderr } = domain([java.model]);
+    expect(code).toBe(EXIT.OK);
+    expect(stdout).toBe(snapshot("java", "model.domain"));
+    expect(stderr).toMatch(/^insights: .*model\.insights\.db \(read-only\) — \d+ readings of prompt 3\.$/mu);
+    expect(stderr).toContain("behaviour: 30 operations");
+  });
+
+  it("typescript, with its boundaries file, at module and directory level", () => {
+    expect(domain([ts.model, "--boundaries", TS_BOUNDARIES]).stdout).toBe(snapshot("typescript", "model.domain"));
+    expect(domain([ts.model, "--boundaries", TS_BOUNDARIES, "--level", "directory"]).stdout).toBe(snapshot("typescript", "model.directory.domain"));
+    expect(domain([ts.model, "--boundaries", TS_BOUNDARIES, "--level", "directory", "--depth", "2"]).stdout).toBe(
+      snapshot("typescript", "model.directory-depth-2.domain"),
+    );
+  });
+
+  it("writes to --out, and stdout carries nothing", () => {
+    const out = join(java.dir, "model.domain");
+    const io = captureIo();
+    expect(runSync(["domain", java.model, "--out", out], io)).toBe(EXIT.OK);
+    expect(io.stdout()).toBe("");
+    expect(io.files().get(out)).toBe(snapshot("java", "model.domain"));
+  });
+
+  it("leaves the store as it found it: read-only, nothing beside it", () => {
+    const db = join(java.dir, "model.insights.db");
+    const before = { db: sha256(db), files: readdirSync(java.dir).sort() };
+    domain([java.model]);
+    domain([java.model, "--level", "directory"]);
+    expect(sha256(db)).toBe(before.db);
+    expect(readdirSync(java.dir).sort()).toEqual(before.files);
+  });
+
+  it("refuses a depth without --level directory, a bad name, a bad confidence: usage errors", () => {
+    expect(domain([java.model, "--depth", "2"]).code).toBe(EXIT.USAGE);
+    expect(domain([java.model, "--name", "Order Service"]).code).toBe(EXIT.USAGE);
+    expect(domain([java.model, "--min-confidence", "2"]).code).toBe(EXIT.USAGE);
+  });
+
+  it("names the context after --name, and reads --min-confidence", () => {
+    expect(domain([java.model, "--name", "order-taking"]).stdout).toContain("\ncontext OrderTaking observed {\n");
+    expect(domain([java.model, "--min-confidence", "0.9"]).stdout).toContain("below 0.9");
+  });
+});
+
+describe("domain: no store", () => {
+  it("stops, non-zero, and says that explain has not run", () => {
+    const { model } = scratchModel("java");
+    const { code, stdout, stderr } = domain([model]);
+    expect(code).toBe(EXIT.USAGE);
+    expect(stdout).toBe("");
+    expect(stderr).toContain(noStoreError(join(model, "..", "model.insights.db"), false).message);
+    expect(stderr).toContain("explain has not run on this model");
+    expect(domain([model, "--insights", join(model, "..", "elsewhere.db")]).stderr).toContain("no insights store at");
+  });
+});
+
+describe("domain: a store of prompt 2 only", () => {
+  it("counts every record as having no reading, says so, and invents nothing", async () => {
+    const { model } = scratchModel("java");
+    await importFile(model, new URL("../../insights/test/fixtures/prompt2.insights.jsonl", import.meta.url));
+    const { code, stdout, stderr } = domain([model]);
+    expect(code).toBe(EXIT.OK);
+    expect(stderr).toContain("— 0 readings of prompt 3.");
+    expect(stderr).toMatch(/note: 79 records of an earlier prompt were skipped: their units have no reading here, and 79 is what an explain run would ask again\./u);
+    // An enum needs no answer; nothing else is lowered without one.
+    expect(stdout).toContain("enum Channel {");
+    for (const word of ["entity ", "aggregate ", "value ", "service ", "repository ", "event ", "command ", "query "]) expect(stdout).not.toContain(`\n    ${word}`);
+    expect(stderr).toMatch(/not lowered — type with no reading: \d+/u);
+    expect(stderr).toMatch(/not lowered — operation: no reading: \d+/u);
+  });
+});
+
+describe("domain: the store's entries against the boundaries file (§31.6)", () => {
+  const graph = buildGraph(loadModels(readModelFileSync(new URL("typescript/expected/model.jsonl", FIXTURES).pathname), { sources: ["ts"] }).union);
+  const current = entriesOfFile(graph, parseBoundaries(JSON.parse(readFileSync(TS_BOUNDARIES, "utf8"))));
+
+  it("the file stands two handlers apart on the TypeScript fixture", () => {
+    expect(current?.count).toBe(2);
+  });
+
+  it("the same entries: no line", async () => {
+    const { model } = await storeFor("typescript", "ts", current);
+    expect(domain([model, "--boundaries", TS_BOUNDARIES]).stderr).not.toContain("stands 2 entries apart");
+  });
+
+  it("a store that names none: one line, and the count of entry points with no reading", async () => {
+    const { model } = await storeFor("typescript", "ts");
+    const { stderr } = domain([model, "--boundaries", TS_BOUNDARIES]);
+    expect(stderr).toContain(stampLine(TS_BOUNDARIES, undefined, current) as string);
+    expect(stderr).toContain(
+      `note: --boundaries ${TS_BOUNDARIES} stands 2 entries apart and the store names no entries: explain was run without this file, so those entry points have no reading of their own (the summary counts them: entry point: no reading of its own).`,
+    );
+    expect(stderr).toMatch(/not lowered — entry point: no reading of its own: 1/u);
+  });
+
+  it("a store built with other entries: one line", async () => {
+    const { model } = await storeFor("typescript", "ts", { count: 1, digest: "f".repeat(64) });
+    expect(domain([model, "--boundaries", TS_BOUNDARIES]).stderr).toContain("stands 2 entries apart and the store was built with 1 other entry: explain was run without this file");
+  });
+});

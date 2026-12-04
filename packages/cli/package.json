@@ -21,6 +21,7 @@
     "@codegraph/city": "workspace:*",
     "@codegraph/core": "workspace:*",
     "@codegraph/dataop": "workspace:*",
+    "@codegraph/domain": "workspace:*",
     "@codegraph/insights": "workspace:*",
     "@codegraph/llm": "workspace:*",
     "@codegraph/navigator": "workspace:*",
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "fast-check": "catalog:",
     "postject": "1.0.0-alpha.6",
     "tsup": "catalog:",
     "typescript": "catalog:",

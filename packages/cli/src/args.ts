@@ -59,6 +59,7 @@ export const COMMAND_NAMES = [
   "serve",
   "domain-facts",
   "dataop",
+  "domain",
   "behaviour",
   "explain",
   "walk",
@@ -742,6 +743,76 @@ export const DATAOP_SPEC: CommandSpec = {
         "and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. Repeatable: several are any of them. " +
         "What falls outside is declared external.",
       placeholder: "SEL",
+    },
+  ],
+};
+
+/**
+ * `codegraph domain`: the model and explain's answers lowered into a Specy
+ * domain model (`.domain`, observed — PLAN.md §31.10). The lowering is
+ * `@codegraph/domain`'s; this command opens explain's store read-only, projects
+ * its prompt-3 records into readings, sets a boundaries file's entries against
+ * the store's stamp, and moves bytes. The summary goes to stderr.
+ */
+export const DOMAIN_SPEC: CommandSpec = {
+  name: "domain",
+  summary: "Write the model and explain's answers as a Specy domain model (.domain, observed): modules, concepts, fields, operations, events, commands, each with its basis and findings.",
+  positional: MODELS_POSITIONAL_DEFAULTED,
+  options: [
+    {
+      name: "out",
+      type: "string",
+      describe: "Write the .domain text to this file instead of stdout.",
+      placeholder: "FILE",
+    },
+    {
+      name: "name",
+      type: "string",
+      describe:
+        "The model's name, kebab-case, from which the context takes its own (order-service: context OrderService). " +
+        "Default: the last segment of the first model's root, made kebab-case.",
+      placeholder: "NAME",
+    },
+    {
+      name: "boundaries",
+      type: "string",
+      describe:
+        "A codegraph.boundaries/1 file (or an M23 stack table such as plugin/references/stacks/spring.json): its inbound commands, " +
+        "requests and queries with no command type give implied commands and queries, and its entries are set against the store's stamp. " +
+        "Without it, only the types and the answers speak.",
+      placeholder: "FILE",
+    },
+    {
+      name: "insights",
+      type: "string",
+      describe: "Explain's store to read, opened read-only. Default: <model>.insights.db beside the first model; with none, the command stops.",
+      placeholder: "FILE",
+    },
+    {
+      name: "level",
+      type: "string",
+      describe:
+        "What a domain module is: module, a code module; directory, the directory of its files (PLAN §28.3). " +
+        "A model whose extractor writes no directory prints the same text at both.",
+      choices: ["module", "directory"],
+      defaultValue: "module",
+    },
+    DEPTH_OPTION,
+    {
+      name: "scope",
+      type: "string",
+      multiple: true,
+      describe:
+        "Lower only the modules this selector term matches, or that hold an entity it matches: " +
+        "id:ID, kind:K, trait:T, lang:L, name:GLOB, module:GLOB, file:GLOB, edge:KIND[>TERM], edge-in:KIND[<TERM], " +
+        "and with --boundaries entry[:KIND], outbound[:KIND], rule:NAME. Repeatable: several are any of them.",
+      placeholder: "SEL",
+    },
+    {
+      name: "min-confidence",
+      type: "string",
+      describe: "A concept answered below this confidence (0 to 1) is lowered with the finding candidate-concept. Default: 0.5.",
+      placeholder: "X",
     },
   ],
 };
@@ -1845,6 +1916,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   SERVE_SPEC,
   DOMAIN_FACTS_SPEC,
   DATAOP_SPEC,
+  DOMAIN_SPEC,
   BEHAVIOUR_SPEC,
   EXPLAIN_SPEC,
   WALK_SPEC,
@@ -2011,6 +2083,24 @@ export interface DataOpOptions extends ModelInputOptions {
   readonly boundaries: string | undefined;
   /** `--scope SEL`, each one term; several are any of them; empty = every corpus module. */
   readonly scope: readonly Selector[];
+}
+
+export interface DomainOptions extends ModelInputOptions {
+  /** `--out FILE`; undefined means stdout. */
+  readonly out: string | undefined;
+  /** `--name NAME`, checked against the grammar's model name; undefined = from the root. */
+  readonly name: string | undefined;
+  /** `--boundaries FILE`: implied commands and queries, and the entries set against the stamp. */
+  readonly boundaries: string | undefined;
+  /** `--insights FILE`; undefined = `<model>.insights.db` beside the first model. */
+  readonly insights: string | undefined;
+  readonly level: "module" | "directory";
+  /** `--depth N`, with `--level directory` alone. */
+  readonly depth: number | undefined;
+  /** `--scope SEL`, each one term; several are any of them; empty = every corpus module. */
+  readonly scope: readonly Selector[];
+  /** `--min-confidence X`; undefined = the lowering's default. */
+  readonly minConfidence: number | undefined;
 }
 
 /** The run flags `explain` and `walk` share (`RUN_OPTIONS`), resolved. */
@@ -2287,6 +2377,7 @@ export type Invocation =
   | { readonly kind: "run"; readonly command: "boundaries"; readonly options: BoundariesOptions }
   | { readonly kind: "run"; readonly command: "domain-facts"; readonly options: DomainFactsOptions }
   | { readonly kind: "run"; readonly command: "dataop"; readonly options: DataOpOptions }
+  | { readonly kind: "run"; readonly command: "domain"; readonly options: DomainOptions }
   | { readonly kind: "run"; readonly command: "behaviour"; readonly options: BehaviourOptions }
   | { readonly kind: "run"; readonly command: "explain"; readonly options: ExplainOptions }
   | { readonly kind: "run"; readonly command: "walk"; readonly options: WalkOptions }
@@ -2859,6 +2950,30 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           name,
           boundaries: stringOf(values, "boundaries"),
           scope: stringsOf(values, "scope").map((text) => termOf("scope", text)),
+        },
+      };
+    }
+    case "domain": {
+      const name = stringOf(values, "name");
+      if (name !== undefined && !isModelName(name)) {
+        throw new UsageError(
+          `--name "${name}" is not a model name`,
+          "A model name is kebab-case words, each starting with a lowercase letter: order-service, billing.",
+        );
+      }
+      return {
+        kind: "run",
+        command: "domain",
+        options: {
+          models,
+          out: stringOf(values, "out"),
+          name,
+          boundaries: stringOf(values, "boundaries"),
+          insights: stringOf(values, "insights"),
+          level: stringOf(values, "level") === "directory" ? "directory" : "module",
+          depth: depthOf(values),
+          scope: stringsOf(values, "scope").map((text) => termOf("scope", text)),
+          minConfidence: confidenceOf(values, "min-confidence"),
         },
       };
     }
