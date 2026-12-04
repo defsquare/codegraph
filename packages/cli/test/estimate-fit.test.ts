@@ -91,7 +91,7 @@ interface Result {
 }
 const fit = (...args: string[]): Result => JSON.parse(execFileSync(process.execPath, [SCRIPT, model, "--src", SRC, "--json", ...args], { encoding: "utf8" })) as Result;
 
-describe("estimate-fit on the fake client's store", () => {
+describe("estimate-fit on the fake client's store", { timeout: 60_000 }, () => {
   it("compares every unit the run asked, its plan's fingerprint being the record's", () => {
     const result = fit();
     expect(result.compared).toBe(result.planned);

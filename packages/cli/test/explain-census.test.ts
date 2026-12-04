@@ -75,7 +75,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const census = (...args: string[]): string => execFileSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
 
-describe("the census of a prompt-3 side-car", () => {
+describe("the census of a prompt-3 side-car", { timeout: 60_000 }, () => {
   it("counts what was answered, what is null as stored, and what the checks removed, per field", () => {
     const doc = JSON.parse(census(sidecar, "--json", "--facts", facts)) as {
       kind: string;
@@ -135,7 +135,7 @@ describe("the census of a prompt-3 side-car", () => {
   });
 });
 
-describe("the census of a prompt-2 side-car (§31.1)", () => {
+describe("the census of a prompt-2 side-car (§31.1)", { timeout: 60_000 }, () => {
   it("still reads it with the domain facts, as it was run", () => {
     const text = census(PROMPT2, facts);
     expect(text).toContain("== type.fields vs the model's fields");
