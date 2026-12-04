@@ -114,6 +114,8 @@ model proposed in step 5. Where the three agree on a module, the verdict is
 theirs. Where they do not, the module is undecided: say which measure points
 where, and ask whoever knows the code.
 
+The model lowered from the code and step 5's answers, which the extraction starts from: [`codegraph domain`](/docs/reference/cli/domain/).
+
 ## Extract the domain model
 
 In Claude Code, with the Specy plugin, in the repository:

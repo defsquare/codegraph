@@ -181,4 +181,4 @@ Trimmed after the plan summary; one line per unit follows. `--dry-run` needs no 
 
 ## See also
 
-[insights.jsonl](/docs/reference/artifacts/insights-jsonl/) · [`walk`](/docs/reference/cli/walk/) · [Walk definitions and selectors](/docs/reference/walk-definition/) · [`insights`](/docs/reference/cli/insights/) · [Environment variables](/docs/reference/environment/) · [CLI conventions](/docs/reference/cli/)
+[insights.jsonl](/docs/reference/artifacts/insights-jsonl/) · [`walk`](/docs/reference/cli/walk/) · [Walk definitions and selectors](/docs/reference/walk-definition/) · [`insights`](/docs/reference/cli/insights/) · [`domain`](/docs/reference/cli/domain/) · [Environment variables](/docs/reference/environment/) · [CLI conventions](/docs/reference/cli/)

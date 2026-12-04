@@ -511,4 +511,4 @@ codegraph domain model.jsonl [--out FILE] [--name NAME] [--boundaries FILE] [--i
   byte for byte, Java and TypeScript, the latter at both levels; a store of
   prompt 2 only lowers nothing that needs an answer; the stamp in its three
   cases.
-- **Owed:** a website reference page for the command (`website/content/docs/reference/cli/`). Neither `dataop` nor `behaviour` has one to mirror; the three are owed together.
+- **The website page** is `website/content/docs/reference/cli/domain.md` (flags, streams, a real example on the Java fixture, the basis words and finding codes). `dataop` and `behaviour` still have none.
