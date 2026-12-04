@@ -1138,6 +1138,7 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
     lines.push(`  ${level.padEnd(9)} ${String(e.units).padStart(6)} units ${String(e.calls).padStart(6)} calls ~${e.promptTokens} prompt tokens`);
   }
   lines.push(`  statuses: llm ${estimates.byStatus.llm}, template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skip-scope ${estimates.byStatus["skip-scope"]}, skip-budget ${estimates.byStatus["skip-budget"]}`);
+  lines.push(...reaskedLines(estimates));
   lines.push(...priced);
   lines.push(...depthLines(depths, options));
   lines.push(...coneLines(cone));
@@ -1166,6 +1167,18 @@ function directoriesLines(estimates: RunPlan["estimates"]): string[] {
   return [
     `  directories: shown in ${shown.prompts} prompts, ~${shown.promptTokens} prompt tokens (in the totals); ${shown.reasked} of the units they ask hold a record and are asked again`,
   ];
+}
+
+/**
+ * What a run replaces (PLAN §31.4): the units to ask that hold a record — paid for before, and asked again because
+ * something they were asked from moved; on a store of an earlier prompt, every unit a model explained. Present exactly
+ * when there is one, so it stands in the plan, the estimate and the question before any call.
+ */
+function reaskedLines(estimates: RunPlan["estimates"]): string[] {
+  const { reasked } = estimates;
+  if (reasked === undefined) return [];
+  const asked = estimates.byStatus.llm;
+  return [`  reasked: ${reasked} of the ${asked} unit${asked === 1 ? "" : "s"} to ask hold${reasked === 1 ? "s" : ""} a record this run replaces (paid for before; on a store of an earlier prompt, every unit a model explained)`];
 }
 
 /** What the rules cost (PLAN §30.4), already inside the totals: present exactly when a prompt to send asks an operation its rules. */
@@ -1217,6 +1230,7 @@ function printEstimate(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
         byStatus: estimates.byStatus,
         ...(estimates.directories === undefined ? {} : { directories: estimates.directories }),
         ...(estimates.rules === undefined ? {} : { rules: estimates.rules }),
+        ...(estimates.reasked === undefined ? {} : { reasked: estimates.reasked }),
         ...(options.priceIn === undefined ? {} : { priceIn: options.priceIn }),
         ...(options.priceOut === undefined ? {} : { priceOut: options.priceOut }),
         ...(cost === undefined ? {} : { cost }),
@@ -1244,6 +1258,7 @@ function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
   const b = estimates.byLevel;
   lines.push(`  units: ${plan.steps.length} (${levelsIn(b).map((level) => `${level} ${b[level]?.units ?? 0}`).join(", ")}) in ${layers} layers`);
   lines.push(`  calls: ${estimates.calls} (template ${estimates.byStatus.template}, reuse ${estimates.byStatus.reuse}, skipped ${estimates.byStatus["skip-scope"] + estimates.byStatus["skip-budget"]})`);
+  lines.push(...reaskedLines(estimates));
   lines.push(...priceLines(price));
   lines.push(...depthLines(depths, options));
   lines.push(...coneLines(cone));

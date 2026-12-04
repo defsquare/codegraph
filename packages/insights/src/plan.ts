@@ -92,6 +92,12 @@ export interface RunPlan {
     readonly directories?: DirectoriesEstimate;
     /** Present exactly when a prompt to send asks an operation its rules: a walk that asks none keeps its bytes. */
     readonly rules?: RulesEstimate;
+    /**
+     * Of the units to ask (`llm`), the ones a member of which holds a record: what the run REPLACES, paid for
+     * before — every unit a model explained, on a store of an earlier prompt (PLAN.md §31.4). Present exactly when
+     * it is not zero, so a plan that replaces nothing keeps its bytes.
+     */
+    readonly reasked?: number;
   };
 }
 
@@ -299,6 +305,7 @@ function planWith(
   };
   let budget = options.maxCalls ?? Number.POSITIVE_INFINITY;
   let exhausted = false;
+  let reasked = 0;
   const statusOf = new Map<string, StepStatus>();
 
   for (const unit of walk.units) {
@@ -347,6 +354,7 @@ function planWith(
     const completionTokens = prompts.reduce((sum, p) => sum + env.spec.completionTokens(unit.level, p.memberIds.length, p.asked), 0);
     statusOf.set(unit.id, status);
     byStatus[status] += 1;
+    if (status === "llm" && unit.members.some((id) => records.fingerprint(id) !== undefined)) reasked += 1;
     estimate.calls += prompts.length;
     estimate.promptTokens += promptTokens;
     estimate.completionTokens += completionTokens;
@@ -385,6 +393,7 @@ function planWith(
       byStatus,
       ...(directories === undefined || directories.prompts === 0 ? {} : { directories }),
       ...(rules === undefined || rules.operations === 0 ? {} : { rules }),
+      ...(reasked === 0 ? {} : { reasked }),
     },
   };
 }
