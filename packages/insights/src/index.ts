@@ -9,6 +9,7 @@
  *   spec.ts         THE SEAM: `WalkSpec`, what a walk decides and the engine does not
  *   explain-spec.ts the built-in walk: Specy rules, words, blocks, templates, quote, estimate
  *   rules.ts        what is kept of an operation's rules: the line, the facts, the count (M30b)
+ *   references.ts   what is kept of prompt 3's references: ids, fields and lines the prompt showed (M31b)
  *   ddd.ts          the Specy domain vocabulary, restated
  *   schema.ts       Zod blocks and records → types, validators, strict JSON Schema
  *   units.ts        what gets explained (operations, types, modules; directories when named) + template rule
@@ -39,6 +40,7 @@
 export * from "./spec.js";
 export * from "./explain-spec.js";
 export * from "./rules.js";
+export * from "./references.js";
 export * from "./rules-report.js";
 export * from "./ddd.js";
 export * from "./schema.js";
