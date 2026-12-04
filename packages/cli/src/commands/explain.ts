@@ -210,7 +210,8 @@ function headerFor(run: HeaderInputs, identity: WalkIdentity | undefined): Insig
 
 /**
  * What explain's output figure assumes, from the constants it is computed with; a directory's is the module's,
- * unmeasured; a rule's was fitted on the two live runs of M30e (PLAN §30.4).
+ * unmeasured; a rule's was fitted on the two live runs of M30e (PLAN §30.4). Every figure was fitted on prompt 2's
+ * blocks: under prompt 3 they are assumptions until a live run fits them (PLAN §31.4, M31i).
  */
 function outputAssumption(directories: boolean, ruled: boolean): string {
   const { operation, type, module, directory } = COMPLETION_TOKENS_PER_BLOCK;
@@ -218,8 +219,11 @@ function outputAssumption(directories: boolean, ruled: boolean): string {
   const rules = ruled
     ? `; plus ${COMPLETION_TOKENS_PER_RULE} per rule an operation is expected to answer (its cyclomatic complexity less one where measured, ${RULES_PER_UNMEASURED_OPERATION} where not), fitted on two live runs (gpt-5.6-luna; a Java application, a TypeScript bounded context)`
     : "";
-  return `operation ${operation}, type ${type}, module ${module}${asked} tokens per block asked for, plus ${COMPLETION_TOKENS_PER_WORD} per word and ${COMPLETION_TOKENS_PER_GLOSSARY_ENTRY} per glossary entry asked to define (gpt-5.6-luna, reasoning included)${rules}`;
+  return `operation ${operation}, type ${type}, module ${module}${asked} tokens per block asked for, plus ${COMPLETION_TOKENS_PER_WORD} per word and ${COMPLETION_TOKENS_PER_GLOSSARY_ENTRY} per glossary entry asked to define (gpt-5.6-luna, reasoning included)${rules}; every figure was fitted on prompt ${FITTED_ON_PROMPT}'s blocks, and is an assumption under prompt ${PROMPT_VERSION} until a live run fits it`;
 }
+
+/** The prompt the completion figures were fitted on (PLAN §20.3, §30.10): prompt 3 has not been run live yet. */
+const FITTED_ON_PROMPT = "2";
 
 export async function explainCommand(flags: ExplainOptions, io: IoSink, seam: WalkSeam = realSeam()): Promise<ExitCode> {
   return runWalk(flags, explainRun(flags, seam, undefined, (line) => errLine(io, line)), io, seam);

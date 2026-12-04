@@ -22,7 +22,7 @@ import {
   type ClaimsDocument,
   type InsightStats,
   type InsightsStore,
-  type Rule,
+  type StoredRule,
   type RuleEffect,
   type RunRow,
   type StoreHeader,
@@ -410,7 +410,7 @@ function effectText(effect: RuleEffect): string {
 const cell = (text: string): string => text.replace(/\s+/gu, " ");
 
 /** Tab-separated: operation, file:line, kind, name, predicate, effects, the else arm (empty without one). */
-function ruleLine(id: string, rule: Rule): string {
+function ruleLine(id: string, rule: StoredRule): string {
   const arm = (effects: readonly RuleEffect[]): string => effects.map(effectText).join("; ");
   return [id, `${rule.at.file}:${rule.at.line}`, rule.kind, rule.name, rule.when, arm(rule.effects), rule.otherwise.length === 0 ? "" : `else: ${arm(rule.otherwise)}`].map(cell).join("\t");
 }

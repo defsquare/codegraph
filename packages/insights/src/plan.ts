@@ -196,8 +196,8 @@ export function unitHashes(
       dependencyFingerprints: dependencies.map((d) => (reads(d.level) ? d.fingerprint : d.chain)).sort(),
       words: pack.words,
       ...asksOf(pack),
-    }),
-    chain: chainOf({ ...inputs, dependencyFingerprints: dependencies.map((d) => d.chain).sort() }),
+    }, pack.spec.prompt),
+    chain: chainOf({ ...inputs, dependencyFingerprints: dependencies.map((d) => d.chain).sort() }, pack.spec.prompt),
   };
 }
 
@@ -214,7 +214,7 @@ export function stampedBeforeSplit(
   dependencyFingerprints: readonly string[],
   missingDependencies: readonly string[],
 ): string {
-  return fingerprintOf({ ...inputsOf(pack, model, depth, missingDependencies), dependencyFingerprints: [...dependencyFingerprints].sort(), words: pack.words, ...asksOf(pack) });
+  return fingerprintOf({ ...inputsOf(pack, model, depth, missingDependencies), dependencyFingerprints: [...dependencyFingerprints].sort(), words: pack.words, ...asksOf(pack) }, pack.spec.prompt);
 }
 
 /**

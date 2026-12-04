@@ -12,7 +12,7 @@ import {
   type Origin,
   type RecordKey,
   type RecordUsage,
-  type Rule,
+  type StoredRule,
   type StoreHeader,
   type WalkRecord,
   type WordConcern,
@@ -202,7 +202,7 @@ export interface RulesHit {
   readonly file: string | undefined;
   readonly model: string | undefined;
   /** As stored, in block order; empty when the operation was asked and holds none. */
-  readonly rules: readonly Rule[];
+  readonly rules: readonly StoredRule[];
 }
 
 /** A word and a concern some record gave it, with that record's module (its natural key's). */

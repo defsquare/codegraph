@@ -288,12 +288,12 @@ function byLevel(p: RunPlan, status: string): Record<BaseLevel, number> {
 /** Fake answers for explain's blocks: words and glossary empty (kept as such), the shape exact. */
 function blockOf(level: Level, id: string): Record<string, unknown> {
   if (level === "operation") {
-    return { name: id, description: `Explains ${id}.`, safe: true, idempotent: true, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], domainTerms: [], words: [], confidence: 0.7 };
+    return { name: id, description: `Explains ${id}.`, safe: true, idempotent: true, handles: null, emits: [], preconditions: [], usesSpi: [], words: [], confidence: 0.7 };
   }
   if (level === "type") {
-    return { name: id, description: `Type ${id}.`, concept: "entity", eventKind: null, interfaceRole: null, aggregateRoot: null, containedIn: null, syncPattern: null, identity: null, fields: [], invariants: [], stateMachine: null, relatesTo: [], exposes: [], dependsOn: [], domainTerms: [], words: [], confidence: 0.6 };
+    return { name: id, description: `Type ${id}.`, concept: "entity", eventKind: null, interfaceRole: null, syncPattern: null, identity: null, contains: [], repositoryFor: null, about: null, sourcedFrom: null, invariants: [], stateMachine: null, words: [], confidence: 0.6 };
   }
-  return { name: id, description: `Module ${id}.`, apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.5 };
+  return { name: id, description: `Module ${id}.`, serviceKind: null, boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.5 };
 }
 
 /** Answers from the request alone; a cycle's members come from the walk, never from parsing ids. */

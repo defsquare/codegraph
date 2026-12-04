@@ -510,7 +510,7 @@ On the fixtures they ask 30 operations (Java, `spring`; 30 on Elixir with `phoen
 }
 ```
 
-A customized explain keeps its kind (`codegraph.insights/1`) and its store (`<model>.insights.db`); its header gains `walk: { name: "explain", version: "2", digest }`, the digest over the instructions, and `context: { directories: false }` when the section is off; a plain explain shows the section and writes no `walk` key. A unit no instruction reaches — and every templated unit, which sends no prompt — keeps explain's fingerprint, so the records already bought for it are reused.
+A customized explain keeps its kind (`codegraph.insights/2`) and its store (`<model>.insights.db`); its header gains `walk: { name: "explain", version: "3", digest }`, the digest over the instructions, and `context: { directories: false }` when the section is off; a plain explain shows the section and writes no `walk` key. A unit no instruction reaches — and every templated unit, which sends no prompt — keeps explain's fingerprint, so the records already bought for it are reused.
 
 `codegraph walk --print-definition explain` prints explain as a definition: the one form the grammar cannot spell, its answer, named.
 
@@ -518,7 +518,7 @@ A customized explain keeps its kind (`codegraph.insights/1`) and its store (`<mo
 {
   "kind": "codegraph.walk/1",
   "name": "explain",
-  "version": "2",
+  "version": "3",
   "levels": [
     "operation",
     "type",

@@ -4,21 +4,22 @@ import {
   DOMAIN_CONCEPTS,
   ENFORCEMENTS,
   EVENT_KINDS,
-  FIELD_KINDS,
   INTERFACE_ROLES,
-  OPERATION_OWNERS,
   RULE_EFFECT_KINDS,
   RULE_EFFECT_KIND_DEFINITIONS,
   RULE_INPUT_ROLES,
   RULE_INPUT_ROLE_DEFINITIONS,
   RULE_KINDS,
   RULE_KIND_DEFINITIONS,
+  SERVICE_KINDS,
+  SERVICE_KIND_DEFINITIONS,
+  SYNC_PATTERNS,
 } from "./ddd.js";
 import { trivialKindOf } from "./plan.js";
 import { FENCE, type Prompt } from "./prompt.js";
 import type { RecordSummary } from "./records.js";
 import { keepRules } from "./rules.js";
-import { ANSWER_BLOCKS, RULES_ANSWER_BLOCKS, clampConfidence, conceptLabel, type Block, type Level } from "./schema.js";
+import { ANSWER_BLOCKS, PROMPT_VERSION, RULES_ANSWER_BLOCKS, clampConfidence, conceptLabel, type Block, type Level } from "./schema.js";
 import type { Expected, QuotedRecord, WalkSpec } from "./spec.js";
 import { templateBlock } from "./template.js";
 import type { UnitSet } from "./units.js";
@@ -29,8 +30,15 @@ import type { UnitSet } from "./units.js";
  * — the system message (the rules, the Specy definitions, the task per
  * level), the words to define and a module's glossary, the Specy answer
  * blocks, what is kept of them, the templates for trivial members, what a
- * dependent quotes, the completion estimate — and NOTHING is added to the
- * fingerprint, so every hash explain ever stored keeps its bytes (PLAN.md §22.1).
+ * dependent quotes, the completion estimate — and nothing is added to the
+ * fingerprint but its prompt version (PLAN.md §22.1).
+ *
+ * PROMPT 3 (PLAN.md §31.3). Each source answers what it is the authority
+ * for: the code model states structure, so a block no longer restates a
+ * type's fields nor a module's imports; the language model states what a
+ * thing means, and refers to another element by the id its prompt wrote,
+ * never by a name it made up. Every unit explained before is asked again,
+ * once (`PROMPT_VERSION`).
  *
  * TWO SPECS SINCE M30 (PLAN.md §30). `EXPLAIN_WALK` is the question as it was
  * and stays what `--no-rules` asks: not a byte of its prompts, schemas or
@@ -43,7 +51,9 @@ import type { UnitSet } from "./units.js";
  * with the two figures below on a live prompt-2 run (PLAN.md §20.3:
  * gpt-5.6-luna, Spring PetClinic, 106 calls, reasoning tokens included). A
  * cycle prompt returns one block per member, so the estimate scales with the
- * members asked for.
+ * members asked for. Prompt 3 reshaped every block: under it these are
+ * ASSUMPTIONS until a live run fits them (PLAN.md §31.4, M31i), and the
+ * estimate says so.
  */
 export const COMPLETION_TOKENS_PER_BLOCK: Readonly<Record<Level, number>> = {
   operation: 470,
@@ -97,17 +107,34 @@ const COMMON_RULES = [
   "Answer with the JSON document only, following the schema you were given exactly.",
 ];
 
+/**
+ * How a block refers to another element (PLAN.md §31.3): an id the prompt wrote, never a name. Closes the task of the
+ * two levels that answer references.
+ */
+const REFERENCES = [
+  "A reference to another element of the code is its id, copied exactly from the parentheses where this prompt writes it — `(java:com.acme/Order)` is referred to as `java:com.acme/Order` — and `null` when the element was not shown: never an id you compose, never a name in its place.",
+  "Beside a null reference, `name` is a name you propose for something the code does not declare (a command that is only a handler's parameters); beside an id, it is the element's name in the ubiquitous language.",
+].join(" ");
+
+/** What the code model holds already, and the block does not restate (PLAN.md §31.3). */
+const FACTS_NOT_ASKED: Readonly<Record<Level, string>> = {
+  operation: "Its calls, field accesses and throw sites are facts the analysis holds: say what they mean, not that they are.",
+  type: "Its fields, the types it references, its operations and the ports it depends on are facts the analysis holds: do not restate them.",
+  module: "The modules it depends on, its types and what they expose are facts the analysis holds: do not restate them.",
+  directory: "What it holds and imports are facts the analysis holds: do not restate them.",
+};
+
 function vocabulary(level: Level): string {
   const concepts = DOMAIN_CONCEPTS.map((c) => `- ${c}: ${CONCEPT_DEFINITIONS[c]}`).join("\n");
   const common = `## The Specy domain vocabulary (use these words, and only these, for concepts)\n${concepts}\n\nEvent kinds: ${EVENT_KINDS.join(", ")}. Interface roles: ${INTERFACE_ROLES.join(", ")}. Invariant enforcement: ${ENFORCEMENTS.join(", ")}.`;
   switch (level) {
     case "operation":
-      return `${common}\nOperation owners: ${OPERATION_OWNERS.join(", ")}.`;
+      return common;
     case "type":
-      return `${common}\nField kinds: ${FIELD_KINDS.join(", ")}.`;
+      return `${common}\nRead-only entity sync patterns: ${SYNC_PATTERNS.join(", ")}.`;
     case "module":
     case "directory":
-      return common;
+      return `${common}\nService kinds: ${SERVICE_KINDS.map((kind) => `${kind} (${SERVICE_KIND_DEFINITIONS[kind]})`).join("; ")}.`;
   }
 }
 
@@ -118,13 +145,13 @@ function task(level: Level, shape: "block" | "scc"): string {
       : "";
   switch (level) {
     case "operation":
-      return `## Your task\nExplain this operation as a Specy Operation: what it does, whether it is safe (read-only) and idempotent, which kind of artefact owns it, the command it handles if any, the events it emits (an exception it throws to reject a request is an error event), the preconditions it checks (guard clauses that reject) with their violation reason, the postconditions it guarantees, the invariants it enforces, and the external capabilities it needs as SPIs (persistence, messaging, a gateway…).${cycle}`;
+      return `## Your task\nExplain this operation as a Specy Operation: what it does; whether it is \`safe\` (read-only) and \`idempotent\`; \`handles\`, the command it handles when it is a command handler — \`command\` the id of the type that carries the command when one is shown (under '## Types named' or elsewhere), else null, with the command's \`name\` — and \`handles\` itself null when it handles none; \`emits\`, the events it emits (an exception it throws to reject a request is an \`error\` event), each with \`event\` the id of the event's type when one is shown, else null, its \`name\`, its \`kind\` and \`at\`, the line that emits or throws it, null when its source shows none; \`preconditions\`, the predicates it checks before it acts (guard clauses that reject), each with its \`violationReason\` and \`at\`, the line that checks it, null when its source shows none; and \`usesSpi\`, the external capabilities it needs (persistence, messaging, a gateway…), each with \`port\` the id of the interface or type it reaches them through when one is shown, else null. A line is the number printed before it in the operation's Source block. ${FACTS_NOT_ASKED.operation}\n${REFERENCES}${cycle}`;
     case "type":
-      return `## Your task\nExplain this type and say which Specy concept it realizes (entity, aggregate, valueType, enum, repository, domainService, applicationService, infrastructureService, event, command, query, interface, notDomain, …), with its identity field for an entity, its fields classified, the invariants it protects with their enforcement, a state machine if an enum-typed status drives transitions, the types it relates to, the operations that form its public surface, and the ports it depends on.${cycle}`;
+      return `## Your task\nExplain this type and say which Specy concept it realizes (entity, aggregate, valueType, enum, repository, domainService, applicationService, infrastructureService, event, command, query, interface, notDomain, …), with: \`identity\`, the field that identifies an entity, by its name as listed under Fields, else null; \`contains\`, for an aggregate, the ids of the entities and value types inside its boundary; \`repositoryFor\`, for a repository, the id of the entity or aggregate it stores; \`about\`, for an event, the id of the entity it is about; \`sourcedFrom\`, for a readOnlyEntity, the system that owns its state, and its \`syncPattern\`; the \`invariants\` it protects, each with its \`enforcement\`, \`over\` the names of the fields its predicate reads (as listed under Fields) and \`enforcedBy\` the ids of the operations that check it; and a \`stateMachine\` when a field drives transitions: \`field\` its name, its \`states\`, and each transition's \`operation\`, the id of the operation that makes it. Null, or an empty list, whatever does not apply. ${FACTS_NOT_ASKED.type}\n${REFERENCES}${cycle}`;
     case "module":
-      return `## Your task\nExplain this module as a Specy Module: what it is about, the APIs it exposes (interfaces or types whose operations other modules call), the SPIs it depends on, the modules it depends on, the domain concepts it holds, a bounded-context hint if its language is distinct from its neighbours, and the ubiquitous language (term → definition) a reader needs.${shape === "scc" ? " These modules depend on each other; for each one also say in `sharedKernelHint` whether the group is a shared kernel, one module split by accident, or a dependency that should be inverted." : ""}\nThen the \`glossary\`: one entry per word listed under 'Words its types define', and no other, reconciling what its types said into the word's \`concern\`, \`sense\` and \`meaning\` in this module. When the types disagree on it, set \`polysemous\` and list each disagreeing type with its sense under \`senses\`; otherwise \`senses\` is empty.${cycle}`;
+      return `## Your task\nExplain this module as a Specy Module: what it is about; \`serviceKind\`, what the operations written directly in it, outside any type, form together — null when it holds none; a bounded-context hint if its language is distinct from its neighbours; and the ubiquitous language (term → definition) a reader needs. ${FACTS_NOT_ASKED.module}${shape === "scc" ? " These modules depend on each other; for each one also say in `sharedKernelHint` whether the group is a shared kernel, one module split by accident, or a dependency that should be inverted." : ""}\nThen the \`glossary\`: one entry per word listed under 'Words its types define', and no other, reconciling what its types said into the word's \`concern\`, \`sense\` and \`meaning\` in this module. When the types disagree on it, set \`polysemous\` and list each disagreeing type with its sense under \`senses\`; otherwise \`senses\` is empty.${cycle}`;
     case "directory":
-      return `## Your task\nExplain this directory as a Specy Module made of the files and directories below it, each shown by what was already explained of it: what they are about together, the APIs it exposes to the rest of the codebase, the SPIs it depends on, the modules and directories it depends on, the domain concepts it holds, a bounded-context hint if its language is distinct from its sibling directories', and the ubiquitous language (term → definition) a reader needs. Return \`glossary\` as an empty list: a directory reconciles no word.${cycle}`;
+      return `## Your task\nExplain this directory as a Specy Module made of the files and directories below it, each shown by what was already explained of it: what they are about together; \`serviceKind\`, what the functions its files hold outside any type form together — null when they hold none; a bounded-context hint if its language is distinct from its sibling directories'; and the ubiquitous language (term → definition) a reader needs. ${FACTS_NOT_ASKED.directory} Return \`glossary\` as an empty list: a directory reconciles no word.${cycle}`;
   }
 }
 
@@ -189,8 +216,11 @@ export function readsWordsOf(unit: Level, dependency: Level): boolean {
   return unit === "module" && dependency === "type";
 }
 
-/** The block paths explain's quote reads — exactly what the store's SQL always projected (store-sqlite.ts `summary`). */
-export const EXPLAIN_QUOTED: readonly string[] = Object.freeze(["description", "owner", "concept", "boundedContextHint.name"]);
+/**
+ * The block paths explain's quote reads — what the store's SQL projects (store-sqlite.ts `summary`). An operation's
+ * `owner` left with prompt 2 (PLAN.md §31.4): a record of before that still holds one is quoted by its description.
+ */
+export const EXPLAIN_QUOTED: readonly string[] = Object.freeze(["description", "concept", "boundedContextHint.name"]);
 
 const stringAt = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
 
@@ -199,15 +229,13 @@ export function summaryOf(record: QuotedRecord): RecordSummary {
   const { block } = record;
   const hint = block["boundedContextHint"];
   const concept =
-    record.level === "operation"
-      ? conceptLabel("operation", { owner: stringAt(block["owner"]) })
-      : record.level === "type"
-        ? conceptLabel("type", { concept: stringAt(block["concept"]) })
-        : conceptLabel(record.level, { context: hint !== null && typeof hint === "object" ? stringAt((hint as { name?: unknown }).name) : undefined });
+    record.level === "type"
+      ? conceptLabel("type", { concept: stringAt(block["concept"]) })
+      : conceptLabel(record.level, { context: hint !== null && typeof hint === "object" ? stringAt((hint as { name?: unknown }).name) : undefined });
   return { description: stringAt(block["description"]) ?? "", concept };
 }
 
-/** Explain before it asked an operation its rules, and under `--no-rules`: the base `explainWithRules` adds to. */
+/** Explain without an operation's rules (`--no-rules`): the base `explainWithRules` adds to. */
 export const EXPLAIN_WALK: WalkSpec = {
   system: systemPrompt,
   memberLines: wordLines,
@@ -219,6 +247,9 @@ export const EXPLAIN_WALK: WalkSpec = {
   completionTokens: estimateCompletionTokens,
   template: templateBlock,
   words: { reads: readsWordsOf },
+  // An emitted event and a precondition cite their line (prompt 3), so an operation's source is numbered, rules or not.
+  numbered: (level) => level === "operation",
+  prompt: PROMPT_VERSION,
 };
 
 // ---------------------------------------------------------------------------
@@ -227,11 +258,12 @@ export const EXPLAIN_WALK: WalkSpec = {
 
 /**
  * What an asked operation's fingerprint hashes for its rules — `WalkSpec.asks`,
- * so no chain: a caller quotes a callee's description and owner, never its
- * rules. Bump the value when the section below or the `Rule` shape changes:
- * the operations asked are asked again, and nothing above them.
+ * so no chain: a caller quotes a callee's description, never its rules. Bump
+ * the value when the section below or the `Rule` shape changes: the operations
+ * asked are asked again, and nothing above them. 2: prompt 3 split the `field`
+ * role in two (PLAN.md §31.3).
  */
-export const RULES_ASKED = Object.freeze({ rules: "1" });
+export const RULES_ASKED = Object.freeze({ rules: "2" });
 
 const defined = <K extends string>(words: readonly K[], definitions: Readonly<Record<K, string>>): string => words.map((word) => `\`${word}\` — ${definitions[word]}`).join("; ");
 
@@ -251,8 +283,8 @@ export const RULES_SECTION = [
 
 /**
  * EXPLAIN AS IT ASKS BY DEFAULT: `EXPLAIN_WALK`, and of every operation it asks
- * the rules it holds. The section closes the operation's system message, the
- * operation's source is numbered so a rule can cite its line, the answer
+ * the rules it holds. The section closes the operation's system message (whose
+ * source is numbered, so a rule cites its line as an event does), the answer
  * requires `rules`, and the asked operations hash `RULES_ASKED` outside the
  * chain. What is answered is checked on receipt (rules.ts): a rule whose line
  * the member's source did not show is dropped, each effect is marked against
@@ -264,7 +296,6 @@ export function explainWithRules(units: UnitSet): WalkSpec {
     ...EXPLAIN_WALK,
     system: (level, shape) => (level === "operation" ? `${systemPrompt(level, shape)}\n${RULES_SECTION}\n` : systemPrompt(level, shape)),
     answer: RULES_ANSWER_BLOCKS,
-    numbered: (level) => level === "operation",
     keep: (block, member, shown) => {
       const kept = EXPLAIN_WALK.keep(block, member, shown);
       return shown.level === "operation" ? keepRules(kept.block, member, shown) : kept;

@@ -73,7 +73,7 @@ describe("--instructions: explain customized", () => {
     expect(m.calls.slice(-1)[0]?.system).toMatch(/\n## Instructions\nAnswer in French\.\n$/u);
     const header = JSON.parse((m.disk.get(SIDECAR) ?? "").split("\n")[0] ?? "") as Record<string, unknown>;
     expect(Object.keys(header).slice(0, 3)).toEqual(["t", "kind", "walk"]);
-    expect(header["kind"]).toBe("codegraph.insights/1");
+    expect(header["kind"]).toBe("codegraph.insights/2");
     expect(header["walk"]).toEqual(explainWalkIdentity({ instructions: "Answer in French." }));
     expect(decodeInsights(m.disk.get(SIDECAR) ?? "").header.walk?.version).toBe(PROMPT_VERSION);
 

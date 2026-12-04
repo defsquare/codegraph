@@ -3,17 +3,17 @@ import { EXPLAIN_RECORDS, mismatchPhrase, storedWalkOf, walkMismatch, walkReader
 import {
   EXPLAIN_WALK_NAME,
   FailureRecord,
-  INSIGHTS_KIND,
   InsightsEof,
   LEVELS,
   WALK_RECORDS_KIND,
   conceptLabel,
+  isInsightsKind,
   type BaseLevel,
   type GlossaryEntry,
   type Level,
   type RecordKey,
   type RecordUsage,
-  type Rule,
+  type StoredRule,
   type StoreHeader,
   type WalkRecord,
   type WalkRecordsHeader,
@@ -94,7 +94,7 @@ import {
  * declare `words`). The walk that opens a store is checked against the header in
  * `meta` with the version and the application id, before anything is written.
  * Explain's projections — a row's label, the records owed words — are read on
- * explain's store alone: a walk's block may name a field `owner` and mean
+ * explain's store alone: a walk's block may name a field `concept` and mean
  * something else by it.
  */
 
@@ -347,7 +347,7 @@ export function sqliteInsightsStore(
     throw new InsightsStoreError(`the walk "${format.name}" read without its definition opens a store read-only: a reader writes nothing`);
   }
   migrate(db, options.readOnly === true, format);
-  const explains = format.kind === INSIGHTS_KIND;
+  const explains = isInsightsKind(format.kind);
 
   const insertInsight = db.prepare(`INSERT OR REPLACE INTO insight (${INSIGHT_COLUMNS}, run_id) VALUES (${"?, ".repeat(18)}?)`);
   const insertFailure = db.prepare(`INSERT OR REPLACE INTO failure (${FAILURE_COLUMNS}, run_id) VALUES (${"?, ".repeat(14)}?)`);
@@ -435,7 +435,7 @@ export function sqliteInsightsStore(
 
   // `->`, not `->>`: the JSON text keeps U+0000 and lone surrogates as ESCAPES, which a TEXT value would not survive.
   const selectSummary = db.prepare(
-    "SELECT level, block -> '$.description' AS description, block -> '$.owner' AS owner, block -> '$.concept' AS concept, block -> '$.boundedContextHint.name' AS context FROM insight WHERE id = ?",
+    "SELECT level, block -> '$.description' AS description, block -> '$.concept' AS concept, block -> '$.boundedContextHint.name' AS context FROM insight WHERE id = ?",
   );
   const jsonString = (value: unknown): string | undefined => {
     if (typeof value !== "string") return undefined;
@@ -448,7 +448,7 @@ export function sqliteInsightsStore(
     const level = LEVELS[Number(row["level"])] as Level;
     return {
       description: jsonString(row["description"]) ?? "",
-      concept: conceptLabel(level, { owner: jsonString(row["owner"]), concept: jsonString(row["concept"]), context: jsonString(row["context"]) }),
+      concept: conceptLabel(level, { concept: jsonString(row["concept"]), context: jsonString(row["context"]) }),
     };
   };
 
@@ -489,7 +489,7 @@ export function sqliteInsightsStore(
   };
 
   const ROW_COLUMNS =
-    "id, level, kind, name, file, origin, model, confidence, block -> '$.description' AS description, block -> '$.owner' AS owner, block -> '$.concept' AS block_concept, block -> '$.boundedContextHint.name' AS context";
+    "id, level, kind, name, file, origin, model, confidence, block -> '$.description' AS description, block -> '$.concept' AS block_concept, block -> '$.boundedContextHint.name' AS context";
   const rowOf = (row: SqliteRow): InsightRow => {
     const level = LEVELS[Number(row["level"])] as Level;
     return {
@@ -502,7 +502,7 @@ export function sqliteInsightsStore(
       model: text(row, "model"),
       confidence: Number(row["confidence"]),
       description: jsonString(row["description"]) ?? "",
-      concept: explains ? conceptLabel(level, { owner: jsonString(row["owner"]), concept: jsonString(row["block_concept"]), context: jsonString(row["context"]) }) : undefined,
+      concept: explains ? conceptLabel(level, { concept: jsonString(row["block_concept"]), context: jsonString(row["context"]) }) : undefined,
     };
   };
 
@@ -571,7 +571,7 @@ export function sqliteInsightsStore(
     if (!explains) return [];
     const hits: RulesHit[] = [];
     for (const row of selectRules.iterate(LEVEL_RANK.operation)) {
-      hits.push({ id: row["id"] as string, name: text(row, "name"), file: text(row, "file"), model: text(row, "model"), rules: JSON.parse(row["rules"] as string) as Rule[] });
+      hits.push({ id: row["id"] as string, name: text(row, "name"), file: text(row, "file"), model: text(row, "model"), rules: JSON.parse(row["rules"] as string) as StoredRule[] });
     }
     return hits.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   };

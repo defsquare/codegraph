@@ -95,6 +95,12 @@ export interface WalkSpec {
    * never by the chain, so it re-asks that unit and nothing above it. Absent, or undefined for a unit: nothing.
    */
   readonly asks?: (pack: ContextPack) => JsonValue | undefined;
+  /**
+   * The walk's prompt version (PLAN.md §31.4): what every fingerprint of it hashes as `promptVersion`, and what each
+   * record it writes carries as `prompt`. Absent: the engine's (`WALK_PROMPT_VERSION`), and no key on the record —
+   * every walk's hashes and records keep their bytes. Explain's is `PROMPT_VERSION`.
+   */
+  readonly prompt?: string;
 }
 
 /** The schema a prompt's answer is validated against: the level's block, or a cycle's `members` of it. */

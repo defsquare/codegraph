@@ -53,13 +53,13 @@ const OPTIONS: PlanOptions = {
 };
 
 function operationBlock(name: string): OperationBlock {
-  return { name, description: `Explains ${name}.`, safe: true, idempotent: true, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], domainTerms: [], words: [], confidence: 0.7 };
+  return { name, description: `Explains ${name}.`, safe: true, idempotent: true, handles: null, emits: [], preconditions: [], usesSpi: [], words: [], confidence: 0.7 };
 }
 function typeBlock(name: string): TypeBlock {
-  return { name, description: `Type ${name}.`, concept: "entity", eventKind: null, interfaceRole: null, aggregateRoot: null, containedIn: null, syncPattern: null, identity: "total", fields: [], invariants: [], stateMachine: null, relatesTo: [], exposes: [], dependsOn: [], domainTerms: [], words: [], confidence: 0.6 };
+  return { name, description: `Type ${name}.`, concept: "entity", eventKind: null, interfaceRole: null, syncPattern: null, identity: "total", contains: [], repositoryFor: null, about: null, sourcedFrom: null, invariants: [], stateMachine: null, words: [], confidence: 0.6 };
 }
 function moduleBlock(name: string): ModuleBlock {
-  return { name, description: `Module ${name}.`, apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.5 };
+  return { name, description: `Module ${name}.`, serviceKind: null, boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.5 };
 }
 
 /** The words a prompt lists for one member, by identifier: the lines under its "Words to define". */
@@ -358,7 +358,7 @@ describe("records stamped before the split (every dependent hashed its dependenc
       const { sources, comments, signatures, factsDigest, words } = pack;
       const model = unit.level === "operation" ? OPTIONS.models.leaf : OPTIONS.models.rollup;
       const dependencyFingerprints = unit.deps.map((d) => before.get(d) ?? "").sort();
-      before.set(unit.id, fingerprintOf({ level: unit.level, members: unit.members, model, sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words }));
+      before.set(unit.id, fingerprintOf({ level: unit.level, members: unit.members, model, sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words }, EXPLAIN.prompt));
     }
     return new Map([...records].map(([id, r]) => [id, { ...r, fingerprint: before.get(walk.unitOf.get(id)?.id ?? "") ?? "" }]));
   }

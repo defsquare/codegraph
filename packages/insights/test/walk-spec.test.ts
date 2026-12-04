@@ -9,7 +9,7 @@ import { buildWalk, type Unit } from "../src/order.js";
 import { planRun, stampedBeforeSplit, trivialKindOf, unitHashes, type PlanEnv, type PlanOptions } from "../src/plan.js";
 import { memoryBook } from "../src/records.js";
 import { executeRun, type Completer, type CompletionRequest } from "../src/run.js";
-import type { JsonSchema, Level } from "../src/schema.js";
+import { PROMPT_VERSION, WALK_PROMPT_VERSION, type JsonSchema, type Level } from "../src/schema.js";
 import { createSourceReader, mapReader } from "../src/source.js";
 import { UNFILTERED_SELECTION, resolveSelection, type TrivialPolicy } from "../src/selection.js";
 import type { WalkSpec } from "../src/spec.js";
@@ -269,17 +269,21 @@ describe("the fingerprint slot (PLAN.md §22.1, last row)", () => {
     return { level: unit(id).level, members: unit(id).members, model: "m", sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words };
   }
 
-  it("left empty — explain — every hash keeps its bytes", () => {
+  it("left empty — explain — every hash keeps its bytes but for the prompt version it hashes", () => {
     const { words: _, ...chained } = PINNED;
     expect(fingerprintOf(PINNED)).toBe("ed6ccf32826dba948a6783de4ab618411bd68a8ac44a260f4772e2c90c074e1e");
     expect(chainOf(chained)).toBe("dd333cb56cd77bffa2dc95eda2ae59568b5851c70d523752eac7d85bb93be421");
+    // The engine's prompt version is what a walk that names none hashes: those two are its hashes, kept.
+    expect(fingerprintOf(PINNED, WALK_PROMPT_VERSION)).toBe(fingerprintOf(PINNED));
+    expect(fingerprintOf(PINNED, PROMPT_VERSION)).not.toBe(fingerprintOf(PINNED));
 
     const { pack } = packs(EXPLAIN);
     const leaf = inputsBefore(m("g"), EXPLAIN, []);
     const { words: __, ...leafChained } = leaf;
-    expect(unitHashes(pack(m("g")), "m", 1, [], [])).toEqual({ level: "operation", fingerprint: fingerprintOf(leaf), chain: chainOf(leafChained) });
+    expect(EXPLAIN.prompt).toBe(PROMPT_VERSION);
+    expect(unitHashes(pack(m("g")), "m", 1, [], [])).toEqual({ level: "operation", fingerprint: fingerprintOf(leaf, PROMPT_VERSION), chain: chainOf(leafChained, PROMPT_VERSION) });
     const deps = ["b".repeat(64)];
-    expect(stampedBeforeSplit(pack(m("f")), "m", 1, deps, [])).toBe(fingerprintOf(inputsBefore(m("f"), EXPLAIN, deps)));
+    expect(stampedBeforeSplit(pack(m("f")), "m", 1, deps, [])).toBe(fingerprintOf(inputsBefore(m("f"), EXPLAIN, deps), PROMPT_VERSION));
   });
 
   it("filled, it moves the fingerprint, the chain and the pre-split stamp, by what it says", () => {
