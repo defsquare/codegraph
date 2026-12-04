@@ -25,11 +25,11 @@ import { isBareName, printName, printString } from "./names.js";
  */
 
 /**
- * WHAT SPECY HAS NOT RULED YET (PLAN.md §31.9), in ONE place so a ruling
- * changes one object: the level after a context's name, `opaque "…"` where the
- * type language has no word, and the evidence and finding comments of
- * `.dataop`, with the basis word after the anchor. (The fourth, a quoted name,
- * is `quoteName` in names.ts.)
+ * SPECY'S OBSERVED SYNTAX, in ONE place: what `domain.ebnf`'s `observed`
+ * conformance level adds to a strict model — the level word after a context's
+ * name and shortname, `opaque "…"` where the code or the answer holds no word
+ * of the type or expression language, and the evidence, basis and finding
+ * comments. (A quoted name, the fourth, is `quoteName` in names.ts.)
  */
 export const ADDITIONS = {
   /** 1. `context Ordering observed { … }`, after the shortname when there is one: `context Ordering (ORD) observed`. */
@@ -60,9 +60,9 @@ export const ADDITIONS = {
 export const BASIS_SENTENCE =
   "basis, after each anchor: declared, a fact of the code model; derived, computed from facts; claimed, an answer whose references passed their checks; said, a person's file.";
 
-/** Said once, in the header: what this text prints that `domain.ebnf` does not have yet. */
+/** Said once, in the header: the conformance level the text is written at, and what that level adds. */
 export const ADDITIONS_SENTENCE =
-  'beyond domain.ebnf until Specy rules (PLAN.md §31.9): the level after a context\'s name, opaque "…" where its type language has no word, @"…" names, and these comments.';
+  'written at Specy\'s observed conformance level, which adds: the level word after a context\'s name and shortname, opaque "..." where the code holds no word of the type or expression language, @"..." names, and the source, basis and finding comments.';
 
 const indent = (lines: readonly string[], by = "  "): string[] => lines.map((line) => (line === "" ? "" : `${by}${line}`));
 

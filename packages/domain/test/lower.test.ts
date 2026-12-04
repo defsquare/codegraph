@@ -337,6 +337,12 @@ describe("options", () => {
     expect(text).toContain("context OrderTaking observed {");
   });
 
+  it("says in its header the conformance level it is written at, as Specy ruled it, and nothing still to rule", () => {
+    const { text } = lowered(corpus(), READINGS);
+    expect(text).toContain("\n// written at Specy's observed conformance level, which adds: ");
+    expect(text).not.toMatch(/until Specy rules|beyond domain\.ebnf/u);
+  });
+
   it("counts readings it cannot place", () => {
     const { model } = lowered(corpus(), { ...READINGS, "java:gone/Gone": typeReading("entity") });
     expect(model.summary.notLowered["reading of an id the model does not hold"]).toBe(1);

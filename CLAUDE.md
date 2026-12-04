@@ -100,8 +100,8 @@ packages/dataop/     @codegraph/dataop — the model LOWERED into a Specy Data &
                      tables are data. A projection, never read back. Pure
                      computation (PLAN §26, docs/dataop.md).
 packages/domain/     @codegraph/domain — the model and explain's READINGS lowered
-                     into a Specy domain model (`.domain`, an `observed` level
-                     Specy has not ruled yet): `lower(graph, readings)` → a
+                     into a Specy domain model (`.domain`, Specy's `observed`
+                     conformance level): `lower(graph, readings)` → a
                      typed DomainModel built on dataop's lowering (modules,
                      concept elements, enums, fields, references, identity,
                      an aggregate's entities, `for`, `about`) and behaviour
@@ -115,7 +115,7 @@ packages/domain/     @codegraph/domain — the model and explain's READINGS lowe
                      readings are DECLARED here (never @codegraph/insights)
                      and pinned to explain's blocks by a CLI test.
                      `codegraph domain` projects explain's prompt-3 records
-                     into them; contexts are M31g.
+                     into them; a contexts file folds modules into contexts.
                      Imports core, analyzer and dataop alone (a boundary
                      test). Pure computation (PLAN §31.7, docs/domain.md).
 packages/behaviour/  @codegraph/behaviour — WHAT THE CODE DOES WHEN THE OUTSIDE

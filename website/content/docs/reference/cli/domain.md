@@ -75,7 +75,7 @@ Trimmed: the summary lists every reason with a count. An excerpt of `model.domai
 ```
 // A domain model lowered by codegraph from a code graph and explain's readings (observed, PLAN.md §31.7).
 // basis, after each anchor: declared, a fact of the code model; derived, computed from facts; claimed, an answer whose references passed their checks; said, a person's file.
-// beyond domain.ebnf until Specy rules (PLAN.md §31.9): the level after a context's name, opaque "…" where its type language has no word, @"…" names, and these comments.
+// written at Specy's observed conformance level, which adds: the level word after a context's name and shortname, opaque "..." where the code holds no word of the type or expression language, @"..." names, and the source, basis and finding comments.
 // contexts: no contexts file was given, so one context, named after the model, holds every module.
 // a concept answered below confidence 0.5 is written with the finding candidate-concept.
 // not lowered: reactions, temporal events, agreements, postconditions, resolves/creates/sets/service calls (PLAN.md §31.15).
@@ -202,7 +202,7 @@ domain contexts: 1 model call; writes model.contexts.json
 
 ## Not there yet
 
-- **Specy's grammar does not rule the level yet.** `observed`, `opaque "…"` in a predicate or a type, `@"…"` names and the basis after `// source:` are beyond `domain.ebnf`: the header lines of the file say which. `specy validate` refuses the file until Specy adopts them.
+- **Specy reads it from its parser 2.2.0 on.** The file is written at Specy's `observed` conformance level (`observed`, `opaque "…"` in a predicate or a type, `@"…"` names, the basis after `// source:`): from Specy's parser 2.2.0, `specy validate FILE` prints `OK, N finding(s)`, counting the findings it recomputes, not the `// FINDING:` lines the file writes; an older Specy refuses the word `observed`.
 - Reactions, temporal events, agreements, postconditions and the steps of an operation (`creates`, `sets`, service calls) are not lowered.
 
 ## Exit codes

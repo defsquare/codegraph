@@ -1,6 +1,6 @@
 // A domain model lowered by codegraph from a code graph and explain's readings (observed, PLAN.md §31.7).
 // basis, after each anchor: declared, a fact of the code model; derived, computed from facts; claimed, an answer whose references passed their checks; said, a person's file.
-// beyond domain.ebnf until Specy rules (PLAN.md §31.9): the level after a context's name, opaque "…" where its type language has no word, @"…" names, and these comments.
+// written at Specy's observed conformance level, which adds: the level word after a context's name and shortname, opaque "..." where the code holds no word of the type or expression language, @"..." names, and the source, basis and finding comments.
 // contexts: a contexts file's, said: the modules of each context, the map's patterns, the subdomains; a position in the map is the import graph's, else the file's.
 // a concept answered below confidence 0.5 is written with the finding candidate-concept.
 // not lowered: reactions, temporal events, agreements, postconditions, resolves/creates/sets/service calls (PLAN.md §31.15).

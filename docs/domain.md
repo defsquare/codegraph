@@ -5,7 +5,7 @@ Specy **domain model** (`.domain`): modules, and in them entities,
 aggregates, values, enums, events, commands, queries, services, repositories
 and interfaces, with their fields, references and identity, their
 operations, preconditions, events, invariants and state machines. The text is
-at an `observed` level that Specy has not ruled yet (PLAN.md §31.9). The
+at Specy's `observed` conformance level (PLAN.md §31.9, ruled). The
 design is PLAN.md §31.7; the target language is Specy's
 `DOMAIN-METAMODEL.md` and `domain.ebnf`.
 
@@ -171,10 +171,17 @@ about. The closed list is `FINDING_CODES`: §31.7's thirteen, and
 `unqualified-dependency` and `mutual-dependency` are about contexts, and are
 written only with a contexts file (DM-25).
 
-## DM-9 · What the text prints beyond `domain.ebnf`, until Specy rules
+## DM-9 · What the text prints at Specy's `observed` level
 
-PLAN.md §31.9 asks Specy for three changes; the printer writes them, in one
-object (`ADDITIONS` in `print.ts`), so a ruling changes one place:
+PLAN.md §31.9 asked Specy for three changes, and Specy ruled them into
+`domain.ebnf` as the `observed` conformance level. The printer writes them in
+one object (`ADDITIONS` in `print.ts`), and the header says so in one line:
+`// written at Specy's observed conformance level, which adds: …`. Specy's
+domain parser accepts a lowered file from its version 2.2.0 on: `specy
+validate FILE` prints `OK, N finding(s)`, counting the findings it can
+recompute, not the `// FINDING:` testimonies the file writes; an older Specy
+refuses the word `observed`. §31.11's four properties (DM-11) stay
+codegraph's own gate: Specy is not a dependency.
 
 1. **The level** after the context's name: `context Src observed { … }`.
    Under it the clauses a strict model requires and the lowering cannot
