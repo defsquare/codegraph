@@ -249,6 +249,8 @@ export const EXPLAIN_WALK: WalkSpec = {
   words: { reads: readsWordsOf },
   // An emitted event and a precondition cite their line (prompt 3), so an operation's source is numbered, rules or not.
   numbered: (level) => level === "operation",
+  // An operation refers to a command, an event or a port by id: the types it names are listed with theirs (§31.3).
+  namesTypes: (level) => level === "operation",
   prompt: PROMPT_VERSION,
 };
 

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { identityView } from "@codegraph/analyzer";
 import { describe, expect, it } from "vitest";
-import { contextPackFor, type ContextEnv, type Speller } from "../src/context.js";
+import { contextPackFor, packInputs, type ContextEnv, type Speller } from "../src/context.js";
 import { chainOf, fingerprintOf, type FingerprintInputs } from "../src/fingerprint.js";
 import { buildWalk, type Unit } from "../src/order.js";
 import { planRun, stampedBeforeSplit, trivialKindOf, unitHashes, type PlanEnv, type PlanOptions } from "../src/plan.js";
@@ -266,7 +266,8 @@ describe("the fingerprint slot (PLAN.md §22.1, last row)", () => {
   function inputsBefore(id: string, spec: WalkSpec, dependencyFingerprints: readonly string[]): FingerprintInputs {
     const { pack, unit } = packs(spec);
     const { sources, comments, signatures, factsDigest, words } = pack(id);
-    return { level: unit(id).level, members: unit(id).members, model: "m", sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words };
+    // A spec's own pack inputs (explain's `## Types named`) are hashed as they always are; the slot is `walk`.
+    return { level: unit(id).level, members: unit(id).members, model: "m", sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words, ...packInputs(pack(id)) };
   }
 
   it("left empty — explain — every hash keeps its bytes but for the prompt version it hashes", () => {

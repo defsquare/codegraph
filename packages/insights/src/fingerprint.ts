@@ -65,6 +65,8 @@ export interface FingerprintInputs {
   readonly quotes?: JsonValue;
   /** `context.directories` (M27d): each directory the prompt shows, with what it holds. Absent when it shows none. */
   readonly directories?: JsonValue;
+  /** Per member, the types `## Types named` lists, by id and name (`WalkSpec.namesTypes`). Absent for a spec that names none. */
+  readonly typesNamed?: JsonValue;
 }
 
 /** JSON with object keys sorted at every level, so equal values hash equal. */

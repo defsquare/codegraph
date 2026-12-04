@@ -99,17 +99,17 @@
    "explain/1": {
     "units": "5d824f1bdc576959c85e47929e25b8cc0573ae5d4badb5f5898184719cca6c76",
     "walk": "9282810e4cc34c87e95dbb446a8145df1cab738cbba66ec6ee02f7abb4fabddf",
-    "steps": "20db2173e6a5c4273841ba15085c8f81b8e0d2f12a2d80c75e18dd9eb640c1db",
-    "estimates": "{\"calls\":68,\"promptTokens\":132905,\"completionTokens\":51630,\"byLevel\":{\"operation\":{\"calls\":48,\"promptTokens\":91565,\"completionTokens\":30360,\"units\":57},\"type\":{\"calls\":17,\"promptTokens\":35971,\"completionTokens\":15110,\"units\":17},\"module\":{\"calls\":3,\"promptTokens\":5369,\"completionTokens\":6160,\"units\":3}},\"byStatus\":{\"llm\":68,\"template\":9,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "8a1d5ba73e469001f89df32f7244c253ef528390b391547a56fa13ff215c6ba6",
+    "steps": "5f701284beca21ccf7613ab6ff5d76adbc26dbebc889ddada0545e8c84dd68a4",
+    "estimates": "{\"calls\":68,\"promptTokens\":134518,\"completionTokens\":51630,\"byLevel\":{\"operation\":{\"calls\":48,\"promptTokens\":93178,\"completionTokens\":30360,\"units\":57},\"type\":{\"calls\":17,\"promptTokens\":35971,\"completionTokens\":15110,\"units\":17},\"module\":{\"calls\":3,\"promptTokens\":5369,\"completionTokens\":6160,\"units\":3}},\"byStatus\":{\"llm\":68,\"template\":9,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "c971d428a89de5f8380182d429648db18bef160901d3d13c37403af03e22b6aa",
     "count": 77
    },
    "explain/2": {
     "units": "5d824f1bdc576959c85e47929e25b8cc0573ae5d4badb5f5898184719cca6c76",
     "walk": "9282810e4cc34c87e95dbb446a8145df1cab738cbba66ec6ee02f7abb4fabddf",
-    "steps": "58409a5f7395d8715b3be2a1d52dbf86b4fab5289246547258b5a88e1ad56774",
-    "estimates": "{\"calls\":68,\"promptTokens\":135637,\"completionTokens\":51630,\"byLevel\":{\"operation\":{\"calls\":48,\"promptTokens\":91758,\"completionTokens\":30360,\"units\":57},\"type\":{\"calls\":17,\"promptTokens\":38510,\"completionTokens\":15110,\"units\":17},\"module\":{\"calls\":3,\"promptTokens\":5369,\"completionTokens\":6160,\"units\":3}},\"byStatus\":{\"llm\":68,\"template\":9,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "401d4d96d5680869f2bbce2c537aad2db9a0acc5047ebcc775adbcff42cc4873",
+    "steps": "b5cefc0d4440888a6fa3a20e70b7d2c27ffc11d286b236650d07988f40e86d19",
+    "estimates": "{\"calls\":68,\"promptTokens\":137251,\"completionTokens\":51630,\"byLevel\":{\"operation\":{\"calls\":48,\"promptTokens\":93372,\"completionTokens\":30360,\"units\":57},\"type\":{\"calls\":17,\"promptTokens\":38510,\"completionTokens\":15110,\"units\":17},\"module\":{\"calls\":3,\"promptTokens\":5369,\"completionTokens\":6160,\"units\":3}},\"byStatus\":{\"llm\":68,\"template\":9,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "f4a1301a01e64a405055658c1eb7f0ef21305453c22e4285e2cf64cfcb817e58",
     "count": 77
    },
    "walk/1": {
@@ -133,17 +133,17 @@
    "explain/1": {
     "units": "d6f97ad3768882810e97e81156b6fb31c6af164b53fe2f5cea3c802c3ee3c687",
     "walk": "a72d0ceb83bae0e2ecfac669b1e309faf43d815012002dbf9adf880d9bbb75bc",
-    "steps": "f372ab9f60ee27d5d0896c7a4d761d0dd8cdcb53aa1fbfc0c02d21d0a947123b",
-    "estimates": "{\"calls\":84,\"promptTokens\":163718,\"completionTokens\":68295,\"byLevel\":{\"operation\":{\"calls\":56,\"promptTokens\":106312,\"completionTokens\":38320,\"units\":69},\"type\":{\"calls\":24,\"promptTokens\":50260,\"completionTokens\":22660,\"units\":24},\"module\":{\"calls\":4,\"promptTokens\":7146,\"completionTokens\":7315,\"units\":4}},\"byStatus\":{\"llm\":84,\"template\":13,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "75a83d48fb5703d9e7226a78d9cee5fc6f37871c3acb451f4c88e41070ff8868",
+    "steps": "41e90d6945378a819327e4019c1982104149180a1eeec3b2919e28f564ce4ec3",
+    "estimates": "{\"calls\":84,\"promptTokens\":166198,\"completionTokens\":68295,\"byLevel\":{\"operation\":{\"calls\":56,\"promptTokens\":108792,\"completionTokens\":38320,\"units\":69},\"type\":{\"calls\":24,\"promptTokens\":50260,\"completionTokens\":22660,\"units\":24},\"module\":{\"calls\":4,\"promptTokens\":7146,\"completionTokens\":7315,\"units\":4}},\"byStatus\":{\"llm\":84,\"template\":13,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "33f9a1a5e155a17a293048ae42c4388bf09907ccb5061f08133c2dd2b9693aa4",
     "count": 97
    },
    "explain/2": {
     "units": "d6f97ad3768882810e97e81156b6fb31c6af164b53fe2f5cea3c802c3ee3c687",
     "walk": "a72d0ceb83bae0e2ecfac669b1e309faf43d815012002dbf9adf880d9bbb75bc",
-    "steps": "2ed3f54023578f69cd2e06ed246f35d6a42e47c552fa7313c530bed191009250",
-    "estimates": "{\"calls\":84,\"promptTokens\":167801,\"completionTokens\":68295,\"byLevel\":{\"operation\":{\"calls\":56,\"promptTokens\":106519,\"completionTokens\":38320,\"units\":69},\"type\":{\"calls\":24,\"promptTokens\":54136,\"completionTokens\":22660,\"units\":24},\"module\":{\"calls\":4,\"promptTokens\":7146,\"completionTokens\":7315,\"units\":4}},\"byStatus\":{\"llm\":84,\"template\":13,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "1e5e2b7ce8d3bffb461fdfeb15d0e8f19af85e4df97db500ec38970f9d34a3b8",
+    "steps": "a7ceadfb0e5ee835794006abe3784cb8fec97ba1b34e2395d755541e0c41918a",
+    "estimates": "{\"calls\":84,\"promptTokens\":170281,\"completionTokens\":68295,\"byLevel\":{\"operation\":{\"calls\":56,\"promptTokens\":108999,\"completionTokens\":38320,\"units\":69},\"type\":{\"calls\":24,\"promptTokens\":54136,\"completionTokens\":22660,\"units\":24},\"module\":{\"calls\":4,\"promptTokens\":7146,\"completionTokens\":7315,\"units\":4}},\"byStatus\":{\"llm\":84,\"template\":13,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "4a2e13043bf6754e043927d63989d5d68f789a84d658f49670bc7119116041bc",
     "count": 97
    },
    "walk/1": {
@@ -167,17 +167,17 @@
    "explain/1": {
     "units": "1ceaaf159703df8b3338dd3a8fe13ea02018bac1834964d353a6d4c83b9c7c10",
     "walk": "a88a5430402228bf92266076e33ecdfbc684e9126627dd21e51ebb60a7e69bf8",
-    "steps": "c54bec9e16d181c307abc5beca26c27b2545cd53c3c97f7078fdf3945235a827",
-    "estimates": "{\"calls\":96,\"promptTokens\":179034,\"completionTokens\":83390,\"byLevel\":{\"operation\":{\"calls\":48,\"promptTokens\":90979,\"completionTokens\":32040,\"units\":51},\"type\":{\"calls\":23,\"promptTokens\":44493,\"completionTokens\":17830,\"units\":23},\"module\":{\"calls\":25,\"promptTokens\":43562,\"completionTokens\":33520,\"units\":25}},\"byStatus\":{\"llm\":96,\"template\":3,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "b9eaee6760645406bcff530463219f1a108a77ed0569371dfb00c40aeaba7d3c",
+    "steps": "60b5ec5cc4ec5e16e79dc7b5ea337591568679708906314db84d56331964ce6a",
+    "estimates": "{\"calls\":96,\"promptTokens\":181117,\"completionTokens\":83390,\"byLevel\":{\"operation\":{\"calls\":48,\"promptTokens\":93062,\"completionTokens\":32040,\"units\":51},\"type\":{\"calls\":23,\"promptTokens\":44493,\"completionTokens\":17830,\"units\":23},\"module\":{\"calls\":25,\"promptTokens\":43562,\"completionTokens\":33520,\"units\":25}},\"byStatus\":{\"llm\":96,\"template\":3,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "2d5a77b0903dd5f81891fb3e18b8290e9d3567569bbf39e740e36ec0cdc0682e",
     "count": 99
    },
    "explain/2": {
     "units": "1ceaaf159703df8b3338dd3a8fe13ea02018bac1834964d353a6d4c83b9c7c10",
     "walk": "a88a5430402228bf92266076e33ecdfbc684e9126627dd21e51ebb60a7e69bf8",
-    "steps": "f042c7ec5d8179dc244600fd10fdf28ec5136ee096163646b84a9f6793bb717f",
-    "estimates": "{\"calls\":96,\"promptTokens\":181431,\"completionTokens\":83390,\"byLevel\":{\"operation\":{\"calls\":48,\"promptTokens\":91047,\"completionTokens\":32040,\"units\":51},\"type\":{\"calls\":23,\"promptTokens\":45290,\"completionTokens\":17830,\"units\":23},\"module\":{\"calls\":25,\"promptTokens\":45094,\"completionTokens\":33520,\"units\":25}},\"byStatus\":{\"llm\":96,\"template\":3,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "316fd7be429919a50cdb7c8c77f380e9b560f65408a6ec8d14e20f99433c16d9",
+    "steps": "7ef5dd5a473e8b344b63fa7c933a4d55a80ed09dd956fd1bbe869dc52b21c84f",
+    "estimates": "{\"calls\":96,\"promptTokens\":183513,\"completionTokens\":83390,\"byLevel\":{\"operation\":{\"calls\":48,\"promptTokens\":93129,\"completionTokens\":32040,\"units\":51},\"type\":{\"calls\":23,\"promptTokens\":45290,\"completionTokens\":17830,\"units\":23},\"module\":{\"calls\":25,\"promptTokens\":45094,\"completionTokens\":33520,\"units\":25}},\"byStatus\":{\"llm\":96,\"template\":3,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "fb4933bee32b880e6d3eddf81460b7f602dd09b958ba19eee4918fc4889d1f80",
     "count": 99
    },
    "walk/1": {
@@ -201,17 +201,17 @@
    "explain/1": {
     "units": "cbaa247e1a3e452bd2d7dd097eebe7def61fd4238ccd797fe8646d33a2d83f0f",
     "walk": "5b08770f0f1a93629385a1d135e56902fdd6c241d0fab1c79c1e3e666c23e4eb",
-    "steps": "923f8a43a407af9d153920f2819a9f18833abb8d4896577c6f2f352fbbcc6369",
-    "estimates": "{\"calls\":105,\"promptTokens\":199488,\"completionTokens\":103925,\"byLevel\":{\"operation\":{\"calls\":56,\"promptTokens\":106050,\"completionTokens\":40240,\"units\":57},\"type\":{\"calls\":26,\"promptTokens\":53482,\"completionTokens\":27680,\"units\":26},\"module\":{\"calls\":23,\"promptTokens\":39956,\"completionTokens\":36005,\"units\":23}},\"byStatus\":{\"llm\":105,\"template\":1,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "9342db425e3b199df105591b0656d227fa8bdcb8d273de215f48175b1379a3f3",
+    "steps": "51660da35928c29f991111ee0ab83e948469c5def3c24bf778b88a11fbf6dbb1",
+    "estimates": "{\"calls\":105,\"promptTokens\":201237,\"completionTokens\":103925,\"byLevel\":{\"operation\":{\"calls\":56,\"promptTokens\":107799,\"completionTokens\":40240,\"units\":57},\"type\":{\"calls\":26,\"promptTokens\":53482,\"completionTokens\":27680,\"units\":26},\"module\":{\"calls\":23,\"promptTokens\":39956,\"completionTokens\":36005,\"units\":23}},\"byStatus\":{\"llm\":105,\"template\":1,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "5133c0ceaa8ecf15b76bea798553c9f91cfc3ef23e98d30b3b684d51af964010",
     "count": 106
    },
    "explain/2": {
     "units": "cbaa247e1a3e452bd2d7dd097eebe7def61fd4238ccd797fe8646d33a2d83f0f",
     "walk": "5b08770f0f1a93629385a1d135e56902fdd6c241d0fab1c79c1e3e666c23e4eb",
-    "steps": "7c16fa813db5743ab9041d9cb0066e8dccf8b8751e5c6aa948a37a1ba80345bb",
-    "estimates": "{\"calls\":105,\"promptTokens\":212726,\"completionTokens\":103925,\"byLevel\":{\"operation\":{\"calls\":56,\"promptTokens\":106245,\"completionTokens\":40240,\"units\":57},\"type\":{\"calls\":26,\"promptTokens\":61585,\"completionTokens\":27680,\"units\":26},\"module\":{\"calls\":23,\"promptTokens\":44896,\"completionTokens\":36005,\"units\":23}},\"byStatus\":{\"llm\":105,\"template\":1,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "e9fa6314abd19c8ebec902471fc1cf244c5ee1fe8ad2ba5aeea109110f0bd680",
+    "steps": "3d910dbe903fb5f17285670452f471616a8261312d4b602555642694659d5bc3",
+    "estimates": "{\"calls\":105,\"promptTokens\":214474,\"completionTokens\":103925,\"byLevel\":{\"operation\":{\"calls\":56,\"promptTokens\":107993,\"completionTokens\":40240,\"units\":57},\"type\":{\"calls\":26,\"promptTokens\":61585,\"completionTokens\":27680,\"units\":26},\"module\":{\"calls\":23,\"promptTokens\":44896,\"completionTokens\":36005,\"units\":23}},\"byStatus\":{\"llm\":105,\"template\":1,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "ac84323e2567582b505a1b37a726c4528b69b5f3c07b61f94b915ba9642982dc",
     "count": 106
    },
    "walk/1": {
@@ -235,17 +235,17 @@
    "explain/1": {
     "units": "28990b2abd92c4905abd10414f6376c3b61e1fb2cee0d419550c1fbfeb8e17d9",
     "walk": "b182acc2c8186e32e683a97558e128342bec2437195a047cb9c69318694a50ef",
-    "steps": "a422756b32911e6b24de246f285439bf9507071d6ce9b603dc120d2c3f2852e8",
-    "estimates": "{\"calls\":105,\"promptTokens\":197454,\"completionTokens\":105605,\"byLevel\":{\"operation\":{\"calls\":45,\"promptTokens\":84851,\"completionTokens\":30860,\"units\":45},\"type\":{\"calls\":32,\"promptTokens\":62761,\"completionTokens\":30760,\"units\":32},\"module\":{\"calls\":28,\"promptTokens\":49842,\"completionTokens\":43985,\"units\":27}},\"byStatus\":{\"llm\":104,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "d86b5a2ca9df04c8be0f8a3b7597e00aa04189673c1792f4ad56f9c9ec183d67",
+    "steps": "98c277ab86b58ea3ca9e02c5bd6a4a7b4722aae6c1c18836f344d25a301f7923",
+    "estimates": "{\"calls\":105,\"promptTokens\":198865,\"completionTokens\":105605,\"byLevel\":{\"operation\":{\"calls\":45,\"promptTokens\":86262,\"completionTokens\":30860,\"units\":45},\"type\":{\"calls\":32,\"promptTokens\":62761,\"completionTokens\":30760,\"units\":32},\"module\":{\"calls\":28,\"promptTokens\":49842,\"completionTokens\":43985,\"units\":27}},\"byStatus\":{\"llm\":104,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "64ae6d79989162f3d88e4252e491439955e2be5457944f014b3fa768567e0ec4",
     "count": 104
    },
    "explain/2": {
     "units": "28990b2abd92c4905abd10414f6376c3b61e1fb2cee0d419550c1fbfeb8e17d9",
     "walk": "b182acc2c8186e32e683a97558e128342bec2437195a047cb9c69318694a50ef",
-    "steps": "dc9c0492db5621fb4fac11eb701382de605769bb2f964de7c9dd7b80ced38a13",
-    "estimates": "{\"calls\":105,\"promptTokens\":213903,\"completionTokens\":105605,\"byLevel\":{\"operation\":{\"calls\":45,\"promptTokens\":84985,\"completionTokens\":30860,\"units\":45},\"type\":{\"calls\":32,\"promptTokens\":64068,\"completionTokens\":30760,\"units\":32},\"module\":{\"calls\":28,\"promptTokens\":64850,\"completionTokens\":43985,\"units\":27}},\"byStatus\":{\"llm\":104,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "9088581e1b837b00b44856b8b0270fb5282285209a8dceba28e5f1641e83edad",
+    "steps": "25072dd42ddb8d41fbe9cb73d7cd82c5ede646bddeec08aa9ec18b0e4256b4e7",
+    "estimates": "{\"calls\":105,\"promptTokens\":215314,\"completionTokens\":105605,\"byLevel\":{\"operation\":{\"calls\":45,\"promptTokens\":86396,\"completionTokens\":30860,\"units\":45},\"type\":{\"calls\":32,\"promptTokens\":64068,\"completionTokens\":30760,\"units\":32},\"module\":{\"calls\":28,\"promptTokens\":64850,\"completionTokens\":43985,\"units\":27}},\"byStatus\":{\"llm\":104,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "09ffe2745b4e741c3d0170c5c99bb9cc54722ff5bc44e0c82f8991c5f0337043",
     "count": 104
    },
    "walk/1": {
@@ -269,17 +269,17 @@
    "explain/1": {
     "units": "4a143fd6966d2143909a3aa08d1723979daf79e7006e50a66c68b7c39c46ab14",
     "walk": "4ef3f5cb7531bd1fa44a2f6bbf7f15a43f0a2d8bf1e0fc99efac48ae423c550a",
-    "steps": "befa477e23fb2401bdb99d456d689d06df18645cc298639764992d830f6ba2e0",
-    "estimates": "{\"calls\":194,\"promptTokens\":359050,\"completionTokens\":177775,\"byLevel\":{\"operation\":{\"calls\":65,\"promptTokens\":122214,\"completionTokens\":49630,\"units\":65},\"type\":{\"calls\":79,\"promptTokens\":148549,\"completionTokens\":56390,\"units\":79},\"module\":{\"calls\":50,\"promptTokens\":88287,\"completionTokens\":71755,\"units\":50}},\"byStatus\":{\"llm\":194,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "c255dd13222c85987dbf5e0fd32446de60937f2579c7d5dae10fbb7d0175a014",
+    "steps": "1f486538fba2ffb9748caf3951c9d86532da0cafec46c3e5137f02f3fdb83aaf",
+    "estimates": "{\"calls\":194,\"promptTokens\":360648,\"completionTokens\":177775,\"byLevel\":{\"operation\":{\"calls\":65,\"promptTokens\":123812,\"completionTokens\":49630,\"units\":65},\"type\":{\"calls\":79,\"promptTokens\":148549,\"completionTokens\":56390,\"units\":79},\"module\":{\"calls\":50,\"promptTokens\":88287,\"completionTokens\":71755,\"units\":50}},\"byStatus\":{\"llm\":194,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "bdcf96171f6f16027704b2a9f3a3f44bb2e380de57f36f5b7ec9a4032f6531db",
     "count": 194
    },
    "explain/2": {
     "units": "4a143fd6966d2143909a3aa08d1723979daf79e7006e50a66c68b7c39c46ab14",
     "walk": "4ef3f5cb7531bd1fa44a2f6bbf7f15a43f0a2d8bf1e0fc99efac48ae423c550a",
-    "steps": "81c655eecc0d444b31a3923adb46dd78ffb3ba1a3472672f33e06bdb4b4e23da",
-    "estimates": "{\"calls\":194,\"promptTokens\":362365,\"completionTokens\":177775,\"byLevel\":{\"operation\":{\"calls\":65,\"promptTokens\":122287,\"completionTokens\":49630,\"units\":65},\"type\":{\"calls\":79,\"promptTokens\":149991,\"completionTokens\":56390,\"units\":79},\"module\":{\"calls\":50,\"promptTokens\":90087,\"completionTokens\":71755,\"units\":50}},\"byStatus\":{\"llm\":194,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
-    "prompts": "7d8d570145e582091c18544ca1edb13c84e9dadf2a302a6093543ef109c71b5b",
+    "steps": "3ce5325359b39345fac3064993351c93a2b5c2979eceead3ff411df1d129ea08",
+    "estimates": "{\"calls\":194,\"promptTokens\":363964,\"completionTokens\":177775,\"byLevel\":{\"operation\":{\"calls\":65,\"promptTokens\":123886,\"completionTokens\":49630,\"units\":65},\"type\":{\"calls\":79,\"promptTokens\":149991,\"completionTokens\":56390,\"units\":79},\"module\":{\"calls\":50,\"promptTokens\":90087,\"completionTokens\":71755,\"units\":50}},\"byStatus\":{\"llm\":194,\"template\":0,\"reuse\":0,\"skip-scope\":0,\"skip-budget\":0}}",
+    "prompts": "9d3d33d3158a6d9f575482dd3110b4100e796f8f6ad3cc7222a8b669fb42f1fb",
     "count": 194
    },
    "walk/1": {

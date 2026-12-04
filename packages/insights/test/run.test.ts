@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Edge, Entity } from "@codegraph/core";
-import { contextPackFor, type Speller } from "../src/context.js";
+import { contextPackFor, packInputs, type Speller } from "../src/context.js";
 import { fingerprintOf } from "../src/fingerprint.js";
 import { buildWalk } from "../src/order.js";
 import { planRun, retryScope, type PlanEnv, type PlanOptions, type RunPlan } from "../src/plan.js";
@@ -358,7 +358,8 @@ describe("records stamped before the split (every dependent hashed its dependenc
       const { sources, comments, signatures, factsDigest, words } = pack;
       const model = unit.level === "operation" ? OPTIONS.models.leaf : OPTIONS.models.rollup;
       const dependencyFingerprints = unit.deps.map((d) => before.get(d) ?? "").sort();
-      before.set(unit.id, fingerprintOf({ level: unit.level, members: unit.members, model, sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words }, EXPLAIN.prompt));
+      // What the pack adds of its own (prompt 3's `## Types named`) is not what the split changed: hashed as now.
+      before.set(unit.id, fingerprintOf({ level: unit.level, members: unit.members, model, sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words, ...packInputs(pack) }, EXPLAIN.prompt));
     }
     return new Map([...records].map(([id, r]) => [id, { ...r, fingerprint: before.get(walk.unitOf.get(id)?.id ?? "") ?? "" }]));
   }

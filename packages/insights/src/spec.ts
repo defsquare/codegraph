@@ -101,6 +101,12 @@ export interface WalkSpec {
    * every walk's hashes and records keep their bytes. Explain's is `PROMPT_VERSION`.
    */
   readonly prompt?: string;
+  /**
+   * The levels whose prompts list, under `## Types named`, the corpus types a fully shown member's signature, field
+   * accesses, calls and throw sites name — each once, by its id (PLAN.md §31.3) — so an answer can refer to one it was
+   * not quoted. Absent, or false for a level: no section, nothing collected, every hash as before.
+   */
+  readonly namesTypes?: (level: Level) => boolean;
 }
 
 /** The schema a prompt's answer is validated against: the level's block, or a cycle's `members` of it. */
