@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readModelFileSync } from "@codegraph/core";
 import { buildDomainFacts, buildGraph, identityView, loadModels } from "@codegraph/analyzer";
+import { COMPLETION_TOKENS_PER_BLOCK, COMPLETION_TOKENS_PER_RULE } from "@codegraph/insights";
 import { fakeLlmClient, type LlmRequest } from "@codegraph/llm";
 import { parseInvocation } from "../src/args.js";
 import { explainCommand, realSeam, type ExplainSeam } from "../src/commands/explain.js";
@@ -142,8 +143,8 @@ describe("estimate-fit on the fake client's store", { timeout: 60_000 }, () => {
   it("prints its tables, and refuses a call without --src", () => {
     const text = execFileSync(process.execPath, [SCRIPT, model, "--src", SRC], { encoding: "utf8" });
     expect(text).toMatch(/== operation: \d+ units, \d+ calls/u);
-    expect(text).toMatch(/block\s+fitted\s+300\s+now\s+470/u);
-    expect(text).toMatch(/rule\s+fitted\s+150\s+now\s+265/u);
+    expect(text).toMatch(new RegExp(`block\\s+fitted\\s+300\\s+now\\s+${COMPLETION_TOKENS_PER_BLOCK.operation}`, "u"));
+    expect(text).toMatch(new RegExp(`rule\\s+fitted\\s+150\\s+now\\s+${COMPLETION_TOKENS_PER_RULE}`, "u"));
     const refused = spawnSync(process.execPath, [SCRIPT, model], { encoding: "utf8" });
     expect(refused.status).toBe(2);
     expect(refused.stderr).toContain("usage: estimate-fit.mjs MODEL --src DIR");

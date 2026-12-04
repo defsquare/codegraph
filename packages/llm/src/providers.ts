@@ -42,9 +42,18 @@ export interface PromptOverhead {
   readonly schema: boolean;
 }
 
-/** The key adapters send the schema as a response format, billed as nothing measurable (PetClinic, +115 median per operation call). */
+/**
+ * Prompt tokens OpenRouter bills per call beyond characters / 4 of the system and user text: the request's envelope
+ * and the response schema it sends as a response format. Fitted on the two live runs of prompt 3 (gpt-5.6-luna,
+ * 106 and 4,169 calls): +251…+264 and +246…+251 per call. Per level it is not flat — more on an operation (its schema
+ * holds the rules), less on a module, whose long text counts under characters / 4 — so it holds over a whole run only.
+ */
+export const OPENROUTER_ENVELOPE_TOKENS = 250;
+
+/** What each adapter adds to every prompt, for an estimate. Cloudflare's gateway sends the same request shape but was never measured: nothing. */
 export function promptOverhead(provider: Provider): PromptOverhead {
-  return provider === "claude-code" ? { perCall: CLAUDE_CODE_SCAFFOLD_TOKENS, schema: true } : { perCall: 0, schema: false };
+  if (provider === "claude-code") return { perCall: CLAUDE_CODE_SCAFFOLD_TOKENS, schema: true };
+  return provider === "openrouter" ? { perCall: OPENROUTER_ENVELOPE_TOKENS, schema: false } : { perCall: 0, schema: false };
 }
 
 /** What resolution knows beyond the environment: the outcome of looking for the Claude Code binary. Absent = not looked for = not configured. */
