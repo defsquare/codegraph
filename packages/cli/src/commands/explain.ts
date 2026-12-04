@@ -162,6 +162,7 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
     journal: true,
     boundaries,
     entriesOnly: given.entriesOnly,
+    noBoundaries: inputs.noBoundaries,
     ...(concepts === undefined ? {} : { concepts }),
     spec: (env) => customizeExplain(ruled ? explainWithRules(env.units) : EXPLAIN_WALK, customization, env),
     selection: (env): Selection | undefined => {
@@ -205,6 +206,7 @@ function headerFor(run: HeaderInputs, identity: WalkIdentity | undefined): Insig
     ...(run.provider === undefined ? {} : { provider: run.provider }),
     depth: run.depth,
     source: { paths: [...run.paths], langs: [...run.langs], view: { name: run.view.name, filters: [...run.view.filters] } },
+    ...(run.entries === undefined ? {} : { entries: { count: run.entries.count, digest: run.entries.digest } }),
   };
 }
 

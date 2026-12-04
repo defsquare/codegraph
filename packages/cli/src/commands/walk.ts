@@ -69,7 +69,7 @@ export async function walkCommand(options: WalkOptions, io: IoSink, seam?: WalkS
   const given = boundariesFor(selectors, options.boundaries, options.walk ?? "the default definition with these flags", fs);
   const boundaries = given.selectors;
   const concepts = conceptsFor(selectors, boundaries, options.models[0] ?? "", options.insights, (line) => errLine(io, line));
-  const run = { ...definedRun(compileDefinition(definition, boundaries === undefined ? {} : { boundaries }), options, boundaries, concepts), entriesOnly: given.entriesOnly };
+  const run = { ...definedRun(compileDefinition(definition, boundaries === undefined ? {} : { boundaries }), options, boundaries, concepts), entriesOnly: given.entriesOnly, noBoundaries: options.noBoundaries };
   const runner = await import("./walk-run.js");
   return runner.runWalk(options, run, io, seam ?? runner.realSeam());
 }
@@ -216,6 +216,7 @@ function definedRun(compiled: CompiledWalk, options: WalkOptions, boundaries: Bo
       ...(run.provider === undefined ? {} : { provider: run.provider }),
       depth: run.depth,
       source: { paths: [...run.paths], langs: [...run.langs], view: { name: run.view.name, filters: [...run.view.filters] } },
+      ...(run.entries === undefined ? {} : { entries: { count: run.entries.count, digest: run.entries.digest } }),
     }),
   };
 }
