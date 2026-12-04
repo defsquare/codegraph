@@ -54,11 +54,17 @@ describe("a name the grammar cannot read bare", () => {
     ["order", "type"],
     ["Größe", "identifier"],
     ["2fa", "identifier"],
-    ['say "hi"', "type"],
     ["back\\slash", "identifier"],
   ] as const)("%j in a %s position is quoted and lexes back to itself", (name, position) => {
     expect(isBareName(name, position)).toBe(false);
     expect(lex(printName(name, position))).toEqual([{ kind: "quoted", text: name, line: 1 }]);
+  });
+
+  it("writes no escape, as domain.ebnf's quotedName has none: a backslash as it is, `\"` as `'`, a line break as a space", () => {
+    expect(printName("back\\slash", "identifier")).toBe('@"back\\slash"');
+    expect(printName('say "hi"', "type")).toBe(`@"say 'hi'"`);
+    expect(printName("two\nlines\tand a tab", "type")).toBe('@"two lines and a tab"');
+    expect(lex(printName('say "hi"', "type"))).toEqual([{ kind: "quoted", text: "say 'hi'", line: 1 }]);
   });
 
   it("a camelCase name is bare as an identifier and quoted as a type name", () => {
@@ -82,5 +88,28 @@ describe("the lexical property sees what it forbids", () => {
   it("closure refuses a type the text does not declare", () => {
     expect(closureViolations(ok)).toEqual([]);
     expect(closureViolations(ok.replace("x : string", "x : Money"))).toEqual(["type Money is declared nowhere in the text"]);
+  });
+});
+
+
+describe("two names one quoted spelling prints the same are told apart", () => {
+  // `A"B` and `A'B` both print `@"A'B"`: the printer qualifies them by their modules, as two elements of one name.
+  const toy = {
+    entities: [
+      pkg("java:p", "p"),
+      pkg("java:q", "q"),
+      type('java:p/A"B', 'A"B', "java:p"),
+      type("java:q/A'B", "A'B", "java:q"),
+    ],
+  };
+  const { model, text } = lowered(toy, { 'java:p/A"B': typeReading("valueType"), "java:q/A'B": typeReading("valueType") });
+
+  it("qualifies both by their module, so no two elements print one name", () => {
+    expect(model.contexts.flatMap((context) => context.modules.flatMap((module) => module.elements.map((element) => element.name))).sort()).toEqual(["p.A\"B", "q.A'B"]);
+    expect(text).toContain(`value @"p.A'B"`);
+    expect(text).toContain(`value @"q.A'B"`);
+    expect(model.summary.qualifiedNames).toBe(2);
+    expect(closureViolations(text)).toEqual([]);
+    expect(lexicalViolations(text)).toEqual([]);
   });
 });

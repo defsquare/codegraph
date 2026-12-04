@@ -192,14 +192,22 @@ object (`ADDITIONS` in `print.ts`), so a ruling changes one place:
    anchor (`claimed` and `said` beside `derived`), and `// FINDING:`.
 
 And a fourth, not in §31.9, which §31.11's lexical property presumes ("quoted
-or bare"): **quoted names**. `domain.ebnf` has no quoted name: a `typeName` is
-PascalCase, an `identifier` ASCII letters and digits. A name the code spells
-that fits neither position (`Basket.Line`, `com.acme.order`, `MAX_LINES`), or
-that is one of the grammar's terminal words (`DOMAIN_KEYWORDS`: its 183
-words, plus `observed`, `strict` and `opaque`), is printed `@"…"` with `.dataop`'s two
-escapes (`quoteName` in `names.ts`). Renaming would invent a name. A string
-literal of `domain.ebnf` has no escape and no `"`: a description's `"` is
-printed `'`, a line break a space.
+or bare"): **quoted names**, Specy's `quotedName = "@" , '"' , character ,
+{ character } , '"'`. A name the code spells that fits no bare position
+(`Basket.Line`, `com.acme.order`, `MAX_LINES`), or that is one of the
+grammar's terminal words (`DOMAIN_KEYWORDS`: its 183 words, plus `observed`,
+`strict` and `opaque`), is printed `@"…"` (`quoteName` in `names.ts`).
+Renaming would invent a name. A quoted name has **no escape**, as a string
+literal has none, and `character` excludes `"` and every control character
+(and, in the EBNF's letter, every character outside ASCII, which the printer
+keeps as the code writes it: no ASCII spelling exists without inventing one).
+So one function, `spellingOf`, serves names and strings: `"` is printed `'`,
+a run of line breaks, tabs or other control characters one space, a
+backslash as it is. That print is lossy: `A"B` and `A'B` print one name. So
+elements are told apart by their SPELLING, not their raw name: two that
+print alike are qualified by their modules, as two elements of one name are
+(`p.A'B`, `q.A'B`), and an implied element whose spelling another holds is
+counted as a name taken.
 
 ## DM-10 · What is not lowered, counted by reason
 

@@ -5,10 +5,8 @@
  * Two name positions: a `typeName` is PascalCase (`upperLetter {letter |
  * digit}`), an `identifier` either case (`letter {letter | digit}`): ASCII, no
  * `_`. A name the code spells that fits neither, or that is a terminal word of
- * the grammar, is printed QUOTED, `@"…"`, as `.dataop` writes it (Specy's
- * change 1 of PLAN.md §26.1). `.domain` has no quoted name yet: it is one of
- * the additions printed until Specy rules (docs/domain.md DM-9), and lives
- * here, in one function, so a ruling changes one place.
+ * the grammar, is printed QUOTED, `@"…"`: `domain.ebnf`'s `quotedName`, part of
+ * its `observed` level (docs/domain.md DM-9). It lives here, in one function.
  */
 
 /**
@@ -57,17 +55,38 @@ export function isBareName(name: string, position: NamePosition): boolean {
 }
 
 /**
- * A `stringLiteral` of `domain.ebnf`: its characters exclude `"` and a line
- * break and it has no escape, so `"` is written `'` and a line break a space.
- * Only a description or a source's name passes through here, never a name.
+ * What `domain.ebnf`'s `character` can hold of a text, for a `stringLiteral` and a `quotedName` alike: neither has
+ * an escape, and `character` excludes `"` and every control character. So `"` is written `'`, and a run of line
+ * breaks, tabs or other control characters one space. A backslash is a character like any other.
  */
-export function printString(text: string): string {
-  return `"${text.replace(/"/gu, "'").replace(/[\r\n\t]+/gu, " ")}"`;
+export function spellingOf(text: string): string {
+  let out = "";
+  let gap = false;
+  for (const char of text) {
+    const code = char.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f) {
+      if (!gap) out += " ";
+      gap = true;
+      continue;
+    }
+    out += char === '"' ? "'" : char;
+    gap = false;
+  }
+  return out;
 }
 
-/** THE ADDITION, ONE PLACE: a name printed quoted, `.dataop`'s `@"…"` with its two escapes. */
+/** A `stringLiteral`: a description or a source's name, never a name. */
+export function printString(text: string): string {
+  return `"${spellingOf(text)}"`;
+}
+
+/**
+ * A name printed quoted, `quotedName = "@" , '"' , character , { character } , '"'`: no escape. A name holding
+ * `"` or a control character is printed lossily ({@link spellingOf}), so names are told apart by their spelling:
+ * the lowering qualifies two elements that print one spelling, as two of one name (DM-9).
+ */
 export function quoteName(name: string): string {
-  return `@"${name.replace(/[\\"]/gu, (char) => `\\${char}`).replace(/[\r\n]/gu, " ")}"`;
+  return `@"${spellingOf(name)}"`;
 }
 
 /** One name in a position, quoted when it must be. */

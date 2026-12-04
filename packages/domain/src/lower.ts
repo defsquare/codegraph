@@ -50,7 +50,7 @@ import {
   type ReferenceDecl,
   type TextClause,
 } from "./model.js";
-import { contextNameOf, printString } from "./names.js";
+import { contextNameOf, printString, spellingOf } from "./names.js";
 import type { ModuleReading, Readings, TypeReading } from "./readings.js";
 import { summarize, type Tally } from "./summary.js";
 import { domainTypeTableOf, ENUM_KINDS, type DomainTypeTable, type StubMeaning } from "./type-tables.js";
@@ -262,8 +262,9 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
     drafts.set(struct.entity, { module, struct, kind: decision.kind, reading: decision.reading, findings: [...decision.findings], name: struct.name });
   }
   // Two elements of one name are told apart by their modules: a name is unique in a context (Specy rule 20).
+  // By spelling: `A"B` and `A'B` print one quoted name (spellingOf), so they are two of one name too.
   const byName = new Map<string, Draft[]>();
-  for (const draft of drafts.values()) byName.set(draft.name, [...(byName.get(draft.name) ?? []), draft]);
+  for (const draft of drafts.values()) byName.set(spellingOf(draft.name), [...(byName.get(spellingOf(draft.name)) ?? []), draft]);
   for (const group of byName.values()) {
     if (group.length < 2) continue;
     for (const draft of group) {
@@ -596,7 +597,7 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   for (const draft of drafts.values()) structural.set(draft.struct.entity, buildElement(draft));
 
   // The behaviour (M31f): operations, their owners, events, commands, invariants, state machines.
-  const names = new Map<string, ElementDecl>([...structural.values()].map((element) => [element.name, element]));
+  const names = new Map<string, ElementDecl>([...structural.values()].map((element) => [spellingOf(element.name), element]));
   const renderEntity = (entity: Entity): string => {
     const expr = keyOf<TypeExpr>(entity, "typeExpr");
     if (expr !== undefined) return render(expr);

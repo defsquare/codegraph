@@ -33,14 +33,8 @@ function readQuoted(text: string, start: number, line: number): [string, number]
   for (;;) {
     const char = text[i];
     if (char === undefined || char === "\n" || char === "\r") throw new GrammarError(`line ${line}: unterminated quoted name`);
+    // `quotedName` has no escape: a backslash is a character, and `"` ends the name.
     if (char === '"') return [out, i + 1];
-    if (char === "\\") {
-      const next = text[i + 1];
-      if (next !== '"' && next !== "\\") throw new GrammarError(`line ${line}: escape \\${next ?? ""} in a quoted name`);
-      out += next;
-      i += 2;
-      continue;
-    }
     out += char;
     i += 1;
   }

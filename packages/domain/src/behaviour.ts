@@ -17,7 +17,7 @@ import type {
   StructDecl,
 } from "@codegraph/dataop";
 import { compareText, firstAnchor } from "./keys.js";
-import { namesNothing } from "./names.js";
+import { namesNothing, spellingOf } from "./names.js";
 import {
   KINDS_WITH_INVARIANTS,
   KINDS_WITH_STATES,
@@ -277,13 +277,14 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
   const impliedCounts = { commands: 0, queries: 0, errorEvents: 0, services: 0 };
   /** An implied element by name: reused when it exists of the same kind; undefined when another holds the name. */
   const imply = (draft: ImpliedDraft): NameRef | undefined => {
-    const taken = ctx.names.get(draft.name);
+    // Keyed by spelling, as the elements are: two names that print alike are one name here.
+    const taken = ctx.names.get(spellingOf(draft.name));
     if (taken !== undefined) {
       if (taken.kind === draft.kind) return { name: taken.name, entity: taken.entities[0] as EntityId };
       ctx.count("implied element: its name is taken");
       return undefined;
     }
-    const existing = implied.get(draft.name);
+    const existing = implied.get(spellingOf(draft.name));
     if (existing !== undefined) {
       if (existing.kind !== draft.kind) {
         ctx.count("implied element: its name is taken");
@@ -292,7 +293,7 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       for (const id of draft.entities) if (!existing.entities.includes(id)) existing.entities.push(id);
       return { name: existing.name, entity: existing.entities[0] as EntityId };
     }
-    implied.set(draft.name, draft);
+    implied.set(spellingOf(draft.name), draft);
     if (draft.kind === "command") impliedCounts.commands += 1;
     else if (draft.kind === "query") impliedCounts.queries += 1;
     else if (draft.kind === "error event") impliedCounts.errorEvents += 1;
