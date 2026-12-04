@@ -3,6 +3,7 @@ import {
   FINDING_CODES,
   NOT_LOWERED_REASONS,
   type ContextDecl,
+  type ContextsReport,
   type DomainSummary,
   type DomainType,
   type ElementKind,
@@ -36,7 +37,7 @@ function opaqueIn(type: DomainType): number {
   }
 }
 
-export function summarize(contexts: readonly ContextDecl[], tally: Tally): DomainSummary {
+export function summarize(contexts: readonly ContextDecl[], tally: Tally, contextsFile: ContextsReport | undefined = undefined): DomainSummary {
   const elements: Partial<Record<ElementKind, number>> = {};
   const findings: Partial<Record<FindingCode, number>> = {};
   let modules = 0;
@@ -58,6 +59,7 @@ export function summarize(contexts: readonly ContextDecl[], tally: Tally): Domai
   };
   for (const context of contexts) {
     note(context);
+    for (const relation of context.map) note(relation);
     for (const module of context.modules) {
       modules += 1;
       note(module);
@@ -116,6 +118,7 @@ export function summarize(contexts: readonly ContextDecl[], tally: Tally): Domai
     invariants,
     stateMachines,
     implied: { ...tally.implied },
+    contextsFile,
   };
 }
 
@@ -140,6 +143,7 @@ export function formatSummary(summary: DomainSummary): string[] {
     `implied: ${plural(summary.implied.commands, "command")}, ${plural(summary.implied.queries, "query", "queries")}, ` +
       `${plural(summary.implied.errorEvents, "error event")}, ${plural(summary.implied.services, "service")} formed by a module.`,
   );
+  if (summary.contextsFile !== undefined) lines.push(...contextsLines(summary.contextsFile));
   const written = FINDING_CODES.filter((code) => (summary.findings[code] ?? 0) > 0).map((code) => `${summary.findings[code]} ${code}`);
   lines.push(`findings written: ${written.length === 0 ? "none" : written.join(", ")}.`);
   if (summary.qualifiedNames > 0) lines.push(`element names two structs share, printed with their module: ${summary.qualifiedNames}.`);
@@ -147,5 +151,23 @@ export function formatSummary(summary: DomainSummary): string[] {
     const count = summary.notLowered[reason];
     if (count !== undefined && count > 0) lines.push(`not lowered — ${reason}: ${count}`);
   }
+  return lines;
+}
+
+/** What a contexts file left unsaid or unmatched (DM-24, DM-25): listed, never refused. */
+function contextsLines(report: ContextsReport): string[] {
+  const { map } = report;
+  const lines = [
+    `contexts file: ${plural(map.entries, "map entry", "map entries")} (positions: ${map.declared} declared, ${map.derived} derived, ${map.said} said: ` +
+      `${map.noDependency} with no import between the two, ${map.mutual} with imports both ways), ${plural(report.unqualified, "dependency", "dependencies")} with no entry.`,
+  ];
+  if (report.remainder !== undefined) {
+    lines.push(`contexts file: ${plural(report.unnamed.length, "module")} no context names, in ${report.remainder}: ${report.unnamed.join(", ")}`);
+  }
+  for (const name of report.emptyContexts) lines.push(`contexts file: the context ${name} names no module the lowering reads; printed empty.`);
+  for (const item of report.emptyPatterns) {
+    if (!report.emptyContexts.includes(item.context)) lines.push(`contexts file: the pattern "${item.pattern}" of ${item.context} matches no module the lowering reads.`);
+  }
+  if (report.unmodelled.length > 0) lines.push(`contexts file: models no subdomain, where the organization declares some: ${report.unmodelled.join(", ")}`);
   return lines;
 }

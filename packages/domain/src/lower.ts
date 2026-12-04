@@ -20,7 +20,9 @@ import {
   type StructDecl,
 } from "@codegraph/dataop";
 import { lowerBehaviour } from "./behaviour.js";
-import { compareText } from "./keys.js";
+import { assignContexts, contextMap, type ContextAssignment, type ContextUnit } from "./context-map.js";
+import { ContextsError, type ContextsFile } from "./contexts.js";
+import { compareText, firstAnchor } from "./keys.js";
 import {
   ELEMENT_KINDS,
   KINDS_WITH_ABOUT,
@@ -30,6 +32,7 @@ import {
   type Basis,
   type ContainedDecl,
   type ContextDecl,
+  type ContextsReport,
   type DependencyDecl,
   type DomainModel,
   type DomainType,
@@ -70,12 +73,6 @@ import { domainTypeTableOf, ENUM_KINDS, type DomainTypeTable, type StubMeaning }
 
 export type DomainLevel = "module" | "directory";
 
-/** One context of a contexts file: the slot M31g fills (§31.8). */
-export interface ContextAssignment {
-  readonly name: string;
-  readonly modules: readonly EntityId[];
-}
-
 export interface LowerOptions {
   /** The model's name (kebab-case, as `.dataop`'s); default: the model root's last segment. The context is named after it. */
   readonly name?: string | undefined;
@@ -90,8 +87,11 @@ export interface LowerOptions {
   readonly level?: DomainLevel | undefined;
   /** `directory` only: fold to the directory this many below the root (an integer >= 1); absent, each file's own. */
   readonly depth?: number | undefined;
-  /** The contexts file (§31.8), M31g's: refused until it is built. Absent: one context named after the model. */
-  readonly contexts?: readonly ContextAssignment[] | undefined;
+  /**
+   * A parsed contexts file (§31.8, DM-24): each module into the one context its patterns name, the map's patterns,
+   * the organization and its subdomains. Absent: one context named after the model.
+   */
+  readonly contexts?: ContextsFile | undefined;
   /**
    * A parsed `codegraph.boundaries/1` value: its entry points give commands and queries no type declares
    * (§31.7, "Commands and queries"), and stand as operations of their own as explain's units do (§31.6).
@@ -120,16 +120,6 @@ function anchorOf(entity: Entity | undefined): SourceAnchor | undefined {
 
 function keyOf<T>(entity: Entity, key: string): T | undefined {
   return (entity as Record<string, unknown>)[key] as T | undefined;
-}
-
-/** The anchor that sorts first: file, then start line. Order of evidence, never of ids. */
-function firstAnchor(anchors: readonly (SourceAnchor | undefined)[]): SourceAnchor | undefined {
-  let best: SourceAnchor | undefined;
-  for (const anchor of anchors) {
-    if (anchor === undefined) continue;
-    if (best === undefined || compareText(anchor.file, best.file) < 0 || (anchor.file === best.file && anchor.span[0] < best.span[0])) best = anchor;
-  }
-  return best;
 }
 
 const ev = (anchor: SourceAnchor | undefined, basis: Basis): Evidence => ({ anchor, basis });
@@ -165,9 +155,6 @@ const ENTITY_KINDS: ReadonlySet<ElementKind> = new Set<ElementKind>(["entity", "
 const formatConfidence = (value: number): string => String(Math.round(value * 100) / 100);
 
 export function lower(graph: CodeGraph, readings: Readings, options: LowerOptions = {}): DomainModel {
-  if (options.contexts !== undefined) {
-    throw new DomainError("a contexts file is not lowered yet (PLAN.md §31.8, step M31g): leave it out for one context named after the model");
-  }
   const directoryLevel = options.level === "directory";
   try {
     checkFoldDepth({ level: directoryLevel ? "directory" : "module", depth: options.depth });
@@ -715,13 +702,43 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   }
   for (const targets of unprinted.values()) count("import: to a module the text does not declare", targets.size);
 
+  // The contexts (DM-24): each folded module into the one context a contexts file names it in, the rest into one
+  // context named after the model. Two contexts naming one module refuse the file before anything is built.
+  const file = options.contexts;
+  const defaultName = contextNameOf(dataop.name);
+  const named = new Map<EntityId, string>();
+  let assignment: ContextAssignment | undefined;
+  if (file !== undefined) {
+    const units: ContextUnit[] = [...folded.values()].map((unit) => ({
+      id: unit.id,
+      name: unit.name,
+      members: unit.members.map((module) => module.entity),
+      printed: printed.has(unit.id),
+    }));
+    assignment = assignContexts(graph, file, units);
+    for (const [unit, context] of assignment.contextOf) named.set(unit, context);
+    const unnamed = [...printed.values()].filter((unit) => !named.has(unit.id));
+    if (unnamed.length > 0 && file.contexts.some((context) => context.name === defaultName)) {
+      throw new ContextsError([
+        {
+          path: `contexts[${JSON.stringify(defaultName)}]`,
+          message: `${defaultName} is the name of the context, after the model, that holds the modules no context names (${unnamed.length}, ${(unnamed[0] as Folded).name} first): rename it, or name those modules`,
+          valid: [],
+        },
+      ]);
+    }
+  }
+  const contextOf = (unit: EntityId): string => named.get(unit) ?? defaultName;
+
   const textOf = (description: string | undefined): string | undefined => (description === undefined || description.trim() === "" ? undefined : description);
   const modules: ModuleDecl[] = [...printed.values()].map((unit) => {
     // A directory is described by its own reading (explaining directories is opt-in); a code module by its own.
     const found = readings.get(unit.id);
     const reading = found !== undefined && found.level === (unit.directory ? "directory" : "module") ? (found as ModuleReading) : undefined;
     if (unit.directory && reading === undefined) count("folded module: its directory has no reading");
+    // A module depends on a module of its own context; between two contexts, the import is the map's (DM-25).
     const dependsOn: DependencyDecl[] = [...(imports.get(unit.id) ?? new Map()).entries()]
+      .filter(([to]) => contextOf(to) === contextOf(unit.id))
       .map(([to, entry]): DependencyDecl => ({
         target: { name: (printed.get(to) as Folded).name, entity: to },
         entities: [unit.id, to],
@@ -766,22 +783,70 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
     }
   }
 
-  const context: ContextDecl = {
-    name: contextNameOf(dataop.name),
-    level: "observed",
-    modules,
-    entities: modules.length > 0 ? modules.map((module) => module.entities[0] as EntityId) : dataop.modules.map((module) => module.entity),
-    evidence: ev(undefined, "derived"),
-    findings: [],
+  if (dataop.modules.length === 0) throw new DomainError("the model declares no corpus module: nothing to lower");
+  const fold = directories ? ({ level: "directory", depth: options.depth } as const) : undefined;
+  const moduleIdOf = (module: ModuleDecl): EntityId => module.entities[0] as EntityId;
+  if (file === undefined || assignment === undefined) {
+    const contexts: ContextDecl[] = [
+      {
+        name: defaultName,
+        shortname: undefined,
+        level: "observed",
+        models: [],
+        map: [],
+        modules,
+        entities: modules.length > 0 ? modules.map(moduleIdOf) : dataop.modules.map((module) => module.entity),
+        evidence: ev(undefined, "derived"),
+        findings: [],
+      },
+    ];
+    return { name: dataop.name, contexts, defaultContext: true, organization: undefined, minConfidence, fold, summary: summarize(contexts, tally, undefined) };
+  }
+
+  const map = contextMap(file, contextOf, imports);
+  const modelsOf = (name: string): string[] =>
+    file.subdomains
+      .filter((subdomain) => subdomain.contexts.includes(name))
+      .map((subdomain) => subdomain.name)
+      .sort(compareText);
+  const contextDecl = (name: string, shortname: string | undefined, basis: Basis): ContextDecl => {
+    const held = modules.filter((module) => contextOf(moduleIdOf(module)) === name);
+    return {
+      name,
+      shortname,
+      level: "observed",
+      models: modelsOf(name),
+      map: map.relations.get(name) ?? [],
+      modules: held,
+      entities: held.map(moduleIdOf),
+      evidence: ev(undefined, basis),
+      findings: map.findings.get(name) ?? [],
+    };
   };
-  if (context.entities.length === 0) throw new DomainError("the model declares no corpus module: nothing to lower");
-  const contexts = [context];
-  return {
-    name: dataop.name,
-    contexts,
-    defaultContext: true,
-    minConfidence,
-    fold: directories ? { level: "directory", depth: options.depth } : undefined,
-    summary: summarize(contexts, tally),
+  const contexts = [...file.contexts].sort((a, b) => compareText(a.name, b.name)).map((entry) => contextDecl(entry.name, entry.shortname, "said"));
+  const unnamed = modules.filter((module) => !named.has(moduleIdOf(module)));
+  if (unnamed.length > 0) contexts.push(contextDecl(defaultName, undefined, "derived"));
+  const said = (): Evidence => ev(undefined, "said");
+  const organization =
+    file.organization === undefined
+      ? undefined
+      : {
+          name: file.organization,
+          subdomains: [...file.subdomains]
+            .sort((a, b) => compareText(a.name, b.name))
+            .map((subdomain) => ({ name: subdomain.name, classification: subdomain.classification, entities: [], evidence: said(), findings: [] })),
+          entities: [],
+          evidence: said(),
+          findings: [],
+        };
+  const report: ContextsReport = {
+    unnamed: unnamed.map((module) => module.name),
+    remainder: unnamed.length > 0 ? defaultName : undefined,
+    emptyContexts: assignment.emptyContexts,
+    emptyPatterns: assignment.emptyPatterns,
+    unmodelled: file.subdomains.length === 0 ? [] : contexts.filter((context) => context.models.length === 0).map((context) => context.name),
+    map: map.map,
+    unqualified: map.unqualified,
   };
+  return { name: dataop.name, contexts, defaultContext: false, organization, minConfidence, fold, summary: summarize(contexts, tally, report) };
 }

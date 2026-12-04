@@ -286,10 +286,75 @@ export interface ModuleDecl extends Grounded {
 
 export type Level = "observed";
 
+/** `domain.ebnf`'s context-map patterns, by the position each states: `upstreamPattern`, `downstreamPattern`, `symmetricPattern`. */
+export const UPSTREAM_PATTERNS = ["OHS"] as const;
+export const DOWNSTREAM_PATTERNS = ["CS", "Conformist", "ACL"] as const;
+export const SYMMETRIC_PATTERNS = ["SharedKernel", "PublishedLanguage", "Partnership", "SeparateWays"] as const;
+export const MAP_PATTERNS = [...UPSTREAM_PATTERNS, ...DOWNSTREAM_PATTERNS, ...SYMMETRIC_PATTERNS] as const;
+export type MapPattern = (typeof MAP_PATTERNS)[number];
+export type MapPosition = "upstream" | "downstream" | "symmetric";
+
+/** The position a pattern is stated from: `upstream Y : OHS`, `downstream Y : ACL`, `symmetric Y : SharedKernel`. */
+export function positionOfPattern(pattern: MapPattern): MapPosition {
+  if ((UPSTREAM_PATTERNS as readonly string[]).includes(pattern)) return "upstream";
+  return (DOWNSTREAM_PATTERNS as readonly string[]).includes(pattern) ? "downstream" : "symmetric";
+}
+
+/** `subdomainClassification` of `domain.ebnf`. */
+export const CLASSIFICATIONS = ["core", "supporting", "generic"] as const;
+export type Classification = (typeof CLASSIFICATIONS)[number];
+
+/**
+ * One entry of a context's `map`, stated from the context that declares it. The pattern is the file's (`said`); the
+ * position is the import graph's (DM-25): its evidence is the first import that makes it, `said` when none tells it.
+ */
+export interface RelationDecl extends Grounded {
+  readonly position: MapPosition;
+  /** The other context's name. */
+  readonly other: string;
+  readonly pattern: MapPattern;
+  /** What the folded import graph holds between the two: one way, both ways, or nothing. */
+  readonly dependency: "one way" | "mutual" | "none";
+}
+
 export interface ContextDecl extends Grounded {
   readonly name: string;
+  /** `context Name (SHORT)`: a contexts file's, never invented. */
+  readonly shortname: string | undefined;
   readonly level: Level;
+  /** The subdomains this context models (`models A, B`), from the contexts file. */
+  readonly models: readonly string[];
+  readonly map: readonly RelationDecl[];
   readonly modules: readonly ModuleDecl[];
+}
+
+export interface SubdomainDecl extends Grounded {
+  readonly name: string;
+  readonly classification: Classification;
+}
+
+/** `organization Name { subdomain … context … }`: printed only when a contexts file names one. */
+export interface OrganizationDecl extends Grounded {
+  readonly name: string;
+  readonly subdomains: readonly SubdomainDecl[];
+}
+
+/** What a contexts file left unsaid or unmatched, for the summary (DM-24, DM-25). */
+export interface ContextsReport {
+  /** Printed modules no context of the file names, by name; they are in {@link ContextsReport.remainder}. */
+  readonly unnamed: readonly string[];
+  /** The context, named after the model, that holds the unnamed modules; absent when every module is named. */
+  readonly remainder: string | undefined;
+  /** Contexts whose patterns match no module the lowering reads: printed, empty. */
+  readonly emptyContexts: readonly string[];
+  /** Patterns that match no module the lowering reads, with their context. */
+  readonly emptyPatterns: readonly { readonly context: string; readonly pattern: string }[];
+  /** Contexts that model no subdomain where the organization declares some (Specy's rule 13 reports them). */
+  readonly unmodelled: readonly string[];
+  /** The file's map entries, by what tells their position. */
+  readonly map: { readonly entries: number; readonly declared: number; readonly derived: number; readonly said: number; readonly noDependency: number; readonly mutual: number };
+  /** Dependencies between two contexts the file states no pattern for (`unqualified-dependency`). */
+  readonly unqualified: number;
 }
 
 /** Why something the inputs hold was not lowered: the closed list the summary counts. */
@@ -359,6 +424,8 @@ export interface DomainSummary {
   readonly stateMachines: number;
   /** Elements the readings and the entry points imply, with no type of their own. */
   readonly implied: { readonly commands: number; readonly queries: number; readonly errorEvents: number; readonly services: number };
+  /** Set when a contexts file was given. */
+  readonly contextsFile: ContextsReport | undefined;
 }
 
 export interface DomainModel {
@@ -367,6 +434,8 @@ export interface DomainModel {
   readonly contexts: readonly ContextDecl[];
   /** True when no contexts file was given: one context, named after the model, holds every module (§31.8). */
   readonly defaultContext: boolean;
+  /** A contexts file's organization, its subdomains included; absent without a file or when the file names none. */
+  readonly organization: OrganizationDecl | undefined;
   /** Set when a printed module is a directory (`level: "directory"`, PLAN §28.3); absent when every one is a code module. */
   readonly fold: { readonly level: "directory"; readonly depth: number | undefined } | undefined;
   readonly minConfidence: number;

@@ -337,10 +337,6 @@ describe("options", () => {
     expect(text).toContain("context OrderTaking observed {");
   });
 
-  it("refuses the slot not built yet: a contexts file (M31g)", () => {
-    expect(() => lowered(corpus(), READINGS, { contexts: [{ name: "Ordering", modules: [M] }] })).toThrow(/M31g/u);
-  });
-
   it("counts readings it cannot place", () => {
     const { model } = lowered(corpus(), { ...READINGS, "java:gone/Gone": typeReading("entity") });
     expect(model.summary.notLowered["reading of an id the model does not hold"]).toBe(1);

@@ -1,0 +1,13 @@
+{
+  "kind": "codegraph.contexts/1",
+  "organization": "Acme",
+  "contexts": {
+    "Ordering": { "shortname": "ORD", "modules": ["packages/order/*"] },
+    "Pricing": { "shortname": "PRC", "modules": ["packages/pricing/*"] }
+  },
+  "map": [{ "from": "Ordering", "to": "Pricing", "pattern": "ACL" }],
+  "subdomains": {
+    "OrderTaking": { "classification": "core", "contexts": ["Ordering"] },
+    "PriceSetting": { "classification": "supporting", "contexts": ["Pricing"] }
+  }
+}

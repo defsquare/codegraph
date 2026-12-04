@@ -38,14 +38,26 @@ export function closureViolations(text: string): string[] {
     if (seen.has(name)) out.push(`element name ${name} is declared twice`);
     seen.add(name);
   }
+  // The contexts a map names, the subdomains a context models (PLAN.md §31.8).
+  const contexts = new Set(parsed.contexts);
+  const subdomains = new Set(parsed.subdomains);
+  for (const name of parsed.contextRefs) if (!contexts.has(name)) out.push(`context ${name} is declared nowhere in the text`);
+  for (const name of parsed.subdomainRefs) if (!subdomains.has(name)) out.push(`subdomain ${name} is declared nowhere in the text`);
+  if (contexts.size !== parsed.contexts.length) out.push("a context name is declared twice");
+  if (subdomains.size !== parsed.subdomains.length) out.push("a subdomain name is declared twice");
   return out;
 }
 
 /** Every grounded node of the typed model, with a path naming it. */
 export function groundedNodes(model: DomainModel): { path: string; node: Grounded }[] {
   const out: { path: string; node: Grounded }[] = [];
+  if (model.organization !== undefined) {
+    out.push({ path: `organization ${model.organization.name}`, node: model.organization });
+    for (const subdomain of model.organization.subdomains) out.push({ path: `subdomain ${subdomain.name}`, node: subdomain });
+  }
   for (const context of model.contexts) {
     out.push({ path: `context ${context.name}`, node: context });
+    for (const relation of context.map) out.push({ path: `context ${context.name} map ${relation.position} ${relation.other}`, node: relation });
     for (const module of context.modules) {
       const at = `module ${module.name}`;
       out.push({ path: at, node: module });
@@ -124,11 +136,14 @@ export function agreementViolations(model: DomainModel, dataop: DataOpModel, _gr
   return out;
 }
 
-/** 3, realization, and the basis: every element and clause carries a code entity and one basis word. */
+/**
+ * 3, realization, and the basis: every element and clause carries one basis word, and a code entity unless its
+ * basis is `said`: a person's file (the organization, a subdomain, a context or map entry no module evidences).
+ */
 export function realizationViolations(model: DomainModel): string[] {
   const out: string[] = [];
   for (const { path, node } of groundedNodes(model)) {
-    if (node.entities.length === 0) out.push(`${path}: no code entity`);
+    if (node.entities.length === 0 && node.evidence.basis !== "said") out.push(`${path}: no code entity`);
     if (!(BASES as readonly string[]).includes(node.evidence.basis)) out.push(`${path}: no basis`);
   }
   return out;

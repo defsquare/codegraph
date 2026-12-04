@@ -16,7 +16,7 @@ import type {
   OperationDecl as DataOpOperation,
   StructDecl,
 } from "@codegraph/dataop";
-import { compareText } from "./keys.js";
+import { compareText, firstAnchor } from "./keys.js";
 import {
   KINDS_WITH_INVARIANTS,
   KINDS_WITH_STATES,
@@ -119,14 +119,6 @@ function anchorOf(entity: Entity | undefined): SourceAnchor | undefined {
 const keyOf = <T>(entity: Entity, key: string): T | undefined => (entity as Record<string, unknown>)[key] as T | undefined;
 const ev = (anchor: SourceAnchor | undefined, basis: Basis): Evidence => ({ anchor, basis });
 const lineAt = (file: string, line: number): SourceAnchor => ({ file, span: [line, line] });
-function firstAnchor(anchors: readonly (SourceAnchor | undefined)[]): SourceAnchor | undefined {
-  let best: SourceAnchor | undefined;
-  for (const anchor of anchors) {
-    if (anchor === undefined) continue;
-    if (best === undefined || compareText(anchor.file, best.file) < 0 || (anchor.file === best.file && anchor.span[0] < best.span[0])) best = anchor;
-  }
-  return best;
-}
 /** The type a written type names, a nullable unwrapped: what rules 2 and 3 compare. */
 function namedType(expr: TypeExpr | undefined): EntityId | undefined {
   if (expr === undefined) return undefined;

@@ -123,13 +123,18 @@ export interface Parsed {
   readonly typeRefs: string[];
   /** Module names `depends on` names. */
   readonly moduleRefs: string[];
+  readonly subdomains: string[];
+  /** Context names a `map` entry names. */
+  readonly contextRefs: string[];
+  /** Subdomain names a `models` clause names. */
+  readonly subdomainRefs: string[];
 }
 
 /** The subset of `domainFile` the lowering prints; anything else is an error here. */
 export function parse(text: string): Parsed {
   const tokens = lex(text);
   let at = 0;
-  const parsed: Parsed = { contexts: [], modules: [], elements: [], typeRefs: [], moduleRefs: [] };
+  const parsed: Parsed = { contexts: [], modules: [], elements: [], typeRefs: [], moduleRefs: [], subdomains: [], contextRefs: [], subdomainRefs: [] };
 
   const peek = (offset = 0): Token | undefined => tokens[at + offset];
   const fail = (what: string): never => {
@@ -480,13 +485,66 @@ export function parse(text: string): Parsed {
     punct("}");
   };
 
-  while (at < tokens.length) {
+  const MAP_PATTERNS: Readonly<Record<string, readonly string[]>> = {
+    upstream: ["OHS"],
+    downstream: ["CS", "Conformist", "ACL"],
+    symmetric: ["SharedKernel", "PublishedLanguage", "Partnership", "SeparateWays"],
+  };
+  const context = (): void => {
     keyword("context");
     parsed.contexts.push(typeName());
+    if (isPunct("(")) {
+      at += 1;
+      if (peek()?.kind !== "word") fail("a shortname (an identifier)");
+      at += 1;
+      punct(")");
+    }
     keyword("observed");
     description();
     punct("{");
+    if (isKeyword("models")) {
+      at += 1;
+      parsed.subdomainRefs.push(typeName());
+      while (isPunct(",")) {
+        at += 1;
+        parsed.subdomainRefs.push(typeName());
+      }
+    }
+    if (isKeyword("map")) {
+      at += 1;
+      block(() => {
+        const position = Object.keys(MAP_PATTERNS).find((word) => isKeyword(word));
+        if (position === undefined) return fail("upstream, downstream or symmetric");
+        at += 1;
+        parsed.contextRefs.push(typeName());
+        punct(":");
+        const pattern = peek();
+        if (pattern?.kind !== "keyword" || !(MAP_PATTERNS[position] as readonly string[]).includes(pattern.text)) fail(`a ${position} pattern (${(MAP_PATTERNS[position] as readonly string[]).join(", ")})`);
+        at += 1;
+      });
+    }
     while (!isPunct("}")) module();
+    punct("}");
+  };
+
+  while (at < tokens.length) {
+    if (!isKeyword("organization")) {
+      context();
+      continue;
+    }
+    at += 1;
+    typeName();
+    description();
+    punct("{");
+    while (isKeyword("subdomain")) {
+      at += 1;
+      parsed.subdomains.push(typeName());
+      if (!isKeyword("core") && !isKeyword("supporting") && !isKeyword("generic")) fail("a classification (core, supporting, generic)");
+      at += 1;
+      description();
+    }
+    context();
+    while (!isPunct("}")) context();
     punct("}");
   }
   return parsed;

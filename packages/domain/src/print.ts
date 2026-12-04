@@ -10,6 +10,8 @@ import type {
   Level,
   ModuleDecl,
   OperationDecl,
+  OrganizationDecl,
+  RelationDecl,
   StateMachineDecl,
 } from "./model.js";
 import { KINDS_WITH_OPERATIONS } from "./model.js";
@@ -30,8 +32,8 @@ import { isBareName, printName, printString } from "./names.js";
  * is `quoteName` in names.ts.)
  */
 export const ADDITIONS = {
-  /** 1. `context Ordering observed { … }`. */
-  level: (name: string, level: Level): string => `context ${printName(name, "type")} ${level}`,
+  /** 1. `context Ordering observed { … }`, after the shortname when there is one: `context Ordering (ORD) observed`. */
+  level: (name: string, level: Level, shortname?: string): string => `context ${printName(name, "type")}${shortname === undefined ? "" : ` (${shortname})`} ${level}`,
   /** 2. A type the language cannot hold, as the code writes it. */
   opaque: (text: string): string => `opaque ${printString(text)}`,
   /** 3. `// source: path:start-end <basis>`; with no anchor, the basis alone. */
@@ -45,6 +47,11 @@ export const ADDITIONS = {
   claimedDescription: "// description: claimed",
   /** 2. A predicate the answer words in a sentence, where the grammar wants an expression. */
   predicate: (text: string): string => `opaque ${printString(text)}`,
+  /** 3. A map entry's pattern is the file's whatever tells its position: said once, under the entry. */
+  saidPattern: "// pattern: said",
+  /** 3. Why a map entry's position is the file's: the import graph tells none. */
+  saidPosition: (dependency: RelationDecl["dependency"]): string =>
+    `// position: the file's, read from its "from"; ${dependency === "mutual" ? "the two contexts import each other" : "no import between the two contexts tells one"}`,
   /** What the grammar cannot hold where the lowering has it: kept, in a comment, with its basis. */
   unheld: (what: string, why: string): string => `// ${what.replace(/[\r\n]+/gu, " ")}: ${why.replace(/[\r\n]+/gu, " ")}`,
 } as const;
@@ -189,9 +196,38 @@ function module(decl: ModuleDecl): string[] {
   return [`module ${printName(decl.name, "type")}${description(decl.description)} {`, ...indent(body), "}"];
 }
 
+function relation(decl: RelationDecl): string[] {
+  const notes = decl.evidence.basis === "said" ? [ADDITIONS.saidPosition(decl.dependency)] : [ADDITIONS.saidPattern];
+  return [`${decl.position} ${printName(decl.other, "type")} : ${decl.pattern}`, ...indent([...grounded(decl), ...notes])];
+}
+
+/** In `boundedContextDef`'s order: `models`, then `map`, then the modules. */
 function context(decl: ContextDecl): string[] {
-  const body = [...grounded(decl), ...decl.modules.flatMap((item) => ["", ...module(item)])];
-  return [`${ADDITIONS.level(decl.name, decl.level)} {`, ...indent(body), "}"];
+  const body = [...grounded(decl)];
+  if (decl.models.length > 0) body.push(`models ${decl.models.map((name) => printName(name, "type")).join(", ")}`);
+  if (decl.map.length > 0) body.push("map {", ...indent(decl.map.flatMap(relation)), "}");
+  body.push(...decl.modules.flatMap((item) => ["", ...module(item)]));
+  return [`${ADDITIONS.level(decl.name, decl.level, decl.shortname)} {`, ...indent(body), "}"];
+}
+
+/** `organizationDef`: its subdomains, then its contexts. */
+function organization(decl: OrganizationDecl, contexts: readonly ContextDecl[]): string[] {
+  const body = [
+    ...grounded(decl),
+    ...decl.subdomains.flatMap((item) => [`subdomain ${printName(item.name, "type")} ${item.classification}`, ...indent(grounded(item))]),
+    ...contexts.flatMap((item) => ["", ...context(item)]),
+  ];
+  return [`organization ${printName(decl.name, "type")} {`, ...indent(body), "}"];
+}
+
+/** The header's line on contexts: none given, or a file's, and where the modules it does not name went. */
+function contextsLines(model: DomainModel): string[] {
+  if (model.defaultContext) return ["// contexts: no contexts file was given, so one context, named after the model, holds every module."];
+  const remainder = model.summary.contextsFile?.remainder;
+  return [
+    "// contexts: a contexts file's, said: the modules of each context, the map's patterns, the subdomains; a position in the map is the import graph's, else the file's.",
+    ...(remainder === undefined ? [] : [`// contexts: the modules no context of the file names are in ${remainder}, named after the model.`]),
+  ];
 }
 
 /** The header comment: what the lowering is, what it prints beyond the grammar, what it leaves to the next step. */
@@ -200,7 +236,7 @@ export function headerLines(model: DomainModel): string[] {
     "// A domain model lowered by codegraph from a code graph and explain's readings (observed, PLAN.md §31.7).",
     `// ${BASIS_SENTENCE}`,
     `// ${ADDITIONS_SENTENCE}`,
-    ...(model.defaultContext ? ["// contexts: no contexts file was given, so one context, named after the model, holds every module."] : []),
+    ...contextsLines(model),
     ...(model.fold === undefined
       ? []
       : [
@@ -212,6 +248,7 @@ export function headerLines(model: DomainModel): string[] {
 }
 
 export function print(model: DomainModel): string {
-  const lines = [...headerLines(model), ...model.contexts.flatMap((item) => ["", ...context(item)])];
+  const body = model.organization === undefined ? model.contexts.flatMap((item) => ["", ...context(item)]) : ["", ...organization(model.organization, model.contexts)];
+  const lines = [...headerLines(model), ...body];
   return `${lines.join("\n")}\n`;
 }
