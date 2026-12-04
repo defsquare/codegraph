@@ -6,7 +6,7 @@ import { readModelFileSync } from "@codegraph/core";
 import { buildGraph, loadModels, parseBoundaries } from "@codegraph/analyzer";
 import { parseReadings, type Readings } from "@codegraph/domain";
 import { beforeAll, describe, expect, it } from "vitest";
-import { entriesOfFile, noStoreError, stampLine } from "../src/commands/domain.js";
+import { earlierLine, entriesOfFile, noStoreError, stampLine } from "../src/commands/domain.js";
 import { EXIT } from "../src/exit.js";
 import { captureIo } from "../src/io.js";
 import { runSync } from "../src/main.js";
@@ -108,12 +108,39 @@ describe("domain: a store of prompt 2 only", () => {
     const { code, stdout, stderr } = domain([model]);
     expect(code).toBe(EXIT.OK);
     expect(stderr).toContain("— 0 readings of prompt 3.");
-    expect(stderr).toMatch(/note: 79 records of an earlier prompt were skipped: their units have no reading here, and 79 is what an explain run would ask again\./u);
+    // 70 written by a model, 9 templated: an explain run asks the 70 and rewrites the 9 with no call.
+    expect(stderr).toContain(
+      "note: 79 records of an earlier prompt were skipped, so their units have no reading here: 70 written by a model, which an explain run would ask again, and 9 templated, which it would rewrite with no call.\n",
+    );
     // An enum needs no answer; nothing else is lowered without one.
     expect(stdout).toContain("enum Channel {");
     for (const word of ["entity ", "aggregate ", "value ", "service ", "repository ", "event ", "command ", "query "]) expect(stdout).not.toContain(`\n    ${word}`);
     expect(stderr).toMatch(/not lowered — type with no reading: \d+/u);
     expect(stderr).toMatch(/not lowered — operation: no reading: \d+/u);
+  });
+});
+
+describe("domain: the note on records of an earlier prompt says what a run would ask and what it would not", () => {
+  it("both counts", () => {
+    expect(earlierLine({ llm: 106, template: 33 })).toBe(
+      "note: 139 records of an earlier prompt were skipped, so their units have no reading here: 106 written by a model, which an explain run would ask again, and 33 templated, which it would rewrite with no call.",
+    );
+  });
+
+  it("written by a model only: no templated clause", () => {
+    expect(earlierLine({ llm: 1, template: 0 })).toBe(
+      "note: 1 record of an earlier prompt was skipped, so its unit has no reading here: 1 written by a model, which an explain run would ask again.",
+    );
+  });
+
+  it("templated only: no model clause", () => {
+    expect(earlierLine({ llm: 0, template: 4 })).toBe(
+      "note: 4 records of an earlier prompt were skipped, so their units have no reading here: 4 templated, which an explain run would rewrite with no call.",
+    );
+  });
+
+  it("none: no note", () => {
+    expect(earlierLine({ llm: 0, template: 0 })).toBeUndefined();
   });
 });
 

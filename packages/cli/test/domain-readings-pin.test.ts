@@ -171,7 +171,7 @@ describe("records of prompt 3, projected", () => {
         const records = drawn.map((r, index) => ({ t: "i", id: `id-${index}`, kind: "k", prompt: "3", fingerprint: "0".repeat(64), ...r }) as unknown as InsightRecord);
         const { readings, earlier } = readingsFromRecords(records);
         expect(readings.size).toBe(records.length);
-        expect(earlier).toBe(0);
+        expect(earlier).toEqual({ llm: 0, template: 0 });
       }),
       { numRuns: 200 },
     );

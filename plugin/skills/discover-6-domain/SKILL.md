@@ -135,8 +135,9 @@ codegraph domain "$MODEL" --out "$WS/$ROOT.domain" 2> "$WS/reports/$ROOT.domain-
 
 It reads step 5's store read-only and calls nothing. A `note:` in the summary
 that records of an earlier prompt were skipped, or that explain was run
-without this boundaries file, says what an explain run would ask again: step
-5's to decide, never this step's.
+without this boundaries file, says what an explain run would ask again (and
+what it would only rewrite, with no call): step 5's to decide, never this
+step's.
 
 **The hand-over**, only with the Specy plugin. Invoke
 `specy:domain-extract-from-code` with the repository's path. Tell it, in

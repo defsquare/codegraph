@@ -93,7 +93,8 @@ export function domainCommand(options: DomainOptions, io: IoSink): ExitCode {
     ]);
   }
   errLine(io, `insights: ${storePath} (read-only) — ${projected.readings.size} reading${projected.readings.size === 1 ? "" : "s"} of prompt 3.`);
-  if (projected.earlier > 0) errLine(io, earlierLine(projected.earlier));
+  const earlier = earlierLine(projected.earlier);
+  if (earlier !== undefined) errLine(io, earlier);
   if (boundaries !== undefined) {
     const line = stampLine(options.boundaries ?? "", header?.entries, entriesOfFile(graph, boundaries, concepts));
     if (line !== undefined) errLine(io, line);
@@ -143,12 +144,12 @@ function readStore(path: string, explicit: boolean): { readonly records: readonl
  * before: it is skipped and counted, and its unit is one with no reading. The readings are then checked by the
  * lowering's own parser, so a block it does not declare is refused, never read half.
  */
-export function readingsFromRecords(records: readonly InsightRecord[]): { readonly readings: Readings; readonly earlier: number } {
+export function readingsFromRecords(records: readonly InsightRecord[]): { readonly readings: Readings; readonly earlier: EarlierRecords } {
   const entries: Record<string, unknown> = {};
-  let earlier = 0;
+  const earlier = { llm: 0, template: 0 };
   for (const record of records) {
     if (record.prompt !== "3") {
-      earlier += 1;
+      earlier[record.origin] += 1;
       continue;
     }
     entries[record.id] = { level: record.level, origin: record.origin, ...record.block };
@@ -182,11 +183,25 @@ export function entriesOfFile(graph: CodeGraph, boundaries: Boundaries, concepts
   return entriesStamp(standaloneUnitIds(collectUnits(graph, facts, { standalone })));
 }
 
-/** The note on records of an earlier prompt: not read, and what an explain run would ask again. */
-export function earlierLine(count: number): string {
+/** The records of an earlier prompt, by who wrote them: a model (`llm`) or the template rule (IN-7). */
+export interface EarlierRecords {
+  readonly llm: number;
+  readonly template: number;
+}
+
+/**
+ * The note on records of an earlier prompt: not read, and what an explain run would do with them — ask again
+ * the ones a model wrote (and pay for them), rewrite the templated ones with no call. A zero clause is not said.
+ */
+export function earlierLine(earlier: EarlierRecords): string | undefined {
+  const count = earlier.llm + earlier.template;
+  if (count === 0) return undefined;
+  const asked = `${earlier.llm} written by a model, which an explain run would ask again`;
+  const templated = `${earlier.template} templated, which ${earlier.llm === 0 ? "an explain run" : "it"} would rewrite with no call`;
+  const clauses = earlier.llm > 0 && earlier.template > 0 ? `${asked}, and ${templated}` : earlier.llm > 0 ? asked : templated;
   return (
-    `note: ${count} record${count === 1 ? "" : "s"} of an earlier prompt ${count === 1 ? "was" : "were"} skipped: ` +
-    `${count === 1 ? "its unit has" : "their units have"} no reading here, and ${count} is what an explain run would ask again.`
+    `note: ${count} record${count === 1 ? "" : "s"} of an earlier prompt ${count === 1 ? "was" : "were"} skipped, ` +
+    `so ${count === 1 ? "its unit has" : "their units have"} no reading here: ${clauses}.`
   );
 }
 

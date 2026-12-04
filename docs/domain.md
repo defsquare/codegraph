@@ -474,9 +474,13 @@ codegraph domain model.jsonl [--out FILE] [--name NAME] [--boundaries FILE] [--i
   "3"` becomes a reading, `{ level, origin, …block }`, directory records
   included and an operation's rules with it; the readings then pass the
   lowering's own parser, so a block shape it does not declare is refused,
-  not read half. A record of an earlier prompt is skipped and counted:
-  `note: N records of an earlier prompt were skipped: their units have no
-  reading here, and N is what an explain run would ask again.`
+  not read half. A record of an earlier prompt is skipped and counted by
+  its `origin`, in one line: `note: 139 records of an earlier prompt were
+  skipped, so their units have no reading here: 106 written by a model,
+  which an explain run would ask again, and 33 templated, which it would
+  rewrite with no call.` A clause whose count is zero is not printed (`…: 4
+  templated, which an explain run would rewrite with no call.`), and with
+  none there is no note.
 - **The boundaries file** (`readBoundaries`, as `dataop` reads one: a file or
   a stack table; no command resolves a bare stack name) becomes
   `options.boundaries`, its `concepts` rules read on the readings' type

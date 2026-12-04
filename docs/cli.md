@@ -569,7 +569,8 @@ invariants and state machines, each element and clause with its
 `--insights FILE`) READ-ONLY and writes nothing but `--out`; with no store it
 stops (exit 2) and says that explain has not run. Each record of prompt 3 is
 a reading; a record of an earlier prompt is skipped, and a `note:` counts them
-as what an explain run would ask again. `--boundaries FILE` (a
+by origin: those a model wrote, which an explain run would ask again (and pay
+for), and the templated ones, which it would rewrite with no call. `--boundaries FILE` (a
 `codegraph.boundaries/1` file or a stack table, read as `dataop` reads it)
 gives the commands and queries its inbound entry points imply, and its
 entries are set against the store's stamp: when the store was built with
