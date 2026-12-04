@@ -10861,6 +10861,8 @@ what they are about, as §26 writes them:
 | `misplaced-behaviour` | an operation owned by a service writes the fields of an entity |
 | `safe-disagrees` | `safe` answered where the operation, or what it reaches in the corpus, writes; `unsafe` where nothing is written and no call leaves the corpus |
 | `implied-command` | a command that no type declares |
+| `implied-query` | a query that no type declares (added as built, §31.16) |
+| `implied-event` | an event that no type declares, named by an answer alone; its text says which line evidences it, or that none does (added as built, §31.16) |
 | `unraised-event` | an event type no operation emits |
 | `unanchored-precondition` | a precondition with no line |
 | `unguarded-write` | an operation writes a field an invariant is `over` and is not among those that enforce it |
@@ -10932,6 +10934,12 @@ comment, and none blocks the phase: a glossary term in a context (explain's
 "enforced in" relation from an invariant to operations, and a guard on
 `emits` and on a service call (a `branch` rule that emits under a condition
 has no clause).
+
+Two more came out of building the lowering (§31.16), both already asked of
+Specy for `.dataop`: a name the grammar's identifier cannot hold, quoted as
+`@"…"` (a module named by its path, a field named `#secret`), and
+`opaque "…"` where a field's TYPE is expected, for a type the lowering's
+table has no word for.
 
 Until Specy has the level, `specy validate` cannot be the gate, and §31.11
 stands in for it.
@@ -11028,29 +11036,40 @@ Decided on 2026-12-04:
 3. **Later.** The architecture model and a UI model (§31.15).
 4. **The shape.** The table of dropped, changed and added fields shown that
    day, and `postconditions` out of the block: accepted with the order to
-   write this section. §31.3 is that table, less what item 2 below moves
-   and plus what item 1 below adds.
+   write this section. §31.3 is that table, less what ruling 7 moves
+   (contexts) and plus the three fields of ruling 6.
 
 5. **Entry points as units** are part of this phase (§31.6), on the brief
    of the boundaries-view exploration.
 
-Open, each proposed in this section and not yet ruled:
+Ruled later the same day, once M31a to M31f and the command were built
+(§31.16) and read:
 
-1. **Three fields the table did not hold:** `serviceKind` on a module,
-   `over` on an invariant, and the role split of a rule's inputs.
-2. **Contexts as a file** (§31.8), where the table of ruling 4 had a unit
-   asked last in the walk. A file is a person's to edit and survives a
-   re-ask; a unit would be asked again whenever any module changes.
-3. **The three changes asked of Specy** (§31.9), and whether any of the
-   three others goes with them.
-4. **The side-car's kind** moving to 2 (§31.4).
-5. **Refusing** a run with no boundaries file on a store that names entries
-   (§31.6), where the brief left refuse or warn open; and `--no-boundaries`
-   as the way on.
-6. **Which file step 5 passes** (§31.6): the behaviour skill's when it
-   exists, else step 4's table.
-7. **When the TypeScript store pays for its entries:** with prompt 3, once,
-   or before it, for 525 calls that prompt 3 asks again.
+6. **The branch is merged** into `feat/m31-domain-model`, as built. That
+   carries what was proposed and built without a ruling of its own: the
+   three fields the table did not hold (`serviceKind` on a module, `over`
+   on an invariant, the role split of a rule's inputs), the side-car's
+   kind 2 (§31.4), the refusal of a run with no boundaries file on a store
+   that names entries and `--no-boundaries` (§31.6), the file step 5
+   passes, and the two finding codes the build added.
+7. **Contexts are a file** (§31.8): M31g is built as proposed.
+8. **Specy says it** (§31.9): the `observed` level, `opaque "…"` for a
+   predicate and for a field's type, `@"…"` names, findings and the basis
+   word. M31h is built as proposed.
+9. **The two live runs** (M31i) are paid for: PetClinic and the TypeScript
+   corpus, the second with its boundaries file, so that its entry points
+   are paid once, with prompt 3.
+10. **Walks move to prompt version 3** with explain. §31.16 had kept them
+    on 2; one version stands for both, and a walk's store is asked again
+    once, as §31.4 first wrote.
+11. **Rule 4 where modules are directories: one service per file,** as
+    built. The directory's own `serviceKind` is not read.
+12. **A prompt-3 operation's label in a list** is `handles <name>`, else
+    `safe` or `unsafe`, as built.
+
+Set aside for the moment, by the owner: **operations in the navigator's
+panel.** navigator.json gives members no id, so an operation's reading
+has no panel and is read through `insights --id`.
 
 ### 31.15 Deferred, explicitly
 
@@ -11082,6 +11101,183 @@ Open, each proposed in this section and not yet ruled:
   operation it is written in (IN-15 says why); the Java, C# and Elixir
   fixtures' plans and goldens byte for byte, and IN-15's departure at type
   level kept.
+
+### 31.16 As built
+
+Built on 2026-12-04, one agent per step, each in a worktree of its own, on
+two lines of commits: the **explain line**
+(`worktree-agent-ab7f332d4f935bcef`: M31a, M31d merged into it as
+`186ffbe`, M31b, M31c) and the **domain line**
+(`worktree-agent-af93f32e20cfe4f71`: M31e, M31f, the command). The explain
+line was then merged into the domain line (`d829897`, no conflict), which
+holds everything below (39 commits on top of the plan's, tip `c574423`);
+it is not merged into `feat/m31-domain-model`. No provider was called.
+
+- **M31a — prompt 3.** The three blocks are §31.3's, name for name. The
+  shapes of before stay in `schema.ts` (`Prompt2OperationBlock`,
+  `Prompt2TypeBlock`, `Prompt2ModuleBlock`, `Prompt2Rule`) and
+  `InsightRecord` is a union on `level`, then on `prompt`. Where it departs
+  from §31.4, each time narrower than written:
+  - *Walks are not asked again.* `"3"` is explain's alone
+    (`WalkSpec.prompt`); a walk of one's own keeps `WALK_PROMPT_VERSION`
+    `"2"`, since no walk's prompt moved. "Every fingerprint moves" holds
+    for explain's units only.
+  - *The store has no `prompt` column.* The key is rebuilt on read from the
+    block's shape (`promptOfBlock`), so no table moved under version 4.
+  - *An export's kind is the store header's,* written 2 at the start of any
+    run under prompt 3; a kind-1 file never holds a prompt-3 record.
+  - *An operation's source is numbered under `--no-rules` too,* because
+    `at` cites a line; `RULES_ASKED` goes from `"1"` to `"2"`.
+  - *`reasked` counts every asked unit that holds a record,* whatever the
+    reason it is asked again, not only those of an earlier prompt.
+
+  `## Types named` is opt-in on the spec (`WalkSpec.namesTypes`), hashed as
+  `typesNamed`; its ids join `Shown.ids`. **The goldens,** regenerated:
+  every step keeps its id, its status and its call count; fingerprints and
+  prompt-token estimates move; 63 `owned by …` labels go and 26
+  `## Types named` sections come. **Measured on the two stores of §31.1**
+  (scratch copies, no call): each side-car goes through `--import` then
+  `--export` to its own bytes (139 records; 4,043 records and 4 failures).
+  The plan asks 106 of PetClinic's 106 units again (296,355 prompt and
+  110,605 completion tokens, estimated) and 3,992 of the TypeScript
+  corpus's 3,996 (12,892,417 and 4,370,690); the estimate says its
+  per-block figures are prompt 2's.
+- **M31b — the checks.** `references.ts` (`keepReferences`), called in
+  explain's `keep` after the words and after `keepRules`. §31.5's table,
+  settled where it said "nulled, or the item dropped": a failing name in an
+  invariant's `over` or `enforcedBy` leaves its list and the invariant
+  stays; a state machine whose `field` fails is nulled whole, its `field`
+  not being nullable; a field shown of another type of the same prompt does
+  not pass. **The metadata:** `checks.dropped` and `checks.nulled`, added
+  to the rules' counts, and per field `checks.field.NAME` (`entity`,
+  `field`, `line`, or two of them) with `checks.field.NAME.lost`. A field
+  that loses nothing writes no key, where IN-10 writes one on every checked
+  record: the goldens keep their bytes, and "checked, nothing lost" is told
+  from "never checked" by the record's `prompt`. One test of M30b was
+  restated: a record that is no operation carries no rule and no rule
+  check, where it said no metadata at all.
+- **M31d — entries as units.** `entries.ts`. The stamp is `{ count,
+  digest }` over the sorted ids of the units that stand alone, not over the
+  file's rules; it is the last key of both headers and absent when no entry
+  stands alone. A run with no file on a stamped store is a usage error
+  (exit 2), raised before any plan; `--no-boundaries` is the way on; a file
+  whose set differs gets a note and the run goes on. The plugin's step 5
+  passes the file in its four `explain` commands and records it as
+  `steps.meaning.boundaries` in `discovery.json`. No golden byte moved.
+  With store version 4 an older build refuses the store, so none drops the
+  stamp by rewriting a header (IN-15).
+- **M31e — the lowering, structure.** `packages/domain`: `lower(graph,
+  readings, options)` gives a typed model, `print` the text,
+  `formatSummary` what was not lowered. It imports core, analyzer and
+  dataop, held by a boundary test. The readings are a document of their own
+  (`codegraph.readings/1`), so the package never imports
+  `@codegraph/insights`: the CLI projects a store's records into it. What
+  the grammar does not rule yet is kept in one place of the printer
+  (`ADDITIONS`). Beyond §31.7: a type table of its own (`int`, `long`,
+  `decimal`…), `opaque "…"` as a field's type where the table has no word
+  and `opaque "?"` where the code writes none, `@"…"` names (§31.9),
+  references printed for a read-only entity too, `no-identity` on an
+  aggregate, a read-only entity and a command, a module with no element
+  not printed. The design record is `docs/domain.md` (DM-n).
+- **M31f — the lowering, behaviour.** `behaviour.ts`. Owner rules 2 to 4
+  apply to operations written in no type: one written in a type that was
+  not lowered is counted, not re-owned. A rule-4 service takes the module's
+  code name (`@"packages/order/src/routes.ts"`), so no name is invented. A
+  constructor is `new(…) : Owner`. `raising` is the throw site on the
+  precondition's line, else the first at or after its guard rule's line
+  whose type is the rule's `raise` target (in the Java fixture the `if` is
+  on line 12 and the `throw` on 13). An implied query has a code of its
+  own, `implied-query`. `unraised-event` is for `event` and `error event`
+  only. A state machine prints no start state: the code names none. What
+  the grammar's forms cannot hold (a signature's `safe` and `emits`, a
+  guard on `emits`, the command of a compensation) is printed as a comment
+  (`ADDITIONS.unheld`). Rules 2 and 3 have no case in either fixture;
+  hand-built graphs cover them, and every finding code this step produces.
+  - *The directory fold* (`level: "directory"`, `depth`) is the analyzer's
+    `containingDirectory`. A module under no directory folds to itself, so
+    the Java fixture prints the same bytes at both levels. A folded module
+    is described by its directory's reading, or not at all. Two elements of
+    one name are each qualified by their file. Rule 4 still reads the
+    FILE's `serviceKind`, one service per file: the owner's ruling 11.
+  - *On the fixtures.* Java: 30 operations, all by rule 1; one
+    precondition with its `raising`; 4 findings. TypeScript, with its
+    boundaries file: 30 operations (16 by rule 1, 14 by rule 4) and 4 with
+    no owner; 13 modules at module level, 2 at directory level; 16 findings
+    over eight codes.
+
+- **M31c — the readers.** On the explain line, after M31b. `insights
+  --id` prints a prompt-3 record by its fields, references as ids (the
+  command reads the store and nothing else), and says the record's prompt.
+  Its `checks:` line has four cases: what was removed, per field with its
+  kinds; nothing removed; templated, no model answered; and, on a record of
+  before, that its references were never checked. A record of before
+  prints as it did, its block as JSON. **The list label:** a prompt-3
+  operation is `handles <name>`, else `safe` or `unsafe`; a record of
+  before gets `owned by …` back, which M31a had dropped (`listLabel` in
+  `schema.ts`, held equal to the SQL row by a property). **The summary**
+  gains `prompts: N records of prompt 3, M from before it`, counted in SQL
+  (`promptCounts`); it plans nothing. **The panel:** `blockFacts(block,
+  nameOf?)` formats a prompt-3 key only on a prompt-3 item shape, so a
+  block of before renders as it did; an id is shown as the node's name
+  when navigator.json holds the node. It holds types and modules only:
+  an operation has no panel, so its `emits`, `preconditions` and `handles`
+  are read through `insights --id`, and an operation's id inside a type's
+  reading (`enforced by …`) stays an id. Seen in the browser on a
+  hand-written store: a prompt-3 type, a prompt-3 module, a type of
+  before. The pages that restate the blocks follow (IN-3, IN-4, IN-7,
+  IN-18; the side-car, explain and insights reference pages; the
+  tutorial; step 5), their sample outputs regenerated by running the
+  commands.
+- **The command** (domain line, on top of `186ffbe` merged into it).
+  `codegraph domain model.jsonl [--out FILE] [--name NAME] [--boundaries
+  FILE] [--insights FILE] [--level module|directory] [--depth N] [--scope
+  SEL] [--min-confidence X]`. The store is opened read-only and its bytes
+  are the same after the command, a test; with no store the command stops
+  (exit 2) and says explain has not run. **The projection** is the CLI's:
+  each record of prompt 3 becomes a reading, a directory's included; a
+  record of an earlier prompt is skipped and counted, never read as if it
+  were prompt 3's. **The stamp** (§31.6): one line on stderr when the
+  boundaries file stands entries apart and the store's header names none,
+  or names others; the summary's `entry point: no reading of its own`
+  gives the number. **The pin:** the readings' shape is data in the
+  package (`READING_BLOCKS`, `READING_ENVELOPE`, `RULE_SHAPE`), and a CLI
+  test turns it and explain's Zod blocks into one normal form and compares
+  them both ways: keys, nullability, optionality, vocabularies; no key is
+  left unread. **End to end, no provider:** a store built from each
+  fixture's hand-written readings (a kind-2 side-car through `explain
+  --import`) prints the committed snapshots byte for byte, the TypeScript
+  one at module level, at directory level and at depth 2. `--boundaries`
+  takes a file or a stack table by path, as `analyze` does. Not built:
+  `--contexts` and `domain contexts` (M31g). The plugin's step 6 runs the
+  command after its verdicts, with the boundaries file step 5 recorded,
+  and hands the file to `specy:domain-extract-from-code`.
+
+- **The two lines joined, and the pipeline whole.** One CLI test runs
+  what no other did: `explain` on the Java fixture with a fake client, the
+  store it writes, then `codegraph domain` on that store (68 calls, 79
+  records, 79 readings). With answers that reference only ids the prompt
+  wrote, nothing is removed and the four properties of §31.11 hold on the
+  text. With a client that answers an id never written, a field the type
+  does not hold and a line never shown in every slot, the checks drop 57
+  items and null 316 values, none of the three reaches the store or the
+  text, and the properties still hold. The properties are shipped for it
+  as `@codegraph/domain/properties`, a second entry of the package. **What
+  that run showed:** a NAME the answer proposes beside a nulled event id
+  still becomes an `error event`, as §31.3 and §31.7 allow. It is kept
+  (§31.1: a refusal is not always a throw) and flagged with a code of its
+  own, `implied-event`, one finding per element, whose text says what
+  evidences it: the throw site on the answer's line, no line at all, or a
+  line on which the model holds no throw (the TypeScript fixture's `throw`
+  of a string leaves no `throws` edge). **The gate on the joined tree:**
+  build (without the website), typecheck over the 17 packages; CLI 2399
+  tests, analyzer
+  1212, insights 810, core 708, vocabulary 381, domain 315, dataop 206,
+  viz 169, navigator-ui 157, llm 138, the TypeScript extractor 138, city
+  132, navigator 57, scm 56, behaviour 31; the single-executable image
+  passes its gates and runs the command. Known and older than this phase:
+  the website does not build in a fresh worktree, `pnpm lint` fails on six
+  files of the base commit, and the analyzer's `scale.test.ts` times out
+  under a parallel run and passes alone.
 
 ## 32. Milestones
 
@@ -11174,12 +11370,12 @@ Open, each proposed in this section and not yet ruled:
 | M30c | Rules — the estimate | built on `worktree-explain-walk` (§30.10 as built): a figure per expected rule, from `cyclomatic` where measured, both figures assumed until M30e; the plan line that tells a store what it is asked again |
 | M30d | Rules — the readers and the docs | built on `worktree-explain-walk` (§30.10 as built): `insights --rules [--kind K] [--unmatched]`, the summary's and `--id`'s not-asked count, the three marks, IN-17, the CLI and website pages, the skill |
 | M30e | Rules — two live runs | run on `worktree-explain-walk` (§30.10 as built): PetClinic and one bounded context of the back office, no call failed; the per-rule figure fitted (110 → 265, unmeasured 2 → 1); 20 rules of each read by the builder and accepted by the owner (predicate and effects 40 of 40, line 39). Owed: the Cloudflare call |
-| M31a | Domain — prompt 3 | planned (§31.3, §31.4): explain's blocks reshaped (no field the model holds, references as checked entity ids, an aggregate says what it `contains`), `prompt` on the record, both shapes decoded, side-car kind 2, store version 4; every model-written unit re-asked once, counted before any call |
-| M31b | Domain — the checks | planned (§31.5): an entity the prompt did not write, a field the type does not hold, a line not shown: nulled or dropped, and counted |
-| M31c | Domain — the readers follow | planned (§31.12): `insights`, `serve`, the skills and the reference pages over a store that holds both shapes |
-| M31d | Domain — entries as units | planned (§31.6): the plugin's step 5 passes the boundaries file to explain; a store and its side-car name the entries they were built with, and a run with no file on such a store is refused; on the TypeScript corpus 210 of 210 entry points become units, from 63 |
-| M31e | Domain — the lowering, structure | planned (§31.7): `@codegraph/domain` over the Data & Operation model and the readings; modules, concepts, fields, references, identity, the basis; `codegraph domain`; the Java fixture's `model.domain` |
-| M31f | Domain — the lowering, behaviour | planned (§31.7): owners, operations, preconditions joined to rules and throw sites, events, invariants, state machines, commands and queries from entry points, the closed list of findings |
+| M31a | Domain — prompt 3 | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.3, §31.4): explain's blocks reshaped (no field the model holds, references as checked entity ids, an aggregate says what it `contains`), `prompt` on the record, both shapes decoded, side-car kind 2, store version 4; every model-written unit re-asked once, counted before any call |
+| M31b | Domain — the checks | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.5): an entity the prompt did not write, a field the type does not hold, a line not shown: nulled or dropped, and counted |
+| M31c | Domain — the readers follow | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.12): `insights`, `serve`, the skills and the reference pages over a store that holds both shapes |
+| M31d | Domain — entries as units | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.6): the plugin's step 5 passes the boundaries file to explain; a store and its side-car name the entries they were built with, and a run with no file on such a store is refused; on the TypeScript corpus 210 of 210 entry points become units, from 63 |
+| M31e | Domain — the lowering, structure | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged; as planned (§31.7): `@codegraph/domain` over the Data & Operation model and the readings; modules, concepts, fields, references, identity, the basis; `codegraph domain`; the Java fixture's `model.domain` |
+| M31f | Domain — the lowering, behaviour | built (§31.16 as built), on `worktree-agent-af93f32e20cfe4f71`, not merged, with the directory fold and `codegraph domain`; as planned (§31.7): owners, operations, preconditions joined to rules and throw sites, events, invariants, state machines, commands and queries from entry points, the closed list of findings |
 | M31g | Domain — contexts | planned (§31.8), if ruled: `codegraph.contexts/1`, proposed by a model, ruled by a person; the map's positions from the import graph |
 | M31h | Domain — Specy's side | planned (§31.9), after the owner's rulings: an `observed` level, `opaque` predicates and findings in `.domain`; `domain-extract-from-code` tightens the lowered file |
 | M31i | Domain — two live runs | planned (§31.12): PetClinic and the TypeScript corpus under prompt 3; the census of §31.1 again, twenty elements of each `.domain` read by the owner, the estimate refitted |
