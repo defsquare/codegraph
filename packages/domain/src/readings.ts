@@ -3,8 +3,9 @@ import type { EntityId } from "@codegraph/core";
 /**
  * THE READINGS (PLAN.md §31.3, §31.7): what the lowering reads of explain's
  * prompt-3 records, declared HERE rather than imported, so this package never
- * depends on `@codegraph/insights` (a later step pins these types to explain's
- * block schema, as BD-11 pins boundary `concepts`).
+ * depends on `@codegraph/insights`. Their shape is data (`READING_BLOCKS`), and
+ * a CLI test pins it to explain's block schema
+ * (`packages/cli/test/domain-readings-pin.test.ts`).
  *
  * One reading per unit, keyed by its entity id. An id is an opaque handle: it
  * is compared whole, never parsed. Every field of §31.3 is declared, with its
@@ -212,128 +213,145 @@ export class ReadingsError extends Error {
 // analyzer and dataop alone. It collects every fault before refusing.
 // ---------------------------------------------------------------------------
 
-type Check = (value: unknown, path: string, faults: string[]) => void;
+/**
+ * THE READINGS' SHAPE AS DATA: what a reading holds, key by key, with its nullability and its closed vocabularies.
+ * The validator walks it, and a CLI test compares it with explain's own block schema (the CLI alone may import
+ * both): a field added to either side fails there.
+ */
+export type FieldShape =
+  | { readonly k: "string" }
+  | { readonly k: "number" }
+  | { readonly k: "boolean" }
+  | { readonly k: "enum"; readonly values: readonly string[] }
+  | { readonly k: "list"; readonly of: FieldShape }
+  | { readonly k: "object"; readonly fields: ShapeFields };
+
+/** A key of an object: its shape, and whether it may be `null` or absent. */
+export interface Slot {
+  readonly shape: FieldShape;
+  readonly nullable?: true;
+  readonly optional?: true;
+}
+export type ShapeFields = Readonly<Record<string, Slot>>;
+
+const STR: FieldShape = { k: "string" };
+const NUM: FieldShape = { k: "number" };
+const BOOL: FieldShape = { k: "boolean" };
+const one = (values: readonly string[]): FieldShape => ({ k: "enum", values });
+const list = (of: FieldShape): FieldShape => ({ k: "list", of });
+const obj = (fields: ShapeFields): FieldShape => ({ k: "object", fields });
+const req = (shape: FieldShape): Slot => ({ shape });
+const nul = (shape: FieldShape): Slot => ({ shape, nullable: true });
+const opt = (shape: FieldShape): Slot => ({ shape, optional: true });
+
+const WORD = obj({ word: req(STR), in: req(list(STR)), concern: req(one(WORD_CONCERNS)), sense: req(STR), meaning: req(STR), confidence: req(NUM) });
+const EFFECT = obj({ kind: req(one(RULE_EFFECT_KINDS)), target: req(STR), value: nul(STR), matched: nul(BOOL) });
+/** A rule of an operation, PLAN.md §30.1 with §31.3's roles. */
+export const RULE_SHAPE: FieldShape = obj({
+  name: req(STR),
+  kind: req(one(RULE_KINDS)),
+  when: req(STR),
+  inputs: req(list(obj({ name: req(STR), role: req(one(RULE_INPUT_ROLES)) }))),
+  effects: req(list(EFFECT)),
+  otherwise: req(list(EFFECT)),
+  token: req(STR),
+  at: req(obj({ file: req(STR), line: req(NUM) })),
+});
+const COMMON: ShapeFields = { name: req(STR), description: req(STR), words: opt(list(WORD)), confidence: req(NUM) };
+const MODULE_BLOCK: ShapeFields = {
+  ...COMMON,
+  serviceKind: nul(one(SERVICE_KINDS)),
+  boundedContextHint: nul(obj({ name: req(STR), rationale: req(STR) })),
+  sharedKernelHint: nul(STR),
+  ubiquitousLanguage: req(list(obj({ term: req(STR), definition: req(STR) }))),
+  glossary: opt(
+    list(
+      obj({
+        word: req(STR),
+        concern: req(one(WORD_CONCERNS)),
+        sense: req(STR),
+        meaning: req(STR),
+        polysemous: req(BOOL),
+        senses: req(list(obj({ in: req(STR), sense: req(STR) }))),
+      }),
+    ),
+  ),
+};
+
+/** The keys of each level's BLOCK, as explain's prompt 3 answers it (§31.3): what the pin compares. */
+export const READING_BLOCKS: Readonly<Record<Reading["level"], ShapeFields>> = {
+  operation: {
+    ...COMMON,
+    safe: req(BOOL),
+    idempotent: nul(BOOL),
+    handles: nul(obj({ command: nul(STR), name: req(STR) })),
+    emits: req(list(obj({ event: nul(STR), name: req(STR), kind: req(one(EVENT_KINDS)), at: nul(NUM) }))),
+    preconditions: req(list(obj({ name: req(STR), predicate: req(STR), violationReason: req(STR), at: nul(NUM) }))),
+    usesSpi: req(list(obj({ port: nul(STR), name: req(STR), capability: req(STR) }))),
+    rules: opt(list(RULE_SHAPE)),
+  },
+  type: {
+    ...COMMON,
+    concept: req(one(DOMAIN_CONCEPTS)),
+    eventKind: nul(one(EVENT_KINDS)),
+    interfaceRole: nul(one(INTERFACE_ROLES)),
+    syncPattern: nul(one(SYNC_PATTERNS)),
+    identity: nul(STR),
+    contains: req(list(STR)),
+    repositoryFor: nul(STR),
+    about: nul(STR),
+    sourcedFrom: nul(STR),
+    invariants: req(list(obj({ name: req(STR), predicate: req(STR), enforcement: req(one(ENFORCEMENTS)), over: req(list(STR)), enforcedBy: req(list(STR)) }))),
+    stateMachine: nul(obj({ field: req(STR), states: req(list(STR)), transitions: req(list(obj({ from: req(STR), to: req(STR), operation: req(STR) }))) })),
+  },
+  module: MODULE_BLOCK,
+  directory: MODULE_BLOCK,
+};
+
+/** The envelope keys a reading adds to its block: its level, and `origin` from the record. */
+export const READING_ENVELOPE: ShapeFields = { level: req(STR), origin: opt(one(ORIGINS)) };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-const str: Check = (value, path, faults) => {
-  if (typeof value !== "string") faults.push(`${path}: expected a string`);
-};
-const num: Check = (value, path, faults) => {
-  if (typeof value !== "number" || !Number.isFinite(value)) faults.push(`${path}: expected a number`);
-};
-const bool: Check = (value, path, faults) => {
-  if (typeof value !== "boolean") faults.push(`${path}: expected a boolean`);
-};
-const oneOf =
-  (values: readonly string[]): Check =>
-  (value, path, faults) => {
-    if (typeof value !== "string" || !values.includes(value)) faults.push(`${path}: expected one of ${values.join(", ")}`);
-  };
-const nullable =
-  (check: Check): Check =>
-  (value, path, faults) => {
-    if (value !== null) check(value, path, faults);
-  };
-const optional =
-  (check: Check): Check =>
-  (value, path, faults) => {
-    if (value !== undefined) check(value, path, faults);
-  };
-const list =
-  (check: Check): Check =>
-  (value, path, faults) => {
-    if (!Array.isArray(value)) {
-      faults.push(`${path}: expected an array`);
+function checkShape(shape: FieldShape, value: unknown, path: string, faults: string[]): void {
+  switch (shape.k) {
+    case "string":
+      if (typeof value !== "string") faults.push(`${path}: expected a string`);
       return;
-    }
-    value.forEach((item, index) => check(item, `${path}[${index}]`, faults));
-  };
-const object =
-  (shape: Readonly<Record<string, Check>>): Check =>
-  (value, path, faults) => {
-    if (!isObject(value)) {
-      faults.push(`${path}: expected an object`);
+    case "number":
+      if (typeof value !== "number" || !Number.isFinite(value)) faults.push(`${path}: expected a number`);
       return;
-    }
-    for (const [key, check] of Object.entries(shape)) check(value[key], `${path}.${key}`, faults);
-    for (const key of Object.keys(value)) if (!Object.hasOwn(shape, key)) faults.push(`${path}.${key}: not a field of this reading`);
-  };
+    case "boolean":
+      if (typeof value !== "boolean") faults.push(`${path}: expected a boolean`);
+      return;
+    case "enum":
+      if (typeof value !== "string" || !shape.values.includes(value)) faults.push(`${path}: expected one of ${shape.values.join(", ")}`);
+      return;
+    case "list":
+      if (!Array.isArray(value)) {
+        faults.push(`${path}: expected an array`);
+        return;
+      }
+      value.forEach((item, index) => checkShape(shape.of, item, `${path}[${index}]`, faults));
+      return;
+    case "object":
+      checkFields(shape.fields, value, path, faults);
+      return;
+  }
+}
 
-const word = object({ word: str, in: list(str), concern: oneOf(WORD_CONCERNS), sense: str, meaning: str, confidence: num });
-const effect = object({ kind: oneOf(RULE_EFFECT_KINDS), target: str, value: nullable(str), matched: nullable(bool) });
-const rule = object({
-  name: str,
-  kind: oneOf(RULE_KINDS),
-  when: str,
-  inputs: list(object({ name: str, role: oneOf(RULE_INPUT_ROLES) })),
-  effects: list(effect),
-  otherwise: list(effect),
-  token: str,
-  at: object({ file: str, line: num }),
-});
-const base = {
-  name: str,
-  description: str,
-  confidence: num,
-  origin: optional(oneOf(ORIGINS)),
-  words: optional(list(word)),
-};
-const SHAPES: Readonly<Record<Reading["level"], Check>> = {
-  operation: object({
-    level: str,
-    ...base,
-    safe: bool,
-    idempotent: nullable(bool),
-    handles: nullable(object({ command: nullable(str), name: str })),
-    emits: list(object({ event: nullable(str), name: str, kind: oneOf(EVENT_KINDS), at: nullable(num) })),
-    preconditions: list(object({ name: str, predicate: str, violationReason: str, at: nullable(num) })),
-    usesSpi: list(object({ port: nullable(str), name: str, capability: str })),
-    rules: optional(list(rule)),
-  }),
-  type: object({
-    level: str,
-    ...base,
-    concept: oneOf(DOMAIN_CONCEPTS),
-    eventKind: nullable(oneOf(EVENT_KINDS)),
-    interfaceRole: nullable(oneOf(INTERFACE_ROLES)),
-    syncPattern: nullable(oneOf(SYNC_PATTERNS)),
-    identity: nullable(str),
-    contains: list(str),
-    repositoryFor: nullable(str),
-    about: nullable(str),
-    sourcedFrom: nullable(str),
-    invariants: list(
-      object({ name: str, predicate: str, enforcement: oneOf(ENFORCEMENTS), over: list(str), enforcedBy: list(str) }),
-    ),
-    stateMachine: nullable(
-      object({ field: str, states: list(str), transitions: list(object({ from: str, to: str, operation: str })) }),
-    ),
-  }),
-  module: moduleShape(),
-  directory: moduleShape(),
-};
-function moduleShape(): Check {
-  return object({
-    level: str,
-    ...base,
-    serviceKind: nullable(oneOf(SERVICE_KINDS)),
-    boundedContextHint: nullable(object({ name: str, rationale: str })),
-    sharedKernelHint: nullable(str),
-    ubiquitousLanguage: list(object({ term: str, definition: str })),
-    glossary: optional(
-      list(
-        object({
-          word: str,
-          concern: oneOf(WORD_CONCERNS),
-          sense: str,
-          meaning: str,
-          polysemous: bool,
-          senses: list(object({ in: str, sense: str })),
-        }),
-      ),
-    ),
-  });
+function checkFields(fields: ShapeFields, value: unknown, path: string, faults: string[]): void {
+  if (!isObject(value)) {
+    faults.push(`${path}: expected an object`);
+    return;
+  }
+  for (const [key, slot] of Object.entries(fields)) {
+    const item = value[key];
+    if (item === undefined && slot.optional === true) continue;
+    if (item === null && slot.nullable === true) continue;
+    checkShape(slot.shape, item, `${path}.${key}`, faults);
+  }
+  for (const key of Object.keys(value)) if (!Object.hasOwn(fields, key)) faults.push(`${path}.${key}: not a field of this reading`);
 }
 
 /**
@@ -352,12 +370,12 @@ export function parseReadings(document: unknown): Readings {
     for (const [id, reading] of Object.entries(entries)) {
       const path = `$.readings[${JSON.stringify(id)}]`;
       const level = isObject(reading) ? reading["level"] : undefined;
-      if (typeof level !== "string" || !Object.hasOwn(SHAPES, level)) {
-        faults.push(`${path}.level: expected one of ${Object.keys(SHAPES).join(", ")}`);
+      if (typeof level !== "string" || !Object.hasOwn(READING_BLOCKS, level)) {
+        faults.push(`${path}.level: expected one of ${Object.keys(READING_BLOCKS).join(", ")}`);
         continue;
       }
       const before = faults.length;
-      (SHAPES[level as Reading["level"]] as Check)(reading, path, faults);
+      checkFields({ ...READING_ENVELOPE, ...READING_BLOCKS[level as Reading["level"]] }, reading, path, faults);
       if (faults.length === before) out.set(id, reading as Reading);
     }
   }
