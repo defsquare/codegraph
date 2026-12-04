@@ -9,10 +9,10 @@ at an `observed` level that Specy has not ruled yet (PLAN.md §31.9). The
 design is PLAN.md §31.7; the target language is Specy's
 `DOMAIN-METAMODEL.md` and `domain.ebnf`.
 
-> **Status (M31f):** the package, structure (M31e) and behaviour (M31f:
-> DM-13 to DM-21). A contexts file is M31g; `codegraph domain`, which hands
-> the package explain's prompt-3 records, waits for M31a. Nothing in the CLI
-> calls the package yet.
+> **Status:** the package, structure (M31e) and behaviour (M31f: DM-13 to
+> DM-21), the directory fold (DM-22), and the command `codegraph domain`
+> (DM-23), which hands the package explain's prompt-3 records. A contexts
+> file is M31g.
 
 **The rule: each source answers what it is the authority for.** The code
 model states structure; explain states which concept a type is, what it is
@@ -453,3 +453,58 @@ nothing of its own:
   `fixtures/typescript/expected/model.directory.domain` (each file's own
   directory) and `model.directory-depth-2.domain` (`depth: 2`); the
   properties of §31.11, determinism and scrambled ids hold on both.
+
+## DM-23 · `codegraph domain`, and the projection of explain's records
+
+```
+codegraph domain model.jsonl [--out FILE] [--name NAME] [--boundaries FILE] [--insights FILE]
+                 [--level module|directory] [--depth N] [--scope SEL]... [--min-confidence X]
+```
+
+`packages/cli/src/commands/domain.ts`; docs/cli.md has the flags.
+
+- **The store** beside the model (`<model>.insights.db`), or `--insights
+  FILE`, is opened READ-ONLY as `analyze` opens it for boundary `concepts`
+  (BD-11): checked first, so no file is created; `query_only`; an older or
+  foreign store refused with its words. Without one the command stops,
+  exit 2: `no insights store at PATH: explain has not run on this model, and
+  the domain model is lowered from its answers`. It writes nothing but
+  `--out` (a test hashes the store before and after).
+- **The projection** (`readingsFromRecords`): each record with `prompt:
+  "3"` becomes a reading, `{ level, origin, …block }`, directory records
+  included and an operation's rules with it; the readings then pass the
+  lowering's own parser, so a block shape it does not declare is refused,
+  not read half. A record of an earlier prompt is skipped and counted:
+  `note: N records of an earlier prompt were skipped: their units have no
+  reading here, and N is what an explain run would ask again.`
+- **The boundaries file** (`readBoundaries`, as `dataop` reads one: a file or
+  a stack table; no command resolves a bare stack name) becomes
+  `options.boundaries`, its `concepts` rules read on the readings' type
+  concepts. **The stamp** (§31.6): the entries the file stands apart on this
+  model are computed by insights' own functions (`standaloneEntries`,
+  `collectUnits`, `standaloneUnitIds`, `entriesStamp`), so the digest is the
+  one a store's header holds. Equal, or none stood apart: nothing is said.
+  Otherwise one line: `note: --boundaries FILE stands N entries apart and the
+  store names no entries` (or `was built with M other entries`) `: explain
+  was run without this file, so those entry points have no reading of their
+  own (the summary counts them: entry point: no reading of its own).`
+- `--level`, `--depth` (with `--level directory` alone), `--scope` (the
+  analyzer's selectors, as `dataop`'s), `--min-confidence`, `--name`
+  (kebab-case, checked); a `DomainError` is a usage error.
+- **Streams.** stdout carries the text, or `--out FILE` does; stderr says
+  which store was read and how many readings it gave, the notes, then
+  `formatSummary`.
+- **The pin** (`packages/cli/test/domain-readings-pin.test.ts`): the
+  readings' shape is data (`READING_BLOCKS`, `READING_ENVELOPE`,
+  `RULE_SHAPE`), the validator walks it, and the CLI, which alone imports
+  both packages, compares it with explain's Zod blocks (`BLOCKS`, `Rule`,
+  `ORIGINS`) key by key, nullability, optionality and vocabularies, both
+  ways; the keys not read are listed (none). Records drawn as insights' store
+  suite draws them are projected and accepted.
+- **End to end** (`packages/cli/test/domain.test.ts`): a store built from a
+  fixture's readings (each turned back into a prompt-3 record, in a kind-2
+  side-car imported with `explain --import`) prints the fixture's snapshot
+  byte for byte, Java and TypeScript, the latter at both levels; a store of
+  prompt 2 only lowers nothing that needs an answer; the stamp in its three
+  cases.
+- **Owed:** a website reference page for the command (`website/content/docs/reference/cli/`). Neither `dataop` nor `behaviour` has one to mirror; the three are owed together.

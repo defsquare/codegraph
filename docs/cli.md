@@ -91,6 +91,12 @@ codegraph dataop   [model.jsonl] [--out FILE] [--name NAME]
                    # the model as a Specy Data & Operation model (.dataop,
                    # observed); what was not lowered is counted on stderr
 
+codegraph domain   [model.jsonl] [--out FILE] [--name NAME] [--boundaries FILE]
+                   [--insights FILE] [--level module|directory] [--depth N]
+                   [--scope SEL]... [--min-confidence X]
+                   # the model and explain's answers as a Specy domain model
+                   # (.domain, observed); reads the store read-only
+
 codegraph behaviour [model.jsonl] --boundaries FILE [--out FILE] [--html FILE]
                    [--via facts|candidates|dispatch] [--exclude SEL]...
                    # every entry point with its flow, its rules, its structures
@@ -549,6 +555,35 @@ lowered as operations (enclosed by nothing, named entries), folded, or with
 nothing above them, and every
 `invocation`, `access` and `throws` edge not declared, by reason. Two runs
 print the same bytes. It reads the `.jsonl`, never `model.db`.
+
+### `domain`
+The model and explain's answers lowered into a Specy domain model (`.domain`)
+at an `observed` level (PLAN.md §31.7, §31.10; docs/domain.md): modules, the
+concept each type was answered (entity, aggregate, value, services,
+repository, events, command, query, interfaces) with its fields, references
+and identity, enums, operations in their owner (five rules, the first that
+decides), `safe`, preconditions joined to the throw sites, `emits`,
+invariants and state machines, each element and clause with its
+`// source: file:lines <basis>` (`declared`, `derived`, `claimed`) and its
+`// FINDING:` lines. It opens explain's store (`<model>.insights.db`, or
+`--insights FILE`) READ-ONLY and writes nothing but `--out`; with no store it
+stops (exit 2) and says that explain has not run. Each record of prompt 3 is
+a reading; a record of an earlier prompt is skipped, and a `note:` counts them
+as what an explain run would ask again. `--boundaries FILE` (a
+`codegraph.boundaries/1` file or a stack table, read as `dataop` reads it)
+gives the commands and queries its inbound entry points imply, and its
+entries are set against the store's stamp: when the store was built with
+other entries, or with none while the file stands some apart, a `note:` says
+that explain was run without this file and that those entry points have no
+reading of their own. `--level directory [--depth N]` makes each domain
+module the directory of its files (a model with no directory prints the same
+text); `--scope SEL` lowers only the modules it matches; `--min-confidence X`
+(default 0.5) is the floor below which a concept is written with
+`candidate-concept`; `--name` names the model, the context taking it in
+PascalCase. stdout carries the text; stderr the notes and the summary (what
+was lowered, owners by rule, findings by code, what was not lowered by
+reason). Two runs print the same bytes. A contexts file (`--contexts`,
+`domain contexts`) is not built (M31g).
 
 ### `explain`
 Walks the graph bottom-up — leaf operations, then callers, then owning types,

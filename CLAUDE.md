@@ -112,8 +112,10 @@ packages/domain/     @codegraph/domain — the model and explain's READINGS lowe
                      entry points), each element and clause with its code
                      entities, anchor and basis (declared | derived |
                      claimed | said); `print(model)` → the text. The
-                     readings are DECLARED here (never @codegraph/insights).
-                     `codegraph domain` is NOT wired yet; contexts are M31g.
+                     readings are DECLARED here (never @codegraph/insights)
+                     and pinned to explain's blocks by a CLI test.
+                     `codegraph domain` projects explain's prompt-3 records
+                     into them; contexts are M31g.
                      Imports core, analyzer and dataop alone (a boundary
                      test). Pure computation (PLAN §31.7, docs/domain.md).
 packages/behaviour/  @codegraph/behaviour — WHAT THE CODE DOES WHEN THE OUTSIDE
@@ -356,6 +358,11 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   model (.dataop, observed): structs, globals, operations with depends on / uses / reads / writes / errors; the summary of
 #   what was not lowered on stderr; docs/dataop.md. Snapshot: fixtures/java/expected/model.dataop
 #   (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/dataop test fixtures)
+./bin/codegraph domain model.jsonl [--boundaries FILE] [--insights FILE] [--level module|directory] [--depth N] [--out FILE]
+#   explain's prompt-3 answers and the model as a Specy domain model (.domain, observed): concepts, fields, operations and
+#   their owners, events, commands, each with its basis and findings; reads <model>.insights.db READ-ONLY and stops without
+#   one; a note when the store's entries are not the file's; docs/domain.md. Snapshots: fixtures/{java,typescript}/expected/
+#   model*.domain (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/domain test)
 ./bin/codegraph behaviour model.jsonl --boundaries FILE [--out behaviour.json] [--html behaviour.html] [--via dispatch] [--exclude SEL]...
 #   every entry point with its flow, its rules (raise sites: code, message, conditions), its structures and its exits; the page
 #   is one self-contained file; docs/behaviour.md
