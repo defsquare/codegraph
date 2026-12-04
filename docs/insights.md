@@ -2415,8 +2415,8 @@ census that decided the shape is `packages/cli/scripts/explain-census.mjs`
   Beside a null reference, `name` is a proposal for something the code does
   not declare (a command that is only a handler's parameters). A `field` is a
   field name as the type's Fields list showed it; a `line` the number printed
-  before a line of the operation's numbered source. Nothing checks them yet:
-  that is M31b (§31.5), which reads `Shown.ids` and `Shown.fields`.
+  before a line of the operation's numbered source. Each is checked on
+  receipt (M31b, "Checked on receipt" below).
 - **Gone, because the model holds them:** a type's `fields`, `relatesTo`,
   `exposes`, `dependsOn`; a module's `dependsOn`, `apis`, `spis`, `concepts`.
   **Gone, asked at the wrong unit:** an operation's `owner` (its type's
@@ -2519,9 +2519,50 @@ fits them (M31i). The rendered prompts grew: on the Java fixture, 114 154 to
 
 The golden suite (`packages/cli/test/golden/explain/`) was regenerated whole.
 
+### Checked on receipt (M31b)
+
+`keepReferences` (`references.ts`) runs in explain's `keep`, both specs,
+after the words are restated and, by default, after `keepRules`: what M24
+gave a walk's checked fields (IN-10), applied to explain's own block. No
+model is asked; a templated member sends no prompt and is not kept, so it is
+untouched; a walk's checks and the pinned digests of its definitions do not
+move.
+
+| Field | Check | On failure | `checks.field.NAME` |
+|---|---|---|---|
+| `handles.command` | an id the prompt wrote (`Shown.ids`) | nulled | `handles`: `entity` |
+| `emits[].event`, `emits[].at` | the id; a line of the member's OWN shown source | each nulled | `emits`: `entity,line` |
+| `preconditions[].at` | a line of the member's own shown source | nulled | `preconditions`: `line` |
+| `usesSpi[].port` | the id | nulled | `usesSpi`: `entity` |
+| `identity` | a field the prompt showed of THIS type (`Shown.fields`) | nulled | `identity`: `field` |
+| `contains[]` | the id | the item dropped | `contains`: `entity` |
+| `repositoryFor`, `about` | the id | nulled | `repositoryFor`, `about`: `entity` |
+| `invariants[].over[]`, `invariants[].enforcedBy[]` | the field; the id | the name dropped from its list | `invariants`: `entity,field` |
+| `stateMachine.field` | the field | the state machine nulled whole (its `field` is not nullable) | `stateMachine`: `entity,field` |
+| `stateMachine.transitions[].operation` | the id | the transition dropped | the same |
+| a rule | §30.3, unchanged (IN-17) | dropped | `rules`: `anchor` |
+
+- **The line** is checked as a rule's is: `shownLine` on the member's own
+  slice, so in a cycle's prompt a line of another member fails, and a member
+  the prompt did not show in full, or whose source is missing, loses every
+  line. `null` claims nothing and passes, everywhere.
+- **A field** is one the type's Fields list showed in THIS prompt, of THIS
+  member: a field another type of the same prompt showed does not pass.
+- **The metadata** follows IN-10's keys with one difference: a field that
+  lost nothing writes no key. `checks.dropped` (items dropped) and
+  `checks.nulled` (values nulled) add to the rules' counts; each field that
+  lost something writes `checks.field.NAME` (the kinds checked in it) and
+  `checks.field.NAME.lost` (its items dropped plus its values nulled). An
+  answer whose every reference holds writes nothing: `--no-rules` records keep
+  no metadata, default records the rules' alone, and the golden suite, whose
+  fake model answers every reference `null`, did not move.
+- What passes is still a claim (§25.8): the id was shown, the field is the
+  type's, the line was shown; not that the reading is right. What needs the
+  graph (a contained type answered an entity, a state that is a constant of
+  the field's enum, `safe` against the writes) is the lowering's (§31.7).
+
 ### Left for the next steps
 
-- **M31b**: the checks on receipt of §31.5, in explain's `keep`.
 - **M31c**: the readers (`insights --id`, the summary, `--concept`, the
   navigator's panel) and every page that restates the blocks: the sections
   above in IN-3, IN-4 and IN-7, the website's side-car, explain and discover
