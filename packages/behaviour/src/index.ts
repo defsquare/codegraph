@@ -9,6 +9,7 @@
  */
 export * from "./model.js";
 export { buildBehaviour, type BuildOptions } from "./build.js";
+export { crossesStorage, reachOf, type CallStep, type Reach, type ReachVisitor, type Taken } from "./reach.js";
 export { renderPage } from "./page.js";
 export { PAGE_SCRIPT } from "./page-script.js";
 export { PAGE_STYLE } from "./page-style.js";
