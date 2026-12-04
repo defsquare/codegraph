@@ -248,6 +248,48 @@ describe("behaviour written in types (owner rule 1)", () => {
   });
 });
 
+describe("implied-event: an event no type declares, named by an operation's answer", () => {
+  const implied: Readonly<Record<string, Reading>> = {
+    ...BANK,
+    // A name beside a null reference, on the line of a throw site the model holds…
+    [W]: operationReading({ name: "Withdraw", safe: false, emits: [{ event: null, name: "WithdrawalRefused", kind: "error", at: 12 }] }),
+    // …and one with no line at all (the answer gave none, or the check nulled it); a second operation names it too.
+    [D]: operationReading({ name: "Deposit", safe: false, emits: [{ event: null, name: "DepositRefused", kind: "error", at: null }] }),
+    [CLOSE]: operationReading({ name: "Close", safe: false, emits: [{ event: null, name: "DepositRefused", kind: "error", at: null }] }),
+  };
+  const { model, text } = lowered(bank, implied);
+
+  it("evidenced by the throw site on its line: the finding says where", () => {
+    const event = element(model, "WithdrawalRefused");
+    expect(event.kind).toBe("error event");
+    expect(event.evidence).toEqual({ anchor: { file: F, span: [12, 12] }, basis: "claimed" });
+    expect(event.findings).toEqual([
+      { code: "implied-event", text: "implied by the answer of Account.withdraw: no type declares this event; the throw site at Account.java:12 evidences it" },
+    ]);
+    expect(text).toContain("// FINDING: implied-event: implied by the answer of Account.withdraw: no type declares this event; the throw site at Account.java:12 evidences it");
+  });
+
+  it("with no line: the finding says no line of the code evidences it, once for the element two operations emit", () => {
+    const event = element(model, "DepositRefused");
+    expect(event.findings).toEqual([
+      {
+        code: "implied-event",
+        text: "implied by the answer of Account.close: no type declares this event, and no line of the code evidences it (the answer gave none, or the check nulled it)",
+      },
+    ]);
+    expect(elements(model).filter((item) => item.name === "DepositRefused")).toHaveLength(1);
+    expect(operation(model, "Account", "close").emits.map((item) => item.target.name)).toEqual(["DepositRefused"]);
+    expect(operation(model, "Account", "deposit").emits.map((item) => item.target.name)).toEqual(["DepositRefused"]);
+  });
+
+  it("is counted in the summary, and the properties still hold", () => {
+    expect(model.summary.findings["implied-event"]).toBe(2);
+    expect(lexicalViolations(text)).toEqual([]);
+    expect(closureViolations(text)).toEqual([]);
+    expect(realizationViolations(model)).toEqual([]);
+  });
+});
+
 describe("a reading whose references were nulled prints nothing that depends on them", () => {
   const nulled: Readonly<Record<string, Reading>> = {
     ...BANK,

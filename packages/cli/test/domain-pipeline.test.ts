@@ -185,6 +185,10 @@ describe("explain → store → domain, a fabricating client", () => {
     // A NAME the answer proposed beside a reference the checks nulled is kept, as §31.3 keeps a name alone: an error
     // event the answer named, declared in the text (so closure holds), claimed, with no throw site behind it.
     expect(stdout).toContain("    error event Overdrawn {\n");
+    // …and flagged: no type declares it, and the check nulled its line, so no line of the code evidences it.
+    expect(stdout).toMatch(
+      /error event Overdrawn \{\n\s+\/\/ source: \S+ claimed\n\s+\/\/ FINDING: implied-event: implied by the answer of \S+: no type declares this event, and no line of the code evidences it \(the answer gave none, or the check nulled it\)\n/u,
+    );
     expect(lexicalViolations(stdout)).toEqual([]);
     expect(closureViolations(stdout)).toEqual([]);
     const model = lowered(run.records);

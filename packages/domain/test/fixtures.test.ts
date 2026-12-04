@@ -103,6 +103,7 @@ describe("what each fixture is pinned on", () => {
     expect(lowered.summary.findings["implied-query"] ?? 0).toBeGreaterThan(0);
     expect(lowered.summary.implied.commands).toBeGreaterThan(0);
     expect(lowered.summary.implied.queries).toBeGreaterThan(0);
+    expect(lowered.summary.findings["implied-event"]).toBe(lowered.summary.implied.errorEvents);
     expect(lowered.summary.notLowered["entry point: no reading of its own"] ?? 0).toBeGreaterThan(0);
   });
 });

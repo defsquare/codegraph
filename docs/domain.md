@@ -157,7 +157,7 @@ counted.
 
 Written `// FINDING: <code>: <text>` after the evidence of what they are
 about. The closed list is `FINDING_CODES`: §31.7's thirteen, and
-`implied-query` (DM-16); the structure writes two
+`implied-query` and `implied-event` (DM-16); the structure writes two
 (the behaviour's are DM-13 to DM-20):
 
 - **`candidate-concept`**: a concept answered below `minConfidence` (the
@@ -332,8 +332,16 @@ writes a field of a type lowered as an entity kind.
 - **An emitted event** that references a type lowered as an event of any
   kind is an `emits` clause, its evidence the throw site on its line when
   there is one. One of kind `error` that names no event type implies an
-  `error event` named by the answer, in the owner's module (one per name).
-  Any other is counted.
+  `error event` named by the answer, in the owner's module (one per name,
+  shared by every operation that names it), `claimed`, anchored on the throw
+  site on its line, else on the line the answer gave, else on the operation
+  that implied it. It is not tightened to throw sites: a refusal is not
+  always a throw (PLAN.md §31.1). It carries one `implied-event`, written by
+  the first operation that implies it, saying what evidences it: `implied by
+  the answer of OP: no type declares this event; the throw site at FILE:LINE
+  evidences it`; or `…, and the model holds no throw site on the line the
+  answer gave (FILE:LINE)`; or `…, and no line of the code evidences it (the
+  answer gave none, or the check nulled it)`. Any other is counted.
 - **`unraised-event`**: on an `event` or `error event` from a type that no
   `emits` and no `raising` names (an external or temporal event is raised
   elsewhere).

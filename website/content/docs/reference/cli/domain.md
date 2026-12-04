@@ -130,6 +130,7 @@ context Src observed {
 | `safe-disagrees` | `safe` answered where the operation or what it reaches writes; `unsafe` where nothing is written and no call leaves the corpus |
 | `implied-command` | a command no type declares, implied by an entry point the boundaries file classifies |
 | `implied-query` | a query no type declares, implied by an entry point |
+| `implied-event` | an error event no type declares, named by an operation's answer; the text says what evidences it: the throw site on its line, or none |
 | `unraised-event` | an event type no operation emits or raises |
 | `unanchored-precondition` | a precondition the answer gave no line |
 | `unguarded-write` | an operation writes a field an invariant is over and is not among those that enforce it |

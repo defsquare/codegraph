@@ -223,6 +223,7 @@ context Src observed {
 
     error event OrderRejected {
       // source: packages/order/src/reporting.ts:34-34 claimed
+      // FINDING: implied-event: implied by the answer of reject (packages/order/src/reporting.ts): no type declares this event, and the model holds no throw site on the line the answer gave (packages/order/src/reporting.ts:34)
       fields { }
     }
 

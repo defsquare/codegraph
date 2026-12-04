@@ -25,6 +25,7 @@ export const FINDING_CODES = [
   "safe-disagrees",
   "implied-command",
   "implied-query",
+  "implied-event",
   "unraised-event",
   "unanchored-precondition",
   "unguarded-write",

@@ -553,7 +553,8 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
           anchor: at,
           description: undefined,
           fields: [],
-          findings: [],
+          // One finding per element: the operation that implies it first says what evidences it.
+          findings: [{ code: "implied-event", text: impliedEventText(labelOf(head), site?.anchor, item.at === null ? undefined : at) }],
         });
       } else ctx.count("emits: an event no type declares");
       if (target === undefined) continue;
@@ -732,6 +733,18 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
     impliedByModule.set(draft.module, [...(impliedByModule.get(draft.module) ?? []), element]);
   }
   return { operations, invariants, stateMachines, implied: impliedByModule, elementFindings, moduleFindings, owners, impliedCounts };
+}
+
+/**
+ * `implied-event`: what evidences an event no type declares. The throw site on the answer's line when the model holds
+ * one; else the line the answer gave, where the model holds no throw (a refusal need not be a throw: a returned error,
+ * an early return); else nothing, since the answer gave no line or the check nulled it.
+ */
+function impliedEventText(operation: string, site: SourceAnchor | undefined, line: SourceAnchor | undefined): string {
+  const head = `implied by the answer of ${operation}: no type declares this event`;
+  if (site !== undefined) return `${head}; the throw site at ${site.file}:${site.span[0]} evidences it`;
+  if (line !== undefined) return `${head}, and the model holds no throw site on the line the answer gave (${line.file}:${line.span[0]})`;
+  return `${head}, and no line of the code evidences it (the answer gave none, or the check nulled it)`;
 }
 
 /** The `when` of the rule that emits an event only under a condition: kept beside `emits`, which has no guard. */
