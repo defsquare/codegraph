@@ -930,7 +930,7 @@ entity, lives in its walk's store, and never enters `model.jsonl`.
 |---|---|---|
 | `"anchor"`, `{ "type": "anchor" }` | `{ file, line }` (`line` an integer) | the line is one a source slice of the prompt showed |
 | `{ "anchor": { "mentions": "key" } }` | the same | and the line contains the text of the sibling field `key` |
-| `"entity"`, `{ "type": "entity" }` | an entity id | the id is one the prompt wrote |
+| `"entity"`, `{ "type": "entity" }` | an entity id | the id is one the prompt wrote (since prompt 3, an operation level that declares one is shown `## Types named`: "Walks follow", IN-18) |
 
 Both are legal as a block field and as a list item; `mentions` names a string
 or enum field of the same object (the block's, or the item's inside a list),
@@ -2506,12 +2506,11 @@ census that decided the shape is `packages/cli/scripts/explain-census.mjs`
 
 ### What moves, and what a store pays
 
-`PROMPT_VERSION` is `"3"` and is now **the explain spec's** (`WalkSpec.prompt`):
-every explain fingerprint and chain hashes it, and every unit a model
-explained is asked again, once. A walk's spec names none and its hashes take
-the engine's `WALK_PROMPT_VERSION` (`"2"`): no walk's prompt moved, so no walk's
-store is asked again, and a walk's header keeps writing `"2"` (the M27d gate
-proves it: only explain's entries moved).
+`PROMPT_VERSION` is `"3"`: every explain fingerprint and chain hashes it, and
+every unit a model explained is asked again, once. As first built, a walk of
+one's own kept `"2"`; the owner ruled one version for both (PLAN.md §31.14,
+ruling 10), so a walk's fingerprints and headers take `"3"` too ("Walks
+follow", below).
 
 The plan counts what a run replaces: `estimates.reasked`, the units to ask
 that hold a record, present only when there is one, printed in the plan, the
@@ -2613,6 +2612,38 @@ did.
   did. Members carry no id in `navigator.json`, so an operation has no
   panel, and an operation id a type's block names (an invariant's
   `enforcedBy`, a transition's `operation`) stays an id.
+
+### Walks follow (ruling 10)
+
+One prompt version, `PROMPT_VERSION`, for explain and for a walk of one's
+own: a walk's fingerprints hash it, its store's header and side-car say
+`"promptVersion":"3"`, and every unit a model answered in a walk's store of
+before is asked again once on its next run. The plan counts it before any
+call, in the walk's words:
+
+    reasked: 65 of the 65 units to ask hold a record this run replaces (paid for before; on a store of an earlier prompt, every unit a model answered)
+
+(The `refs` walk's store of version 2, `packages/insights/test/fixtures/walk-refs-v2.walk.jsonl`,
+planned over the Java fixture.) A walk's record carries no `prompt` key: its
+blocks are its definition's and did not change shape, so a store of before
+decodes and re-encodes to its bytes, and is refused to no walk it was not
+refused to before. On the fixtures, every walk's steps keep their ids,
+statuses and calls; only their fingerprints move (the M27d gate).
+
+What prompt 3 gave explain's prompt, a walk gets where its answer can use it:
+
+| In explain's prompt 3 | In a walk's | Why |
+|---|---|---|
+| the operation's source numbered | a level that declares an `anchor` field (IN-10), as before | a line is cited only by an anchor; numbering every operation of a walk asked for none would cost tokens and buy nothing |
+| `## Types named` on an operation | on an operation whose level declares an `entity` field (`WalkSpec.namesTypes`) | the ids an answer may cite of types asked after the operation; a walk asked for no entity keeps its prompt byte for byte |
+| how a reference is written (an id copied from the parentheses, else `null`) | the `## Evidence` line of each `entity` field: copied, never composed nor a name in its place; `null` where the field may be null, left out where a list item may not | the same rule, said per field as a walk's Evidence says every check |
+| an operation quoted without a label | a walk's own records quoted by `description` and its `label` field, as before; `--quotes explain` quotes explain's records as explain's prompts do: a prompt-3 or prompt-2 operation by its description alone, a type by its concept, a module by its context hint | a quote is the quoted walk's, not the quoting one's |
+| the Specy task texts, words, rules, the checks of §31.5 | none | they are explain's question; a walk asks its own |
+
+A claim (`insights --claims`) names the walk, its definition `version` and
+digest: a walk store holding answers of both versions (a run cut short by
+`--max-calls`) is not told apart there, as no walk record carries its prompt;
+the store's header says the version of the last run that wrote.
 
 ### Left for the next steps
 

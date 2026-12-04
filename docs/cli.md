@@ -758,6 +758,11 @@ optionally `"nullable": true`). Every answer also carries `answer`, a
 and `confidence`. Neither flag: the default definition (name `adhoc`, a neutral
 task). `walk --print-definition` prints it with every key spelled, and
 `walk --print-definition explain` prints explain's; neither reads a model.
+One prompt version, `3`, is explain's and every walk's: a walk's store written
+under version 2 is asked again once on its next run, and the plan, the
+estimate and the question count it first (`reasked: N of the N units to ask
+hold a record this run replaces …`). An operation level that asks for an
+`entity` field is shown `## Types named`, as explain's operations are.
 
 `--include SEL` / `--exclude SEL` take one selector term each, repeatable —
 `id:ID`, `kind:K`, `trait:T`, `lang:L`, `name:GLOB`, `module:GLOB`,

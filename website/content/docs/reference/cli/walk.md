@@ -82,7 +82,7 @@ codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-
 
 | File | What it holds |
 |---|---|
-| `<model>.N.walk.db` | the walk's store, the working copy: every finished unit committed as it arrives. A SQLite file of the same schema as explain's store (version 3); not a cache — never rebuilt |
+| `<model>.N.walk.db` | the walk's store, the working copy: every finished unit committed as it arrives. A SQLite file of the same schema as explain's store (version 4); not a cache — never rebuilt |
 | `<model>.N.walk.jsonl` | its export, written when a run ends: a header of kind `codegraph.walkRecords/1`, then one record (`t:"i"`) per answered entity, the failures (`t:"f"`) and the trailer (`t:"eof"`), as in [insights.jsonl](/docs/reference/artifacts/insights-jsonl/) |
 
 The header's `walk` is `{ name, version, digest, answerDigest }`, plus `direction: "down"` for a down walk: the definition's name and version, the digest of the effective definition, and the digest of the answer schemas as sent. **A store is only opened by the walk that wrote it.** A store of another name — explain's included — is refused with its bytes untouched, and so is a store of this name written under other answer fields, or walking the other way: every unit would be asked again anyway, and its records could never be exported beside the new ones. `--name OTHER` keeps both. A changed task, instructions or version is not refused: fingerprints decide what is asked again, and the run says so first, on the first line of a dry run or an estimate and before the confirmation's question:
@@ -92,6 +92,14 @@ note: the definition changed since this store was written: these 68 units are as
 ```
 
 Declined, nothing is written.
+
+**Prompt 3.** One prompt version, `3`, for explain and for every walk: a walk's fingerprints hash it and its header says `"promptVersion": "3"`. A store a walk wrote under version 2 is asked again once, whole, on its next run — its records keep their bytes until then — and the plan, the estimate and the question before any call count the units it replaces (here the store of the walk `refs`, two entity fields and an anchor, over the Java fixture):
+
+```text
+  reasked: 65 of the 65 units to ask hold a record this run replaces (paid for before; on a store of an earlier prompt, every unit a model answered)
+```
+
+An operation level that asks for an `entity` field is also shown `## Types named` — the corpus types the operation's signature, field accesses, calls and throw sites name, each with its id — and each `entity` field's Evidence line says the id is copied from the parentheses, never composed, `null` when the entity was not shown ([checked fields](/docs/reference/walk-definition/)).
 
 ## JSON output
 

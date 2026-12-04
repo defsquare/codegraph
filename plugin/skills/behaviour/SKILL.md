@@ -214,7 +214,9 @@ codegraph walk "$MODEL" --src "$REPO/$SRC" --walk "${CLAUDE_PLUGIN_ROOT}/walks/r
 
 Add the `--exclude` patterns of step 1. Read
 `${CLAUDE_PLUGIN_ROOT}/references/consent.md`, show the estimate per depth,
-and ask: which provider, how deep, up to how many dollars. Without a
+and ask: which provider, how deep, up to how many dollars. A store of the
+walk written before prompt 3 is asked again once: say the estimate's
+`reasked:` count, which that yes pays for. Without a
 yes, stop here: steps 1 to 6 stand on their own. With one, run the same
 command without `--estimate`, with `--max-depth N` and `--max-calls N` as
 agreed, and `--yes`. Then:
