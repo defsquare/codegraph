@@ -11,6 +11,7 @@
 export * from "./model.js";
 export * from "./readings.js";
 export * from "./contexts.js";
+export * from "./propose.js";
 export * from "./names.js";
 export * from "./type-tables.js";
 export { lower, DomainError, DEFAULT_MIN_CONFIDENCE, type LowerOptions, type DomainLevel } from "./lower.js";

@@ -87,6 +87,7 @@ export function assignContexts(graph: CodeGraph, file: ContextsFile, units: read
         path: `${contextPath(other.context)}.modules[${other.index}]`,
         message: `the module ${unit.name} is named by two contexts: ${first.context} ("${first.pattern}") and ${other.context} ("${other.pattern}")${fold}; a module belongs to one context`,
         valid: [],
+        conflict: { module: unit.name, patterns: [first, other].map(({ context, pattern }) => ({ context, pattern })) },
       });
     }
   }

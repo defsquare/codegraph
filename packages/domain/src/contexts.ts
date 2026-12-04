@@ -23,6 +23,8 @@ export interface ContextsIssue {
   readonly message: string;
   /** The valid words, where the fault is a word outside a closed vocabulary. */
   readonly valid: readonly string[];
+  /** A module two contexts name, as the lowering finds it: the module and the two patterns, for a reader that resolves it. */
+  readonly conflict?: { readonly module: string; readonly patterns: readonly { readonly context: string; readonly pattern: string }[] };
 }
 
 export class ContextsError extends Error {
