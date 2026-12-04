@@ -1,0 +1,14 @@
+{
+  "kind": "codegraph.boundaries/1",
+  "name": "scenarios-fixture",
+  "lang": "ts",
+  "inbound": {
+    "declarations": {
+      "defineOperation": { "kind": "inbound request", "why": "an operation of the API: its object names the handler" }
+    }
+  },
+  "outbound": {
+    "types": { "Storage": "database" },
+    "effects": { "Storage": { "getItem": "read", "setItem": "write" } }
+  }
+}
