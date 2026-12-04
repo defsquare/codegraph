@@ -3,7 +3,7 @@ import { parseBoundaries } from "@codegraph/analyzer";
 import { lower as lowerDataOp } from "@codegraph/dataop";
 import type { ElementDecl, DomainModel, OperationDecl, Reading } from "../src/index.js";
 import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "../src/properties.js";
-import { edge, field, graphOf, lowered, method, moduleReading, named, operationReading, param, pkg, primitive, type, typeReading, readingsOf } from "./toy.js";
+import { edge, field, graphOf, javaStubs, lowered, method, moduleReading, named, operationReading, param, pkg, primitive, type, typeReading, readingsOf } from "./toy.js";
 import { lower, print } from "../src/index.js";
 
 /**
@@ -474,5 +474,41 @@ describe("a name that says nothing is no name (`none`, `n/a`…): read as no han
     expect(emitted.summary.notLowered["emits: no event, and a name that says nothing"]).toBe(3);
     expect(emitted.summary.findings["implied-event"]).toBeUndefined();
     expect(lexicalViolations(printed)).toEqual([]);
+  });
+});
+
+describe("an Optional<T>: domain.ebnf has no optional TYPE, only the field constraint `optional`", () => {
+  // `fieldType` is a primitive, a collection or a type name (domain.ebnf, Fields); `optional` is a `constraint` of a
+  // `fieldDecl` alone. So a field prints `T optional`, and a return or a parameter, which hold a bare `fieldType`, stay
+  // opaque: printing `T` there would drop the absence the code states.
+  const P = "java:com.acme.repo";
+  const R = `${P}/Owners`;
+  const OWNER = `${P}/Owner`;
+  const FIND = `${R}.findById(long)`;
+  const OPT = "java:java.util/Optional";
+  const repo = {
+    entities: [
+      pkg(P, "com.acme.repo"),
+      ...javaStubs(),
+      type(OWNER, "Owner", P, { file: "Owner.java" }),
+      field(`${OWNER}.id`, "id", OWNER, { typeExpr: primitive("long"), file: "Owner.java", line: 2 }),
+      field(`${OWNER}.nick`, "nick", OWNER, { typeExpr: named(OPT, [named("java:java.lang/String")]), file: "Owner.java", line: 3 }),
+      type(R, "Owners", P, { file: "Owners.java", kind: "interface" }),
+      method(FIND, "findById", R, { typeExpr: named(OPT, [named(OWNER)]), params: [`${FIND}#id`], file: "Owners.java", line: 4 }),
+      param(`${FIND}#id`, "id", FIND, named(OPT, [primitive("long")])),
+    ],
+  };
+  const { text } = lowered(repo, {
+    [OWNER]: typeReading("entity", { identity: "id" }),
+    [R]: typeReading("repository", { repositoryFor: OWNER }),
+    [FIND]: operationReading({ name: "findById", safe: true }),
+  });
+
+  it("a field: `T optional`", () => {
+    expect(text).toContain("nick : string optional");
+  });
+
+  it("a return and a parameter: opaque, as the code writes them", () => {
+    expect(text).toContain('findById(id : opaque "java.util.Optional<long>") : opaque "java.util.Optional<com.acme.repo.Owner>"');
   });
 });
