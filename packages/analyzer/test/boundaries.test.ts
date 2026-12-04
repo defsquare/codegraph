@@ -366,6 +366,23 @@ describe("inbound: the three layers, as `entry-points.sql` applies them", () => 
   });
 });
 
+describe("inbound: a getter read is a call", () => {
+  const T = `${APP}/Money`;
+  const graph = graphOf(
+    [moduleOf(APP), typeOf(T, APP), operationOf(`${T}.text`, T), operationOf(`${T}.amount#get`, T), entity(`${T}.cents`, "property", ["TNamed", "TChildOf"], { parent: T })],
+    [
+      // `this.amount` reads the getter: TypeScript writes an access, not an invocation.
+      { edge: "access", from: `${T}.text`, to: `${T}.amount#get`, provenance: "declared", anchor: at(3), isRead: true, isWrite: false } as Edge,
+      { edge: "access", from: `${T}.text`, to: `${T}.cents`, provenance: "declared", anchor: at(4), isRead: true, isWrite: false } as Edge,
+    ],
+  );
+
+  it("an operation an access reaches has a caller: it is no entry point", () => {
+    const result = applyBoundaries(graph, parseBoundaries({ kind: "codegraph.boundaries/1", inbound: {} }));
+    expect(result.entries.map((row) => row.entry)).toEqual([`${T}.text`]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Reach: the three inferences, each adding to the one before
 // ---------------------------------------------------------------------------

@@ -68,7 +68,7 @@ The maps of a [stack table](/docs/discover/stimuli/#the-stack-table), read as [`
 | `operations` | an operation's name, exactly | gives its kind to the uncalled operations of that name | `no caller` |
 | `conventional` | (a list) the names the language itself calls | nothing: those are left out of the `no caller` layer, unless `operations` names them | — |
 
-An **uncalled operation** is one nothing in the model calls: not the target of an invocation, not a candidate of any edge, not an operation of a type below a called one with the same name and number of parameters, not a constructor, not a stub, and not written inside another operation. Every uncalled operation that no rule classifies is still a row, with no stimulus: **unclassified**.
+An **uncalled operation** is one nothing in the model calls: not the target of an invocation, nor of an access (that is how TypeScript reads a getter), not a candidate of any edge, not an operation of a type below a called one with the same name and number of parameters, not a constructor, not a stub, and not written inside another operation. Every uncalled operation that no rule classifies is still a row, with no stimulus: **unclassified**.
 
 A row found by two layers is printed under the stronger one: `annotation`, `supertype`, `by hand`, then `registration` and `declaration` from the [two maps below](#handlers-wired-by-value), then `type name`, `no caller` — and last `concept`, from [`concepts`](#concepts-rules-over-insights).
 

@@ -446,6 +446,9 @@ above(type, super) AS (      -- a type, with every type above it
    WHERE d.kind IN ('inheritance', 'interfaceImplementation', 'traitUsage')),
 called(ref) AS (             -- the target of a call, or one of its candidates
   SELECT to_ref FROM dep WHERE kind = 'invocation'
+  UNION                      -- an access that reaches an operation runs it: a getter read
+  SELECT d.to_ref FROM dep d JOIN entity e ON e.id = d.to_ref
+   WHERE d.kind = 'access' AND e.trait_set_id IN (SELECT trait_set_id FROM operation)
   UNION
   SELECT candidate_id FROM edge_candidate),
 arity(ref, n) AS (

@@ -173,9 +173,10 @@ const UNCALLED = new WeakMap<CodeGraph, Uncalled>();
 
 /**
  * An operation is a candidate entry point when nothing calls it: not the
- * target of an invocation nor a candidate of any edge, not an operation that
- * overrides a called one (same name and arity in a type below the callee's),
- * not a constructor, not a stub, and not written inside another operation.
+ * target of an invocation or of an access (how TypeScript reads a getter) nor
+ * a candidate of any edge, not an operation that overrides a called one (same
+ * name and arity in a type below the callee's), not a constructor, not a stub,
+ * and not written inside another operation.
  */
 function uncalledOf(graph: CodeGraph): Uncalled {
   const cached = UNCALLED.get(graph);
@@ -184,7 +185,7 @@ function uncalledOf(graph: CodeGraph): Uncalled {
 
   const called = new Set<EntityId>();
   for (const edge of graph.edges) {
-    if (edge.edge === "invocation") called.add(edge.to);
+    if (edge.edge === "invocation" || (edge.edge === "access" && isOperation(graph.entity(edge.to)))) called.add(edge.to);
     for (const candidate of edge.candidates ?? []) called.add(candidate);
   }
   const overriding = new Set<EntityId>();

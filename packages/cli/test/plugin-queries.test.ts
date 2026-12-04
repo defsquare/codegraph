@@ -747,7 +747,8 @@ function shapeOf(lang: Language): Shape {
 
   const called = new Set<string>();
   for (const edge of edges) {
-    if (edge.edge === "invocation") called.add(edge.to);
+    // An access that reaches an invocable runs it: how TypeScript reads a getter.
+    if (edge.edge === "invocation" || (edge.edge === "access" && invocable(edge.to))) called.add(edge.to);
     for (const candidate of edge.candidates ?? []) called.add(candidate);
   }
   const dispatch = new Map<string, string[]>();
