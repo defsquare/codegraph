@@ -43,14 +43,14 @@ On the Java fixture: the two operations annotated `@Audited`, and the types abov
 ```console
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --walk audit.json --dry-run
 walk plan (audit): 77 units in 8 layers
-  operation     57 units      2 calls ~1250 prompt tokens
-  type          17 units      2 calls ~1792 prompt tokens
+  operation     57 units      2 calls ~1750 prompt tokens
+  type          17 units      2 calls ~2292 prompt tokens
   module         3 units      0 calls ~0 prompt tokens
   statuses: llm 4, template 0, reuse 0, skip-scope 73, skip-budget 0
   selection: 13 dependencies of the selection are not walked (12 unselected, 1 trivial, skipped); without a record, shown as NOT EXPLAINED
   --closure all adds 24 units (operation 19, type 5, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 4 calls, ~3042 prompt tokens in, ~2240 completion tokens out
+  total: 4 calls, ~4042 prompt tokens in, ~2240 completion tokens out
 ```
 
 (The cache line and the per-unit lines are trimmed. The four `llm` units are `Reporting.max(List)`, `Order.discount(int)`, `Reporting` and `Order`.)
@@ -301,14 +301,14 @@ The plan prices what a selection leaves out. On the Java fixture, the two `@Audi
 ```console
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Which of these is audited, and what does the audit record?" --include 'edge:annotationUse>name:Audited' --dry-run
 walk plan (adhoc): 77 units in 8 layers
-  operation     57 units      2 calls ~1122 prompt tokens
+  operation     57 units      2 calls ~1622 prompt tokens
   type          17 units      0 calls ~0 prompt tokens
   module         3 units      0 calls ~0 prompt tokens
   statuses: llm 2, template 0, reuse 0, skip-scope 75, skip-budget 0
   selection: 1 dependency of the selection is not walked (1 unselected); without a record, shown as NOT EXPLAINED
   --closure dependencies adds 2 units (operation 2, type 0, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 2 calls, ~1122 prompt tokens in, ~1000 completion tokens out
+  total: 2 calls, ~1622 prompt tokens in, ~1000 completion tokens out
 ```
 
 The `selection:` line counts the direct dependencies of asked units that are not asked, by why; the `--closure` line what the next closure would add, transitively. Both are a cold plan's figures: a dependency the store already answered is reused and quoted rather than shown as NOT EXPLAINED.
@@ -337,9 +337,9 @@ The plan prices each depth before any spend — one plan per bound, with no budg
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Say what it does." --roots entry:unclassified --boundaries plugin/references/stacks/spring.json --max-depth 1 --closure containers --estimate --price-in 0.10 --price-out 0.60
   reach: from entry:unclassified (32 root units) via facts, max depth 1; the reach ends at depth 2
     depth        units   calls   input tokens  output tokens       cost
-    0               49      49         29 102         28 020    $0.0197
-    ≤ 1             56      56         32 697         31 640    $0.0223
-    all (≤ 2)       58      58         33 728         32 640    $0.0230
+    0               49      49         41 368         28 020    $0.0209
+    ≤ 1             56      56         46 713         31 640    $0.0237
+    all (≤ 2)       58      58         48 244         32 640    $0.0244
 ```
 
 The last row, under a bound the reach goes past, is the whole reach: what lifting the bound would cost. `--json` carries the table as `reach.depths`. Under `--max-calls`, the calls go to the nearest units first: `skip-budget` falls on the farthest (ties in walk order). Without `roots` the budget is spent in walk order, dependencies first, as before.
@@ -388,16 +388,16 @@ That plans 58 calls on the Java fixture: none in `legacy/`, none for the types s
 ```text
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Say which use this operation serves, from what reaches it." --name purpose --direction down --levels operation --roots entry:unclassified --boundaries plugin/references/stacks/spring.json --max-depth 3 --dry-run
 walk plan (purpose): 77 units in 4 layers
-  operation     57 units     38 calls ~22977 prompt tokens
+  operation     57 units     38 calls ~32477 prompt tokens
   type          17 units      0 calls ~0 prompt tokens
   module         3 units      0 calls ~0 prompt tokens
   statuses: llm 38, template 0, reuse 0, skip-scope 39, skip-budget 0
   selection: 3 dependencies of the selection are not walked (3 trivial, skipped); without a record, shown as NOT EXPLAINED
   reach: from entry:unclassified (32 root units) via facts, max depth 3; the reach ends at depth 2
     depth        units   calls   input tokens  output tokens
-    0               30      30         18 124         15 000
-    ≤ 1             36      36         21 726         18 000
-    ≤ 2             38      38         22 977         19 000
+    0               30      30         25 624         15 000
+    ≤ 1             36      36         30 726         18 000
+    ≤ 2             38      38         32 477         19 000
     each row is a plan of its own at that bound, with no budget; units are those asked (records reused are not).
   cone: an edit re-asks its unit and every unit that quotes it, transitively (43 units in reach, layering nearest)
     a root's edit: 1 to 5 units, 1.6 on average over 32 roots; largest: java:com.acme.order/Notifications.freeOf(com.acme.order.Order) (5), java:com.acme.order/Notifications.both(com.acme.order.Order) (4), java:com.acme.order/Batch.running() (3)

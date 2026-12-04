@@ -113,7 +113,7 @@ An operation level that asks for an `entity` field is also shown `## Types named
 
 ## Cost
 
-Input tokens are estimated as explain's are: the rendered prompts at four characters per token, plus, on Claude Code, its scaffolding and the response schema. Output tokens are a figure per block asked for, by level: **operation 500, type 620**, the means of one live run of a defined walk — Spring PetClinic, `--provider claude-code` with `sonnet`, depth 1, a walk that declares no answer field, 83 calls (63 operations, 20 types). No module was asked on that run, so a module takes the type's figure, and so does a directory; nothing measured a declared field, so a field adds nothing to the estimate, though it adds to the answer. The estimate's `output ≈` line says all of this. Repair re-asks and rate-limit retries are not counted.
+Input tokens are estimated as explain's are: the rendered prompts at four characters per token, plus 250 a call on OpenRouter (the request's envelope and response schema, measured on explain's two live runs of prompt 3), and on Claude Code its scaffolding and the response schema. Output tokens are a figure per block asked for, by level: **operation 500, type 620**, the means of one live run of a defined walk — Spring PetClinic, `--provider claude-code` with `sonnet`, depth 1, a walk that declares no answer field, 83 calls (63 operations, 20 types). No module was asked on that run, so a module takes the type's figure, and so does a directory; nothing measured a declared field, so a field adds nothing to the estimate, though it adds to the answer. The estimate's `output ≈` line says all of this. Repair re-asks and rate-limit retries are not counted.
 
 On that run, the estimate made beforehand was 12.4 % above the billed input (operations 21.6 % above, types 7.0 % below) and, with the 500 per block it then used at every level, 5.3 % below the billed output (operations 0.3 % above, types 19.3 % below). The present figures are that run's means, so they match its output by construction; one run, on one corpus, with one model and one question, is their whole basis.
 
@@ -127,7 +127,7 @@ On a model whose files are written in directories (TypeScript, Python and Elixir
   directories: shown in 91 prompts, ~12151 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
   ```
 
-  (the TypeScript fixture, `--prompt "Say what this is about." --estimate`: 62 329 input tokens against 50 142 with `--no-directories`). The line and the JSON key are absent when no prompt to send shows the section.
+  (the TypeScript fixture, `--prompt "Say what this is about." --estimate`: 86 329 input tokens against 74 142 with `--no-directories`). The line and the JSON key are absent when no prompt to send shows the section.
 - **`--no-directories`** (`context.directories: false`) turns it off. The reason to: what the section shows is part of each unit's fingerprint, so adding, removing or renaming a file asks again every unit written below its directory, and what depends on them. `false` changes the walk's digest; `true` is the default spelled and does not.
 - **A store keeps the choice it was filled with.** Switching asks again every unit that shows the section; on the TypeScript fixture, a store filled with the section and run with `--no-directories` opens with `note: the definition changed since this store was written: these 91 units are asked again and their records REPLACED; --name OTHER keeps both.`
 - **Upgrading.** A walk store filled before this version, on a TypeScript, Python or Elixir model re-extracted with it, was filled without the section. Its first default run asks again nearly every unit: on the fixture, `91 of the units they ask hold a record and are asked again`. `--no-directories` keeps it whole (0 calls), and its first run prints once `note: the definition changed since this store was written: no unit it holds is asked again (the change moves no fingerprint); --name OTHER keeps both.`
@@ -148,14 +148,14 @@ Each entry point a boundaries file classifies is an operation unit of its own, w
 ```console
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Which of these is audited, and what does the audit record?" --include 'edge:annotationUse>name:Audited' --dry-run
 walk plan (adhoc): 77 units in 8 layers
-  operation     57 units      2 calls ~1122 prompt tokens
+  operation     57 units      2 calls ~1622 prompt tokens
   type          17 units      0 calls ~0 prompt tokens
   module         3 units      0 calls ~0 prompt tokens
   statuses: llm 2, template 0, reuse 0, skip-scope 75, skip-budget 0
   selection: 1 dependency of the selection is not walked (1 unselected); without a record, shown as NOT EXPLAINED
   --closure dependencies adds 2 units (operation 2, type 0, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 2 calls, ~1122 prompt tokens in, ~1000 completion tokens out
+  total: 2 calls, ~1622 prompt tokens in, ~1000 completion tokens out
 ```
 
 The cache line and the per-unit lines are trimmed; the two `llm` lines are `Reporting.max(java.util.List)` and `Order.discount(int)`. `--dry-run` and `--estimate` need no key and no binary.

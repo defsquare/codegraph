@@ -204,13 +204,14 @@ calls it will make, the estimated prompt tokens per level — and makes no call.
 needs no API key at all, which means the plan is inspectable by someone who has
 not decided to spend anything yet. An **estimate** prints the volume: calls,
 input and output tokens per level, and a cost when prices per million tokens are
-supplied. Input is the rendered prompts at four characters per token — plus,
-on Claude Code, the scaffolding and the response schema it adds to every prompt,
-about 1 850 tokens a call before the schema; output is
-one measured figure per block asked for — 470 tokens for an operation, 530 for a
-type or a module — plus 120 per word the prompt asks to define and 125 per
-glossary entry, fitted on a live run over Spring PetClinic with the model's
-reasoning counted — so a cycle call counts once per member. Repair re-asks and rate-limit retries are not
+supplied. Input is the rendered prompts at four characters per token — plus
+what the transport adds to every prompt: 250 tokens a call on OpenRouter, and on
+Claude Code its scaffolding, about 1 850 tokens a call, and the response schema;
+output is one measured figure per block asked for — 645 tokens for an operation,
+385 for a type, 660 for a module — plus 65 per word the prompt asks to define,
+50 per glossary entry and 145 per rule an operation is expected to answer, one
+fit on two live runs of prompt 3 with the model's reasoning counted — so a cycle
+call counts once per member. Repair re-asks and rate-limit retries are not
 counted, and records already in the side-car are not re-sent.
 
 Then the caps. A **maximum call count** stops planning calls after N, and what
