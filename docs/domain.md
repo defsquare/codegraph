@@ -3,16 +3,16 @@
 `@codegraph/domain` prints a code model, joined with explain's answers, as a
 Specy **domain model** (`.domain`): modules, and in them entities,
 aggregates, values, enums, events, commands, queries, services, repositories
-and interfaces, with their fields, references and identity. The text is at an
-`observed` level that Specy has not ruled yet (PLAN.md §31.9). The design is
-PLAN.md §31.7; the target language is Specy's `DOMAIN-METAMODEL.md` and
-`domain.ebnf`.
+and interfaces, with their fields, references and identity, their
+operations, preconditions, events, invariants and state machines. The text is
+at an `observed` level that Specy has not ruled yet (PLAN.md §31.9). The
+design is PLAN.md §31.7; the target language is Specy's
+`DOMAIN-METAMODEL.md` and `domain.ebnf`.
 
-> **Status (M31e):** the package, structure only. Behaviour (operations and
-> their owner, preconditions, invariants, state machines, commands and
-> queries from entry points, events emitted) is M31f; a contexts file is
-> M31g; `codegraph domain`, which hands the package explain's prompt-3
-> records, waits for M31a. Nothing in the CLI calls the package yet.
+> **Status (M31f):** the package, structure (M31e) and behaviour (M31f:
+> DM-13 to DM-21). A contexts file is M31g; `codegraph domain`, which hands
+> the package explain's prompt-3 records, waits for M31a. Nothing in the CLI
+> calls the package yet.
 
 **The rule: each source answers what it is the authority for.** The code
 model states structure; explain states which concept a type is, what it is
@@ -73,7 +73,7 @@ only for what that model does not carry:
 | `module` | a code module that holds at least one element; named by its name, quoted when dotted |
 | `entity`, `aggregate`, `value`, `read-only entity`, `command`, `query` | a struct answered that concept (`valueType` → `value`, `readOnlyEntity` → `read-only entity`) |
 | `event`, `error event`, `external event`, `temporal event` | a struct answered `event`, by its `eventKind` (`null` → `event`) |
-| `domain service`, `application service`, `infrastructure service` | a struct answered that concept, with an empty `operations { }` until M31f |
+| `domain service`, `application service`, `infrastructure service` | a struct answered that concept; or the service a module forms (`serviceKind`, DM-13 rule 4) |
 | `repository X for Y`, `read-only repository` | a struct answered `repository`; `for` is `repositoryFor`; `read-only` when `Y` is a read-only entity |
 | `api interface`, `spi interface` | a struct answered `interface`, by its `interfaceRole` |
 | `enum` | a struct of an enum kind (`ENUM_KINDS`), its values the constants the model holds; no answer needed |
@@ -156,7 +156,8 @@ counted.
 ## DM-8 · Findings
 
 Written `// FINDING: <code>: <text>` after the evidence of what they are
-about. The closed list of §31.7 is `FINDING_CODES`; this step writes two:
+about. The closed list of §31.7 is `FINDING_CODES`; the structure writes two
+(the behaviour's are DM-13 to DM-20):
 
 - **`candidate-concept`**: a concept answered below `minConfidence` (the
   element is still printed); a `value` one of whose fields an identity
@@ -165,9 +166,8 @@ about. The closed list of §31.7 is `FINDING_CODES`; this step writes two:
   holds.
 - **`no-identity`**: DM-5.
 
-The other eleven codes are M31f's (owners, `safe`, commands, events,
-preconditions, invariants, state machines) and M31g's (dependencies between
-contexts).
+`unqualified-dependency` and `mutual-dependency` are about contexts: declared,
+and written by M31g.
 
 ## DM-9 · What the text prints beyond `domain.ebnf`, until Specy rules
 
@@ -176,15 +176,16 @@ object (`ADDITIONS` in `print.ts`), so a ruling changes one place:
 
 1. **The level** after the context's name: `context Src observed { … }`.
    Under it the clauses a strict model requires and the lowering cannot
-   state (an entity's identity, a query's `reads-from` and `returns`, an
-   external event's `from`, a temporal event's anchor, an SPI's `describes`,
-   a repository's `for`) are left out; only `no-identity` is written, the
-   others being recomputable.
-2. **`opaque "…"`**, here as a field type: the type as the code writes it,
-   names only, never an id (`opaque "java.lang.StringBuilder"`). In this step
-   no predicate is printed, so `opaque` stands only where `domain.ebnf`
-   wants a `fieldType`. §31.9 asks for it where an expression is expected;
-   this is the same addition in a second position, for the owner to rule.
+   state (an entity's or a command's identity, a query's `reads-from` and
+   `returns`, an external event's `from`, a temporal event's anchor, an SPI's
+   `describes`, a repository's `for`, a compensating command) are left out;
+   `no-identity` is written, a query's omission counted, the others being
+   recomputable.
+2. **`opaque "…"`**: a predicate as the answer words it, where the grammar
+   wants an `expression` (a precondition, an invariant), always `claimed`;
+   and, a second position for the owner to rule, a type the type language
+   cannot hold, as the code writes it, names only, never an id
+   (`opaque "java.lang.StringBuilder"`).
 3. **The comments of `.dataop`**: `// source:` with the basis word after the
    anchor (`claimed` and `said` beside `derived`), and `// FINDING:`.
 
@@ -204,18 +205,21 @@ printed `'`, a line break a space.
 `notDomain` or `unknown`; a struct with no reading (an enum needs none); a
 concept no struct lowers to (`stateMachine`, `invariant`, …); an interface
 answered with no role; `enum` answered on what is no enum in the code; a
-module with no element; every operation (templated accessors apart from the
-rest: M31f lowers behaviour); a static member; the fields of a kind with no
-`fields` block (services, repositories, interfaces); a reading of an id the
-model does not hold, of a level not read (`directory`), or of an entity no
-struct or module lowers from; and the references DM-5 to DM-7 drop.
+module with no element and no finding; a static member; the fields of a kind
+with no `fields` block (services, repositories, interfaces); a reading of an
+id the model does not hold, of a level not read (`directory`), or of an
+entity no struct or module lowers from; the references DM-5 to DM-7 drop; and
+the behaviour's, DM-21.
 
 ## DM-11 · Checking the output
 
 No parser accepts the level yet, so properties stand in for one
-(`packages/domain/test`), run on the toys and on `fixtures/java` with its
-hand-written readings (`fixtures/java/readings.json`, every module, type and
-operation unit of the explain plan):
+(`packages/domain/test`), run on the toys and on two fixtures with
+hand-written readings, each covering every module, type and operation unit
+of the fixture's explain plan: `fixtures/java/readings.json`, and
+`fixtures/typescript/readings.json`, lowered with a boundaries value
+(`packages/domain/test/typescript.boundaries.json`: `Router.on` registers
+inbound requests, `settle` is an inbound command):
 
 1. **Lexical**: a test-side lexer and parser of the printed subset, written
    from `domain.ebnf` (and the additions), accept the text; every keyword is
@@ -223,12 +227,17 @@ operation unit of the explain plan):
 2. **Closure**: every type and module name the text references is declared
    in it, or is a primitive.
 3. **Realization**: every element and clause carries a code entity and a
-   basis.
+   basis; an implied command carries its entry point.
+4. **Agreement with the Data & Operation model**: every field printed is a
+   field of the struct, every `raising` error is among the operation's
+   `errors`, every owner by rule 2 is a write through a parameter that model
+   declares on one of the owner's fields.
 
 And: a model and readings whose ids are scrambled print the same text; a
 nulled reference prints nothing that depends on it; two runs print the same
-bytes; the package imports core, the analyzer and dataop only. The snapshot
-is `fixtures/java/expected/model.domain`, byte for byte;
+bytes; the package imports core, the analyzer and dataop only. The snapshots
+are `fixtures/java/expected/model.domain` and
+`fixtures/typescript/expected/model.domain`, byte for byte;
 `CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/domain test fixtures`
 rewrites it.
 
@@ -237,11 +246,170 @@ rewrites it.
 - **`codegraph domain` (with M31a)**: open the store read-only, project each
   prompt-3 record to a reading (`level`, the block, `confidence`, `origin`),
   skip records of prompt 1 and 2 (they count as a unit with no reading), call
-  `lower` with `name`, `scope`, `minConfidence`; print to `--out` or stdout,
-  `formatSummary` to stderr. `--level directory` needs the fold in `lower`
-  (the option is declared and refused).
-- **M31f**: the readings already carry every operation field and the
-  type's `invariants` and `stateMachine`; `KINDS_WITH_OPERATIONS` services
-  print an empty `operations { }` that M31f fills; the eleven other finding
-  codes are declared.
-- **M31g**: `options.contexts` is the slot.
+  `lower` with `name`, `scope`, `minConfidence` and `boundaries` (the parsed
+  `--boundaries` file: `parseBoundaries`); print to `--out` or stdout,
+  `formatSummary` to stderr. Setting a file's entries against a store's stamp
+  (§31.6) is the CLI's: the lowering only counts an entry point with no
+  reading. `--level directory` needs the fold in `lower` (the option is
+  declared and refused).
+- **M31g**: `options.contexts` is the slot; `unqualified-dependency` and
+  `mutual-dependency` are declared.
+
+## DM-13 · The owner of an operation
+
+`behaviour.ts` gives each operation of the Data & Operation model one owner,
+by the first rule of §31.7 that decides, and counts per rule
+(`summary.owners`):
+
+1. **Written in a type** (dataop places it in that struct): the type's
+   element, when the type was lowered. A type not lowered (`notDomain`,
+   `unknown`, no reading) owns no operation and its operations are counted,
+   not lowered: rules 2 to 4 are for an operation written in no type.
+   Basis `declared`.
+2. **Written in no type**: the one type lowered as an `entity`, `aggregate`
+   or `value` whose fields it writes through a parameter (dataop's `param`
+   writes; the parameter's written type names the type). Basis `derived`.
+3. Else the one such type that is both its first parameter's written type
+   and its return's (a nullable unwrapped). Basis `derived`.
+4. Else the service its module forms: the module's reading's `serviceKind`
+   (`domainService`, `applicationService`, `infrastructureService`,
+   `repository`) gives one element of that kind, named after the module,
+   whose description is the module's. Basis `claimed`. A module answered
+   `notDomain` lowers none of its operations, counted.
+5. Else not lowered, counted, and `unowned-operation` on its module (the
+   module is printed when it holds a finding and no element).
+
+An owner whose kind holds no operation (an enum, a command, a query, an
+event) lowers none, counted. The owner's kind gives the operation's FORM:
+`operation` (entity, aggregate, domain and application services: the full
+body), `value` (a value's: a return is required, `void` when none),
+`safe` (a read-only entity's), `signature` (infrastructure services,
+repositories, interfaces: no body but conditions).
+
+## DM-14 · Operations
+
+One per explain unit: an operation of the Data & Operation model with a
+reading of its own; one with none, or a templated accessor (`origin:
+"template"`), is counted, not lowered.
+
+- **A function written inside another operation** (a named nested function,
+  a method of an anonymous class) is no domain operation (§31.6): what it
+  writes, raises and calls counts for the operation that encloses it, and
+  it is counted. An entry a boundaries rule names stands alone (IN-15).
+- Printed by its code name, `name(param : Type, …) : Return`, typed through
+  the table (an optional parameter or return as `opaque`), with the
+  reading's description; a constructor is `new(…) : Owner`.
+- `"Label" on Command`, the label the reading's `name`, when it handles a
+  command (DM-16) and its form is the full one.
+- `safe`/`unsafe` and `idempotent` from the reading, `claimed`.
+- Sorted by name, then label, then line.
+
+## DM-15 · `safe`, against the writes the code model holds
+
+The writes are the Data & Operation model's ledger: every `access` edge that
+writes, its own and its local functions', but a local's and the instance a
+constructor builds. `safe-disagrees` is written when `safe` was answered and
+the operation, or an operation it reaches in the corpus through its firm
+`depends on`, writes; and when `unsafe` was answered, nothing in that reach
+writes and no call in it leaves the corpus (`uses`). A constructor is never
+held to the second: it creates what it does not write.
+
+`misplaced-behaviour` is written on an operation owned by a service that
+writes a field of a type lowered as an entity kind.
+
+## DM-16 · Preconditions, events, commands and queries
+
+- **A precondition** is `precondition name { opaque "…" } rejects "…"
+  [raising Event]`, `claimed`. On its line (`at`) the lowering joins the
+  throw site the model holds there, else the guard rule of the reading on
+  that line and the throw site, at or after it, of the type its `raise`
+  effect names; the thrown type gives `raising` when it is lowered as an
+  `error event` (else counted). Its evidence is that throw site, else the
+  guard rule's line. With no line: `unanchored-precondition`, and no
+  `raising`.
+- **An emitted event** that references a type lowered as an event of any
+  kind is an `emits` clause, its evidence the throw site on its line when
+  there is one. One of kind `error` that names no event type implies an
+  `error event` named by the answer, in the owner's module (one per name).
+  Any other is counted.
+- **`unraised-event`**: on an `event` or `error event` from a type that no
+  `emits` and no `raising` names (an external or temporal event is raised
+  elsewhere).
+- **`handles`** naming a type lowered as a `command` writes the operation
+  `"Label" on Command`. A command no type declares, which no entry point
+  implies, is counted.
+- **With `options.boundaries`**, each entry point of stimulus `inbound
+  command`, `inbound request` or `inbound query` (`applyBoundaries`, its
+  `concepts` rules evaluated on the readings' concepts) that has a reading
+  of its own and handles no command type implies an element named by its
+  `handles.name`: a `command` for an inbound command, a `query` for an
+  inbound query, and for an inbound request a command when its reach (facts)
+  holds a write (the ledger's, or an outbound `write` effect) and a query
+  when it holds none. Its fields are the entry's parameters; its findings
+  `implied-command` (and `no-identity` on a command); its entity the entry
+  point. An entry with no reading of its own, or whose reading names none,
+  or that is no operation of the model, is counted and implies nothing.
+  The entries are also handed to dataop, so that a handler written inside a
+  function stands alone, as explain's unit does.
+- A query's `reads-from` and `returns` are never stated: counted.
+
+## DM-17 · Invariants
+
+From the type's reading, on an entity, aggregate, value or read-only entity
+(elsewhere counted): `name { opaque "…" enforcement <strategy> }`,
+`claimed`, anchored on the first guard rule of the operations it names
+(`enforcedBy`), else on the type. An `enforcedBy` id the model does not hold
+is counted. `unguarded-write`: an operation writes a field the invariant is
+`over` and is not among those that enforce it (one finding per operation).
+`compensation` is printed with no command, which the grammar requires, and a
+comment says so.
+
+## DM-18 · State machines
+
+From the type's reading, on an entity or aggregate (elsewhere counted), its
+field a field of the struct (else counted): `states { machine <field> {
+state s … from --> to on op … } }`. A transition whose operation is not
+lowered is counted. `unevidenced-transition`: no rule of the transition's
+operation writes the state field (a `write` effect whose target is the
+field). `unknown-state`: a state that is no constant of the enum the field
+is typed by. No start state (`[*]`) is printed: the code does not say which.
+
+## DM-19 · What the grammar cannot hold, kept in a comment
+
+Each is printed as the unconditional clause the grammar has, or not at all,
+and a comment keeps it (`ADDITIONS.unheld`):
+
+- a signature (infrastructure service, repository, interface) has no
+  `safe`/`unsafe` and no `emits`: `// safe idempotent, claimed: a signature
+  holds no safety`, `// emits X, claimed: …`;
+- a read-only entity's operation is `safe` or nothing: an `unsafe` answer
+  and its `emits` go to a comment;
+- `"Label" on Command` exists only in the full form: elsewhere `// handles
+  X, claimed: …`;
+- `emits` has no guard: an event a rule emits only under a condition is
+  printed `emits X` and `// when: <the rule's predicate>`;
+- `enforcement compensation` with no compensating command.
+
+## DM-20 · The basis of the behaviour
+
+| Basis | On |
+|---|---|
+| `declared` | an operation owned by rule 1 |
+| `derived` | an operation owned by rule 2 or 3 |
+| `claimed` | an operation owned by rule 4; `safe`; a precondition and its predicate; `emits`; an invariant; a state machine, its states and transitions; every implied element (a service, a command, a query, an error event) |
+
+An implied command's fields are `declared` (the entry's parameters).
+
+## DM-21 · What the behaviour does not lower
+
+Counted by reason: an operation with no reading, a templated accessor, a
+local function, one written in a type not lowered, one whose owner holds no
+operations, one in a module answered `notDomain`, one with no owner; an
+emitted event no type declares; a throw site that raises no error event; an
+invariant on a kind with none, an `enforcedBy` the model lacks; a state
+machine on a kind with none or over no field; a transition whose operation
+is not lowered; a query's `reads-from` and `returns`; an entry point with no
+reading, whose reading names no command, or that is no operation; an implied
+element whose name another holds. Not lowered at all (§31.15): reactions,
+temporal events, agreements and reconciliations, postconditions, `resolves`,
+`creates`, `sets`, service calls.

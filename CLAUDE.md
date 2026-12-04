@@ -104,14 +104,18 @@ packages/domain/     @codegraph/domain — the model and explain's READINGS lowe
                      Specy has not ruled yet): `lower(graph, readings)` → a
                      typed DomainModel built on dataop's lowering (modules,
                      concept elements, enums, fields, references, identity,
-                     an aggregate's entities, `for`, `about`), each element
-                     and clause with its code entities, anchor and basis
-                     (declared | derived | claimed | said); `print(model)` →
-                     the text. The readings are DECLARED here (never
-                     @codegraph/insights). Structure only (M31e); behaviour
-                     is M31f; `codegraph domain` is NOT wired yet. Imports
-                     core, analyzer and dataop alone (a boundary test).
-                     Pure computation (PLAN §31.7, docs/domain.md).
+                     an aggregate's entities, `for`, `about`) and behaviour
+                     (`behaviour.ts`: operations and their owner by the five
+                     rules, `safe` against the writes, preconditions joined
+                     to throw sites, `emits`, invariants, state machines,
+                     commands and queries implied by a boundaries value's
+                     entry points), each element and clause with its code
+                     entities, anchor and basis (declared | derived |
+                     claimed | said); `print(model)` → the text. The
+                     readings are DECLARED here (never @codegraph/insights).
+                     `codegraph domain` is NOT wired yet; contexts are M31g.
+                     Imports core, analyzer and dataop alone (a boundary
+                     test). Pure computation (PLAN §31.7, docs/domain.md).
 packages/behaviour/  @codegraph/behaviour — WHAT THE CODE DOES WHEN THE OUTSIDE
                      CALLS IT: `buildBehaviour(graph, boundaries)` → a
                      `codegraph.behaviour/1` document (every classified entry
