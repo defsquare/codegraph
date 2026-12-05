@@ -801,6 +801,11 @@ export const DEFAULT_EXPLAIN_MODEL = "openai/gpt-5.6-luna";
  * not load the provider package (and with it the SDK) for every command.
  */
 export const DEFAULT_CLAUDE_CODE_MODEL = "sonnet";
+/**
+ * `--max-tokens` omitted, on explain and walk: the completion cap per unit a call answers (a cycle of n units: n × this).
+ * Two prompt-3 stores, one model (4 275 calls): largest answer 4 421 tokens, p99.9 4 174; the 0.2% above ran away to any cap.
+ */
+export const DEFAULT_MAX_TOKENS_PER_UNIT = 8000;
 /** `--terms`: the words a module's glossary reconciles — explain's; a walk asks none and passes it unchanged. */
 export const DEFAULT_TERMS = 60;
 /** `--provider` values: the three adapters of @codegraph/llm, or pick from the environment. */
@@ -885,10 +890,11 @@ const RUN_OPTIONS: readonly OptionSpec[] = [
     name: "max-tokens",
     type: "string",
     describe:
-      "Cap on the tokens one answer may use (reasoning included). Omitted, the provider assumes " +
-      "the model's full output window and a prepaid account must afford THAT for every call; a " +
-      "block is ~1k tokens, a full cycle call ~12k. An answer cut at the cap fails its unit. " +
-      "Does not apply to claude-code (the CLI has no output cap): noted on stderr, ignored.",
+      "Cap on the tokens one answer may use (reasoning included), every call alike. Omitted: " +
+      `${DEFAULT_MAX_TOKENS_PER_UNIT} per unit a call answers (a cycle of n units: n × ${DEFAULT_MAX_TOKENS_PER_UNIT}), ` +
+      "measured on two corpora and one model — a reasoning model spends its reasoning inside it and may need more. " +
+      "An answer cut at the cap fails its unit (--retry-failed redoes it). " +
+      "Does not apply to claude-code (the CLI has no output cap): typed, noted on stderr and ignored.",
     placeholder: "N",
     integer: true,
   },
@@ -1805,6 +1811,11 @@ const runOption = (name: string, describe?: string): OptionSpec => {
   return describe === undefined ? option : { ...option, describe };
 };
 
+/** `--max-tokens` on a single call of its own shape (propose, contexts): explain's and walk's default does not apply. */
+const singleCallCap = (verb: string): string =>
+  `${verb}: cap on the tokens the answer may use (reasoning included). Omitted, none: the provider assumes the model's ` +
+  "full output window (explain's and walk's per-unit default does not apply to this call). Does not apply to claude-code.";
+
 /**
  * `codegraph domain`: the model and explain's answers lowered into a Specy
  * domain model (`.domain`, observed — PLAN.md §31.10). The lowering is
@@ -1889,7 +1900,7 @@ export const DOMAIN_SPEC: CommandSpec = {
     runOption("provider"),
     runOption("claude-path"),
     runOption("model", `contexts: the model slug. Defaults per provider: ${DEFAULT_EXPLAIN_MODEL} on openrouter and cloudflare, ${DEFAULT_CLAUDE_CODE_MODEL} on claude-code.`),
-    runOption("max-tokens"),
+    runOption("max-tokens", singleCallCap("contexts")),
     runOption("dry-run", "contexts: print the prompt as it would be sent, and make no call."),
     runOption("estimate", "contexts: print the call and the token volume it would move, and make no call."),
     runOption("price-in"),
@@ -1915,7 +1926,7 @@ export const BOUNDARIES_SPEC: CommandSpec = {
     runOption("provider"),
     runOption("claude-path"),
     runOption("model", `propose: the model slug. Defaults per provider: ${DEFAULT_EXPLAIN_MODEL} on openrouter and cloudflare, ${DEFAULT_CLAUDE_CODE_MODEL} on claude-code.`),
-    runOption("max-tokens"),
+    runOption("max-tokens", singleCallCap("propose")),
     { name: "boundaries", type: "string", describe: "audit: the boundaries file the audit walk was run with.", placeholder: "FILE" },
     { name: "store", type: "string", describe: "audit: the walk's store, if not <model>.boundaries-audit.walk.db.", placeholder: "FILE" },
     { name: "per-rule", type: "string", describe: "audit: rows sampled per rule; the shipped walk's sample.perRule.", placeholder: "N", integer: true, defaultValue: "5" },
@@ -2148,7 +2159,7 @@ export interface RunFlags extends ModelInputOptions, ViewOptions, CacheOptions {
   /** `--depth`, defaulted; `typed.depth` says whether it was typed (a definition's `context` gives way only then). */
   readonly depth: number;
   readonly maxCalls: number | undefined;
-  /** `--max-tokens`; undefined = the provider's default (the model's whole output window). */
+  /** `--max-tokens`, per call; undefined = DEFAULT_MAX_TOKENS_PER_UNIT per unit a call answers (none on claude-code). */
   readonly maxTokens: number | undefined;
   readonly concurrency: number;
   readonly maxLines: number;

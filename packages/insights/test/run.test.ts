@@ -551,6 +551,20 @@ describe("executeRun", () => {
     expect(result.counts.calls).toBe(3);
   });
 
+  it("each request says how many units its call answers: a cycle's members asked together, a chunk's past maxScc, one alone", async () => {
+    const { walk, env } = corpus([edge("invocation", m("h"), m("f"))]);
+    const plan = planRun(walk, new Map(), env, OPTIONS);
+    const whole = fakeCompleter();
+    await executeRun(plan, env, new Map(), whole, { maxScc: 12, depth: 1, maxLines: 100, terms: 60 }, { concurrency: 1 });
+    const cycleRequest = whole.requests.find((r) => r.schemaName.endsWith("_cycle"));
+    expect(cycleRequest?.units).toBe(3);
+    expect(whole.requests.filter((r) => !r.schemaName.endsWith("_cycle")).every((r) => r.units === 1)).toBe(true);
+    // Past maxScc the cycle is asked in chunks: each call answers its chunk's members, not the cycle's.
+    const chunked = fakeCompleter();
+    await executeRun(planRun(walk, new Map(), env, { ...OPTIONS, maxScc: 2 }), env, new Map(), chunked, { maxScc: 2, depth: 1, maxLines: 100, terms: 60 }, { concurrency: 1 });
+    expect(chunked.requests.filter((r) => r.schemaName === "codegraph_operation_cycle").map((r) => r.units)).toEqual([2, 1]);
+  });
+
   it("a failure is a record: the unit, its entities, the model asked, the reason and what it cost", async () => {
     // What a provider error looks like from here: an Error carrying `status` and `retryable`.
     const credits = Object.assign(new Error("This request requires more credits, or fewer max_tokens."), { status: 402, retryable: false });

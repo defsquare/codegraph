@@ -80,7 +80,7 @@ import {
   type ProviderResolution,
 } from "@codegraph/llm";
 import { buildVocabulary, definitionSpeller, rankedWords, type VocabularyArtifact } from "@codegraph/vocabulary";
-import { DEFAULT_CLAUDE_CODE_MODEL, DEFAULT_EXPLAIN_MODEL, type RunFlags } from "../args.js";
+import { DEFAULT_CLAUDE_CODE_MODEL, DEFAULT_EXPLAIN_MODEL, DEFAULT_MAX_TOKENS_PER_UNIT, type RunFlags } from "../args.js";
 import { EXIT, UsageError, type ExitCode } from "../exit.js";
 import { storePathForModel } from "../insights-paths.js";
 import { errLine, errLines, outLine, type IoSink } from "../io.js";
@@ -957,21 +957,41 @@ function completerFor(
   }
   const client = seam.clientFor(resolution, seam.env);
   errLine(io, `provider: ${client.name} (${resolution.reason})`);
-  // The port carries maxTokens; the CLI has no output cap, so that adapter drops it — said here, once.
+  // The port carries maxTokens; the CLI has no output cap, so that adapter drops it — said here, once, if typed.
   if (resolution.provider === "claude-code" && options.maxTokens !== undefined) {
     errLine(io, "note: --max-tokens does not apply to claude-code (the CLI has no output cap); ignored.");
   }
   const complete: Completer = async (request) => {
+    const maxTokens = capOf(request.units, options.maxTokens, resolution.provider);
     const response = await client.complete({
       model: request.model,
       system: request.system,
       user: request.user,
       schema: { name: request.schemaName, jsonSchema: request.jsonSchema },
-      ...(options.maxTokens === undefined ? {} : { maxTokens: options.maxTokens }),
+      ...(maxTokens === undefined ? {} : { maxTokens }),
     });
     return { json: response.json, model: response.model, ...(response.usage === undefined ? {} : { usage: response.usage }) };
   };
   return { complete, provider: resolution.provider };
+}
+
+/**
+ * The completion cap one call is sent: `--max-tokens` as typed, every call alike; else the default per unit the
+ * call answers; on claude-code, the flag as typed (its adapter drops it) and no default — the CLI has no cap.
+ */
+function capOf(units: number | undefined, typed: number | undefined, provider: Provider): number | undefined {
+  if (typed !== undefined) return typed;
+  return provider === "claude-code" ? undefined : DEFAULT_MAX_TOKENS_PER_UNIT * Math.max(1, units ?? 1);
+}
+
+/** The cap in effect, in one line of the plan, the estimate and the question before a run. */
+function capLine(options: ResolvedOptions): string {
+  if (options.promptOverhead.by === "claude-code") {
+    return `  cap: none (claude-code has no output cap${options.maxTokens === undefined ? "" : "; --max-tokens is ignored"})`;
+  }
+  if (options.maxTokens !== undefined) return `  cap: ${grouped(options.maxTokens)} completion tokens per call (--max-tokens)`;
+  const each = grouped(DEFAULT_MAX_TOKENS_PER_UNIT);
+  return `  cap: ${each} completion tokens per unit a call answers (the default; a cycle of n units: n × ${each}); --max-tokens N sets one per call`;
 }
 
 /**
@@ -1202,6 +1222,7 @@ function printPlan(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, price
   lines.push(...directoriesLines(estimates));
   lines.push(...rulesLines(estimates));
   lines.push(modelsLine(options, estimates));
+  lines.push(capLine(options));
   lines.push(`  total: ${estimates.calls} calls, ~${estimates.promptTokens} prompt tokens in, ~${estimates.completionTokens} completion tokens out`);
   lines.push("");
   for (const step of plan.steps) {
@@ -1324,6 +1345,7 @@ function estimateLines(plan: RunPlan, options: ResolvedOptions, walk: WalkRun, p
   lines.push(...directoriesLines(estimates));
   lines.push(...rulesLines(estimates));
   lines.push(modelsLine(options, estimates));
+  lines.push(capLine(options));
   lines.push("");
   lines.push(`  ${"level".padEnd(10)} ${"calls".padStart(7)} ${"input tokens".padStart(14)} ${"output tokens".padStart(14)}`);
   for (const level of levelsIn(b)) {
@@ -1389,9 +1411,11 @@ function summaryLines(out: string, result: Awaited<ReturnType<typeof executeRun<
     // Units never reached have no failure record, so --retry-failed would miss them: a plain re-run resumes both.
     lines.push(`aborted: the provider answered ${aborted.reason.status ?? "?"} for ${aborted.unit} — every later call would get the same answer, so none was made.`);
     lines.push(`${aborted.notAttempted} unit${aborted.notAttempted === 1 ? " was" : "s were"} not attempted. Once the account is sorted out, run the same command again: it redoes the failures and resumes where this run stopped.`);
-    // A cap lowers what a prepaid call must afford on a key provider; the Claude Code CLI has none.
+    // A prepaid account reserves each call's cap while it is in flight, on a key provider; the Claude Code CLI has none.
     if (aborted.reason.status === 402 && options.maxTokens === undefined && provider !== "claude-code") {
-      lines.push("hint: without --max-tokens the provider prices every call at the model's full output window; a cap (e.g. --max-tokens 16384) lowers the balance a call needs.");
+      lines.push(
+        `hint: the provider reserves credit for every call in flight against its cap (by default ${grouped(DEFAULT_MAX_TOKENS_PER_UNIT)} completion tokens per unit it answers); a lower --max-tokens or --concurrency lowers the balance the run needs.`,
+      );
     }
   } else if (result.failures.length > 0) {
     lines.push(`${result.failures.length} failure${result.failures.length === 1 ? " is" : "s are"} recorded in ${out} with the reason. Once it is dealt with, run the same command with --retry-failed to redo just those.`);

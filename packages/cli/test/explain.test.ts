@@ -28,7 +28,7 @@ import { EXIT, UsageError } from "../src/exit.js";
 import { captureIo } from "../src/io.js";
 import { run } from "../src/main.js";
 import { explainCommand, realSeam, sidecarPathFor, type ExplainSeam } from "../src/commands/explain.js";
-import { DEFAULT_CLAUDE_CODE_MODEL, DEFAULT_EXPLAIN_MODEL, EXPLAIN_PROVIDERS, parseInvocation } from "../src/args.js";
+import { DEFAULT_CLAUDE_CODE_MODEL, DEFAULT_EXPLAIN_MODEL, DEFAULT_MAX_TOKENS_PER_UNIT, EXPLAIN_PROVIDERS, parseInvocation } from "../src/args.js";
 
 const FIXTURE = fileURLToPath(new URL("../../../fixtures/java/expected/model.jsonl", import.meta.url));
 const SRC = fileURLToPath(new URL("../../../fixtures/java/src", import.meta.url));
@@ -454,14 +454,15 @@ describe("explain records what failed, and --retry-failed redoes exactly that", 
     expect(flaky.client.calls.length).toBe(68);
   });
 
-  it("--max-tokens caps every call; without it the provider's default stands", async () => {
+  it("--max-tokens caps every call; without it every call is capped at the default per unit it answers", async () => {
     const capped = seamWith({ OPENROUTER_API_KEY: KEY });
     await explainCommand(options(["--out", OUT, "--max-tokens", "4096"]), captureIo(), capped.seam);
     expect(capped.client.calls.length).toBeGreaterThan(0);
     expect(capped.client.calls.every((c) => c.maxTokens === 4096)).toBe(true);
-    const free = seamWith({ OPENROUTER_API_KEY: KEY });
-    await explainCommand(options(["--out", OUT]), captureIo(), free.seam);
-    expect(free.client.calls.every((c) => c.maxTokens === undefined)).toBe(true);
+    const defaulted = seamWith({ OPENROUTER_API_KEY: KEY });
+    await explainCommand(options(["--out", OUT]), captureIo(), defaulted.seam);
+    // The scaling for a cycle is explain-cap.test.ts's; here, no call goes uncapped.
+    expect(defaulted.client.calls.every((c) => c.maxTokens !== undefined && c.maxTokens % DEFAULT_MAX_TOKENS_PER_UNIT === 0)).toBe(true);
     expect(() => options(["--max-tokens", "0"])).toThrow(/--max-tokens/u);
   });
 
