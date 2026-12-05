@@ -14,7 +14,8 @@ import {
   type ReachInference,
   type Selector,
 } from "@codegraph/analyzer";
-import { BEHAVIOUR_KIND, STORAGE_KINDS, type BehaviourDocument, type BehaviourEntry, type BehaviourOperation, type BehaviourRule, type BehaviourStep, type BehaviourStructure, type Condition, type Place } from "./model.js";
+import { BEHAVIOUR_KIND, type BehaviourDocument, type BehaviourEntry, type BehaviourOperation, type BehaviourRule, type BehaviourStep, type BehaviourStructure, type Condition, type Place } from "./model.js";
+import { crossesStorage, reachOf, type Reach } from "./reach.js";
 import { conditionsOf, writtenArguments, type WrittenArgument } from "./site.js";
 
 /**
@@ -82,7 +83,7 @@ export function buildBehaviour(graph: CodeGraph, boundaries: BoundaryResult, opt
 
   // 3. What each entry reaches, and whether storage stands in between.
   const reached = new Map<EntityId, Reach>();
-  for (const id of entryIds) reached.set(id, reachOf(id, drafts));
+  for (const id of entryIds) reached.set(id, reachOfDraft(id, drafts));
   const kept = new Set<EntityId>();
   for (const reach of reached.values()) for (const id of reach.operations.keys()) kept.add(id);
 
@@ -108,7 +109,7 @@ export function buildBehaviour(graph: CodeGraph, boundaries: BoundaryResult, opt
   const entries: BehaviourEntry[] = entryIds.map((id) => {
     const reach = reached.get(id)!;
     // The request side: reached without storage in between, and not itself the operation that crosses to it.
-    const requestSide = [...reach.operations].filter(([operation, stored]) => !stored && !crossesStorage(drafts.get(operation))).map(([operation]) => operation);
+    const requestSide = [...reach.operations].filter(([operation, stored]) => !stored && !crossesStorage(drafts.get(operation)?.steps)).map(([operation]) => operation);
     const named = structuresOf(graph, requestSide);
     for (const structure of named) structures[structure.id] ??= structure;
     return entryOf(graph, id, rowOf.get(id)!, operations[id]!, reach, renumber, drafts, named.map((structure) => structure.id));
@@ -337,38 +338,8 @@ function unreachedRaises(graph: CodeGraph, rules: readonly BehaviourRule[], excl
 // An entry's reach
 // ---------------------------------------------------------------------------
 
-interface Reach {
-  /** Every operation within reach, with whether EVERY path to it passes below a storage crossing. */
-  readonly operations: Map<EntityId, boolean>;
-  /** Every rule within reach (by its draft number), with the same reading. */
-  readonly rules: Map<number, boolean>;
-}
-
-/**
- * What an entry reaches. An operation that itself crosses to a storage system
- * puts everything it calls below storage; its own raises are not below it. An
- * operation reached both ways is reached from the request.
- */
-function reachOf(entry: EntityId, drafts: ReadonlyMap<EntityId, Draft>): Reach {
-  const operations = new Map<EntityId, boolean>();
-  const rules = new Map<number, boolean>();
-  const visit = (id: EntityId, stored: boolean): void => {
-    const known = operations.get(id);
-    if (known !== undefined && (known === stored || !known)) return;
-    operations.set(id, stored);
-    const draft = drafts.get(id);
-    if (draft === undefined) return;
-    const below = stored || crossesStorage(draft);
-    for (const step of draft.steps) {
-      if (step.t === "raise") rules.set(step.rule, (rules.get(step.rule) ?? true) && stored);
-      else if (step.t === "call") visit(step.operation, below);
-    }
-  };
-  visit(entry, false);
-  return { operations, rules };
-}
-
-const crossesStorage = (draft: Draft | undefined): boolean => draft !== undefined && draft.steps.some((step) => step.t === "exit" && STORAGE_KINDS.includes(step.system));
+/** What an entry reaches, over the drafts: BH-5's walk (`reach.ts`), whose rule numbers here are the drafts'. */
+const reachOfDraft = (entry: EntityId, drafts: ReadonlyMap<EntityId, Draft>): Reach => reachOf(entry, (id) => drafts.get(id)?.steps);
 
 function entryOf(
   graph: CodeGraph,

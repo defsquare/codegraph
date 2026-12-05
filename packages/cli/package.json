@@ -26,6 +26,7 @@
     "@codegraph/llm": "workspace:*",
     "@codegraph/navigator": "workspace:*",
     "@codegraph/navigator-ui": "workspace:*",
+    "@codegraph/scenarios": "workspace:*",
     "@codegraph/scm": "workspace:*",
     "@codegraph/viz": "workspace:*",
     "@codegraph/vocabulary": "workspace:*"

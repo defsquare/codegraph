@@ -189,6 +189,9 @@ importers:
       '@codegraph/navigator-ui':
         specifier: workspace:*
         version: link:../navigator-ui
+      '@codegraph/scenarios':
+        specifier: workspace:*
+        version: link:../scenarios
       '@codegraph/scm':
         specifier: workspace:*
         version: link:../scm
@@ -416,6 +419,34 @@ importers:
       vite:
         specifier: ^7.1.0
         version: 7.3.6(@types/node@22.20.1)(tsx@4.23.12)
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.7(@types/node@22.20.1)(tsx@4.23.12)
+
+  packages/scenarios:
+    dependencies:
+      '@codegraph/analyzer':
+        specifier: workspace:*
+        version: link:../analyzer
+      '@codegraph/behaviour':
+        specifier: workspace:*
+        version: link:../behaviour
+      '@codegraph/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.1
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.9.0
+      tsup:
+        specifier: 'catalog:'
+        version: 8.5.1(postcss@8.5.26)(tsx@4.23.12)(typescript@5.9.3)
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
       vitest:
         specifier: 'catalog:'
         version: 3.2.7(@types/node@22.20.1)(tsx@4.23.12)

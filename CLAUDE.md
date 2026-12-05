@@ -126,6 +126,17 @@ packages/behaviour/  @codegraph/behaviour — WHAT THE CODE DOES WHEN THE OUTSID
                      self-contained HTML page. Depends on core and analyzer
                      only; reads no source; never stored (PLAN §27,
                      docs/behaviour.md).
+packages/scenarios/  @codegraph/scenarios — for each rule of an entry point, a
+                     run it refuses and a run that succeeds (PLAN §32). Built:
+                     the TARGETS (M32a): `targetsOf(document, selection)` →
+                     a `codegraph.scenarios/1` document (one entry's request
+                     rules in flow order, each with its path, `outer`, and the
+                     readings `own` and `before`; stored rules refused or
+                     counted). Reads a behaviour document and nothing else;
+                     "request path" is behaviour's exported walk (`reachOf`),
+                     never restated. Imports behaviour, analyzer and core
+                     alone (a boundary test). Pure computation
+                     (docs/scenarios.md).
 packages/insights/   @codegraph/insights — the bottom-up EXPLANATION walk: units
                      (operations → types → modules), SCC-condensed walk order,
                      context packs, prompts, Merkle fingerprints, plan/run, the
@@ -370,6 +381,10 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 ./bin/codegraph behaviour model.jsonl --boundaries FILE [--out behaviour.json] [--html behaviour.html] [--via dispatch] [--exclude SEL]...
 #   every entry point with its flow, its rules (raise sites: code, message, conditions), its structures and its exits; the page
 #   is one self-contained file; docs/behaviour.md
+./bin/codegraph scenarios targets model.jsonl --boundaries FILE --entry ID|NAME [--fail RULE]... [--pass RULE]... [--exclude SEL]... [--json] [--out FILE]
+#   one entry's rules on its request path in flow order (path, outer conditions, own and before as readings); a RULE is a
+#   number, a code or CODE@file:line; a stored rule named is refused; docs/scenarios.md. Fixture: fixtures/scenarios (its
+#   text and JSON pinned there: CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/cli test scenarios)
 ./bin/codegraph analyze model.jsonl --report flow --boundaries FILE --from entries|ID [--via dispatch] [--max-depth N] [--exclude SEL]... [--format mermaid]
 #   the ordered call tree behind an entry point: calls, raises (with what the site writes), exits; docs/boundaries.md BD-12
 ./bin/codegraph serve model.jsonl --height vocabulary:order --height-scale sqrt   # where one word lives, in the city

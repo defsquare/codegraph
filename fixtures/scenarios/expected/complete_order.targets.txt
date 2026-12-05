@@ -1,0 +1,66 @@
+complete_order — POST /orders/{id}/complete
+  entry ts:app%2Froutes.ts/routes#11:13 at app/routes.ts:11
+  7 targets in flow order; 0 rules refused; 1 stored rule no selector named.
+
+rule 1  UNAUTHORIZED  DomainError "Sign in first"
+  asked    fail, pass
+  at       app/routes.ts:13 in routes
+  own      if (context.user === undefined) then at app/routes.ts:12  [reading]
+  outer    none
+  path     the entry's own steps
+  before   none  [reading]
+  entered  0
+
+rule 2  INPUT_INVALID  DomainError "An order id is required"
+  asked    fail, pass
+  at       app/routes.ts:16 in routes
+  own      if (input.id === "") then at app/routes.ts:15  [reading]
+  outer    none
+  path     the entry's own steps
+  before   1  [reading]
+  entered  0
+
+rule 5  INPUT_INVALID  DomainError "The note is too long"
+  asked    fail, pass
+  at       app/service.ts:22 in complete
+  own      if (input.note.length > 200) then at app/service.ts:21  [reading]
+  outer    if (input.note !== undefined) then at app/service.ts:20
+  path     complete at app/routes.ts:18
+  before   1, 2  [reading]
+  entered  1
+
+rule 4  (no code)  NotFound
+  asked    fail, pass
+  at       app/service.ts:16 in missing
+  own      none: written under no construct
+  outer    if (order === undefined) then at app/service.ts:26
+  path     complete at app/routes.ts:18 → missing at app/service.ts:27
+  before   1, 2, 5  [reading]
+  entered  1
+
+rule 7  ORDER_ALREADY_COMPLETED  DomainError "The order is already completed"
+  asked    fail, pass
+  at       domain/order.ts:14 in Order.complete
+  own      if (this.state === "done") then at domain/order.ts:13  [reading]
+  outer    if (input.force !== true) then at app/service.ts:29
+  path     complete at app/routes.ts:18 → Order.complete at app/service.ts:30
+  before   1, 2, 5, 4  [reading]
+  entered  1
+
+rule 6  AMOUNT_NEGATIVE  DomainError "An amount cannot be negative"
+  asked    fail, pass
+  at       domain/money.ts:8 in Money.of
+  own      if (cents < 0) then at domain/money.ts:7  [reading]
+  outer    none
+  path     complete at app/routes.ts:18 → Money.of at app/service.ts:32
+  before   1, 2, 5, 4, 7  [reading]
+  entered  2
+
+rule 8  MAIL_REJECTED  DomainError "The order has no address to write to"  [candidate]
+  asked    fail, pass
+  at       infra/mailer.ts:8 in Mailer.send
+  own      if (order.email === undefined) then at infra/mailer.ts:7  [reading]
+  outer    none
+  path     complete at app/routes.ts:18 → Mailer.send via Notifier.send at app/service.ts:34
+  before   1, 2, 5, 4, 7, 6  [reading]
+  entered  1

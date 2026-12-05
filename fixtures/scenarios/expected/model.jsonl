@@ -1,0 +1,216 @@
+{"t":"header","schemaVersion":"1.5.0","lang":"ts","extractor":{"name":"codegraph-typescript","version":"0.5.0","typescript":"5.9.3"},"root":"fixtures/scenarios/src","dict":{"kinds":["arrowFunction","class","constructor","directory","function","interface","method","module","parameter","property","variable"],"traits":["TChildOf","TComment","TInvocable","TMetrics","TModule","TNamed","TSourceAnchor","TStructural","TType","TTypedEntity","TWithAccesses","TWithChildren","TWithImplements","TWithInheritances","TWithInvocations","TWithLocalVariables","TWithParameters"],"edges":["access","import","inheritance","interfaceImplementation","invocation","reference","throws"],"provenance":["declared"]}}
+{"t":"f","i":0,"path":"app/"}
+{"t":"f","i":1,"path":"app/define.ts"}
+{"t":"f","i":2,"path":"app/routes-v2.ts"}
+{"t":"f","i":3,"path":"app/routes.ts"}
+{"t":"f","i":4,"path":"app/service.ts"}
+{"t":"f","i":5,"path":"domain/"}
+{"t":"f","i":6,"path":"domain/errors.ts"}
+{"t":"f","i":7,"path":"domain/money.ts"}
+{"t":"f","i":8,"path":"domain/order.ts"}
+{"t":"f","i":9,"path":"domain/port.ts"}
+{"t":"f","i":10,"path":"infra/"}
+{"t":"f","i":11,"path":"infra/mailer.ts"}
+{"t":"f","i":12,"path":"infra/mapper.ts"}
+{"t":"f","i":13,"path":"infra/repository.ts"}
+{"t":"f","i":14,"path":"test/"}
+{"t":"f","i":15,"path":"test/fake-notifier.ts"}
+{"t":"e","i":0,"k":7,"tr":[5,4,11],"m":0,"s":"<lib>","name":"<lib>","isStub":true,"definedIn":[]}
+{"t":"e","i":1,"k":5,"tr":[5,8,0],"m":0,"s":"Error","name":"Error","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":2,"k":5,"tr":[5,8,0],"m":0,"s":"ErrorConstructor","name":"ErrorConstructor","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":3,"k":5,"tr":[5,8,0],"m":0,"s":"JSON","name":"JSON","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":4,"k":5,"tr":[5,8,0],"m":0,"s":"Storage","name":"Storage","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":5,"k":5,"tr":[5,8,0],"m":0,"s":"String","name":"String","isStub":true,"parent":0,"space":["type"]}
+{"t":"e","i":6,"k":3,"tr":[5,4,11],"m":6,"s":"app","d":"dir","name":"app","isStub":false,"definedIn":[0]}
+{"t":"e","i":7,"k":7,"tr":[5,4,11,0,6,3],"m":7,"s":"app%2Fdefine.ts","name":"app/define.ts","isStub":false,"parent":6,"definedIn":[1],"metrics":{"sloc":12},"space":["value"],"anchor":[1,1,15]}
+{"t":"e","i":8,"k":5,"tr":[5,8,13,11,0,6,3],"m":7,"s":"Context","name":"Context","isStub":false,"parent":7,"metrics":{"sloc":3},"space":["type"],"anchor":[1,1,3]}
+{"t":"e","i":9,"k":9,"tr":[5,7,9,0,6],"m":7,"s":"Context.user","name":"user","typeExpr":{"k":"nullable","of":{"k":"primitive","name":"string"}},"parent":8,"space":["type"],"anchor":[1,2,2]}
+{"t":"e","i":10,"k":5,"tr":[5,8,13,11,0,6,3],"m":7,"s":"Operation","name":"Operation","isStub":false,"parent":7,"metrics":{"sloc":6},"space":["type"],"anchor":[1,5,10]}
+{"t":"e","i":11,"k":9,"tr":[5,7,9,0,6],"m":7,"s":"Operation.handle","name":"handle","typeExpr":{"k":"function","params":[{"k":"variable","name":"I"},{"k":"named","type":8}],"returns":{"k":"primitive","name":"unknown"}},"parent":10,"space":["type"],"anchor":[1,9,9]}
+{"t":"e","i":12,"k":9,"tr":[5,7,9,0,6],"m":7,"s":"Operation.method","name":"method","typeExpr":{"k":"primitive","name":"string"},"parent":10,"space":["type"],"anchor":[1,7,7]}
+{"t":"e","i":13,"k":9,"tr":[5,7,9,0,6],"m":7,"s":"Operation.name","name":"name","typeExpr":{"k":"primitive","name":"string"},"parent":10,"space":["type"],"anchor":[1,6,6]}
+{"t":"e","i":14,"k":9,"tr":[5,7,9,0,6],"m":7,"s":"Operation.path","name":"path","typeExpr":{"k":"primitive","name":"string"},"parent":10,"space":["type"],"anchor":[1,8,8]}
+{"t":"e","i":15,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9,1],"m":7,"s":"defineOperation","name":"defineOperation","signature":"<I>(operation: Operation<I>): Operation<I>","declaredType":10,"typeExpr":{"k":"named","type":10,"args":[{"k":"variable","name":"I"}]},"parent":7,"parameters":[16],"localVariables":[],"comments":["Declares an operation of the API: the router reads the object, the handler is wired by value."],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[1,13,15]}
+{"t":"e","i":16,"k":8,"tr":[5,7,9,0,6],"m":7,"s":"defineOperation","d":"param:operation","name":"operation","declaredType":10,"typeExpr":{"k":"named","type":10,"args":[{"k":"variable","name":"I"}]},"parent":15,"space":["value"],"anchor":[1,13,13]}
+{"t":"e","i":17,"k":7,"tr":[5,4,11,0,6,3],"m":17,"s":"app%2Froutes-v2.ts","name":"app/routes-v2.ts","isStub":false,"parent":6,"definedIn":[2],"metrics":{"sloc":12},"space":["value"],"anchor":[2,1,14]}
+{"t":"e","i":18,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9,1],"m":17,"s":"routesV2","name":"routesV2","signature":"(): void","typeExpr":{"k":"primitive","name":"void"},"parent":17,"parameters":[],"localVariables":[],"comments":["A second version of the API that declares an operation of the same name."],"metrics":{"cyclomatic":1,"sloc":10},"space":["value"],"anchor":[2,5,14]}
+{"t":"e","i":19,"k":0,"tr":[2,11,16,15,14,10,0,6,3],"m":17,"s":"routesV2","d":"10:13","signature":"(input: { id: string; }): never","parent":18,"parameters":[20],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[2,10,12]}
+{"t":"e","i":20,"k":8,"tr":[5,7,9,0,6],"m":17,"s":"routesV2","d":"10:13#param:input","name":"input","typeExpr":{"k":"unevaluated","source":"{ id: string }"},"parent":19,"space":["value"],"anchor":[2,10,10]}
+{"t":"e","i":21,"k":7,"tr":[5,4,11,0,6,3],"m":21,"s":"app%2Froutes.ts","name":"app/routes.ts","isStub":false,"parent":6,"definedIn":[3],"metrics":{"sloc":28},"space":["value"],"anchor":[3,1,30]}
+{"t":"e","i":22,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":21,"s":"routes","name":"routes","signature":"(): void","typeExpr":{"k":"primitive","name":"void"},"parent":21,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":24},"space":["value"],"anchor":[3,6,30]}
+{"t":"e","i":23,"k":0,"tr":[2,11,16,15,14,10,0,6,3],"m":21,"s":"routes","d":"11:13","signature":"(input: CompleteInput, context: Context): import(\"/home/jeremie/codegraph/.claude/worktrees/agent-af41f8c227e69b359/fixtures/scenarios/src/domain/order\").Order","parent":22,"parameters":[25,24],"localVariables":[],"metrics":{"cyclomatic":3,"sloc":9},"space":["value"],"anchor":[3,11,19]}
+{"t":"e","i":24,"k":8,"tr":[5,7,9,0,6],"m":21,"s":"routes","d":"11:13#param:context","name":"context","declaredType":8,"typeExpr":{"k":"named","type":8},"parent":23,"space":["value"],"anchor":[3,11,11]}
+{"t":"e","i":25,"k":8,"tr":[5,7,9,0,6],"m":21,"s":"routes","d":"11:13#param:input","name":"input","declaredType":29,"typeExpr":{"k":"named","type":29},"parent":23,"space":["value"],"anchor":[3,11,11]}
+{"t":"e","i":26,"k":0,"tr":[2,11,16,15,14,10,0,6,3],"m":21,"s":"routes","d":"26:13","signature":"(input: { id: string; }): never","parent":22,"parameters":[27],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[3,26,28]}
+{"t":"e","i":27,"k":8,"tr":[5,7,9,0,6],"m":21,"s":"routes","d":"26:13#param:input","name":"input","typeExpr":{"k":"unevaluated","source":"{ id: string }"},"parent":26,"space":["value"],"anchor":[3,26,26]}
+{"t":"e","i":28,"k":7,"tr":[5,4,11,0,6,3],"m":28,"s":"app%2Fservice.ts","name":"app/service.ts","isStub":false,"parent":6,"definedIn":[4],"metrics":{"sloc":33},"space":["value"],"anchor":[4,1,36]}
+{"t":"e","i":29,"k":5,"tr":[5,8,13,11,0,6,3],"m":28,"s":"CompleteInput","name":"CompleteInput","isStub":false,"parent":28,"metrics":{"sloc":7},"space":["type"],"anchor":[4,7,13]}
+{"t":"e","i":30,"k":9,"tr":[5,7,9,0,6],"m":28,"s":"CompleteInput.discount","name":"discount","typeExpr":{"k":"primitive","name":"number"},"parent":29,"space":["type"],"anchor":[4,12,12]}
+{"t":"e","i":31,"k":9,"tr":[5,7,9,0,6],"m":28,"s":"CompleteInput.force","name":"force","typeExpr":{"k":"nullable","of":{"k":"primitive","name":"boolean"}},"parent":29,"space":["type"],"anchor":[4,10,10]}
+{"t":"e","i":32,"k":9,"tr":[5,7,9,0,6],"m":28,"s":"CompleteInput.id","name":"id","typeExpr":{"k":"primitive","name":"string"},"parent":29,"space":["type"],"anchor":[4,8,8]}
+{"t":"e","i":33,"k":9,"tr":[5,7,9,0,6],"m":28,"s":"CompleteInput.note","name":"note","typeExpr":{"k":"nullable","of":{"k":"primitive","name":"string"}},"parent":29,"space":["type"],"anchor":[4,9,9]}
+{"t":"e","i":34,"k":9,"tr":[5,7,9,0,6],"m":28,"s":"CompleteInput.tip","name":"tip","typeExpr":{"k":"primitive","name":"number"},"parent":29,"space":["type"],"anchor":[4,11,11]}
+{"t":"e","i":35,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":28,"s":"complete","name":"complete","signature":"(input: CompleteInput, notifier: Notifier): Order","declaredType":57,"typeExpr":{"k":"named","type":57},"parent":28,"parameters":[37,38],"localVariables":[36],"metrics":{"cyclomatic":5,"sloc":18},"space":["value"],"anchor":[4,19,36]}
+{"t":"e","i":36,"k":10,"tr":[5,7,9,0,6],"m":28,"s":"complete","d":"local:order:25:9","name":"order","declaredType":57,"parent":35,"space":["value"],"anchor":[4,25,25]}
+{"t":"e","i":37,"k":8,"tr":[5,7,9,0,6],"m":28,"s":"complete","d":"param:input","name":"input","declaredType":29,"typeExpr":{"k":"named","type":29},"parent":35,"space":["value"],"anchor":[4,19,19]}
+{"t":"e","i":38,"k":8,"tr":[5,7,9,0,6],"m":28,"s":"complete","d":"param:notifier","name":"notifier","declaredType":69,"typeExpr":{"k":"named","type":69},"parent":35,"space":["value"],"anchor":[4,19,19]}
+{"t":"e","i":39,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":28,"s":"missing","name":"missing","signature":"(id: string): never","typeExpr":{"k":"primitive","name":"never"},"parent":28,"parameters":[40],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[4,15,17]}
+{"t":"e","i":40,"k":8,"tr":[5,7,9,0,6],"m":28,"s":"missing","d":"param:id","name":"id","typeExpr":{"k":"primitive","name":"string"},"parent":39,"space":["value"],"anchor":[4,15,15]}
+{"t":"e","i":41,"k":3,"tr":[5,4,11],"m":41,"s":"domain","d":"dir","name":"domain","isStub":false,"definedIn":[5]}
+{"t":"e","i":42,"k":7,"tr":[5,4,11,0,6,3],"m":42,"s":"domain%2Ferrors.ts","name":"domain/errors.ts","isStub":false,"parent":41,"definedIn":[6],"metrics":{"sloc":9},"space":["value"],"anchor":[6,1,11]}
+{"t":"e","i":43,"k":1,"tr":[5,8,13,12,11,0,6,3,1],"m":42,"s":"DomainError","name":"DomainError","isStub":false,"parent":42,"comments":["A refusal the API answers with its code."],"metrics":{"sloc":8},"space":["type","value"],"anchor":[6,2,9]}
+{"t":"e","i":44,"k":9,"tr":[5,7,9,0,6],"m":42,"s":"DomainError.code","name":"code","typeExpr":{"k":"primitive","name":"string"},"parent":43,"space":["value"],"anchor":[6,4,4]}
+{"t":"e","i":45,"k":2,"tr":[2,11,16,15,14,10,0,6,3],"m":42,"s":"DomainError.constructor","signature":"(code: string, message: string): DomainError","parent":43,"parameters":[46,47],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":6},"space":["value"],"anchor":[6,3,8]}
+{"t":"e","i":46,"k":8,"tr":[5,7,9,0,6],"m":42,"s":"DomainError.constructor","d":"param:code","name":"code","typeExpr":{"k":"primitive","name":"string"},"parent":45,"space":["value"],"anchor":[6,4,4]}
+{"t":"e","i":47,"k":8,"tr":[5,7,9,0,6],"m":42,"s":"DomainError.constructor","d":"param:message","name":"message","typeExpr":{"k":"primitive","name":"string"},"parent":45,"space":["value"],"anchor":[6,5,5]}
+{"t":"e","i":48,"k":1,"tr":[5,8,13,12,11,0,6,3],"m":42,"s":"NotFound","name":"NotFound","isStub":false,"parent":42,"metrics":{"sloc":1},"space":["type","value"],"anchor":[6,11,11]}
+{"t":"e","i":49,"k":7,"tr":[5,4,11,0,6,3],"m":49,"s":"domain%2Fmoney.ts","name":"domain/money.ts","isStub":false,"parent":41,"definedIn":[7],"metrics":{"sloc":10},"space":["value"],"anchor":[7,1,12]}
+{"t":"e","i":50,"k":1,"tr":[5,8,13,12,11,0,6,3],"m":49,"s":"Money","name":"Money","isStub":false,"parent":49,"metrics":{"sloc":9},"space":["type","value"],"anchor":[7,3,12]}
+{"t":"e","i":51,"k":9,"tr":[5,7,9,0,6],"m":49,"s":"Money.cents","name":"cents","typeExpr":{"k":"primitive","name":"number"},"parent":50,"space":["value"],"anchor":[7,4,4]}
+{"t":"e","i":52,"k":2,"tr":[2,11,16,15,14,10,0,6,3],"m":49,"s":"Money.constructor","signature":"(cents: number): Money","parent":50,"parameters":[53],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["value"],"anchor":[7,4,4]}
+{"t":"e","i":53,"k":8,"tr":[5,7,9,0,6],"m":49,"s":"Money.constructor","d":"param:cents","name":"cents","typeExpr":{"k":"primitive","name":"number"},"parent":52,"space":["value"],"anchor":[7,4,4]}
+{"t":"e","i":54,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":49,"s":"Money.of","name":"of","signature":"(cents: number): Money","declaredType":50,"typeExpr":{"k":"named","type":50},"parent":50,"parameters":[55],"localVariables":[],"metrics":{"cyclomatic":2,"sloc":6},"space":["value"],"anchor":[7,6,11]}
+{"t":"e","i":55,"k":8,"tr":[5,7,9,0,6],"m":49,"s":"Money.of","d":"param:cents","name":"cents","typeExpr":{"k":"primitive","name":"number"},"parent":54,"space":["value"],"anchor":[7,6,6]}
+{"t":"e","i":56,"k":7,"tr":[5,4,11,0,6,3],"m":56,"s":"domain%2Forder.ts","name":"domain/order.ts","isStub":false,"parent":41,"definedIn":[8],"metrics":{"sloc":16},"space":["value"],"anchor":[8,1,18]}
+{"t":"e","i":57,"k":1,"tr":[5,8,13,12,11,0,6,3],"m":56,"s":"Order","name":"Order","isStub":false,"parent":56,"metrics":{"sloc":14},"space":["type","value"],"anchor":[8,4,18]}
+{"t":"e","i":58,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":56,"s":"Order.complete","name":"complete","signature":"(): void","typeExpr":{"k":"primitive","name":"void"},"parent":57,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":2,"sloc":6},"space":["value"],"anchor":[8,12,17]}
+{"t":"e","i":59,"k":2,"tr":[2,11,16,15,14,10,0,6,3],"m":56,"s":"Order.constructor","signature":"(id: string, state: string, total: Money, email?: string): Order","parent":57,"parameters":[61,62,63,60],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":6},"space":["value"],"anchor":[8,5,10]}
+{"t":"e","i":60,"k":8,"tr":[5,7,9,0,6],"m":56,"s":"Order.constructor","d":"param:email","name":"email","typeExpr":{"k":"nullable","of":{"k":"primitive","name":"string"}},"parent":59,"space":["value"],"anchor":[8,9,9]}
+{"t":"e","i":61,"k":8,"tr":[5,7,9,0,6],"m":56,"s":"Order.constructor","d":"param:id","name":"id","typeExpr":{"k":"primitive","name":"string"},"parent":59,"space":["value"],"anchor":[8,6,6]}
+{"t":"e","i":62,"k":8,"tr":[5,7,9,0,6],"m":56,"s":"Order.constructor","d":"param:state","name":"state","typeExpr":{"k":"primitive","name":"string"},"parent":59,"space":["value"],"anchor":[8,7,7]}
+{"t":"e","i":63,"k":8,"tr":[5,7,9,0,6],"m":56,"s":"Order.constructor","d":"param:total","name":"total","declaredType":50,"typeExpr":{"k":"named","type":50},"parent":59,"space":["value"],"anchor":[8,8,8]}
+{"t":"e","i":64,"k":9,"tr":[5,7,9,0,6],"m":56,"s":"Order.email","name":"email","typeExpr":{"k":"nullable","of":{"k":"primitive","name":"string"}},"parent":57,"space":["value"],"anchor":[8,9,9]}
+{"t":"e","i":65,"k":9,"tr":[5,7,9,0,6],"m":56,"s":"Order.id","name":"id","typeExpr":{"k":"primitive","name":"string"},"parent":57,"space":["value"],"anchor":[8,6,6]}
+{"t":"e","i":66,"k":9,"tr":[5,7,9,0,6],"m":56,"s":"Order.state","name":"state","typeExpr":{"k":"primitive","name":"string"},"parent":57,"space":["value"],"anchor":[8,7,7]}
+{"t":"e","i":67,"k":9,"tr":[5,7,9,0,6],"m":56,"s":"Order.total","name":"total","declaredType":50,"typeExpr":{"k":"named","type":50},"parent":57,"space":["value"],"anchor":[8,8,8]}
+{"t":"e","i":68,"k":7,"tr":[5,4,11,0,6,3],"m":68,"s":"domain%2Fport.ts","name":"domain/port.ts","isStub":false,"parent":41,"definedIn":[9],"metrics":{"sloc":4},"space":["value"],"anchor":[9,1,6]}
+{"t":"e","i":69,"k":5,"tr":[5,8,13,11,0,6,3,1],"m":68,"s":"Notifier","name":"Notifier","isStub":false,"parent":68,"comments":["Where a completed order is announced."],"metrics":{"sloc":3},"space":["type"],"anchor":[9,4,6]}
+{"t":"e","i":70,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":68,"s":"Notifier.send","name":"send","signature":"(order: Order): void","typeExpr":{"k":"primitive","name":"void"},"parent":69,"parameters":[71],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":1},"space":["type"],"anchor":[9,5,5]}
+{"t":"e","i":71,"k":8,"tr":[5,7,9,0,6],"m":68,"s":"Notifier.send","d":"param:order","name":"order","declaredType":57,"typeExpr":{"k":"named","type":57},"parent":70,"space":["value"],"anchor":[9,5,5]}
+{"t":"e","i":72,"k":3,"tr":[5,4,11],"m":72,"s":"infra","d":"dir","name":"infra","isStub":false,"definedIn":[10]}
+{"t":"e","i":73,"k":7,"tr":[5,4,11,0,6,3],"m":73,"s":"infra%2Fmailer.ts","name":"infra/mailer.ts","isStub":false,"parent":72,"definedIn":[11],"metrics":{"sloc":10},"space":["value"],"anchor":[11,1,11]}
+{"t":"e","i":74,"k":1,"tr":[5,8,13,12,11,0,6,3],"m":73,"s":"Mailer","name":"Mailer","isStub":false,"parent":73,"metrics":{"sloc":7},"space":["type","value"],"anchor":[11,5,11]}
+{"t":"e","i":75,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":73,"s":"Mailer.send","name":"send","signature":"(order: Order): void","typeExpr":{"k":"primitive","name":"void"},"parent":74,"parameters":[76],"localVariables":[],"metrics":{"cyclomatic":2,"sloc":5},"space":["value"],"anchor":[11,6,10]}
+{"t":"e","i":76,"k":8,"tr":[5,7,9,0,6],"m":73,"s":"Mailer.send","d":"param:order","name":"order","declaredType":57,"typeExpr":{"k":"named","type":57},"parent":75,"space":["value"],"anchor":[11,6,6]}
+{"t":"e","i":77,"k":7,"tr":[5,4,11,0,6,3],"m":77,"s":"infra%2Fmapper.ts","name":"infra/mapper.ts","isStub":false,"parent":72,"definedIn":[12],"metrics":{"sloc":14},"space":["value"],"anchor":[12,1,17]}
+{"t":"e","i":78,"k":5,"tr":[5,8,13,11,0,6,3],"m":77,"s":"Row","name":"Row","isStub":false,"parent":77,"metrics":{"sloc":5},"space":["type"],"anchor":[12,5,9]}
+{"t":"e","i":79,"k":9,"tr":[5,7,9,0,6],"m":77,"s":"Row.cents","name":"cents","typeExpr":{"k":"primitive","name":"number"},"parent":78,"space":["type"],"anchor":[12,8,8]}
+{"t":"e","i":80,"k":9,"tr":[5,7,9,0,6],"m":77,"s":"Row.id","name":"id","typeExpr":{"k":"primitive","name":"string"},"parent":78,"space":["type"],"anchor":[12,6,6]}
+{"t":"e","i":81,"k":9,"tr":[5,7,9,0,6],"m":77,"s":"Row.state","name":"state","typeExpr":{"k":"primitive","name":"string"},"parent":78,"space":["type"],"anchor":[12,7,7]}
+{"t":"e","i":82,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9,1],"m":77,"s":"hydrate","name":"hydrate","signature":"(row: Row): Order","declaredType":57,"typeExpr":{"k":"named","type":57},"parent":77,"parameters":[83],"localVariables":[],"comments":["Rebuilds an order from what storage returned."],"metrics":{"cyclomatic":2,"sloc":6},"space":["value"],"anchor":[12,12,17]}
+{"t":"e","i":83,"k":8,"tr":[5,7,9,0,6],"m":77,"s":"hydrate","d":"param:row","name":"row","declaredType":78,"typeExpr":{"k":"named","type":78},"parent":82,"space":["value"],"anchor":[12,12,12]}
+{"t":"e","i":84,"k":7,"tr":[5,4,11,0,6,3],"m":84,"s":"infra%2Frepository.ts","name":"infra/repository.ts","isStub":false,"parent":72,"definedIn":[13],"metrics":{"sloc":7},"space":["value"],"anchor":[13,1,8]}
+{"t":"e","i":85,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":84,"s":"load","name":"load","signature":"(id: string): Order | undefined","declaredType":57,"typeExpr":{"k":"nullable","of":{"k":"named","type":57}},"parent":84,"parameters":[87],"localVariables":[86],"metrics":{"cyclomatic":2,"sloc":5},"space":["value"],"anchor":[13,4,8]}
+{"t":"e","i":86,"k":10,"tr":[5,7,9,0,6],"m":84,"s":"load","d":"local:text:5:9","name":"text","parent":85,"space":["value"],"anchor":[13,5,5]}
+{"t":"e","i":87,"k":8,"tr":[5,7,9,0,6],"m":84,"s":"load","d":"param:id","name":"id","typeExpr":{"k":"primitive","name":"string"},"parent":85,"space":["value"],"anchor":[13,4,4]}
+{"t":"e","i":88,"k":3,"tr":[5,4,11],"m":88,"s":"test","d":"dir","name":"test","isStub":false,"definedIn":[14]}
+{"t":"e","i":89,"k":7,"tr":[5,4,11,0,6,3],"m":89,"s":"test%2Ffake-notifier.ts","name":"test/fake-notifier.ts","isStub":false,"parent":88,"definedIn":[15],"metrics":{"sloc":8},"space":["value"],"anchor":[15,1,10]}
+{"t":"e","i":90,"k":1,"tr":[5,8,13,12,11,0,6,3,1],"m":89,"s":"FakeNotifier","name":"FakeNotifier","isStub":false,"parent":89,"comments":["A test double: a dispatch walk reaches it as it reaches the real one."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[15,6,10]}
+{"t":"e","i":91,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":89,"s":"FakeNotifier.send","name":"send","signature":"(order: Order): void","typeExpr":{"k":"primitive","name":"void"},"parent":90,"parameters":[92],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[15,7,9]}
+{"t":"e","i":92,"k":8,"tr":[5,7,9,0,6],"m":89,"s":"FakeNotifier.send","d":"param:order","name":"order","declaredType":57,"typeExpr":{"k":"named","type":57},"parent":91,"space":["value"],"anchor":[15,7,7]}
+{"t":"x","k":5,"f":11,"o":8,"p":0,"anchor":[1,9,9]}
+{"t":"x","k":5,"f":15,"o":10,"p":0,"anchor":[1,13,13]}
+{"t":"x","k":5,"f":16,"o":10,"p":0,"anchor":[1,13,13]}
+{"t":"x","k":1,"f":17,"o":7,"p":0,"anchor":[2,2,2]}
+{"t":"x","k":1,"f":17,"o":42,"p":0,"anchor":[2,1,1]}
+{"t":"x","k":4,"f":18,"o":15,"p":0,"arguments":[{"name":"0","value":{"k":"object","entries":[{"name":"name","value":{"k":"string","v":"cancel_order"}},{"name":"method","value":{"k":"string","v":"DELETE"}},{"name":"path","value":{"k":"string","v":"/v2/orders/{id}"}},{"name":"handle","value":{"k":"invocable","id":19}}]}}],"anchor":[2,6,13]}
+{"t":"x","k":6,"f":19,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"CANCEL_FORBIDDEN"}},{"name":"1","value":{"k":"unevaluated","source":"`Order ${input.id} cannot be cancelled`"}}],"anchor":[2,11,11]}
+{"t":"x","k":4,"f":19,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"CANCEL_FORBIDDEN"}},{"name":"1","value":{"k":"unevaluated","source":"`Order ${input.id} cannot be cancelled`"}}],"anchor":[2,11,11]}
+{"t":"x","k":1,"f":21,"o":7,"p":0,"anchor":[3,3,3]}
+{"t":"x","k":1,"f":21,"o":28,"p":0,"anchor":[3,4,4]}
+{"t":"x","k":1,"f":21,"o":42,"p":0,"anchor":[3,1,1]}
+{"t":"x","k":1,"f":21,"o":73,"p":0,"anchor":[3,2,2]}
+{"t":"x","k":4,"f":22,"o":15,"p":0,"arguments":[{"name":"0","value":{"k":"object","entries":[{"name":"name","value":{"k":"string","v":"complete_order"}},{"name":"method","value":{"k":"string","v":"POST"}},{"name":"path","value":{"k":"string","v":"/orders/{id}/complete"}},{"name":"handle","value":{"k":"invocable","id":23}}]}}],"anchor":[3,7,20]}
+{"t":"x","k":4,"f":22,"o":15,"p":0,"arguments":[{"name":"0","value":{"k":"object","entries":[{"name":"name","value":{"k":"string","v":"cancel_order"}},{"name":"method","value":{"k":"string","v":"POST"}},{"name":"path","value":{"k":"string","v":"/orders/{id}/cancel"}},{"name":"handle","value":{"k":"invocable","id":26}}]}}],"anchor":[3,22,29]}
+{"t":"x","k":0,"f":23,"o":9,"p":0,"isRead":true,"isWrite":false,"anchor":[3,12,12]}
+{"t":"x","k":0,"f":23,"o":32,"p":0,"isRead":true,"isWrite":false,"anchor":[3,15,15]}
+{"t":"x","k":4,"f":23,"o":35,"p":0,"anchor":[3,18,18]}
+{"t":"x","k":6,"f":23,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"UNAUTHORIZED"}},{"name":"1","value":{"k":"string","v":"Sign in first"}}],"under":[{"k":"if","branch":"then","anchor":[3,12,12],"source":"context.user === undefined"}],"anchor":[3,13,13]}
+{"t":"x","k":6,"f":23,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"INPUT_INVALID"}},{"name":"1","value":{"k":"string","v":"An order id is required"}}],"under":[{"k":"if","branch":"then","anchor":[3,15,15],"source":"input.id === \"\""}],"anchor":[3,16,16]}
+{"t":"x","k":4,"f":23,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"UNAUTHORIZED"}},{"name":"1","value":{"k":"string","v":"Sign in first"}}],"under":[{"k":"if","branch":"then","anchor":[3,12,12],"source":"context.user === undefined"}],"anchor":[3,13,13]}
+{"t":"x","k":4,"f":23,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"INPUT_INVALID"}},{"name":"1","value":{"k":"string","v":"An order id is required"}}],"under":[{"k":"if","branch":"then","anchor":[3,15,15],"source":"input.id === \"\""}],"anchor":[3,16,16]}
+{"t":"x","k":4,"f":23,"o":74,"p":0,"anchor":[3,18,18]}
+{"t":"x","k":5,"f":24,"o":8,"p":0,"anchor":[3,11,11]}
+{"t":"x","k":5,"f":25,"o":29,"p":0,"anchor":[3,11,11]}
+{"t":"x","k":6,"f":26,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"CANCEL_FORBIDDEN"}},{"name":"1","value":{"k":"unevaluated","source":"`Order ${input.id} cannot be cancelled here`"}}],"anchor":[3,27,27]}
+{"t":"x","k":4,"f":26,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"CANCEL_FORBIDDEN"}},{"name":"1","value":{"k":"unevaluated","source":"`Order ${input.id} cannot be cancelled here`"}}],"anchor":[3,27,27]}
+{"t":"x","k":1,"f":28,"o":42,"p":0,"anchor":[4,1,1]}
+{"t":"x","k":1,"f":28,"o":49,"p":0,"anchor":[4,2,2]}
+{"t":"x","k":1,"f":28,"o":56,"p":0,"anchor":[4,3,3]}
+{"t":"x","k":1,"f":28,"o":68,"p":0,"anchor":[4,4,4]}
+{"t":"x","k":1,"f":28,"o":84,"p":0,"anchor":[4,5,5]}
+{"t":"x","k":0,"f":35,"o":5,"p":0,"member":"length","isRead":true,"isWrite":false,"anchor":[4,21,21]}
+{"t":"x","k":0,"f":35,"o":30,"p":0,"isRead":true,"isWrite":false,"anchor":[4,33,33]}
+{"t":"x","k":0,"f":35,"o":31,"p":0,"isRead":true,"isWrite":false,"anchor":[4,29,29]}
+{"t":"x","k":0,"f":35,"o":32,"p":0,"isRead":true,"isWrite":false,"anchor":[4,25,25]}
+{"t":"x","k":0,"f":35,"o":32,"p":0,"isRead":true,"isWrite":false,"anchor":[4,27,27]}
+{"t":"x","k":0,"f":35,"o":33,"p":0,"isRead":true,"isWrite":false,"anchor":[4,20,20]}
+{"t":"x","k":0,"f":35,"o":33,"p":0,"isRead":true,"isWrite":false,"anchor":[4,21,21]}
+{"t":"x","k":0,"f":35,"o":34,"p":0,"isRead":true,"isWrite":false,"anchor":[4,32,32]}
+{"t":"x","k":4,"f":35,"o":39,"p":0,"under":[{"k":"if","branch":"then","anchor":[4,26,26],"source":"order === undefined"}],"anchor":[4,27,27]}
+{"t":"x","k":6,"f":35,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"INPUT_INVALID"}},{"name":"1","value":{"k":"string","v":"The note is too long"}}],"under":[{"k":"if","branch":"then","anchor":[4,20,20],"source":"input.note !== undefined"},{"k":"if","branch":"then","anchor":[4,21,21],"source":"input.note.length > 200"}],"anchor":[4,22,22]}
+{"t":"x","k":4,"f":35,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"INPUT_INVALID"}},{"name":"1","value":{"k":"string","v":"The note is too long"}}],"under":[{"k":"if","branch":"then","anchor":[4,20,20],"source":"input.note !== undefined"},{"k":"if","branch":"then","anchor":[4,21,21],"source":"input.note.length > 200"}],"anchor":[4,22,22]}
+{"t":"x","k":4,"f":35,"o":54,"p":0,"anchor":[4,32,32]}
+{"t":"x","k":4,"f":35,"o":54,"p":0,"anchor":[4,33,33]}
+{"t":"x","k":5,"f":35,"o":57,"p":0,"anchor":[4,19,19]}
+{"t":"x","k":4,"f":35,"o":58,"p":0,"under":[{"k":"if","branch":"then","anchor":[4,29,29],"source":"input.force !== true"}],"anchor":[4,30,30]}
+{"t":"x","k":4,"f":35,"o":70,"p":0,"anchor":[4,34,34]}
+{"t":"x","k":4,"f":35,"o":85,"p":0,"anchor":[4,25,25]}
+{"t":"x","k":5,"f":37,"o":29,"p":0,"anchor":[4,19,19]}
+{"t":"x","k":5,"f":38,"o":69,"p":0,"anchor":[4,19,19]}
+{"t":"x","k":4,"f":39,"o":2,"p":0,"anchor":[4,16,16]}
+{"t":"x","k":6,"f":39,"o":48,"p":0,"arguments":[{"name":"0","value":{"k":"unevaluated","source":"`No order ${id}`"}}],"anchor":[4,16,16]}
+{"t":"x","k":2,"f":43,"o":1,"p":0,"anchor":[6,2,2]}
+{"t":"x","k":4,"f":45,"o":2,"p":0,"anchor":[6,7,7]}
+{"t":"x","k":2,"f":48,"o":1,"p":0,"anchor":[6,11,11]}
+{"t":"x","k":1,"f":49,"o":42,"p":0,"anchor":[7,1,1]}
+{"t":"x","k":6,"f":54,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"AMOUNT_NEGATIVE"}},{"name":"1","value":{"k":"string","v":"An amount cannot be negative"}}],"under":[{"k":"if","branch":"then","anchor":[7,7,7],"source":"cents < 0"}],"anchor":[7,8,8]}
+{"t":"x","k":4,"f":54,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"AMOUNT_NEGATIVE"}},{"name":"1","value":{"k":"string","v":"An amount cannot be negative"}}],"under":[{"k":"if","branch":"then","anchor":[7,7,7],"source":"cents < 0"}],"anchor":[7,8,8]}
+{"t":"x","k":5,"f":54,"o":50,"p":0,"anchor":[7,6,6]}
+{"t":"x","k":4,"f":54,"o":52,"p":0,"anchor":[7,10,10]}
+{"t":"x","k":1,"f":56,"o":42,"p":0,"anchor":[8,1,1]}
+{"t":"x","k":1,"f":56,"o":49,"p":0,"anchor":[8,2,2]}
+{"t":"x","k":6,"f":58,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"ORDER_ALREADY_COMPLETED"}},{"name":"1","value":{"k":"string","v":"The order is already completed"}}],"under":[{"k":"if","branch":"then","anchor":[8,13,13],"source":"this.state === \"done\""}],"anchor":[8,14,14]}
+{"t":"x","k":4,"f":58,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"ORDER_ALREADY_COMPLETED"}},{"name":"1","value":{"k":"string","v":"The order is already completed"}}],"under":[{"k":"if","branch":"then","anchor":[8,13,13],"source":"this.state === \"done\""}],"anchor":[8,14,14]}
+{"t":"x","k":0,"f":58,"o":66,"p":0,"isRead":true,"isWrite":false,"anchor":[8,13,13]}
+{"t":"x","k":0,"f":58,"o":66,"p":0,"isRead":false,"isWrite":true,"anchor":[8,16,16]}
+{"t":"x","k":5,"f":63,"o":50,"p":0,"anchor":[8,8,8]}
+{"t":"x","k":1,"f":68,"o":56,"p":0,"anchor":[9,1,1]}
+{"t":"x","k":5,"f":71,"o":57,"p":0,"anchor":[9,5,5]}
+{"t":"x","k":1,"f":73,"o":42,"p":0,"anchor":[11,1,1]}
+{"t":"x","k":1,"f":73,"o":56,"p":0,"anchor":[11,2,2]}
+{"t":"x","k":1,"f":73,"o":68,"p":0,"anchor":[11,3,3]}
+{"t":"x","k":3,"f":74,"o":69,"p":0,"anchor":[11,5,5]}
+{"t":"x","k":6,"f":75,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"MAIL_REJECTED"}},{"name":"1","value":{"k":"string","v":"The order has no address to write to"}}],"under":[{"k":"if","branch":"then","anchor":[11,7,7],"source":"order.email === undefined"}],"anchor":[11,8,8]}
+{"t":"x","k":4,"f":75,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"MAIL_REJECTED"}},{"name":"1","value":{"k":"string","v":"The order has no address to write to"}}],"under":[{"k":"if","branch":"then","anchor":[11,7,7],"source":"order.email === undefined"}],"anchor":[11,8,8]}
+{"t":"x","k":0,"f":75,"o":64,"p":0,"isRead":true,"isWrite":false,"anchor":[11,7,7]}
+{"t":"x","k":5,"f":76,"o":57,"p":0,"anchor":[11,6,6]}
+{"t":"x","k":1,"f":77,"o":42,"p":0,"anchor":[12,1,1]}
+{"t":"x","k":1,"f":77,"o":49,"p":0,"anchor":[12,2,2]}
+{"t":"x","k":1,"f":77,"o":56,"p":0,"anchor":[12,3,3]}
+{"t":"x","k":6,"f":82,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"CORRUPT_ROW"}},{"name":"1","value":{"k":"string","v":"A stored order has no state"}}],"under":[{"k":"if","branch":"then","anchor":[12,13,13],"source":"row.state === \"\""}],"anchor":[12,14,14]}
+{"t":"x","k":4,"f":82,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"CORRUPT_ROW"}},{"name":"1","value":{"k":"string","v":"A stored order has no state"}}],"under":[{"k":"if","branch":"then","anchor":[12,13,13],"source":"row.state === \"\""}],"anchor":[12,14,14]}
+{"t":"x","k":4,"f":82,"o":54,"p":0,"anchor":[12,16,16]}
+{"t":"x","k":5,"f":82,"o":57,"p":0,"anchor":[12,12,12]}
+{"t":"x","k":4,"f":82,"o":59,"p":0,"anchor":[12,16,16]}
+{"t":"x","k":0,"f":82,"o":79,"p":0,"isRead":true,"isWrite":false,"anchor":[12,16,16]}
+{"t":"x","k":0,"f":82,"o":80,"p":0,"isRead":true,"isWrite":false,"anchor":[12,16,16]}
+{"t":"x","k":0,"f":82,"o":81,"p":0,"isRead":true,"isWrite":false,"anchor":[12,13,13]}
+{"t":"x","k":0,"f":82,"o":81,"p":0,"isRead":true,"isWrite":false,"anchor":[12,16,16]}
+{"t":"x","k":5,"f":83,"o":78,"p":0,"anchor":[12,12,12]}
+{"t":"x","k":1,"f":84,"o":56,"p":0,"anchor":[13,1,1]}
+{"t":"x","k":1,"f":84,"o":77,"p":0,"anchor":[13,2,2]}
+{"t":"x","k":4,"f":85,"o":3,"p":0,"member":"parse","anchor":[13,7,7]}
+{"t":"x","k":4,"f":85,"o":4,"p":0,"member":"getItem","anchor":[13,5,5]}
+{"t":"x","k":5,"f":85,"o":57,"p":0,"anchor":[13,4,4]}
+{"t":"x","k":5,"f":85,"o":78,"p":0,"anchor":[13,7,7]}
+{"t":"x","k":4,"f":85,"o":82,"p":0,"anchor":[13,7,7]}
+{"t":"x","k":1,"f":89,"o":42,"p":0,"anchor":[15,1,1]}
+{"t":"x","k":1,"f":89,"o":56,"p":0,"anchor":[15,2,2]}
+{"t":"x","k":1,"f":89,"o":68,"p":0,"anchor":[15,3,3]}
+{"t":"x","k":3,"f":90,"o":69,"p":0,"anchor":[15,6,6]}
+{"t":"x","k":6,"f":91,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"FAKE_REFUSAL"}},{"name":"1","value":{"k":"unevaluated","source":"`Refused ${order.id} on purpose`"}}],"anchor":[15,8,8]}
+{"t":"x","k":4,"f":91,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"FAKE_REFUSAL"}},{"name":"1","value":{"k":"unevaluated","source":"`Refused ${order.id} on purpose`"}}],"anchor":[15,8,8]}
+{"t":"x","k":0,"f":91,"o":65,"p":0,"isRead":true,"isWrite":false,"anchor":[15,8,8]}
+{"t":"x","k":5,"f":92,"o":57,"p":0,"anchor":[15,7,7]}
+{"t":"eof","counts":{"files":16,"entities":93,"edges":105}}

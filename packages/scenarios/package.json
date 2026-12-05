@@ -1,0 +1,35 @@
+{
+  "name": "@codegraph/scenarios",
+  "version": "0.5.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Codegraph scenarios: for each rule of an entry point, what a run that it refuses and a run that succeeds are written from",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codegraph/analyzer": "workspace:*",
+    "@codegraph/behaviour": "workspace:*",
+    "@codegraph/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "fast-check": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -7,6 +7,7 @@ import { importCommand } from "./commands/import.js";
 import { insightsCommand } from "./commands/insights.js";
 import { domainFactsCommand } from "./commands/domain-facts.js";
 import { behaviourCommand } from "./commands/behaviour.js";
+import { scenariosCommand } from "./commands/scenarios.js";
 import { dataopCommand } from "./commands/dataop.js";
 import { domainCommand } from "./commands/domain.js";
 import { navigatorCommand } from "./commands/navigator.js";
@@ -124,6 +125,8 @@ function dispatch(invocation: Invocation, io: IoSink): ExitCode | Promise<ExitCo
           return import("./commands/domain-contexts.js").then((m) => m.domainContextsCommand(invocation.options, io));
         case "behaviour":
           return behaviourCommand(invocation.options, io);
+        case "scenarios":
+          return scenariosCommand(invocation.options, io);
         case "explain":
           // Loaded on demand: this command pulls in the insights package and
           // the provider SDK, and `codegraph --help` must not pay for them.

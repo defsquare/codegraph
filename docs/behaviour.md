@@ -132,3 +132,5 @@ classifies, dead code, or a call the model could not resolve.
 - Scenarios: one per rule on the request path, with the state that makes its
   condition hold (Specy's synthesis). The document is what they are written
   from; nothing here writes them.
+- Begun in `docs/scenarios.md`: `codegraph scenarios targets` reads one
+  entry's rules off this document, with BH-5's walk exported as `reachOf`.

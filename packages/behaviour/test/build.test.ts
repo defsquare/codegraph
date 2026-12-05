@@ -1,7 +1,7 @@
 import type { Edge, Entity } from "@codegraph/core";
 import { applyBoundaries, buildGraph, loadModels, parseBoundaries, parseTerm, type CodeGraph } from "@codegraph/analyzer";
 import { describe, expect, it } from "vitest";
-import { BEHAVIOUR_KIND, buildBehaviour, type BehaviourDocument, type BehaviourStep } from "../src/index.js";
+import { BEHAVIOUR_KIND, buildBehaviour, reachOf, type BehaviourDocument, type BehaviourStep } from "../src/index.js";
 
 /**
  * `buildBehaviour`: the flows behind every classified entry point, turned
@@ -211,6 +211,16 @@ describe("buildBehaviour", () => {
     expect(empty.entries).toEqual([]);
     expect(empty.rules).toEqual([]);
     expect(empty.unreached).toEqual([{ file: "src/lonely.ts", line: 6 }]);
+  });
+
+  it("reads `where` with the walk it exports: over the document's operations, reachOf gives each entry's rules back", () => {
+    for (const all of [document, build([])]) {
+      for (const entry of all.entries) {
+        const reach = reachOf(entry.id, (id) => all.operations[id]?.steps);
+        expect([...reach.rules].map(([rule, stored]) => ({ rule, where: stored ? "stored" : "request" })).sort((a, b) => a.rule - b.rule)).toEqual([...entry.rules].sort((a, b) => a.rule - b.rule));
+        expect(reach.operations.size).toBe(entry.reach);
+      }
+    }
   });
 
   it("gives the same document whatever order the model lists its entities and edges in", () => {

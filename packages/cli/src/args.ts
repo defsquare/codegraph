@@ -61,6 +61,7 @@ export const COMMAND_NAMES = [
   "dataop",
   "domain",
   "behaviour",
+  "scenarios",
   "explain",
   "walk",
   "insights",
@@ -790,6 +791,81 @@ export const BEHAVIOUR_SPEC: CommandSpec = {
       describe: "What no flow may enter (test code, test doubles): one selector term, as analyze --report flow reads it. Repeatable. The document lists them.",
       placeholder: "SEL",
     },
+  ],
+};
+
+/** `scenarios` verbs (PLAN.md §32.9): only what is built. `write` and `run` come with M32d and M32e. */
+export const SCENARIOS_VERBS = ["targets"] as const;
+export type ScenariosVerb = (typeof SCENARIOS_VERBS)[number];
+
+/**
+ * `codegraph scenarios targets`: for one entry point, the rules a scenario is
+ * to be written for, in flow order, each with the way to it (PLAN.md §32.3).
+ * The behaviour document is built as `codegraph behaviour` builds it; the
+ * targets are `@codegraph/scenarios`'; this command reads files and prints.
+ */
+export const SCENARIOS_SPEC: CommandSpec = {
+  name: "scenarios",
+  summary: "targets: for one entry point, the rules on its request path in flow order, each with its path, its conditions and the rules met before it (codegraph.scenarios/1).",
+  positional: {
+    name: "targets",
+    describe: "targets: read the entry's rules off its behaviour document, as what a scenario is to be written for.",
+    variadic: false,
+    required: true,
+    second: { name: "model.jsonl", describe: "The model. Defaults to <current-dir>-codegraph.jsonl." },
+  },
+  options: [
+    {
+      name: "boundaries",
+      type: "string",
+      describe: "Required. A codegraph.boundaries/1 file (or an M23 stack table), as codegraph behaviour reads it.",
+      placeholder: "FILE",
+    },
+    {
+      name: "entry",
+      type: "string",
+      describe: "Required. The entry point: its id, the name it declares or its label, exactly. None or several is an error that lists the candidates.",
+      placeholder: "ID|NAME",
+    },
+    {
+      name: "fail",
+      type: "string",
+      multiple: true,
+      describe:
+        "A rule to ask a refused run for: its number, a code (every rule within reach that carries it) or CODE@file:line. Repeatable. " +
+        "With no --fail and no --pass, every rule on the request path, both ways.",
+      placeholder: "RULE",
+    },
+    {
+      name: "pass",
+      type: "string",
+      multiple: true,
+      describe: "A rule to ask a successful run for, written as for --fail. Repeatable.",
+      placeholder: "RULE",
+    },
+    {
+      name: "via",
+      type: "string",
+      describe:
+        "The inferences a flow takes, as codegraph behaviour reads them. dispatch (the default) continues a call through a declaration into every implementation; " +
+        "a target reached that way is marked a candidate.",
+      choices: VIA_CHOICES,
+      defaultValue: "dispatch",
+    },
+    {
+      name: "exclude",
+      type: "string",
+      multiple: true,
+      describe: "What no flow may enter (test code, test doubles): one selector term, as codegraph behaviour reads it. Repeatable.",
+      placeholder: "SEL",
+    },
+    {
+      name: "out",
+      type: "string",
+      describe: "Also write the document (codegraph.scenarios/1, JSON) to this file.",
+      placeholder: "FILE",
+    },
+    { ...JSON_OPTION, describe: "Print the document (codegraph.scenarios/1, JSON) on stdout instead of the text." },
   ],
 };
 
@@ -1944,6 +2020,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   DATAOP_SPEC,
   DOMAIN_SPEC,
   BEHAVIOUR_SPEC,
+  SCENARIOS_SPEC,
   EXPLAIN_SPEC,
   WALK_SPEC,
   INSIGHTS_SPEC,
@@ -2098,6 +2175,23 @@ export interface BehaviourOptions extends ModelInputOptions {
   readonly via: ReachInference;
   /** `--exclude SEL`, each one term with the text it was written as. */
   readonly exclude: readonly { readonly text: string; readonly selector: Selector }[];
+}
+
+export interface ScenariosOptions extends ModelInputOptions {
+  readonly verb: ScenariosVerb;
+  /** `--boundaries FILE`: required, as for `behaviour`. */
+  readonly boundaries: string;
+  /** `--entry ID|NAME`: required. */
+  readonly entry: string;
+  /** `--fail RULE` and `--pass RULE`, as written, in order. */
+  readonly fail: readonly string[];
+  readonly pass: readonly string[];
+  readonly via: ReachInference;
+  /** `--exclude SEL`, each one term with the text it was written as. */
+  readonly exclude: readonly { readonly text: string; readonly selector: Selector }[];
+  /** `--out FILE`: the document, beside what stdout prints. */
+  readonly out: string | undefined;
+  readonly json: boolean;
 }
 
 export interface DataOpOptions extends ModelInputOptions {
@@ -2430,6 +2524,7 @@ export type Invocation =
   | { readonly kind: "run"; readonly command: "domain"; readonly options: DomainOptions }
   | { readonly kind: "run"; readonly command: "domain-contexts"; readonly options: DomainContextsOptions }
   | { readonly kind: "run"; readonly command: "behaviour"; readonly options: BehaviourOptions }
+  | { readonly kind: "run"; readonly command: "scenarios"; readonly options: ScenariosOptions }
   | { readonly kind: "run"; readonly command: "explain"; readonly options: ExplainOptions }
   | { readonly kind: "run"; readonly command: "walk"; readonly options: WalkOptions }
   | { readonly kind: "run"; readonly command: "scm"; readonly options: ScmOptions }
@@ -2876,6 +2971,8 @@ export function parseInvocation(argv: readonly string[]): Invocation {
   const isViews = spec.name === "query" && flagOf(values, "views");
   // `boundaries VERB [model.jsonl]`: the verb first, the model defaulted after it.
   if (spec.name === "boundaries") return { kind: "run", command: "boundaries", options: boundariesOf(values, spec, parsed.positionals) };
+  // `scenarios VERB [model.jsonl]`: the same shape.
+  if (spec.name === "scenarios") return { kind: "run", command: "scenarios", options: scenariosOf(values, spec, parsed.positionals) };
   // `domain contexts [model.jsonl]`: the word first, as a verb; any other first word is a model.
   if (spec.name === "domain") {
     const contexts = parsed.positionals[0] === "contexts";
@@ -3291,6 +3388,33 @@ function checkRetrySelection(values: ParsedValues, verb: string): void {
     `--retry-failed and --${flag} both choose what to ${verb}`,
     `--retry-failed takes its selection from the store's failure records; drop --${flag}, or drop --retry-failed to ${verb} a selection afresh.`,
   );
+}
+
+/** `scenarios VERB [model.jsonl]`: the verb first, the model defaulted after it; the flags `targets` needs. */
+function scenariosOf(values: ParsedValues, spec: CommandSpec, positionals: readonly string[]): ScenariosOptions {
+  const [verb, model, ...rest] = positionals;
+  if (verb === undefined || !(SCENARIOS_VERBS as readonly string[]).includes(verb)) {
+    throw new UsageError(verb === undefined ? "scenarios needs a verb" : `unknown scenarios verb '${verb}'`, `Verbs: ${SCENARIOS_VERBS.join(", ")}.\n${usageLine(spec)}`);
+  }
+  if (rest.length > 0) throw new UsageError(`scenarios ${verb} takes one model (got '${rest[0] ?? ""}' too)`, usageLine(spec));
+  const boundaries = stringOf(values, "boundaries");
+  if (boundaries === undefined) {
+    throw new UsageError(`scenarios ${verb} needs --boundaries FILE`, "The file codegraph behaviour reads: its inbound rules say what an entry point is, its outbound rules what storage is.");
+  }
+  const entry = stringOf(values, "entry");
+  if (entry === undefined) throw new UsageError(`scenarios ${verb} needs --entry ID|NAME`, "An entry's id, the name it declares or its label: codegraph behaviour lists them.");
+  return {
+    verb: verb as ScenariosVerb,
+    models: [model ?? readableDefault(spec, defaultModelPath())],
+    boundaries,
+    entry,
+    fail: stringsOf(values, "fail"),
+    pass: stringsOf(values, "pass"),
+    via: (stringOf(values, "via") ?? "dispatch") as ReachInference,
+    exclude: stringsOf(values, "exclude").map((text) => ({ text, selector: termOf("exclude", text) })),
+    out: stringOf(values, "out"),
+    json: flagOf(values, "json"),
+  };
 }
 
 /** The run flags `explain` and `walk` share (`RUN_OPTIONS`), with the checks that span two of them. */
