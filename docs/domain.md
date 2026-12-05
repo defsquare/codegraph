@@ -13,7 +13,9 @@ design is PLAN.md §31.7; the target language is Specy's
 > DM-21), the directory fold (DM-22), the command `codegraph domain`
 > (DM-23), which hands the package explain's prompt-3 records, and the
 > contexts (M31g): the file and its fold (DM-24), the map (DM-25), the
-> proposal `codegraph domain contexts` (DM-26).
+> proposal `codegraph domain contexts` (DM-26). M31j, two rulings of the
+> owner: an entry point whose reading names no command or query implies one
+> named after its operation (DM-16); a TypeScript `Promise<T>` is `T` (DM-3).
 
 **The rule: each source answers what it is the authority for.** The code
 model states structure; explain states which concept a type is, what it is
@@ -98,6 +100,16 @@ grammar has a `fields` block:
   `list`/`set`/`map`, an element's name, or `opaque "…"` (DM-9) for what the
   language cannot say, including a corpus type the text does not declare; a
   nullable type is the `optional` constraint.
+- **Asynchrony is no domain fact** (the owner's ruling, M31j): a wrapper the
+  table marks `async`, TypeScript's `Promise` alone (the `<lib>` stub), is
+  lowered and rendered as its one type argument wherever it is written, in a
+  field, an identity, a parameter, a return or inside another type
+  (`Promise<Order>` → `Order`, `Promise<Order | null>` as `Order | null` is,
+  a `Promise<void>` return as no return, as `void` is). It is a row of the
+  domain's table: `.dataop`'s has none, and its text keeps the wrapper. The
+  summary counts, per wrapper, the positions printed without one
+  (`printed without their asynchronous wrapper, …: N Promise.`). Java's
+  `CompletableFuture`, C#'s `Task` and the like have no row.
 
 ## DM-4 · The basis, on every element and clause
 
@@ -110,7 +122,7 @@ what it was made from:
 | Basis | On |
 |---|---|
 | `declared` | a module, an enum and its values, a field, a `depends on` item whose imports are all `declared` |
-| `derived` | the context; a reference (its cardinality is computed from the type expression; the target's concept carries its own word); an identity marked by an annotation; a `depends on` item folded from non-`declared` imports |
+| `derived` | the context; a reference (its cardinality is computed from the type expression; the target's concept carries its own word); an identity marked by an annotation; a `depends on` item folded from non-`declared` imports; a command or query an entry point implies whose reading names none, named after its operation (DM-16) |
 | `claimed` | every element whose kind is an answer, an answered identity, an aggregate's `entities` item, `for`, `about`, `sourced-from` |
 | `said` | nothing yet: the contexts file (M31g) |
 
@@ -320,7 +332,10 @@ reading of its own; one with none, or a templated accessor (`origin:
   the table (an optional parameter or return as `opaque`), with the
   reading's description; a constructor is `new(…) : Owner`.
 - `"Label" on Command`, the label the reading's `name`, when it handles a
-  command (DM-16) and its form is the full one.
+  command (DM-16) and its form is the full one. A command named after the
+  operation (DM-16) is handled the same way: the label is still the
+  operation's own reading's `name`, the command's name the code's
+  (`"Create owner" on @"OwnerController.processCreationForm"`).
 - `safe`/`unsafe` and `idempotent` from the reading, `claimed`.
 - Sorted by name, then label, then line.
 
@@ -369,22 +384,45 @@ writes a field of a type lowered as an entity kind.
 - **With `options.boundaries`**, each entry point of stimulus `inbound
   command`, `inbound request` or `inbound query` (`applyBoundaries`, its
   `concepts` rules evaluated on the readings' concepts) that has a reading
-  of its own and handles no command type implies an element named by its
-  `handles.name`: a `command` for an inbound command, a `query` for an
-  inbound query, and for an inbound request a command when its reach (facts)
-  holds a write (the ledger's, or an outbound `write` effect) and a query
-  when it holds none. Its fields are the entry's parameters; its findings
-  `implied-command` and `no-identity` on a command, `implied-query` on a
-  query (a code of its own, added to §31.7's list); its entity the entry
-  point. An entry with no reading of its own, or whose reading names none,
-  or that is no operation of the model, is counted and implies nothing.
+  of its own and handles no command type implies an element: a `command` for
+  an inbound command, a `query` for an inbound query, and for an inbound
+  request a command when its reach (facts) holds a write (the ledger's, or
+  an outbound `write` effect) and a query when it holds none. Its fields are
+  the entry's parameters (`declared`); its findings `implied-command` and
+  `no-identity` on a command, `implied-query` on a query (a code of its own,
+  added to §31.7's list); its entity the entry point. An entry with no
+  reading of its own, or that is no operation of the model, is counted and
+  implies nothing.
+- **Its name.** The reading's `handles.name`, and the element is `claimed`
+  (an implied element of that name and kind is shared, as before). Where the
+  reading names none (`handles` null, or a name that says nothing, below),
+  the element is **named after the operation's own code name** (`showOwner`,
+  the owner's ruling, M31j): no model call, no name made up. It is
+  `derived`, and its finding says `…, and its reading names none: the name
+  is the operation's own`. The prompt asks `handles` of command handlers
+  only, so a read endpoint answers null: on PetClinic 13 of 18 entry points,
+  which implied nothing before. A code name is never shared with another
+  element (it is no claim about it), so names are decided on the whole set
+  of such entries at once, after every name a reading gave, and no order
+  decides: each takes its code name, unless another such entry has the same
+  spelling or an element (of the structure, or implied by a reading) holds
+  it; then, as DM-3 qualifies two elements of one name, its owning type's
+  name (`OwnerController.processCreationForm`), then its module before that
+  (`com.acme.web.OwnerController.processCreationForm`; a function in no
+  type: `module.name` directly). Every entry of a clashing spelling moves up
+  together; one whose most qualified name still clashes (two overloads of
+  one type) is counted under `implied element: its name is taken`. A code
+  name that is a keyword or no bare name is quoted as any name is
+  (`@"showOwner"`). The summary says who named them: `implied: 5 commands
+  (3 named by the reading, 2 after their operation), …`, and how many are
+  printed qualified.
 - **A name that says nothing is no name.** A `handles.name` beside a null
   `command`, or an `emits[].name` beside a null `event`, that is empty,
   whitespace or one of `NOTHING_WORDS` (`none`, `null`, `n/a`, `nothing`,
   `unknown`; `names.ts`, compared trimmed and case-insensitive) is read as
-  the null the prompt asked for, said badly: no element is implied from it.
-  An entry point is counted under `entry point: its reading names no command
-  or query`; an event under `emits: no event, and a name that says nothing`.
+  the null the prompt asked for, said badly: no element takes that name. An
+  entry point's element is named after its operation, as above; an event is
+  counted under `emits: no event, and a name that says nothing`.
   It holds for every store, answers of before included (seen on the first
   PetClinic run under prompt 3: `query @"none"`).
   The entries are also handed to dataop, so that a handler written inside a
@@ -423,7 +461,8 @@ and a comment keeps it (`ADDITIONS.unheld`):
 - a read-only entity's operation is `safe` or nothing: an `unsafe` answer
   and its `emits` go to a comment;
 - `"Label" on Command` exists only in the full form: elsewhere `// handles
-  X, claimed: …`;
+  X, claimed: …` (`derived` when the command is named after the operation,
+  DM-16);
 - `emits` has no guard: an event a rule emits only under a condition is
   printed `emits X` and `// when: <the rule's predicate>`;
 - `enforcement compensation` with no compensating command.
@@ -433,8 +472,8 @@ and a comment keeps it (`ADDITIONS.unheld`):
 | Basis | On |
 |---|---|
 | `declared` | an operation owned by rule 1 |
-| `derived` | an operation owned by rule 2 or 3 |
-| `claimed` | an operation owned by rule 4; `safe`; a precondition and its predicate; `emits`; an invariant; a state machine, its states and transitions; every implied element (a service, a command, a query, an error event) |
+| `derived` | an operation owned by rule 2 or 3; a command or query named after its entry point's operation (DM-16) |
+| `claimed` | an operation owned by rule 4; `safe`; a precondition and its predicate; `emits`; an invariant; a state machine, its states and transitions; every other implied element (a service, a command or a query a reading names, an error event) |
 
 An implied command's fields are `declared` (the entry's parameters).
 
@@ -447,8 +486,9 @@ emitted event no type declares, or whose name says nothing; a throw site that ra
 invariant on a kind with none, an `enforcedBy` the model lacks; a state
 machine on a kind with none or over no field; a transition whose operation
 is not lowered; a query's `reads-from` and `returns`; an entry point with no
-reading, whose reading names no command or query, or that is no operation; an implied
-element whose name another holds. Not lowered at all (§31.15): reactions,
+reading, or that is no operation; an implied element whose name another
+holds (for one named after its operation: when qualification does not free
+it). Not lowered at all (§31.15): reactions,
 temporal events, agreements and reconciliations, postconditions, `resolves`,
 `creates`, `sets`, service calls.
 
