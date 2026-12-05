@@ -22,12 +22,14 @@ import {
   KINDS_WITH_INVARIANTS,
   KINDS_WITH_STATES,
   type Basis,
+  type DomainSummary,
   type DomainType,
   type ElementDecl,
   type ElementKind,
   type EmitDecl,
   type Evidence,
   type FieldDecl,
+  type HandledRef,
   type Finding,
   type InvariantDecl,
   type NameRef,
@@ -81,7 +83,7 @@ export interface BehaviourResult {
   /** Findings on modules (`unowned-operation`), by module. */
   readonly moduleFindings: ReadonlyMap<EntityId, readonly Finding[]>;
   readonly owners: Readonly<Record<`rule ${OwnerRule}`, number>>;
-  readonly impliedCounts: { readonly commands: number; readonly queries: number; readonly errorEvents: number; readonly services: number };
+  readonly impliedCounts: DomainSummary["implied"];
 }
 
 const SERVICE_KINDS: Readonly<Record<string, ElementKind>> = {
@@ -272,9 +274,11 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
     readonly description: string | undefined;
     readonly fields: FieldDecl[] | undefined;
     readonly findings: Finding[];
+    /** `claimed` when an answer gave the name; `derived` when it is the code's (an entry's operation, M31j). */
+    readonly basis: Basis;
   }
   const implied = new Map<string, ImpliedDraft>();
-  const impliedCounts = { commands: 0, queries: 0, errorEvents: 0, services: 0 };
+  const impliedCounts = { commands: 0, queries: 0, errorEvents: 0, services: 0, afterOperation: { commands: 0, queries: 0, qualified: 0 } };
   /** An implied element by name: reused when it exists of the same kind; undefined when another holds the name. */
   const imply = (draft: ImpliedDraft): NameRef | undefined => {
     // Keyed by spelling, as the elements are: two names that print alike are one name here.
@@ -304,8 +308,31 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
   // ------------------------------------------------------------------
   // Commands and queries from the entry points a boundaries value classifies.
   // ------------------------------------------------------------------
-  const entryCommands = new Map<EntityId, NameRef>();
+  const entryCommands = new Map<EntityId, HandledRef>();
   const impliedByEntry = new Set<EntityId>();
+  /** An entry whose reading names no command or query: its element takes the operation's own code name (M31j). */
+  interface CodeNamed {
+    readonly entry: EntityId;
+    readonly info: OpInfo;
+    readonly kind: ElementKind;
+    readonly stimulus: StimulusKind;
+    /** The names it may take, the operation's own first, then qualified as DM-3 qualifies: by its type, by its module. */
+    readonly names: readonly string[];
+  }
+  const codeNamed: CodeNamed[] = [];
+  const entryFields = (info: OpInfo, entry: EntityId): FieldDecl[] =>
+    paramsOf(info.op).map((item, index) => ({
+      name: item.name,
+      type: item.type,
+      optional: false,
+      entities: [info.op.params[index]?.entity ?? entry],
+      evidence: ev(info.op.anchor, "declared"),
+      findings: [],
+    }));
+  const entryFindings = (kind: ElementKind, entry: EntityId, stimulus: StimulusKind, named: string): Finding[] => [
+    ...(kind === "command" ? [{ code: "no-identity", text: "command with no identity: the entry point's parameters hold none" } as const] : []),
+    { code: kind === "command" ? "implied-command" : "implied-query", text: `implied by the entry point ${labelOf(entry)} (${stimulus}): no type declares this ${kind}${named}` },
+  ];
   if (ctx.boundaries !== undefined) {
     const concepts = new Map<EntityId, string>();
     for (const [id, reading] of readings) if (reading.level === "type") concepts.set(id, reading.concept);
@@ -325,34 +352,74 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
         continue;
       }
       if (reading.handles?.command !== null && reading.handles?.command !== undefined && kindOf(reading.handles.command) === "command") continue;
-      const name = reading.handles?.name.trim() ?? "";
-      if (namesNothing(name)) {
-        ctx.count("entry point: its reading names no command or query");
-        continue;
-      }
       let kind: ElementKind = row.stimulus === "inbound command" ? "command" : "query";
       if (row.stimulus === "inbound request") {
         const reached = reach(graph, [row.entry], { via: "facts" }).rows.map((item) => item.id);
         const writes = reached.some((id) => (writesByFrom.get(id) ?? []).length > 0) || result.outbound.some((out) => out.effect === "write" && reached.includes(out.from));
         kind = writes ? "command" : "query";
       }
-      const fields: FieldDecl[] = paramsOf(info.op).map((item, index) => ({
-        name: item.name,
-        type: item.type,
-        optional: false,
-        entities: [info.op.params[index]?.entity ?? row.entry],
-        evidence: ev(info.op.anchor, "declared"),
-        findings: [],
-      }));
-      const findings: Finding[] = [];
-      if (kind === "command") findings.push({ code: "no-identity", text: "command with no identity: the entry point's parameters hold none" });
-      findings.push({ code: kind === "command" ? "implied-command" : "implied-query", text:`implied by the entry point ${labelOf(row.entry)} (${row.stimulus}): no type declares this ${kind}` });
-      const ref = imply({ kind, name, module: info.module.entity, entities: [row.entry], anchor: info.op.anchor, description: undefined, fields, findings });
+      const name = reading.handles?.name.trim() ?? "";
+      if (namesNothing(name)) {
+        const own = info.op.name;
+        const module = info.module.segments.join(".");
+        const names = info.struct === undefined ? [own, `${module}.${own}`] : [own, `${info.struct.name}.${own}`, `${module}.${info.struct.name}.${own}`];
+        codeNamed.push({ entry: row.entry, info, kind, stimulus: row.stimulus, names });
+        continue;
+      }
+      const findings = entryFindings(kind, row.entry, row.stimulus, "");
+      const ref = imply({ kind, name, module: info.module.entity, entities: [row.entry], anchor: info.op.anchor, description: undefined, fields: entryFields(info, row.entry), findings, basis: "claimed" });
       if (ref === undefined) continue;
       impliedByEntry.add(row.entry);
-      if (kind === "command") entryCommands.set(row.entry, ref);
+      if (kind === "command") entryCommands.set(row.entry, { ...ref, basis: "claimed" });
     }
   }
+  // The code names, after every name a reading gave: each takes the first of its names no other element holds and no
+  // other code name shares. Decided on the whole set at once, so the outcome reads no order; one never merges into
+  // another element, whose name is no claim about it. A name that qualification does not free is counted as a name taken.
+  let level = codeNamed.map(() => 0);
+  const nameAt = (index: number): string => (codeNamed[index] as CodeNamed).names[level[index] as number] as string;
+  const clashing = (): boolean[] => {
+    const spelled = codeNamed.map((_, index) => spellingOf(nameAt(index)));
+    const shared = new Map<string, number>();
+    for (const name of spelled) shared.set(name, (shared.get(name) ?? 0) + 1);
+    return spelled.map((name) => ctx.names.has(name) || implied.has(name) || (shared.get(name) ?? 0) > 1);
+  };
+  for (;;) {
+    const clash = clashing();
+    const next = level.map((at, index) => (clash[index] === true && at < (codeNamed[index] as CodeNamed).names.length - 1 ? at + 1 : at));
+    if (next.every((at, index) => at === level[index])) break;
+    level = next;
+  }
+  const unresolved = clashing();
+  codeNamed.forEach((item, index) => {
+    if (unresolved[index] === true) {
+      ctx.count("implied element: its name is taken");
+      return;
+    }
+    const name = nameAt(index);
+    const findings = entryFindings(item.kind, item.entry, item.stimulus, ", and its reading names none: the name is the operation's own");
+    implied.set(spellingOf(name), {
+      kind: item.kind,
+      name,
+      module: item.info.module.entity,
+      entities: [item.entry],
+      anchor: item.info.op.anchor,
+      description: undefined,
+      fields: entryFields(item.info, item.entry),
+      findings,
+      basis: "derived",
+    });
+    if (item.kind === "command") {
+      impliedCounts.commands += 1;
+      impliedCounts.afterOperation.commands += 1;
+      entryCommands.set(item.entry, { name, entity: item.entry, basis: "derived" });
+    } else {
+      impliedCounts.queries += 1;
+      impliedCounts.afterOperation.queries += 1;
+    }
+    if (level[index] !== 0) impliedCounts.afterOperation.qualified += 1;
+    impliedByEntry.add(item.entry);
+  });
 
   // ------------------------------------------------------------------
   // Owners (§31.7, the five rules in order) and the operations.
@@ -407,6 +474,7 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
           description: reading?.description.trim() === "" ? undefined : reading?.description,
           fields: undefined,
           findings: [],
+          basis: "claimed",
         }) ?? null;
     }
     serviceOf.set(module.entity, ref);
@@ -550,15 +618,16 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
           fields: [],
           // One finding per element: the operation that implies it first says what evidences it.
           findings: [{ code: "implied-event", text: impliedEventText(labelOf(head), site?.anchor, item.at === null ? undefined : at) }],
+          basis: "claimed",
         });
       } else ctx.count("emits: an event no type declares");
       if (target === undefined) continue;
       emits.push({ target, condition, entities: [head, ...(item.event === null ? [] : [item.event])], evidence: ev(at, "claimed"), findings: [] });
     }
 
-    let handles: NameRef | undefined;
+    let handles: HandledRef | undefined;
     const command = reading.handles?.command ?? null;
-    if (command !== null && kindOf(command) === "command") handles = nameRef(command);
+    if (command !== null && kindOf(command) === "command") handles = { ...(nameRef(command) as NameRef), basis: "claimed" };
     else if (entryCommands.has(head)) handles = entryCommands.get(head);
     else if (reading.handles !== null && !namesNothing(reading.handles.name) && !impliedByEntry.has(head)) {
       ctx.count("handles: a command no type declares, and no entry point implies");
@@ -724,7 +793,7 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       invariants: [],
       stateMachines: [],
       entities: draft.entities,
-      evidence: ev(draft.anchor, "claimed"),
+      evidence: ev(draft.anchor, draft.basis),
       findings: draft.findings,
     };
     impliedByModule.set(draft.module, [...(impliedByModule.get(draft.module) ?? []), element]);

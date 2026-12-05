@@ -183,7 +183,7 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
     notLowered: {},
     qualifiedNames: 0,
     owners: { "rule 1": 0, "rule 2": 0, "rule 3": 0, "rule 4": 0 },
-    implied: { commands: 0, queries: 0, errorEvents: 0, services: 0 },
+    implied: { commands: 0, queries: 0, errorEvents: 0, services: 0, afterOperation: { commands: 0, queries: 0, qualified: 0 } },
   };
   const count = (reason: NotLoweredReason, by = 1): void => {
     tally.notLowered[reason] = (tally.notLowered[reason] ?? 0) + by;

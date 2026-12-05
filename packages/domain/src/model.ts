@@ -61,6 +61,11 @@ export interface NameRef {
   readonly entity: EntityId;
 }
 
+/** The command an operation handles, and how the link is known: `claimed` when an answer names it, `derived` when it is named after the operation (M31j). */
+export interface HandledRef extends NameRef {
+  readonly basis: Basis;
+}
+
 /** `primitiveType` of `domain.ebnf`, less `void` (no field holds nothing). */
 export const PRIMITIVES = ["string", "int", "integer", "long", "decimal", "boolean", "date", "datetime", "time", "duration", "uuid"] as const;
 export type Primitive = (typeof PRIMITIVES)[number];
@@ -212,7 +217,7 @@ export interface OperationDecl extends Grounded {
   readonly form: OperationForm;
   readonly ownerRule: OwnerRule;
   /** The command it handles: printed `"Label" on Command` where the form allows. */
-  readonly handles: NameRef | undefined;
+  readonly handles: HandledRef | undefined;
   readonly params: readonly ParamDecl[];
   /** Absent: it returns nothing. */
   readonly returns: DomainType | undefined;
@@ -385,7 +390,6 @@ export const NOT_LOWERED_REASONS = [
   "transition: its operation is not lowered",
   "query: reads-from and returns not stated",
   "entry point: no reading of its own",
-  "entry point: its reading names no command or query",
   "entry point: no operation of the model",
   "implied element: its name is taken",
   "a static member (a global)",
@@ -423,8 +427,18 @@ export interface DomainSummary {
   readonly emits: number;
   readonly invariants: number;
   readonly stateMachines: number;
-  /** Elements the readings and the entry points imply, with no type of their own. */
-  readonly implied: { readonly commands: number; readonly queries: number; readonly errorEvents: number; readonly services: number };
+  /**
+   * Elements the readings and the entry points imply, with no type of their own. `commands` and `queries` count every
+   * one; `afterOperation` those an entry point implies whose reading names none, named after its operation (M31j), and
+   * how many of them are printed qualified by their type or module.
+   */
+  readonly implied: {
+    readonly commands: number;
+    readonly queries: number;
+    readonly errorEvents: number;
+    readonly services: number;
+    readonly afterOperation: { readonly commands: number; readonly queries: number; readonly qualified: number };
+  };
   /** Set when a contexts file was given. */
   readonly contextsFile: ContextsReport | undefined;
 }
