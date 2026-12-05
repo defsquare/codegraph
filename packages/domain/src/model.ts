@@ -439,6 +439,11 @@ export interface DomainSummary {
     readonly services: number;
     readonly afterOperation: { readonly commands: number; readonly queries: number; readonly qualified: number };
   };
+  /**
+   * Printed types that dropped an `async` wrapper of the type table (TypeScript's `Promise<T>` printed `T`, M31j), by
+   * the wrapper's name: one per position printed (a field, an identity, a parameter, a return).
+   */
+  readonly unwrapped: Readonly<Record<string, number>>;
   /** Set when a contexts file was given. */
   readonly contextsFile: ContextsReport | undefined;
 }

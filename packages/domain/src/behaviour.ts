@@ -65,8 +65,14 @@ export interface BehaviourContext {
   element(struct: EntityId): ElementDecl | undefined;
   /** Every element name the structure already holds: an implied element may not take one. */
   readonly names: ReadonlyMap<string, ElementDecl>;
-  /** A typed entity's type in `.domain`'s words; `optional` when the written type may be absent. */
-  typeOf(entity: Entity): { readonly type: DomainType; readonly optional: boolean };
+  /**
+   * A typed entity's type in `.domain`'s words; `optional` when the written type may be absent; `awaited` the `async`
+   * wrappers of the type table it was printed without (`Promise`), which {@link noteAwaited} counts where it is printed.
+   */
+  typeOf(entity: Entity): { readonly type: DomainType; readonly optional: boolean; readonly awaited: readonly string[] };
+  /** A return that an `async` wrapper holds what says no value of (`Promise<void>`): no return, as `void`. */
+  returnsNothing(entity: Entity): boolean;
+  noteAwaited(names: readonly string[]): void;
   /** A typed entity's written type as text, for `opaque "…"`. */
   render(entity: Entity): string;
 }
@@ -253,11 +259,20 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       const typed = ctx.typeOf(entity);
       return { name: item.name, type: typed.optional ? { k: "opaque", text: ctx.render(entity) } : typed.type };
     });
+  /** The `async` wrappers an entity's printed type dropped: counted once it is printed. */
+  const awaitedOf = (id: EntityId): readonly string[] => {
+    const entity = graph.entity(id);
+    return entity === undefined ? [] : ctx.typeOf(entity).awaited;
+  };
+  const noteParams = (op: DataOpOperation): void => {
+    for (const item of op.params) ctx.noteAwaited(awaitedOf(item.entity));
+  };
   const returnsOf = (op: DataOpOperation): DomainType | undefined => {
     if (op.constructor || op.returns === undefined) return undefined;
     const entity = graph.entity(op.entity);
     if (entity === undefined) return { k: "opaque", text: "?" };
     if (keyOf<TypeExpr>(entity, "typeExpr") === undefined && keyOf<EntityId>(entity, "declaredType") === undefined) return { k: "opaque", text: "?" };
+    if (ctx.returnsNothing(entity)) return undefined;
     const typed = ctx.typeOf(entity);
     return typed.optional ? { k: "opaque", text: ctx.render(entity) } : typed.type;
   };
@@ -369,6 +384,7 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       const findings = entryFindings(kind, row.entry, row.stimulus, "");
       const ref = imply({ kind, name, module: info.module.entity, entities: [row.entry], anchor: info.op.anchor, description: undefined, fields: entryFields(info, row.entry), findings, basis: "claimed" });
       if (ref === undefined) continue;
+      if (implied.get(spellingOf(ref.name))?.entities[0] === row.entry) noteParams(info.op);
       impliedByEntry.add(row.entry);
       if (kind === "command") entryCommands.set(row.entry, { ...ref, basis: "claimed" });
     }
@@ -409,6 +425,7 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       findings,
       basis: "derived",
     });
+    noteParams(item.info.op);
     if (item.kind === "command") {
       impliedCounts.commands += 1;
       impliedCounts.afterOperation.commands += 1;
@@ -652,6 +669,8 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       findings,
     };
     opDecls.set(head, decl);
+    noteParams(info.op);
+    if (!info.op.constructor && info.op.returns !== undefined) ctx.noteAwaited(awaitedOf(info.op.entity));
     operations.set(owner.id, [...(operations.get(owner.id) ?? []), decl]);
   }
   for (const list of operations.values()) {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Entity, Edge } from "@codegraph/core";
-import type { ElementDecl, Reading, TypeReading } from "../src/index.js";
+import type { Entity, Edge, TypeExpr } from "@codegraph/core";
+import { formatSummary, type ElementDecl, type Reading, type TypeReading } from "../src/index.js";
 import { closureViolations, lexicalViolations, realizationViolations } from "../src/properties.js";
-import { edge, field, javaStubs, lowered, moduleReading, named, pkg, primitive, type, typeReading } from "./toy.js";
+import { edge, field, javaStubs, lowered, method, moduleReading, named, operationReading, param, pkg, primitive, type, typeReading } from "./toy.js";
 
 /**
  * PLAN.md §31.7, the rows that are structure, each on a hand-built graph:
@@ -346,5 +346,66 @@ describe("options", () => {
   it("counts readings it cannot place", () => {
     const { model } = lowered(corpus(), { ...READINGS, "java:gone/Gone": typeReading("entity") });
     expect(model.summary.notLowered["reading of an id the model does not hold"]).toBe(1);
+  });
+});
+
+describe("a TypeScript Promise<T> is printed as T: asynchrony is no domain fact (the owner's ruling, M31j)", () => {
+  // The row is data in the domain's TypeScript table (`<lib>` Promise, `async`); `.dataop` has no such row.
+  const TM = "ts:src%2Forders.ts";
+  const LIB = "ts:%3Clib%3E";
+  const PROMISE = `${LIB}/Promise`;
+  const BLUEBIRD = "ts:bluebird/Promise";
+  const ORD = `${TM}/Order`;
+  const SVC = `${TM}/OrderService`;
+  const at = (name: string): string => `${SVC}.${name}`;
+  const promise = (of: TypeExpr): TypeExpr => named(PROMISE, [of]);
+  const toy = {
+    lang: "ts",
+    schemaVersion: "1.5.0",
+    entities: [
+      pkg(LIB, "<lib>", { stub: true, kind: "module" }),
+      type(PROMISE, "Promise", LIB, { stub: true }),
+      pkg("ts:bluebird", "bluebird", { stub: true, kind: "module" }),
+      type(BLUEBIRD, "Promise", "ts:bluebird", { stub: true }),
+      pkg(TM, "src/orders.ts", { kind: "module" }),
+      type(ORD, "Order", TM, { file: "src/orders.ts", line: 1 }),
+      field(`${ORD}.id`, "id", ORD, { kind: "property", typeExpr: primitive("string"), file: "src/orders.ts", line: 2 }),
+      field(`${ORD}.total`, "total", ORD, { kind: "property", typeExpr: promise(primitive("number")), file: "src/orders.ts", line: 3 }),
+      type(SVC, "OrderService", TM, { file: "src/orders.ts", line: 5 }),
+      method(at("get"), "get", SVC, { typeExpr: promise(named(ORD)), file: "src/orders.ts", line: 6 }),
+      method(at("find"), "find", SVC, { params: [`${at("find")}#id`], typeExpr: promise({ k: "nullable", of: named(ORD) }), file: "src/orders.ts", line: 7 }),
+      param(`${at("find")}#id`, "id", at("find"), primitive("string")),
+      method(at("save"), "save", SVC, { params: [`${at("save")}#order`], typeExpr: promise(primitive("void")), file: "src/orders.ts", line: 8 }),
+      param(`${at("save")}#order`, "order", at("save"), named(ORD)),
+      method(at("wait"), "wait", SVC, { params: [`${at("wait")}#p`], typeExpr: primitive("void"), file: "src/orders.ts", line: 9 }),
+      param(`${at("wait")}#p`, "p", at("wait"), promise(primitive("string"))),
+      method(at("legacy"), "legacy", SVC, { typeExpr: named(BLUEBIRD, [named(ORD)]), file: "src/orders.ts", line: 10 }),
+    ],
+  };
+  const readings: Readonly<Record<string, Reading>> = {
+    [TM]: moduleReading(),
+    [ORD]: typeReading("entity", { identity: "id" }),
+    [SVC]: typeReading("applicationService"),
+    ...Object.fromEntries(["get", "find", "save", "wait", "legacy"].map((name) => [at(name), operationReading({ name })])),
+  };
+  const { model, text } = lowered(toy, readings);
+
+  it("a return, a parameter and a field: T; Promise<T | null> and Promise<void> as T | null and void are", () => {
+    expect(text).toContain("total : decimal\n");
+    expect(text).toContain("get() : Order :: ");
+    expect(text).toContain('find(id : string) : opaque "Order?" :: ');
+    expect(text).toContain("save(order : Order) :: ");
+    expect(text).toContain("wait(p : string) :: ");
+  });
+
+  it("only the table's Promise: a library's own class of that name stays as the code writes it", () => {
+    expect(text).toContain('legacy() : opaque "Promise<Order>" :: ');
+  });
+
+  it("drops nothing silently: the summary counts the types printed without their wrapper", () => {
+    expect(model.summary.unwrapped).toEqual({ Promise: 5 });
+    expect(formatSummary(model.summary)).toContain("printed without their asynchronous wrapper, asynchrony being no domain fact: 5 Promise.");
+    expect(lexicalViolations(text)).toEqual([]);
+    expect(closureViolations(text)).toEqual([]);
   });
 });

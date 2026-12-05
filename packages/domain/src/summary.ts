@@ -24,6 +24,7 @@ export interface Tally {
   qualifiedNames: number;
   owners: DomainSummary["owners"];
   implied: DomainSummary["implied"];
+  readonly unwrapped: Record<string, number>;
 }
 
 function opaqueIn(type: DomainType): number {
@@ -118,6 +119,7 @@ export function summarize(contexts: readonly ContextDecl[], tally: Tally, contex
     invariants,
     stateMachines,
     implied: { ...tally.implied, afterOperation: { ...tally.implied.afterOperation } },
+    unwrapped: { ...tally.unwrapped },
     contextsFile,
   };
 }
@@ -154,6 +156,8 @@ export function formatSummary(summary: DomainSummary): string[] {
   if (summary.contextsFile !== undefined) lines.push(...contextsLines(summary.contextsFile));
   const written = FINDING_CODES.filter((code) => (summary.findings[code] ?? 0) > 0).map((code) => `${summary.findings[code]} ${code}`);
   lines.push(`findings written: ${written.length === 0 ? "none" : written.join(", ")}.`);
+  const unwrapped = Object.keys(summary.unwrapped).sort().map((name) => `${summary.unwrapped[name]} ${name}`);
+  if (unwrapped.length > 0) lines.push(`printed without their asynchronous wrapper, asynchrony being no domain fact: ${unwrapped.join(", ")}.`);
   if (summary.qualifiedNames > 0) lines.push(`element names two structs share, printed with their module: ${summary.qualifiedNames}.`);
   for (const reason of NOT_LOWERED_REASONS) {
     const count = summary.notLowered[reason];
