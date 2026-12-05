@@ -180,7 +180,8 @@ An import between two contexts leaves the modules' `depends on`: the map holds i
 | `--estimate` | Print the call and the token volume it would move, and make no call. | — |
 | `--dry-run` | Print the prompt as it would be sent, and make no call. | — |
 | `--yes` | Skip the `[y/N]` question; required without a terminal. | — |
-| `--provider`, `--claude-path`, `--model`, `--max-tokens`, `--price-in`, `--price-out` | As [`explain`](/docs/reference/cli/explain/)'s. | `auto` |
+| `--provider`, `--claude-path`, `--model`, `--price-in`, `--price-out` | As [`explain`](/docs/reference/cli/explain/)'s. | `auto` |
+| `--max-tokens N` | Cap on the tokens the answer may use. Omitted, none: `explain`'s per-unit default does not apply to this single call. | — |
 | `--json` | The estimate, the plan or the outcome as one JSON object on stdout. | — |
 
 The lowering's own flags (`--boundaries`, `--contexts`, `--scope`, `--min-confidence`) are refused here, and the proposal's on `domain`.

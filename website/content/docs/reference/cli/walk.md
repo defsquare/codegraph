@@ -41,7 +41,7 @@ codegraph walk [model.jsonl...] [--walk FILE|explain] [--prompt TEXT] [--prompt-
 | `--rollup-model SLUG` | Model slug for types and modules; defaults to --model. | — |
 | `--depth N` | How many levels of dependency answers a prompt carries. Replaces the definition's `context.depth`. | the definition's, `1` |
 | `--max-calls N` | Stop planning model calls after this many; what runs is a dependency-consistent prefix. | — |
-| `--max-tokens N` | Cap on the tokens one answer may use (reasoning included). Omitted, the provider assumes the model's full output window and a prepaid account must afford THAT for every call; a block is ~1k tokens, a full cycle call ~12k. An answer cut at the cap fails its unit. Does not apply to claude-code (the CLI has no output cap): noted on stderr, ignored. | — |
+| `--max-tokens N` | Cap on the tokens one answer may use (reasoning included), every call alike. Omitted: 8 000 per unit a call answers (a cycle of n units: n × 8 000), measured on two corpora and one model — a reasoning model spends its reasoning inside it and may need more. An answer cut at the cap fails its unit (`--retry-failed` redoes it). The plan, the estimate and the question before a run say the cap in effect (`cap: …`). Does not apply to claude-code (the CLI has no output cap): typed, noted on stderr and ignored. | 8 000 per unit |
 | `--concurrency N` | Model calls in flight at once. | `4` |
 | `--max-lines N` | Source lines shown per unit before the middle is elided. Replaces the definition's `context.maxLines`. | the definition's, `200` |
 | `--no-directories` | Do not show each prompt the directories above its unit (`context.directories: false`). Shown by default: adding or renaming a file then asks again every unit written below its directory. Replaces the definition's `context.directories`. See [directories](#directories). | shown |
@@ -155,6 +155,7 @@ walk plan (adhoc): 77 units in 8 layers
   selection: 1 dependency of the selection is not walked (1 unselected); without a record, shown as NOT EXPLAINED
   --closure dependencies adds 2 units (operation 2, type 0, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
+  cap: 8 000 completion tokens per unit a call answers (the default; a cycle of n units: n × 8 000); --max-tokens N sets one per call
   total: 2 calls, ~1622 prompt tokens in, ~1000 completion tokens out
 ```
 

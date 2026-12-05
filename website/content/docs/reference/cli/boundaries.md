@@ -33,7 +33,7 @@ codegraph boundaries <propose|audit> [model.jsonl] [--out FILE] [--name NAME] [-
 | `--provider NAME` | propose: where the two calls go, as for [`walk`](/docs/reference/cli/walk/). | `auto` |
 | `--claude-path FILE` | propose: the Claude Code binary. | — |
 | `--model SLUG` | propose: the model slug. | per provider |
-| `--max-tokens N` | propose: cap on the tokens one answer may use. | — |
+| `--max-tokens N` | propose: cap on the tokens the answer may use (reasoning included). Omitted, none: the provider assumes the model's full output window — `explain`'s and `walk`'s per-unit default does not apply to this call (the audit's walk is a walk and takes it). | — |
 | `--boundaries FILE` | audit, required: the boundaries file the audit walk was run with. | — |
 | `--store FILE` | audit: the walk's store. | `<model>.boundaries-audit.walk.db` |
 | `--per-rule N` | audit: rows sampled per rule; the shipped walk's `sample.perRule`. | `5` |

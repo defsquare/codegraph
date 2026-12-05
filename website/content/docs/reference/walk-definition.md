@@ -50,6 +50,7 @@ walk plan (audit): 77 units in 8 layers
   selection: 13 dependencies of the selection are not walked (12 unselected, 1 trivial, skipped); without a record, shown as NOT EXPLAINED
   --closure all adds 24 units (operation 19, type 5, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
+  cap: 8 000 completion tokens per unit a call answers (the default; a cycle of n units: n × 8 000); --max-tokens N sets one per call
   total: 4 calls, ~4042 prompt tokens in, ~2240 completion tokens out
 ```
 
@@ -308,6 +309,7 @@ walk plan (adhoc): 77 units in 8 layers
   selection: 1 dependency of the selection is not walked (1 unselected); without a record, shown as NOT EXPLAINED
   --closure dependencies adds 2 units (operation 2, type 0, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
+  cap: 8 000 completion tokens per unit a call answers (the default; a cycle of n units: n × 8 000); --max-tokens N sets one per call
   total: 2 calls, ~1622 prompt tokens in, ~1000 completion tokens out
 ```
 
