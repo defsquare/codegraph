@@ -18,6 +18,7 @@ import {
   type FieldDecl as DataOpField,
   type ModuleDecl as DataOpModule,
   type StructDecl,
+  typeTableOf as dataOpTypeTableOf,
 } from "@codegraph/dataop";
 import { lowerBehaviour } from "./behaviour.js";
 import { assignContexts, contextMap, type ContextAssignment, type ContextUnit } from "./context-map.js";
@@ -183,7 +184,8 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
     notLowered: {},
     qualifiedNames: 0,
     owners: { "rule 1": 0, "rule 2": 0, "rule 3": 0, "rule 4": 0 },
-    implied: { commands: 0, queries: 0, errorEvents: 0, services: 0 },
+    implied: { commands: 0, queries: 0, errorEvents: 0, services: 0, afterOperation: { commands: 0, queries: 0, qualified: 0 } },
+    unwrapped: {},
   };
   const count = (reason: NotLoweredReason, by = 1): void => {
     tally.notLowered[reason] = (tally.notLowered[reason] ?? 0) + by;
@@ -295,6 +297,8 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   const render = (expr: TypeExpr): string => {
     switch (expr.k) {
       case "named": {
+        const unwrapped = asyncArgument(expr);
+        if (unwrapped !== undefined) return render(unwrapped);
         const entity = graph.entity(expr.type);
         let head = "?";
         if (entity !== undefined) {
@@ -326,15 +330,49 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
     }
   };
   const opaque = (text: string): DomainType => ({ k: "opaque", text: /[\r\n]/u.test(text) ? "?" : text });
+  /** What an `async` wrapper of the table holds (`Promise<T>` → `T`): lowered and rendered in its place (M31j). */
+  function asyncArgument(expr: TypeExpr): TypeExpr | undefined {
+    return expr.k === "named" && expr.args?.length === 1 && stubMeaning(expr.type) === "async" ? expr.args[0] : undefined;
+  }
+  /** The names of the `async` wrappers a written type holds, anywhere in it, once each: what the summary counts. */
+  const awaitedIn = (expr: TypeExpr | undefined): string[] => {
+    const found = new Set<string>();
+    const walk = (item: TypeExpr): void => {
+      switch (item.k) {
+        case "named":
+          if (asyncArgument(item) !== undefined) found.add(entityName(graph.entity(item.type) as Entity) ?? "?");
+          for (const arg of item.args ?? []) walk(arg);
+          return;
+        case "array":
+        case "nullable":
+          return walk(item.of);
+        case "union":
+          return item.of.forEach(walk);
+        case "function":
+          item.params.forEach(walk);
+          if (item.returns !== undefined) walk(item.returns);
+          return;
+        default:
+          return;
+      }
+    };
+    if (expr !== undefined) walk(expr);
+    return [...found].sort(compareText);
+  };
 
   interface Lowered {
     readonly type: DomainType;
     readonly optional: boolean;
   }
+  /** A typed entity's type, the `async` wrappers it dropped named: counted where it is printed. */
+  interface Typed extends Lowered {
+    readonly awaited: readonly string[];
+  }
   const plain = (type: DomainType): Lowered => ({ type, optional: false });
   const lowerNamed = (id: EntityId, whole: TypeExpr | undefined, args: readonly TypeExpr[], lang: DomainTypeTable): Lowered => {
     const meaning = stubMeaning(id);
     const fallback = (): Lowered => plain(opaque(whole === undefined ? render({ k: "named", type: id }) : render(whole)));
+    if (meaning === "async") return args.length === 1 ? lowerExpr(args[0] as TypeExpr, lang) : fallback();
     if (meaning === undefined || meaning === "list" || meaning === "set" || meaning === "map" || meaning === "optional") {
       if (meaning === "optional" && args.length === 1) {
         const inner = lowerExpr(args[0] as TypeExpr, lang);
@@ -375,13 +413,27 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
     }
   }
   /** A typed entity's type: its expression, else its declared head, else `opaque "?"`. */
-  const typeOf = (entity: Entity): Lowered => {
+  const typeOf = (entity: Entity): Typed => {
     const table = tableOf(entity.id);
     const expr = keyOf<TypeExpr>(entity, "typeExpr");
-    if (expr !== undefined) return lowerExpr(expr, table);
+    if (expr !== undefined) return { ...lowerExpr(expr, table), awaited: awaitedIn(expr) };
     const declared = keyOf<EntityId>(entity, "declaredType");
-    if (declared !== undefined) return lowerNamed(declared, undefined, [], table);
-    return plain(opaque("?"));
+    if (declared !== undefined) return { ...lowerNamed(declared, undefined, [], table), awaited: [] };
+    return { ...plain(opaque("?")), awaited: [] };
+  };
+  /** A printed type that dropped `async` wrappers, counted once per position: a field, an identity, a parameter, a return. */
+  const noteAwaited = (names: readonly string[]): void => {
+    for (const name of names) tally.unwrapped[name] = (tally.unwrapped[name] ?? 0) + 1;
+  };
+  /** A return whose `async` wrapper holds what says no value (`Promise<void>`): no return, as `void` is (dataop's table). */
+  const returnsNothing = (entity: Entity): boolean => {
+    let expr = keyOf<TypeExpr>(entity, "typeExpr");
+    let unwrapped = false;
+    for (let inner = expr === undefined ? undefined : asyncArgument(expr); inner !== undefined; inner = asyncArgument(inner)) {
+      expr = inner;
+      unwrapped = true;
+    }
+    return unwrapped && expr?.k === "primitive" && dataOpTypeTableOf(langById.get(entity.id) ?? "").noValue.includes(expr.name);
   };
   /** Whether a typed entity's written type names a struct anywhere in it. */
   const mentions = (entity: Entity, target: EntityId): boolean => {
@@ -445,9 +497,11 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
         const chosen = byAnswer ?? byAnnotation[0];
         const entity = chosen === undefined ? undefined : fieldEntity(chosen);
         if (chosen !== undefined && entity !== undefined) {
+          const typed = typeOf(entity);
+          noteAwaited(typed.awaited);
           identity = {
             name: chosen.name,
-            type: typeOf(entity).type,
+            type: typed.type,
             from: byAnswer !== undefined ? "answer" : "annotation",
             entities: [chosen.entity],
             evidence: ev(chosen.anchor, byAnswer !== undefined ? "claimed" : "derived"),
@@ -470,7 +524,8 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
         if (identity !== undefined && field.entity === identity.entities[0]) continue;
         const entity = fieldEntity(field);
         if (entity === undefined) continue;
-        const { type, optional } = typeOf(entity);
+        const { type, optional, awaited } = typeOf(entity);
+        noteAwaited(awaited);
         const base = { entities: [field.entity], findings: [] };
         if (KINDS_WITH_REFERENCES.has(draft.kind)) {
           if (type.k === "ref" && isEntityElement(type.ref.entity)) {
@@ -614,6 +669,8 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
     names,
     typeOf,
     render: renderEntity,
+    returnsNothing,
+    noteAwaited,
   });
   tally.owners = behaviour.owners;
   tally.implied = behaviour.impliedCounts;

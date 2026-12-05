@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { parseBoundaries } from "@codegraph/analyzer";
 import { DOMAIN_KEYWORDS, isBareName, printName } from "../src/index.js";
 import { lex } from "../src/grammar.js";
 import { closureViolations, lexicalViolations } from "../src/properties.js";
-import { field, lowered, named, pkg, type, typeReading } from "./toy.js";
+import { field, lowered, method, moduleReading, named, operationReading, pkg, type, typeReading } from "./toy.js";
 
 /**
  * PLAN.md §31.11, property 1: every name printed is one the grammar can read,
@@ -33,6 +34,22 @@ describe("every keyword of domain.ebnf, as every kind of name", () => {
     expect(text).toContain(`entity @"${word}" :: `);
     expect(text).toContain(`@"${word}" : `);
     expect(text).toMatch(new RegExp(`\\n\\s+@"${word}"\\n\\s+// source: T\\.java:1-1 declared\\n`, "u"));
+  });
+
+  it.each(DOMAIN_KEYWORDS)("%s as an entry point's code name: the command named after it is quoted, and the text parses", (word) => {
+    // An entry whose reading names no command takes its operation's own name (M31j): a name like any other.
+    const M = "ts:src%2Fweb.ts";
+    const OP = `${M}/${word}`;
+    const { model, text } = lowered(
+      { lang: "ts", schemaVersion: "1.5.0", entities: [pkg(M, "src/web.ts", { kind: "module" }), method(OP, word, M, { kind: "function", receiver: false, file: "src/web.ts" })] },
+      { [M]: moduleReading({ serviceKind: "applicationService" }), [OP]: operationReading({ name: "Handle it", safe: false }) },
+      { boundaries: parseBoundaries({ kind: "codegraph.boundaries/1", lang: "ts", inbound: { operations: { [word]: "inbound command" } } }) },
+    );
+    expect(model.summary.implied.afterOperation.commands).toBe(1);
+    expect(text).toContain(`command ${printName(word, "type")} {`);
+    expect(text).toContain(`"Handle it" on ${printName(word, "type")}`);
+    expect(lexicalViolations(text)).toEqual([]);
+    expect(closureViolations(text)).toEqual([]);
   });
 
   it("the keyword list is the EBNF's terminal words, less the letters of its character classes and its compact units, plus the additions' words", () => {

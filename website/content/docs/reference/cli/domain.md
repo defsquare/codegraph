@@ -119,7 +119,7 @@ context Src observed {
 | Basis | Means |
 |---|---|
 | `declared` | a fact of the code model: a field, an enum value, an operation written in its type, an import |
-| `derived` | computed from facts: a reference's cardinality, an identity an annotation marks, an operation's owner by its writes or its signature |
+| `derived` | computed from facts: a reference's cardinality, an identity an annotation marks, an operation's owner by its writes or its signature, a command or query named after its entry point's operation |
 | `claimed` | an answer of explain's whose references passed its checks: a concept, a description, an identity, a precondition, an event. Never a fact |
 | `said` | a person's file: the contexts file's contexts, subdomains and map patterns; a map entry no import places |
 
@@ -132,8 +132,8 @@ context Src observed {
 | `unowned-operation` | an operation written in no type that no rule gives an owner |
 | `misplaced-behaviour` | an operation owned by a service writes the fields of an entity |
 | `safe-disagrees` | `safe` answered where the operation or what it reaches writes; `unsafe` where nothing is written and no call leaves the corpus |
-| `implied-command` | a command no type declares, implied by an entry point the boundaries file classifies |
-| `implied-query` | a query no type declares, implied by an entry point |
+| `implied-command` | a command no type declares, implied by an entry point the boundaries file classifies; named by the entry's answer (`claimed`), or, where the answer names none, after the operation's own code name (`derived`) |
+| `implied-query` | a query no type declares, implied by an entry point; named as an implied command is |
 | `implied-event` | an error event no type declares, named by an operation's answer; the text says what evidences it: the throw site on its line, or none |
 | `unraised-event` | an event type no operation emits or raises |
 | `unanchored-precondition` | a precondition the answer gave no line |
@@ -142,6 +142,10 @@ context Src observed {
 | `unknown-state` | an answered state is no constant of the enum its field is typed by |
 | `unqualified-dependency` | with `--contexts`: one context imports another and the file states no pattern for the two |
 | `mutual-dependency` | with `--contexts`: two contexts import each other, so the imports tell no position |
+
+**Commands and queries from the entry points.** With `--boundaries`, each inbound command, request or query that handles no command type implies a `command` (an inbound request whose reach writes) or a `query` (one whose reach writes nothing), its fields the entry's parameters. Its name is the one the entry's answer gives in `handles`. Explain asks `handles` of command handlers only, so a read endpoint usually answers none: the element is then named after the operation's own code name (`query @"showOwner"`), `derived`, never a name made up. Two entries of one code name, or a code name another element holds, are printed qualified by their type (`@"OwnerController.processCreationForm"`), then their module; one that qualification does not set apart (two overloads of one type) is counted, not printed. The summary's `implied:` line says how many were named by the answer and how many after their operation.
+
+**Types.** A TypeScript `Promise<T>` is printed as `T` wherever it is written (a field, a parameter, a return): asynchrony is no domain fact. `Promise<void>` returns nothing, as `void` does. The summary counts the types printed without their wrapper. Other languages' wrappers (`CompletableFuture`, `Task`) are printed as the code writes them.
 
 **Directories.** `--level directory` makes each domain module the directory of its files, through the same fold as [`analyze --level directory`](/docs/reference/cli/analyze/); `--depth N` folds to the directory N segments below the model root. A folded module is described by its directory's own explanation when `explain` was asked the directory level; else it has none, and the summary counts it. Where the extractor writes no directory (Java, C#…) the text is the same at both levels.
 

@@ -103,7 +103,7 @@ function operation(op: OperationDecl): string[] {
     : `${printName(op.name, "identifier")}(${params})${returns}${description(op.description)}`;
   const notes: string[] = [...grounded(op)];
   if (op.description !== undefined && op.evidence.basis !== "claimed") notes.push(ADDITIONS.claimedDescription);
-  if (op.handles !== undefined && !commandForm(op)) notes.push(ADDITIONS.unheld(`handles ${op.handles.name}, claimed`, `a ${op.form} operation has no command-triggered form`));
+  if (op.handles !== undefined && !commandForm(op)) notes.push(ADDITIONS.unheld(`handles ${op.handles.name}, ${op.handles.basis}`, `a ${op.form} operation has no command-triggered form`));
   const safety = `${op.safety.safe ? "safe" : "unsafe"}${op.safety.idempotent ? " idempotent" : ""}`;
   const clauses: string[] = [];
   if (op.form === "operation" || op.form === "value") clauses.push(safety, ...indent(grounded(op.safety)));

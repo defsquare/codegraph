@@ -11,12 +11,17 @@ import type { Primitive } from "./model.js";
  * `name`, as dataop matches it, and never on an id.
  */
 
-export type StubMeaning = Primitive | "list" | "set" | "map" | "optional";
+/**
+ * `async`: a wrapper that says WHEN a value comes, not what it is (TypeScript's `Promise`). A use with one type
+ * argument is lowered, and rendered, as that argument: asynchrony is no domain fact (M31j). `.dataop`'s own table
+ * has no such row: its text keeps the wrapper.
+ */
+export type StubMeaning = Primitive | "list" | "set" | "map" | "optional" | "async";
 
 export interface StubRow {
   readonly module: string;
   readonly name: string;
-  /** `list`, `set` and `optional` apply to a use with one type argument, `map` to one with two. */
+  /** `list`, `set`, `optional` and `async` apply to a use with one type argument, `map` to one with two. */
   readonly as: StubMeaning;
 }
 
@@ -95,6 +100,7 @@ const TS_TABLE: DomainTypeTable = {
     { module: "<lib>", name: "Map", as: "map" },
     { module: "<lib>", name: "ReadonlyMap", as: "map" },
     { module: "<lib>", name: "Date", as: "datetime" },
+    { module: "<lib>", name: "Promise", as: "async" },
   ],
   identityAnnotations: [],
 };
