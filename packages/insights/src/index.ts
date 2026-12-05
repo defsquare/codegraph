@@ -9,6 +9,7 @@
  *   spec.ts         THE SEAM: `WalkSpec`, what a walk decides and the engine does not
  *   explain-spec.ts the built-in walk: Specy rules, words, blocks, templates, quote, estimate
  *   rules.ts        what is kept of an operation's rules: the line, the facts, the count (M30b)
+ *   references.ts   what is kept of prompt 3's references: ids, fields and lines the prompt showed (M31b)
  *   ddd.ts          the Specy domain vocabulary, restated
  *   schema.ts       Zod blocks and records → types, validators, strict JSON Schema
  *   units.ts        what gets explained (operations, types, modules; directories when named) + template rule
@@ -19,6 +20,7 @@
  *   fingerprint.ts  Merkle fingerprints for incremental runs
  *   template.ts     blocks for trivial members, no model call
  *   plan.ts         statuses and estimates before spending anything
+ *   entries.ts      which entries stood alone in a store's last run: the stamp, and a run's set against it (M31d)
  *   selection.ts    which units a walk asks: includes, excludes, levels, closure, trivial, reach → `inScope`
  *   sample.ts       the audit's sample: N rows per inbound rule, by a hash of the ids (IN-14)
  *   reach.ts        breadth-first distance from the roots, per unit: the root units a top-down order starts from
@@ -38,6 +40,7 @@
 export * from "./spec.js";
 export * from "./explain-spec.js";
 export * from "./rules.js";
+export * from "./references.js";
 export * from "./rules-report.js";
 export * from "./ddd.js";
 export * from "./schema.js";
@@ -49,6 +52,7 @@ export * from "./prompt.js";
 export * from "./fingerprint.js";
 export * from "./template.js";
 export * from "./plan.js";
+export * from "./entries.js";
 export * from "./selection.js";
 export * from "./reach.js";
 export * from "./sample.js";

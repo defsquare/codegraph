@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClaudeCodeDiscovery } from "../src/claude-code-discovery.js";
 import { CLAUDE_CODE_SCAFFOLD_TOKENS } from "../src/claude-code.js";
-import { clientFromEnv, clientFromResolution, isConfigured, missingVariables, promptOverhead, resolveProvider } from "../src/providers.js";
+import { OPENROUTER_ENVELOPE_TOKENS, clientFromEnv, clientFromResolution, isConfigured, missingVariables, promptOverhead, resolveProvider } from "../src/providers.js";
 
 const OR = { OPENROUTER_API_KEY: "sk-or" };
 const CF = { CLOUDFLARE_API_TOKEN: "cf", CLOUDFLARE_ACCOUNT_ID: "acc" };
@@ -10,10 +10,17 @@ const FOUND: ClaudeCodeDiscovery = { location: { path: CLAUDE, source: "PATH" },
 const NOT_FOUND: ClaudeCodeDiscovery = { location: undefined, reason: "no claude on PATH or in a known install location" };
 
 describe("promptOverhead", () => {
-  it("is nothing on the key adapters; on Claude Code, its scaffolding per call with the response schema in the prompt", () => {
-    expect(promptOverhead("openrouter")).toEqual({ perCall: 0, schema: false });
+  it("is a fixed envelope on OpenRouter, nothing on Cloudflare (unmeasured); on Claude Code, its scaffolding per call with the response schema in the prompt", () => {
+    expect(promptOverhead("openrouter")).toEqual({ perCall: OPENROUTER_ENVELOPE_TOKENS, schema: false });
     expect(promptOverhead("cloudflare")).toEqual({ perCall: 0, schema: false });
     expect(promptOverhead("claude-code")).toEqual({ perCall: CLAUDE_CODE_SCAFFOLD_TOKENS, schema: true });
+  });
+
+  it("keeps OpenRouter's envelope inside what the two live runs of prompt 3 measured", () => {
+    // gpt-5.6-luna, 106 and 4,169 calls: billed − characters/4 per call = +251…+264 on PetClinic, +246…+251 on a
+    // TypeScript corpus (the run's totals against its estimate; the fit's per-level figures weighted by calls).
+    expect(OPENROUTER_ENVELOPE_TOKENS).toBeGreaterThanOrEqual(246);
+    expect(OPENROUTER_ENVELOPE_TOKENS).toBeLessThanOrEqual(264);
   });
 
   it("keeps Claude Code's scaffolding inside what the live run measured", () => {

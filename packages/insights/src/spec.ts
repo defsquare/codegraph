@@ -95,6 +95,18 @@ export interface WalkSpec {
    * never by the chain, so it re-asks that unit and nothing above it. Absent, or undefined for a unit: nothing.
    */
   readonly asks?: (pack: ContextPack) => JsonValue | undefined;
+  /**
+   * What each record the walk writes carries as `prompt` (PLAN.md §31.4): explain's is `PROMPT_VERSION`, which tells
+   * its two block shapes apart. Absent: no key on the record (a walk's blocks are its definition's). The fingerprint
+   * hashes it too; absent, `PROMPT_VERSION` — one version for every walk (PLAN.md §31.14, ruling 10).
+   */
+  readonly prompt?: string;
+  /**
+   * The levels whose prompts list, under `## Types named`, the corpus types a fully shown member's signature, field
+   * accesses, calls and throw sites name — each once, by its id (PLAN.md §31.3) — so an answer can refer to one it was
+   * not quoted. Absent, or false for a level: no section, nothing collected, every hash as before.
+   */
+  readonly namesTypes?: (level: Level) => boolean;
 }
 
 /** The schema a prompt's answer is validated against: the level's block, or a cycle's `members` of it. */

@@ -15,12 +15,15 @@ import {
   estimateTokens,
   insightsStorePathFor,
   responseJsonSchema,
+  RULES_ANSWER_BLOCKS,
+  cycleResponseSchema,
+  strictJsonSchema,
   sqliteInsightsStore,
   type InsightRecord,
   type InsightsStore,
   INSIGHTS_DB_VERSION,
 } from "@codegraph/insights";
-import { CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_SCAFFOLD_TOKENS, LlmError, PROVIDERS, fakeLlmClient, type LlmClient, type LlmRequest, type Provider } from "@codegraph/llm";
+import { CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_SCAFFOLD_TOKENS, LlmError, OPENROUTER_ENVELOPE_TOKENS, PROVIDERS, fakeLlmClient, type LlmClient, type LlmRequest, type Provider } from "@codegraph/llm";
 import { EXIT, UsageError } from "../src/exit.js";
 import { captureIo } from "../src/io.js";
 import { run } from "../src/main.js";
@@ -80,13 +83,13 @@ function answer(request: LlmRequest): unknown {
     const short = id.slice(id.lastIndexOf("/") + 1);
     const words = [...wordsAsked(request.user, id)].map(([word, identifiers]) => ({ word, in: identifiers, concern: "domain", sense: `${word} in ${short}`, meaning: `What ${word} means in ${short}.`, confidence: 0.7 }));
     if (level === "operation") {
-      return { name: short, description: `Explains ${short}.`, safe: false, idempotent: null, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], ...(JSON.stringify(request.schema.jsonSchema).includes('"rules"') ? { rules: [] } : {}), domainTerms: [], words, confidence: 0.6 };
+      return { name: short, description: `Explains ${short}.`, safe: false, idempotent: null, handles: null, emits: [], preconditions: [], usesSpi: [], ...(JSON.stringify(request.schema.jsonSchema).includes('"rules"') ? { rules: [] } : {}), words, confidence: 0.6 };
     }
     if (level === "type") {
-      return { name: short, description: `Type ${short}.`, concept: "entity", eventKind: null, interfaceRole: null, aggregateRoot: null, containedIn: null, syncPattern: null, identity: null, fields: [], invariants: [], stateMachine: null, relatesTo: [], exposes: [], dependsOn: [], domainTerms: [], words, confidence: 0.6 };
+      return { name: short, description: `Type ${short}.`, concept: "entity", eventKind: null, interfaceRole: null, syncPattern: null, identity: null, contains: [], repositoryFor: null, about: null, sourcedFrom: null, invariants: [], stateMachine: null, words, confidence: 0.6 };
     }
     const glossary = glossaryAsked(request.user).map((word) => ({ word, concern: "domain", sense: `${word} in ${short}`, meaning: `What ${word} means in ${short}.`, polysemous: false, senses: [] }));
-    return { name: short, description: `Module ${short}.`, apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words, glossary, confidence: 0.5 };
+    return { name: short, description: `Module ${short}.`, serviceKind: null, boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words, glossary, confidence: 0.5 };
   };
   const cycle = /Return one entry per id: (.+)\./u.exec(request.user)?.[1];
   return cycle === undefined ? block(unitId) : { members: cycle.split(", ").map((id) => ({ id, block: block(id) })) };
@@ -293,7 +296,7 @@ describe("explain runs the walk against the model client", () => {
     const text = disk.get(OUT);
     expect(text).toBeDefined();
     const file = decodeInsights(text!);
-    expect(file.header.kind).toBe("codegraph.insights/1");
+    expect(file.header.kind).toBe("codegraph.insights/2");
     expect(file.header.metamodel).toBe("specy.domain/3");
     expect(file.truncated).toBe(false);
     expect(file.eof?.generatedAt).toBe("2026-09-02T10:00:00.000Z");
@@ -625,7 +628,7 @@ describe("explain works against the insights store; the side-car is its export (
     const empty = seamWith({});
     await expect(explainCommand(options(["--out", OUT, "--export"]), captureIo(), empty.seam)).rejects.toThrow(/no insights store/u);
     const junk = seamWith({}, new Map([[resolve("/virtual/junk.jsonl"), "{}\n"]]));
-    await expect(explainCommand(options(["--out", OUT, "--import", "/virtual/junk.jsonl"]), captureIo(), junk.seam)).rejects.toThrow(/not a codegraph\.insights\/1 side-car/u);
+    await expect(explainCommand(options(["--out", OUT, "--import", "/virtual/junk.jsonl"]), captureIo(), junk.seam)).rejects.toThrow(/not a codegraph\.insights\/2 side-car/u);
     expect(junk.stores.size).toBe(0);
   });
 
@@ -705,7 +708,7 @@ describe("explain asks an operation its rules (PLAN.md §30)", () => {
       expect(asksRules(call)).toBe(false);
     }
     const file = decodeInsights(machine.disk.get(OUT)!);
-    expect(file.header.walk).toMatchObject({ name: "explain", version: "2" });
+    expect(file.header.walk).toMatchObject({ name: "explain", version: "3" });
     expect(file.records.every((record) => !("rules" in record.block))).toBe(true);
     // The two questions differ in the operation's system message alone.
     const byDefault = seamWith({ OPENROUTER_API_KEY: KEY });
@@ -744,7 +747,8 @@ describe("explain asks an operation its rules (PLAN.md §30)", () => {
     expect(ruled.completionTokens - plain.completionTokens).toBe(ruled.rules.completionTokens);
     expect(ruled.assumptions.completionTokens).toContain(`${COMPLETION_TOKENS_PER_RULE} per rule`);
     // M30e: the figure is no longer an assumption, and the sentence says what it rests on.
-    expect(ruled.assumptions.completionTokens).toContain("fitted on two live runs");
+    expect(ruled.assumptions.completionTokens).toContain("fitted on two live runs of prompt 3");
+    expect(ruled.assumptions.completionTokens).not.toContain("prompt 2");
     expect(ruled.assumptions.completionTokens).not.toContain("no live run");
     expect("rules" in plain).toBe(false);
     expect(plain.assumptions.completionTokens).not.toContain("per rule");
@@ -1090,7 +1094,7 @@ describe("explain runs the installed Claude Code as a provider (PLAN.md §21, M2
     expect(quiet.stderr()).not.toContain("--max-tokens does not apply");
   });
 
-  it("--estimate on claude-code counts the scaffolding and schema Claude Code adds to every prompt, and says so; a key provider adds nothing", async () => {
+  it("--estimate on claude-code counts the scaffolding and schema Claude Code adds to every prompt, and says so; OpenRouter its envelope", async () => {
     const estimate = async (args: string[], machine: ReturnType<typeof seamWith>) => {
       const io = captureIo();
       expect(await explainCommand(options(["--out", OUT, "--estimate", ...args]), io, machine.seam)).toBe(EXIT.OK);
@@ -1101,16 +1105,20 @@ describe("explain runs the installed Claude Code as a provider (PLAN.md §21, M2
     expect(local.calls).toBe(keyed.calls);
     expect(local.completionTokens).toBe(keyed.completionTokens);
     const levels = ["operation", "type", "module"] as const;
-    const schemas = levels.flatMap((level) => (["block", "scc"] as const).map((shape) => estimateTokens(JSON.stringify(responseJsonSchema(level, shape)))));
-    const added = local.promptTokens - keyed.promptTokens;
+    // Explain asks an operation its rules by default: that schema is sent, and it is the largest since prompt 3.
+    const ruled = [RULES_ANSWER_BLOCKS.operation, cycleResponseSchema(RULES_ANSWER_BLOCKS.operation)].map((zod) => estimateTokens(JSON.stringify(strictJsonSchema(zod))));
+    const schemas = [...ruled, ...levels.flatMap((level) => (["block", "scc"] as const).map((shape) => estimateTokens(JSON.stringify(responseJsonSchema(level, shape)))))];
+    // Over the bare characters / 4: OpenRouter adds its envelope per call, Claude Code its scaffolding and the schema.
+    const bare = keyed.promptTokens - keyed.calls * OPENROUTER_ENVELOPE_TOKENS;
+    const added = local.promptTokens - bare;
     expect(added).toBeGreaterThan(keyed.calls * CLAUDE_CODE_SCAFFOLD_TOKENS);
     expect(added).toBeLessThanOrEqual(keyed.calls * (CLAUDE_CODE_SCAFFOLD_TOKENS + Math.max(...schemas)));
     expect(local.assumptions.promptTokens).toContain(`${CLAUDE_CODE_SCAFFOLD_TOKENS} per call + the response schema (claude-code)`);
-    expect(keyed.assumptions.promptTokens).toBe("characters of the rendered prompts / 4");
+    expect(keyed.assumptions.promptTokens).toBe(`characters of the rendered prompts / 4, + ${OPENROUTER_ENVELOPE_TOKENS} per call (openrouter)`);
 
     const said = `plus ${String(CLAUDE_CODE_SCAFFOLD_TOKENS).replace(/\B(?=(\d{3})+(?!\d))/gu, " ")} per call and the response schema that claude-code adds to every prompt`;
     expect(await estimate(["--provider", "claude-code"], seamWith({ HOME }, binary(KNOWN)))).toContain(said);
-    expect(await estimate([], seamWith({ OPENROUTER_API_KEY: KEY }))).not.toContain("per call");
+    expect(await estimate([], seamWith({ OPENROUTER_API_KEY: KEY }))).toContain(`plus ${OPENROUTER_ENVELOPE_TOKENS} per call that openrouter adds to every prompt`);
   });
 
   it("a 402 from claude-code aborts the run without the --max-tokens hint, which is a key provider's", async () => {

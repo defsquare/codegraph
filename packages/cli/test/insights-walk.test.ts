@@ -243,7 +243,7 @@ describe("codegraph insights --walk N: no store, or another walk's", () => {
       expect(err).toContain("--walk NAME reads N's");
       expect(sha256(other)).toBe(before);
       // explain's store is not a walk's, nor the reverse.
-      expect(insights("--walk", "risk", "--store", explainStore).err).toContain('of the walk "explain" (codegraph.insights/1), not of the walk "risk"');
+      expect(insights("--walk", "risk", "--store", explainStore).err).toContain('of the walk "explain" (codegraph.insights/2), not of the walk "risk"');
       expect(insights("--walk", "explain", "--store", walkStore).err).toContain('of the walk "risk" (codegraph.walkRecords/1), not of the walk "explain"');
     } finally {
       rmSync(other, { force: true });

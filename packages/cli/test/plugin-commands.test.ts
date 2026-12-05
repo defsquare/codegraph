@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COMMAND_NAMES, parseInvocation, UsageError, type Invocation } from "../src/args.js";
-import { commandLines, pluginFiles, prose, readPlugin, readRepo, skills, PLUGIN_ROOT, REPO_ROOT, type CommandLine } from "./plugin-support.js";
+import { commandLines, fences, pluginFiles, prose, readPlugin, readRepo, skills, PLUGIN_ROOT, REPO_ROOT, type CommandLine } from "./plugin-support.js";
 
 /**
  * EVERY COMMAND A SKILL WRITES EXISTS (PLAN.md §24.8).
@@ -40,6 +40,8 @@ const PLACEHOLDERS: Readonly<Record<string, string>> = {
   IN: "0.10",
   OUT: "0.60",
   STDLIB: '["java.*"]',
+  // Step 5: the boundaries file every explain passes (PLAN.md §31.6), the behaviour skill's or step 4's table.
+  BOUNDARIES: "/repo/.codegraph/queries/11-stack.json",
   // The behaviour skill: one entry point's id, pasted from the inventory.
   ENTRY: "java:com.acme.order/OrderService.place(Order)",
   CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT,
@@ -170,7 +172,7 @@ describe("the hazards a command line can carry (PLAN.md §24.9)", () => {
    */
   it("answers a confirmation only after the person's yes, for a stated scope, provider and bound", () => {
     const confirmed = cliLines.filter((line) => line.words.includes("--yes") || line.words.includes("-y"));
-    expect(confirmed.map((line) => line.at.replace(/:\d+$/, ""))).toEqual(["skills/discover-5-meaning/SKILL.md"]);
+    expect(confirmed.map((line) => line.at.replace(/:\d+$/, ""))).toEqual(["skills/discover-5-meaning/SKILL.md", "skills/discover-6-domain/SKILL.md"]);
     const [run] = confirmed;
     const invocation = parse(run!);
     if (invocation.kind !== "run" || invocation.command !== "explain") throw new Error(`${run!.at} is not an explain run`);
@@ -199,10 +201,70 @@ describe("the hazards a command line can carry (PLAN.md §24.9)", () => {
     expect(explains[0]!.words, "the plan comes first").toContain("--dry-run");
   });
 
+  /**
+   * The same principle on step 6's one paid line (PLAN.md §31.8): `domain contexts` is one call, so its bound is
+   * the command's own; it states the provider agreed at intake, an estimate with that provider stands before it,
+   * and the prose between the two asks for an explicit yes.
+   */
+  it("proposes a contexts file only after the person's yes, with a stated provider, its estimate first", () => {
+    const skill = skills().find((candidate) => candidate.name === "discover-6-domain")!;
+    const lines = commandLines(skill.path, skill.text).filter((line) => line.words[1] === "domain" && line.words[2] === "contexts");
+    expect(lines).toHaveLength(2);
+    const [estimate, run] = lines.map((line) => {
+      const parsed = parse(line);
+      if (parsed.kind !== "run" || parsed.command !== "domain-contexts") throw new Error(`${line.at} is not domain contexts`);
+      return { line, options: parsed.options as { provider: string; estimate: boolean; dryRun: boolean; yes: boolean } };
+    });
+    expect([estimate!.options.estimate, estimate!.options.yes]).toEqual([true, false]);
+    expect([run!.options.estimate, run!.options.dryRun, run!.options.yes]).toEqual([false, false, true]);
+    for (const item of [estimate!, run!]) expect(item.options.provider, `${item.line.at}: a stated provider`).not.toBe("auto");
+    expect(prose(skill.text).replace(/\s+/gu, " ")).toMatch(/Only after an explicit yes/);
+  });
+
+  /**
+   * PLAN §31.6: an entry a boundaries file classifies is an operation unit of its own, and a store built with the file
+   * refuses a run without it. So the plan, the estimate, the scoped estimate and the run of step 5 all read the same
+   * file, and none of them declines it.
+   */
+  it("passes step 5's boundaries file to each of its four explain commands", () => {
+    const skill = skills().find((candidate) => candidate.name === "discover-5-meaning")!;
+    const explains = commandLines(skill.path, skill.text).filter((line) => line.words[1] === "explain");
+    expect(explains.length).toBe(4);
+    for (const line of explains) {
+      const parsed = parse(line);
+      if (parsed.kind !== "run" || parsed.command !== "explain") throw new Error(`${line.at} is not explain`);
+      const options = parsed.options as { boundaries?: string; noBoundaries: boolean };
+      expect(options.boundaries, `${line.at} reads no boundaries file`).toBe(PLACEHOLDERS["BOUNDARIES"]);
+      expect(options.noBoundaries, `${line.at} declines the file`).toBe(false);
+    }
+    const text = prose(skill.body);
+    expect(text).toContain("$WS/behaviour/boundaries.json");
+    expect(text).toContain("$WS/queries/11-stack.json");
+    expect(text).toContain("steps.meaning.boundaries");
+  });
+
   it("writes a query's rows and a report into the workspace, never beside the plugin", () => {
     for (const path of MARKDOWN) {
       for (const match of readPlugin(path).matchAll(/>\s*"?(\$\{?[A-Za-z_]+\}?[^\s"]*)/g)) {
         expect(match[1], `${path}: a redirection outside the workspace`).toMatch(/^\$WS\/|^\$EXCLUDE$/);
+      }
+    }
+  });
+
+  /**
+   * A path a skill tells another tool to read (`.codegraph/reports/$ROOT.domain-summary.txt`, handed to Specy's
+   * skill) is one of its own commands' outputs: a per-root file of the workspace is written by `--out`, `>` or `2>`
+   * in that skill's bash blocks, under the same name below `$WS`.
+   */
+  it("names, for another tool to read, only the per-root files its own commands write", () => {
+    for (const skill of skills()) {
+      const bash = fences(skill.text)
+        .filter((fence) => fence.lang === "bash")
+        .map((fence) => fence.text)
+        .join("\n");
+      for (const match of skill.text.matchAll(/`\.codegraph\/([^`\s]*\$ROOT[^`\s]*)`/g)) {
+        const written = new RegExp(`(?:--out|2?>)\\s+"\\$WS/${match[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`);
+        expect(bash, `${skill.name}: .codegraph/${match[1]!} is written by none of its commands`).toMatch(written);
       }
     }
   });

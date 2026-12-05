@@ -9,10 +9,10 @@ import {
   type InsightRecord,
   type InsightsHeader,
   type Level,
-  type ModuleBlock,
-  type OperationBlock,
+  type Prompt2ModuleBlock,
+  type Prompt2OperationBlock,
   type RecordKey,
-  type TypeBlock,
+  type Prompt2TypeBlock,
   type WordConcern,
   type WordEntry,
 } from "../src/schema.js";
@@ -45,16 +45,16 @@ const HEADER: InsightsHeader = {
   models: { leaf: "m", rollup: "m" }, provider: "openrouter", depth: 1,
   source: { paths: ["model.jsonl"], langs: ["java"], view: { name: "all", filters: [] } },
 };
-const OPERATION: OperationBlock = {
+const OPERATION: Prompt2OperationBlock = {
   name: "f", description: "Does f.", safe: true, idempotent: null, owner: "entity", handlesCommand: null,
   emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], domainTerms: [], confidence: 0.5,
 };
-const TYPE: TypeBlock = {
+const TYPE: Prompt2TypeBlock = {
   name: "T", description: "A type.", concept: "aggregate", eventKind: null, interfaceRole: null, aggregateRoot: true,
   containedIn: null, syncPattern: null, identity: "id", fields: [], invariants: [], stateMachine: null, relatesTo: [],
   exposes: [], dependsOn: [], domainTerms: [], confidence: 0.9,
 };
-const MODULE: ModuleBlock = {
+const MODULE: Prompt2ModuleBlock = {
   name: "M", description: "A module.", apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null,
   sharedKernelHint: null, ubiquitousLanguage: [], confidence: 0.4,
 };

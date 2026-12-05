@@ -162,6 +162,7 @@ export function explainRun(inputs: ExplainInputs, seam: WalkSeam, as?: ExplainAs
     journal: true,
     boundaries,
     entriesOnly: given.entriesOnly,
+    noBoundaries: inputs.noBoundaries,
     ...(concepts === undefined ? {} : { concepts }),
     spec: (env) => customizeExplain(ruled ? explainWithRules(env.units) : EXPLAIN_WALK, customization, env),
     selection: (env): Selection | undefined => {
@@ -205,21 +206,25 @@ function headerFor(run: HeaderInputs, identity: WalkIdentity | undefined): Insig
     ...(run.provider === undefined ? {} : { provider: run.provider }),
     depth: run.depth,
     source: { paths: [...run.paths], langs: [...run.langs], view: { name: run.view.name, filters: [...run.view.filters] } },
+    ...(run.entries === undefined ? {} : { entries: { count: run.entries.count, digest: run.entries.digest } }),
   };
 }
 
 /**
- * What explain's output figure assumes, from the constants it is computed with; a directory's is the module's,
- * unmeasured; a rule's was fitted on the two live runs of M30e (PLAN §30.4).
+ * What explain's output figure assumes, from the constants it is computed with: one fit on the two live runs of
+ * prompt 3 (docs/insights.md IN-9, M31i); a directory's is the prompt-2 module figure, never asked in a live run.
  */
 function outputAssumption(directories: boolean, ruled: boolean): string {
   const { operation, type, module, directory } = COMPLETION_TOKENS_PER_BLOCK;
-  const asked = directories ? `, directory ${directory} (the module's figure, unmeasured)` : "";
+  const asked = directories ? `, directory ${directory} (the module figure of prompt 2, unmeasured)` : "";
   const rules = ruled
-    ? `; plus ${COMPLETION_TOKENS_PER_RULE} per rule an operation is expected to answer (its cyclomatic complexity less one where measured, ${RULES_PER_UNMEASURED_OPERATION} where not), fitted on two live runs (gpt-5.6-luna; a Java application, a TypeScript bounded context)`
+    ? `; plus ${COMPLETION_TOKENS_PER_RULE} per rule an operation is expected to answer (its cyclomatic complexity less one where measured, ${RULES_PER_UNMEASURED_OPERATION} where not)`
     : "";
-  return `operation ${operation}, type ${type}, module ${module}${asked} tokens per block asked for, plus ${COMPLETION_TOKENS_PER_WORD} per word and ${COMPLETION_TOKENS_PER_GLOSSARY_ENTRY} per glossary entry asked to define (gpt-5.6-luna, reasoning included)${rules}`;
+  return `operation ${operation}, type ${type}, module ${module}${asked} tokens per block asked for, plus ${COMPLETION_TOKENS_PER_WORD} per word and ${COMPLETION_TOKENS_PER_GLOSSARY_ENTRY} per glossary entry asked to define${rules}; fitted on two live runs of prompt ${FITTED_ON_PROMPT} (gpt-5.6-luna through OpenRouter, reasoning included; a Java application, a TypeScript corpus), not measured again for sonnet through claude-code${PROMPT_VERSION === FITTED_ON_PROMPT ? "" : `; an assumption under prompt ${PROMPT_VERSION} until a live run fits it`}`;
 }
+
+/** The prompt the completion figures were fitted on (PLAN §31.12, M31i). */
+const FITTED_ON_PROMPT = "3";
 
 export async function explainCommand(flags: ExplainOptions, io: IoSink, seam: WalkSeam = realSeam()): Promise<ExitCode> {
   return runWalk(flags, explainRun(flags, seam, undefined, (line) => errLine(io, line)), io, seam);

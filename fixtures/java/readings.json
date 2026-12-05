@@ -1,0 +1,640 @@
+{
+  "kind": "codegraph.readings/1",
+  "readings": {
+    "java:com.acme.order": {
+      "level": "module",
+      "name": "Order taking",
+      "description": "Orders, baskets and money, and the services that bill, guard and notify around them.",
+      "serviceKind": null,
+      "boundedContextHint": { "name": "Ordering", "rationale": "Every type here serves taking and pricing an order." },
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [
+        { "term": "order", "definition": "A customer's request for goods, placed through a channel and identified by its reference." },
+        { "term": "basket", "definition": "Lines gathered before they become an order." },
+        { "term": "channel", "definition": "Where an order came from: the web, the phone or a store." }
+      ],
+      "confidence": 0.8
+    },
+    "java:com.acme.order.adapter": {
+      "level": "module",
+      "name": "Ledger adapter",
+      "description": "The adapter through which orders and their documents reach the external ledger.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [{ "term": "ledger", "definition": "The external record where documents are posted and orders archived." }],
+      "confidence": 0.7
+    },
+    "java:com.acme.order.legacy": {
+      "level": "module",
+      "name": "Legacy collections",
+      "description": "A hand-rolled list kept from before java.util was allowed; no domain concept.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.85
+    },
+
+    "java:com.acme.order/AbstractOrder": {
+      "level": "type",
+      "name": "Abstract order",
+      "description": "Shared state of every kind of order: its reference and running total. What it is belongs to its subclasses.",
+      "concept": "unknown",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": "reference",
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.55
+    },
+    "java:com.acme.order/Audited": {
+      "level": "type",
+      "name": "Audited",
+      "description": "Marks a method whose calls must reach the audit log: framework plumbing.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.9
+    },
+    "java:com.acme.order/Basket": {
+      "level": "type",
+      "name": "Basket",
+      "description": "A basket being filled with lines, which keeps their running total.",
+      "concept": "aggregate",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": ["java:com.acme.order/Basket.Line"],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [
+        {
+          "name": "totalIsSumOfLines",
+          "predicate": "the total equals the sum of the amounts of the lines",
+          "enforcement": "rejection",
+          "over": ["total", "lines"],
+          "enforcedBy": ["java:com.acme.order/Basket.add(com.acme.order.Basket.Line)"]
+        }
+      ],
+      "stateMachine": null,
+      "confidence": 0.8
+    },
+    "java:com.acme.order/Basket.Cursor": {
+      "level": "type",
+      "name": "Basket cursor",
+      "description": "Walks the lines of its basket one at a time: an iterator, no domain meaning.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.85
+    },
+    "java:com.acme.order/Basket.Line": {
+      "level": "type",
+      "name": "Basket line",
+      "description": "One line of a basket, with its amount.",
+      "concept": "entity",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.7
+    },
+    "java:com.acme.order/Basket.Line.Discount": {
+      "level": "type",
+      "name": "Line discount",
+      "description": "Halves an amount; nothing shown says where it applies.",
+      "concept": "unknown",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.4
+    },
+    "java:com.acme.order/Batch": {
+      "level": "type",
+      "name": "Batch",
+      "description": "Counts and prices carried together, read like one bundle of values.",
+      "concept": "valueType",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.35
+    },
+    "java:com.acme.order/Channel": {
+      "level": "type",
+      "name": "Channel",
+      "description": "Where an order came from: the web, the phone or a store.",
+      "concept": "enum",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.95
+    },
+    "java:com.acme.order/Discountable": {
+      "level": "type",
+      "name": "Discountable",
+      "description": "What an order offers to be marked down by a percentage.",
+      "concept": "interface",
+      "eventKind": null,
+      "interfaceRole": "API",
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.6
+    },
+    "java:com.acme.order/EmptyBasketException": {
+      "level": "type",
+      "name": "Empty basket",
+      "description": "Raised when a quantity cannot be taken: the basket would hold a negative quantity.",
+      "concept": "event",
+      "eventKind": "error",
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.7
+    },
+    "java:com.acme.order/Money": {
+      "level": "type",
+      "name": "Money",
+      "description": "An amount of money in minor units, with no currency.",
+      "concept": "valueType",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.95
+    },
+    "java:com.acme.order/Notifications": {
+      "level": "type",
+      "name": "Notifications",
+      "description": "Delivery hooks: logs that an order is being packed, shipped, or given away free.",
+      "concept": "infrastructureService",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.65
+    },
+    "java:com.acme.order/Order": {
+      "level": "type",
+      "name": "Order",
+      "description": "A customer order placed through a channel, identified by its reference, which can be marked down.",
+      "concept": "entity",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": "reference",
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.9
+    },
+    "java:com.acme.order/OrderService": {
+      "level": "type",
+      "name": "Order service",
+      "description": "Bills an order by posting its invoice to the ledger, and archives orders there.",
+      "concept": "applicationService",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.8
+    },
+    "java:com.acme.order/Priceable": {
+      "level": "type",
+      "name": "Priceable",
+      "description": "Anything the pricing engine can put a number on; which side of a port it stands on is not shown.",
+      "concept": "interface",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.5
+    },
+    "java:com.acme.order/Reporting": {
+      "level": "type",
+      "name": "Reporting",
+      "description": "Monthly reporting helpers over strings and lists: utilities, no domain rule.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.85
+    },
+    "java:com.acme.order/StockGuard": {
+      "level": "type",
+      "name": "Stock guard",
+      "description": "Refuses a quantity before stock is taken.",
+      "concept": "domainService",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.45
+    },
+    "java:com.acme.order.adapter/LedgerAdapter": {
+      "level": "type",
+      "name": "Ledger adapter",
+      "description": "Posts documents to the ledger where orders are archived, keeping a local audit trail.",
+      "concept": "repository",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": "java:com.acme.order/Order",
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.6
+    },
+    "java:com.acme.order.legacy/List": {
+      "level": "type",
+      "name": "Legacy list",
+      "description": "A hand-rolled cons list: a data structure, no domain concept.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.9
+    },
+
+    "java:com.acme.order.adapter/LedgerAdapter.<init>()": {
+      "level": "operation", "name": "Create the ledger adapter", "description": "Creates the adapter with an empty audit trail.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object)": {
+      "level": "operation", "name": "Post a document", "description": "Records the document in the audit trail, then posts it to the ledger.",
+      "safe": false, "idempotent": false, "handles": null, "emits": [], "preconditions": [],
+      "usesSpi": [{ "port": null, "name": "Ledger", "capability": "posts documents to the external ledger" }], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order.legacy/List.<init>(java.lang.String,com.acme.order.legacy.List)": {
+      "level": "operation", "name": "List", "description": "Constructor: assigns the fields of `List` (`head`, `tail`).", "origin": "template",
+      "safe": false, "idempotent": false, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "confidence": 1
+    },
+    "java:com.acme.order.legacy/List.head()": {
+      "level": "operation", "name": "head", "description": "Getter: returns the `head` field of `List`.", "origin": "template",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "confidence": 1
+    },
+    "java:com.acme.order.legacy/List.length()": {
+      "level": "operation", "name": "Length", "description": "Counts the cells of the list by walking its tail.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [],
+      "rules": [
+        {
+          "name": "lastCell", "kind": "branch", "when": "the tail is empty",
+          "inputs": [{ "name": "tail", "role": "receiverField" }],
+          "effects": [{ "kind": "return", "target": "result", "value": "1", "matched": null }],
+          "otherwise": [{ "kind": "return", "target": "result", "value": "1 + tail.length()", "matched": null }],
+          "token": "tail", "at": { "file": "com/acme/order/legacy/List.java", "line": 20 }
+        }
+      ],
+      "confidence": 0.85
+    },
+    "java:com.acme.order/AbstractOrder.<init>(java.lang.String)": {
+      "level": "operation", "name": "Open an order", "description": "Sets the order's reference and starts its total at zero.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.75
+    },
+    "java:com.acme.order/AbstractOrder.price()": {
+      "level": "operation", "name": "Price", "description": "Returns the order's running total as its price.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.85
+    },
+    "java:com.acme.order/AbstractOrder.reference()": {
+      "level": "operation", "name": "reference", "description": "Getter: returns the `reference` field of `AbstractOrder`.", "origin": "template",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "confidence": 1
+    },
+    "java:com.acme.order/Audited.value()": {
+      "level": "operation", "name": "Audit tag", "description": "The tag the audited call is logged under.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Basket.<init>()": {
+      "level": "operation", "name": "Open a basket", "description": "Creates an empty basket.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order/Basket.add(com.acme.order.Basket.Line)": {
+      "level": "operation", "name": "Add a line", "description": "Adds the line to the basket and adds its amount to the total.",
+      "safe": false, "idempotent": false, "handles": { "command": null, "name": "AddLineToBasket" }, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.85
+    },
+    "java:com.acme.order/Basket.cursor()": {
+      "level": "operation", "name": "Walk the lines", "description": "Returns a cursor over the basket's lines.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.75
+    },
+    "java:com.acme.order/Basket.total()": {
+      "level": "operation", "name": "total", "description": "Getter: returns the `total` field of `Basket`.", "origin": "template",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "confidence": 1
+    },
+    "java:com.acme.order/Basket.Cursor.<init>()": {
+      "level": "operation", "name": "Start a cursor", "description": "Starts a cursor at the basket's first line.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Basket.Cursor.next()": {
+      "level": "operation", "name": "Next line", "description": "Returns the line at the cursor and moves the cursor on.",
+      "safe": false, "idempotent": false, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.75
+    },
+    "java:com.acme.order/Basket.Line.<init>(long)": {
+      "level": "operation", "name": "Line", "description": "Constructor: assigns the fields of `Line` (`amount`).", "origin": "template",
+      "safe": false, "idempotent": false, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "confidence": 1
+    },
+    "java:com.acme.order/Basket.Line.amount()": {
+      "level": "operation", "name": "amount", "description": "Getter: returns the `amount` field of `Line`.", "origin": "template",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "confidence": 1
+    },
+    "java:com.acme.order/Basket.Line.Discount.<init>()": {
+      "level": "operation", "name": "Create a discount", "description": "Creates the discount; it holds nothing.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.6
+    },
+    "java:com.acme.order/Basket.Line.Discount.applyTo(long)": {
+      "level": "operation", "name": "Apply the discount", "description": "Returns half the amount given.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Batch.<init>(int[],com.acme.order.Money[])": {
+      "level": "operation", "name": "Batch", "description": "Constructor: assigns the fields of `Batch` (`counts`, `prices`).", "origin": "template",
+      "safe": false, "idempotent": false, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "confidence": 1
+    },
+    "java:com.acme.order/Batch.allocator()": {
+      "level": "operation", "name": "Count allocator", "description": "Returns a function that allocates an array of counts of a given size.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.6
+    },
+    "java:com.acme.order/Batch.priced()": {
+      "level": "operation", "name": "Priced count", "description": "How many prices the batch holds.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Batch.running()": {
+      "level": "operation", "name": "Running price", "description": "Returns something priceable whose price starts at zero.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.55
+    },
+    "java:com.acme.order/Batch.size()": {
+      "level": "operation", "name": "Size", "description": "How many counts the batch holds.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Channel.<init>()": {
+      "level": "operation", "name": "Channel", "description": "The enum's implicit constructor.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.6
+    },
+    "java:com.acme.order/Channel.price()": {
+      "level": "operation", "name": "Channel price", "description": "A channel costs nothing: its price is zero.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Discountable.discount(int)": {
+      "level": "operation", "name": "Discount", "description": "Marks the order down by a percentage and returns the discounted amount.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/EmptyBasketException.<init>(java.lang.String)": {
+      "level": "operation", "name": "Empty basket error", "description": "Creates the error with the reason it was raised.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Money.<init>(long)": {
+      "level": "operation", "name": "Money", "description": "Creates an amount from its minor units.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.85
+    },
+    "java:com.acme.order/Money.cents()": {
+      "level": "operation", "name": "Cents", "description": "The amount in minor units.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.9
+    },
+    "java:com.acme.order/Money.price()": {
+      "level": "operation", "name": "Price", "description": "An amount is its own price.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.85
+    },
+    "java:com.acme.order/Money.times(int)": {
+      "level": "operation", "name": "Multiply", "description": "Returns this amount multiplied by a whole factor.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.9
+    },
+    "java:com.acme.order/Money.zero()": {
+      "level": "operation", "name": "Zero", "description": "The amount zero.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.9
+    },
+    "java:com.acme.order/Notifications.<init>()": {
+      "level": "operation", "name": "Create notifications", "description": "Creates the hooks, with the one that logs a shipment.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Notifications.both(com.acme.order.Order)": {
+      "level": "operation", "name": "Pack and ship", "description": "Returns a step that logs the order's packing, then its shipping.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Notifications.chain(java.lang.Runnable,java.lang.Runnable)": {
+      "level": "operation", "name": "Chain steps", "description": "Returns a step that runs the first step, then the second.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.75
+    },
+    "java:com.acme.order/Notifications.freeOf(com.acme.order.Order)": {
+      "level": "operation", "name": "Free of charge", "description": "Returns something priceable at zero that logs the order as given away.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.6
+    },
+    "java:com.acme.order/Notifications.log(java.lang.String)": {
+      "level": "operation", "name": "Log", "description": "Writes a message to the standard output.",
+      "safe": false, "idempotent": false, "handles": null, "emits": [], "preconditions": [],
+      "usesSpi": [{ "port": null, "name": "Console", "capability": "prints a line" }], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order/Notifications.notifyShipped(com.acme.order.Order)": {
+      "level": "operation", "name": "Notify shipped", "description": "Logs that the order was shipped.",
+      "safe": false, "idempotent": false, "handles": null,
+      "emits": [{ "event": null, "name": "OrderShipped", "kind": "internal", "at": 33 }], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.65
+    },
+    "java:com.acme.order/Order.<init>(java.lang.String)": {
+      "level": "operation", "name": "Place a web order", "description": "Opens an order with its reference, placed through the web.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.7
+    },
+    "java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel)": {
+      "level": "operation", "name": "Place an order", "description": "Opens an order with its reference and the channel it came through.",
+      "safe": false, "idempotent": null, "handles": { "command": null, "name": "PlaceOrder" }, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.75
+    },
+    "java:com.acme.order/Order.channel()": {
+      "level": "operation", "name": "channel", "description": "Getter: returns the `channel` field of `Order`.", "origin": "template",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "confidence": 1
+    },
+    "java:com.acme.order/Order.discount(int)": {
+      "level": "operation", "name": "Discount the order", "description": "Returns the order's total reduced by the percentage given; the call is audited.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order/OrderService.<init>(com.megacorp.ledger.LedgerClient)": {
+      "level": "operation", "name": "OrderService", "description": "Constructor: assigns the fields of `OrderService` (`ledger`).", "origin": "template",
+      "safe": false, "idempotent": false, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "confidence": 1
+    },
+    "java:com.acme.order/OrderService.archive(com.acme.order.legacy.List)": {
+      "level": "operation", "name": "Archive a legacy list", "description": "Archives the order whose reference heads the legacy list.",
+      "safe": false, "idempotent": true, "handles": null, "emits": [], "preconditions": [],
+      "usesSpi": [{ "port": null, "name": "Ledger", "capability": "archives an order by its reference" }], "rules": [], "confidence": 0.65
+    },
+    "java:com.acme.order/OrderService.archive(java.util.List)": {
+      "level": "operation", "name": "Archive orders", "description": "Archives every order given in the ledger, by its reference.",
+      "safe": false, "idempotent": true, "handles": { "command": null, "name": "ArchiveOrders" }, "emits": [], "preconditions": [],
+      "usesSpi": [{ "port": null, "name": "Ledger", "capability": "archives an order by its reference" }],
+      "rules": [
+        {
+          "name": "eachOrder", "kind": "loop", "when": "for each order given",
+          "inputs": [{ "name": "orders", "role": "parameter" }],
+          "effects": [{ "kind": "call", "target": "archive", "value": null, "matched": true }],
+          "otherwise": [],
+          "token": "orders", "at": { "file": "com/acme/order/OrderService.java", "line": 24 }
+        }
+      ],
+      "confidence": 0.75
+    },
+    "java:com.acme.order/OrderService.bill(com.acme.order.Order)": {
+      "level": "operation", "name": "Bill an order", "description": "Issues the order's invoice and posts it to the ledger.",
+      "safe": false, "idempotent": false, "handles": { "command": null, "name": "BillOrder" },
+      "emits": [{ "event": null, "name": "OrderBilled", "kind": "internal", "at": 19 }], "preconditions": [],
+      "usesSpi": [{ "port": null, "name": "Ledger", "capability": "posts the invoice" }], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order/Priceable.price()": {
+      "level": "operation", "name": "Price", "description": "The amount the pricing engine puts on the thing.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.75
+    },
+    "java:com.acme.order/Reporting.<init>()": {
+      "level": "operation", "name": "Reporting", "description": "Creates the reporting helpers.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.6
+    },
+    "java:com.acme.order/Reporting.first(java.util.List)": {
+      "level": "operation", "name": "First value", "description": "Returns the first value of a list, or nothing when it is empty.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order/Reporting.join(java.lang.String[])": {
+      "level": "operation", "name": "Join parts", "description": "Concatenates the parts into one string.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.85
+    },
+    "java:com.acme.order/Reporting.lines(java.lang.String[])": {
+      "level": "operation", "name": "Report lines", "description": "Collects the rows given into a list of report lines.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order/Reporting.max(java.util.List)": {
+      "level": "operation", "name": "Largest value", "description": "Returns the largest value of a list; the call is audited as monthly.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order/Reporting.today()": {
+      "level": "operation", "name": "Today", "description": "Today's date, for the report.",
+      "safe": true, "idempotent": false, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.8
+    },
+    "java:com.acme.order/StockGuard.<init>()": {
+      "level": "operation", "name": "Create the guard", "description": "Creates the stock guard; it holds nothing.",
+      "safe": false, "idempotent": null, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.6
+    },
+    "java:com.acme.order/StockGuard.check(int)": {
+      "level": "operation", "name": "Check a quantity", "description": "Declares that a quantity may be refused; its body checks nothing yet.",
+      "safe": true, "idempotent": true, "handles": null, "emits": [], "preconditions": [], "usesSpi": [], "rules": [], "confidence": 0.5
+    },
+    "java:com.acme.order/StockGuard.ensure(int)": {
+      "level": "operation", "name": "Ensure a quantity", "description": "Refuses a negative quantity, then has the quantity checked, rethrowing its refusal.",
+      "safe": true, "idempotent": true, "handles": null,
+      "emits": [{ "event": "java:com.acme.order/EmptyBasketException", "name": "EmptyBasket", "kind": "error", "at": 13 }],
+      "preconditions": [{ "name": "quantityNotNegative", "predicate": "the quantity is zero or more", "violationReason": "negative quantity", "at": 12 }],
+      "usesSpi": [],
+      "rules": [
+        {
+          "name": "negativeQuantity", "kind": "guard", "when": "the quantity is below zero",
+          "inputs": [{ "name": "quantity", "role": "parameter" }],
+          "effects": [{ "kind": "raise", "target": "EmptyBasketException", "value": "negative quantity", "matched": true }],
+          "otherwise": [],
+          "token": "quantity", "at": { "file": "com/acme/order/StockGuard.java", "line": 12 }
+        }
+      ],
+      "confidence": 0.8
+    }
+  }
+}

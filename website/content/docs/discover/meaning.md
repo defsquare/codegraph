@@ -63,13 +63,13 @@ codegraph explain app.jsonl --src ~/src/app/src/main/java --dry-run
 
 ```text
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~104953 prompt tokens
-  type          17 units     17 calls ~31003 prompt tokens
-  module         3 units      3 calls ~4990 prompt tokens
+  operation     57 units     48 calls ~133542 prompt tokens
+  type          17 units     17 calls ~40234 prompt tokens
+  module         3 units      3 calls ~6106 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
-  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~140946 prompt tokens in, ~54800 completion tokens out
+  total: 68 calls, ~179882 prompt tokens in, ~50725 completion tokens out
 ```
 
 `llm` is a unit that would be sent to the model, `template` one described
@@ -85,7 +85,7 @@ codegraph explain app.jsonl --src ~/src/app/src/main/java \
 ```
 
 ```text
-  cost at $0.1/M in, $0.6/M out: $0.0429
+  cost at $0.1/M in, $0.6/M out: $0.0484
 ```
 
 Prices are dollars per million tokens for the model you intend to use, read
@@ -100,6 +100,16 @@ Give both commands the `--provider` the run will use. Claude Code adds its own
 instructions to every prompt and the estimate counts them, so the plan of one
 provider is not the plan of another. Neither command makes a call or needs a
 key: run them before every real run.
+
+Give them a [boundaries file](/docs/reference/boundaries/) too, when you have
+one: `--boundaries` with the file your behaviour work wrote, else step 4's
+stack table. Each
+entry point it classifies is then explained on its own; without it, a handler
+written inside the function that registers it is explained as part of that
+function. Where every entry point is a method (Spring), the file moves
+nothing. A store built with a file is run with it: a run without it is
+refused, and `--no-boundaries` folds the entries back on purpose
+([entry points as units](/docs/reference/cli/explain/#entry-points-as-units)).
 
 ## Scope it by what the earlier steps ranked
 
@@ -190,13 +200,15 @@ of types in three groups:
 | `repository`, `infrastructureService`, `notDomain` | persistence, transport, framework glue | **infrastructure** |
 | `unknown` | the model could not decide from the code | read it yourself |
 
-An operation's record (`--id` on the operation) names its `owner`;
-`handlesCommand`, the command it handles when it is an entry point from
-step 4; `emits`, the events it raises and their kind (`internal`, `external`,
-`error`, `temporal`); `preconditions`, the checks it makes, each with the
-reason a violation is refused; `usesSpi`, the ports it needs (a clock, a
-ledger, a store). Together, that is the operation described as a domain
-expert would.
+An operation's record (`--id` on the operation) names `handles`, the
+command it handles when it is an entry point from step 4 (the command's type
+id when its prompt showed one); `emits`, the events it raises, their kind
+(`internal`, `external`, `error`, `temporal`) and the line; `preconditions`,
+the checks it makes, each with the reason a violation is refused and its line;
+`usesSpi`, the ports it needs (a clock, a ledger, a store). Its owner is its
+type's concept. Together, that is the operation described as a domain expert
+would. A record of before prompt 3 still names its `owner` and
+`handlesCommand`, and `--id` says its references were never checked.
 
 It also holds its **rules**: one per `if`, `switch` clause, loop and early
 exit the operation holds itself, each with the predicate that decides it, the

@@ -3,13 +3,13 @@ import { join } from "node:path";
 import { z } from "zod";
 import { identityView } from "@codegraph/analyzer";
 import { describe, expect, it } from "vitest";
-import { contextPackFor, type ContextEnv, type Speller } from "../src/context.js";
+import { contextPackFor, packInputs, type ContextEnv, type Speller } from "../src/context.js";
 import { chainOf, fingerprintOf, type FingerprintInputs } from "../src/fingerprint.js";
 import { buildWalk, type Unit } from "../src/order.js";
 import { planRun, stampedBeforeSplit, trivialKindOf, unitHashes, type PlanEnv, type PlanOptions } from "../src/plan.js";
 import { memoryBook } from "../src/records.js";
 import { executeRun, type Completer, type CompletionRequest } from "../src/run.js";
-import type { JsonSchema, Level } from "../src/schema.js";
+import { PROMPT_VERSION, type JsonSchema, type Level } from "../src/schema.js";
 import { createSourceReader, mapReader } from "../src/source.js";
 import { UNFILTERED_SELECTION, resolveSelection, type TrivialPolicy } from "../src/selection.js";
 import type { WalkSpec } from "../src/spec.js";
@@ -266,20 +266,26 @@ describe("the fingerprint slot (PLAN.md §22.1, last row)", () => {
   function inputsBefore(id: string, spec: WalkSpec, dependencyFingerprints: readonly string[]): FingerprintInputs {
     const { pack, unit } = packs(spec);
     const { sources, comments, signatures, factsDigest, words } = pack(id);
-    return { level: unit(id).level, members: unit(id).members, model: "m", sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words };
+    // A spec's own pack inputs (explain's `## Types named`) are hashed as they always are; the slot is `walk`.
+    return { level: unit(id).level, members: unit(id).members, model: "m", sources, comments, signatures, factsDigest, dependencyFingerprints, missingDependencies: [], depth: 1, words, ...packInputs(pack(id)) };
   }
 
-  it("left empty — explain — every hash keeps its bytes", () => {
+  it("left empty — explain — every hash keeps its bytes but for the prompt version it hashes", () => {
     const { words: _, ...chained } = PINNED;
-    expect(fingerprintOf(PINNED)).toBe("ed6ccf32826dba948a6783de4ab618411bd68a8ac44a260f4772e2c90c074e1e");
-    expect(chainOf(chained)).toBe("dd333cb56cd77bffa2dc95eda2ae59568b5851c70d523752eac7d85bb93be421");
+    // The canonical form is pinned under version 2, the hashes every store of before holds; the version is the one input that moved.
+    expect(fingerprintOf(PINNED, "2")).toBe("ed6ccf32826dba948a6783de4ab618411bd68a8ac44a260f4772e2c90c074e1e");
+    expect(chainOf(chained, "2")).toBe("dd333cb56cd77bffa2dc95eda2ae59568b5851c70d523752eac7d85bb93be421");
+    // One version for explain and every walk (PLAN.md §31.14, ruling 10): a spec that names none hashes it.
+    expect(fingerprintOf(PINNED)).toBe(fingerprintOf(PINNED, PROMPT_VERSION));
+    expect(fingerprintOf(PINNED)).not.toBe(fingerprintOf(PINNED, "2"));
 
     const { pack } = packs(EXPLAIN);
     const leaf = inputsBefore(m("g"), EXPLAIN, []);
     const { words: __, ...leafChained } = leaf;
-    expect(unitHashes(pack(m("g")), "m", 1, [], [])).toEqual({ level: "operation", fingerprint: fingerprintOf(leaf), chain: chainOf(leafChained) });
+    expect(EXPLAIN.prompt).toBe(PROMPT_VERSION);
+    expect(unitHashes(pack(m("g")), "m", 1, [], [])).toEqual({ level: "operation", fingerprint: fingerprintOf(leaf, PROMPT_VERSION), chain: chainOf(leafChained, PROMPT_VERSION) });
     const deps = ["b".repeat(64)];
-    expect(stampedBeforeSplit(pack(m("f")), "m", 1, deps, [])).toBe(fingerprintOf(inputsBefore(m("f"), EXPLAIN, deps)));
+    expect(stampedBeforeSplit(pack(m("f")), "m", 1, deps, [])).toBe(fingerprintOf(inputsBefore(m("f"), EXPLAIN, deps), PROMPT_VERSION));
   });
 
   it("filled, it moves the fingerprint, the chain and the pre-split stamp, by what it says", () => {

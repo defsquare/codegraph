@@ -1,5 +1,5 @@
 import { RULE_KINDS, type RuleKind } from "./ddd.js";
-import type { Rule, RuleEffect } from "./schema.js";
+import type { RuleEffect, StoredRule } from "./schema.js";
 import type { InsightsStore, RulesHit } from "./store.js";
 
 /**
@@ -46,11 +46,11 @@ export interface RulesReport {
   readonly withoutRules: number;
 }
 
-const effectsOf = (rule: Rule): readonly RuleEffect[] => [...rule.effects, ...rule.otherwise];
+const effectsOf = (rule: StoredRule): readonly RuleEffect[] => [...rule.effects, ...rule.otherwise];
 
 export function rulesReport(store: Pick<InsightsStore, "ruleHits" | "withoutRules">, filter: RulesFilter = {}): RulesReport {
   const hits = store.ruleHits();
-  const keeps = (rule: Rule): boolean =>
+  const keeps = (rule: StoredRule): boolean =>
     (filter.kind === undefined || rule.kind === filter.kind) && (filter.unmatched !== true || effectsOf(rule).some((effect) => effect.matched === false));
   const operations = hits.map((hit) => ({ ...hit, rules: hit.rules.filter(keeps) })).filter((hit) => hit.rules.length > 0);
   const byKind = Object.fromEntries(RULE_KINDS.map((kind) => [kind, 0])) as Record<RuleKind, number>;

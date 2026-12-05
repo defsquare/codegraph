@@ -73,12 +73,12 @@ boundaries propose (ex): 2 model calls, one per half; writes fixtures/elixir/exp
   model: openai/gpt-5.6-luna (openrouter)
 
   call         input tokens  output tokens
-  inbound             1 421          1 500
-  outbound              910          1 500
-  total               2 331          3 000
+  inbound             1 673          1 500
+  outbound            1 162          1 500
+  total               2 835          3 000
 
-  cost at $0.1/M in, $0.6/M out: $0.0020
-  input ≈ system, census and schema at 4 characters per token; output ≈ 1500 per call, assumed, not measured.
+  cost at $0.1/M in, $0.6/M out: $0.0021
+  input ≈ system, census and schema at 4 characters per token, plus 250 per call the provider adds; output ≈ 1500 per call, assumed, not measured.
 ```
 
 ## See also

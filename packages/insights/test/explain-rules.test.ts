@@ -33,7 +33,7 @@ const RULE: Rule = {
   name: "Loyal customers get a discount",
   kind: "branch",
   when: "the customer has more than ten orders",
-  inputs: [{ name: "customer.orders", role: "field" }, { name: "threshold", role: "parameter" }],
+  inputs: [{ name: "customer.orders", role: "argumentField" }, { name: "threshold", role: "parameter" }],
   effects: [{ kind: "write", target: "total", value: "total * 0.9", matched: true }, { kind: "call", target: "audit.record", value: null, matched: null }],
   otherwise: [],
   token: "orders",
@@ -45,26 +45,22 @@ const BEFORE: OperationBlock = {
   description: "Sums the lines.",
   safe: true,
   idempotent: true,
-  owner: "entity",
-  handlesCommand: null,
+  handles: null,
   emits: [],
   preconditions: [],
-  postconditions: [],
-  invariantsEnforced: [],
   usesSpi: [],
-  domainTerms: [],
   words: [],
   confidence: 0.5,
 };
 
-const record = (block: OperationBlock): unknown => ({ t: "i", id: "java:p/A.f()", level: "operation", kind: "method", origin: "llm", block, fingerprint: "0".repeat(64) });
+const record = (block: OperationBlock): unknown => ({ t: "i", id: "java:p/A.f()", level: "operation", kind: "method", origin: "llm", prompt: "3", block, fingerprint: "0".repeat(64) });
 
 describe("a rule in the record", () => {
   it("round-trips, between what the operation uses and its terms", () => {
     const block: OperationBlock = { ...BEFORE, rules: [RULE] };
     const decoded = InsightRecord.parse(record(block));
     expect(decoded.block).toEqual(block);
-    expect(Object.keys(decoded.block)).toEqual(["name", "description", "safe", "idempotent", "owner", "handlesCommand", "emits", "preconditions", "postconditions", "invariantsEnforced", "usesSpi", "rules", "domainTerms", "words", "confidence"]);
+    expect(Object.keys(decoded.block)).toEqual(["name", "description", "safe", "idempotent", "handles", "emits", "preconditions", "usesSpi", "rules", "words", "confidence"]);
     expect(Object.keys((decoded.block as OperationBlock).rules?.[0] ?? {})).toEqual(["name", "kind", "when", "inputs", "effects", "otherwise", "token", "at"]);
   });
 
@@ -77,11 +73,23 @@ describe("a rule in the record", () => {
 
   it("speaks three closed vocabularies", () => {
     expect([...RULE_KINDS]).toEqual(["guard", "branch", "loop"]);
-    expect([...RULE_INPUT_ROLES]).toEqual(["parameter", "field", "local", "result", "constant"]);
+    expect([...RULE_INPUT_ROLES]).toEqual(["parameter", "receiverField", "argumentField", "local", "result", "constant"]);
     expect([...RULE_EFFECT_KINDS]).toEqual(["write", "raise", "return", "call", "emit"]);
     for (const bad of [{ ...RULE, kind: "computation" }, { ...RULE, inputs: [{ name: "x", role: "global" }] }, { ...RULE, effects: [{ kind: "log", target: "x", value: null }] }]) {
       expect(BLOCKS.operation.safeParse({ ...BEFORE, rules: [bad] }).success).toBe(false);
     }
+  });
+
+  it("splits prompt 2's `field` role in two, and keeps it on a record of before (PLAN.md §31.3)", () => {
+    const field = { ...RULE, inputs: [{ name: "orders", role: "field" }] };
+    expect(BLOCKS.operation.safeParse({ ...BEFORE, rules: [field] }).success).toBe(false);
+    const v2 = {
+      name: "Total", description: "Sums.", safe: true, idempotent: true, owner: "entity", handlesCommand: null, emits: [], preconditions: [],
+      postconditions: [], invariantsEnforced: [], usesSpi: [], rules: [field], domainTerms: [], confidence: 0.5,
+    };
+    const { prompt: _prompt, ...before } = record(BEFORE) as Record<string, unknown>;
+    const decoded = InsightRecord.parse({ ...before, block: v2 });
+    expect(JSON.stringify(decoded)).toBe(JSON.stringify({ ...before, block: v2 }));
   });
 });
 
@@ -156,7 +164,7 @@ describe("explain with its rules", () => {
     expect(walk.units.some((unit) => trivialKindOf(unit, base.units) !== undefined)).toBe(true);
     expect(moved(before, after)).toEqual(asked);
     expect(moved(before, after, "chain")).toEqual(new Set());
-    expect(RULES_ASKED).toEqual({ rules: "1" });
+    expect(RULES_ASKED).toEqual({ rules: "2" });
   });
 
   it("re-asks, of a store explained before, its asked operations and nothing above them", () => {
@@ -209,7 +217,7 @@ describe("the rules turned off: `answer.rules: false` in a file handed to explai
   it("is what the header says of such a run: another digest than a plain explain's, and than any other customization's", () => {
     expect(explainWalkIdentity({})).toBeUndefined();
     const off = explainWalkIdentity({ rules: false });
-    expect(off).toMatchObject({ name: "explain", version: "2" });
+    expect(off).toMatchObject({ name: "explain", version: "3" });
     const digests = [off, explainWalkIdentity({ directories: false }), explainWalkIdentity({ directories: false, rules: false }), explainWalkIdentity({ instructions: "Be brief." })].map((identity) => identity?.digest);
     expect(new Set(digests).size).toBe(4);
   });

@@ -238,23 +238,95 @@ const DEFINED: Readonly<Record<string, (item: Record<string, unknown>) => string
   },
 };
 
+/** What an entity id is called on this page: the navigator node's name when it holds one (a type, a module), else nothing. */
+export type NameOf = (id: string) => string | undefined;
+
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item !== "") : []);
+const lineText = (at: unknown): string => (typeof at === "number" ? ` · line ${at}` : "");
+
+/**
+ * PROMPT 3'S REFERENCES (PLAN.md §31.3), read by name: an id is shown as the
+ * node's name where the navigator holds the node, else as the id (an
+ * operation's: members carry none). Each reads only an item of prompt 3's
+ * shape (the key that only prompt 3 writes), and answers undefined for any
+ * other, which then reads generically — so a record of before reads as it did.
+ */
+const REFERENCED: Readonly<Record<string, (value: unknown, named: (id: unknown) => string | undefined) => string[] | undefined>> = {
+  handles(value, named) {
+    if (!isObject(value) || !("command" in value)) return undefined;
+    const name = stringOf(value["name"]) ?? "";
+    const command = named(value["command"]);
+    return [command === undefined ? name : `${name} (command ${command})`];
+  },
+  emits(value, named) {
+    if (!Array.isArray(value) || !value.every((item) => isObject(item) && "event" in item)) return undefined;
+    return (value as Record<string, unknown>[]).map((e) => {
+      const event = named(e["event"]);
+      return `${stringOf(e["name"]) ?? ""} (${stringOf(e["kind"]) ?? ""})${event === undefined ? "" : ` · ${event}`}${lineText(e["at"])}`;
+    });
+  },
+  preconditions(value) {
+    if (!Array.isArray(value) || !value.every((item) => isObject(item) && "at" in item)) return undefined;
+    return (value as Record<string, unknown>[]).map((p) => `${stringOf(p["name"]) ?? ""} — ${stringOf(p["predicate"]) ?? ""} · refused: ${stringOf(p["violationReason"]) ?? ""}${lineText(p["at"])}`);
+  },
+  usesSpi(value, named) {
+    if (!Array.isArray(value) || !value.every((item) => isObject(item) && "port" in item)) return undefined;
+    return (value as Record<string, unknown>[]).map((s) => {
+      const port = named(s["port"]);
+      return `${stringOf(s["name"]) ?? ""} (${stringOf(s["capability"]) ?? ""})${port === undefined ? "" : ` · through ${port}`}`;
+    });
+  },
+  contains(value, named) {
+    return Array.isArray(value) ? value.flatMap((id) => named(id) ?? []) : undefined;
+  },
+  repositoryFor(value, named) {
+    const name = named(value);
+    return name === undefined ? [] : [name];
+  },
+  about(value, named) {
+    const name = named(value);
+    return name === undefined ? [] : [name];
+  },
+  invariants(value, named) {
+    if (!Array.isArray(value) || !value.every((item) => isObject(item) && "over" in item)) return undefined;
+    return (value as Record<string, unknown>[]).map((i) => {
+      const over = strings(i["over"]);
+      const by = strings(i["enforcedBy"]).map((id) => named(id) ?? id);
+      return `${stringOf(i["name"]) ?? ""} — ${stringOf(i["predicate"]) ?? ""} (${stringOf(i["enforcement"]) ?? ""})${over.length === 0 ? "" : ` · over ${over.join(", ")}`}${by.length === 0 ? "" : ` · enforced by ${by.join(", ")}`}`;
+    });
+  },
+  stateMachine(value, named) {
+    if (!isObject(value) || !("field" in value)) return undefined;
+    const transitions = Array.isArray(value["transitions"]) ? value["transitions"].filter(isObject) : [];
+    return [
+      `on ${stringOf(value["field"]) ?? ""}: ${strings(value["states"]).join(", ")}`,
+      ...transitions.map((t) => `${stringOf(t["from"]) ?? ""} → ${stringOf(t["to"]) ?? ""}${named(t["operation"]) === undefined ? "" : ` by ${named(t["operation"])}`}`),
+    ];
+  },
+};
+
 /**
  * The block as a list of facts, GENERICALLY: its shape moves with the prompt
  * version and differs per level, and a panel that named fields would lag every
  * change. What says nothing — null, empty, false — is dropped. The glossary's
- * two lists are the exception (`DEFINED`).
+ * two lists are the exception (`DEFINED`), and so are prompt 3's references
+ * (`REFERENCED`), shown by `nameOf` where the page holds the node.
  */
-export function blockFacts(block: Readonly<Record<string, unknown>>): BlockFact[] {
+export function blockFacts(block: Readonly<Record<string, unknown>>, nameOf: NameOf = () => undefined): BlockFact[] {
+  const named = (id: unknown): string | undefined => (typeof id === "string" && id !== "" ? (nameOf(id) ?? id) : undefined);
   return Object.entries(block).flatMap(([key, value]) => {
     if (NOT_A_FACT.has(key)) return [];
+    const referenced = Object.hasOwn(REFERENCED, key) ? REFERENCED[key]?.(value, named) : undefined;
     const defined = Object.hasOwn(DEFINED, key) ? DEFINED[key] : undefined;
     const values =
-      defined !== undefined && Array.isArray(value)
-        ? value.flatMap((item) => {
-            const text = isObject(item) ? (defined(item) ?? objectText(item)) : scalarText(item);
-            return text === undefined ? [] : [text];
-          })
-        : valuesOf(value);
+      referenced !== undefined
+        ? referenced
+        : defined !== undefined && Array.isArray(value)
+          ? value.flatMap((item) => {
+              const text = isObject(item) ? (defined(item) ?? objectText(item)) : scalarText(item);
+              return text === undefined ? [] : [text];
+            })
+          : valuesOf(value);
     return values.length === 0 ? [] : [{ label: labelOf(key), values }];
   });
 }

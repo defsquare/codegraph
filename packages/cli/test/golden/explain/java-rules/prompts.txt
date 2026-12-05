@@ -1,5 +1,5 @@
 # The user message of every prompt the run sends, in walk order; system messages: ../system-prompts.txt, by digest.
-=== 1 operation java:com.acme.order.adapter/LedgerAdapter.<init>() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 1 operation java:com.acme.order.adapter/LedgerAdapter.<init>() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order.adapter/LedgerAdapter.<init>()
 
 ## The unit
@@ -24,7 +24,7 @@ Source (com/acme/order/adapter/LedgerAdapter.java:6-15):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 2 operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 2 operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object)
 
 ## The unit
@@ -50,9 +50,13 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `post`: post
 - `document`: document
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- LedgerAdapter (java:com.acme.order.adapter/LedgerAdapter)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 3 operation java:com.acme.order.legacy/List.length() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 3 operation java:com.acme.order.legacy/List.length() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order.legacy/List.length()
 
 ## The unit
@@ -72,9 +76,13 @@ Field accesses:
 Words to define in `words` (each once, with every identifier it appears in):
 - `length`: length
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- List (java:com.acme.order.legacy/List)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 4 operation java:com.acme.order/AbstractOrder.price() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 4 operation java:com.acme.order/AbstractOrder.price() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/AbstractOrder.price()
 
 ## The unit
@@ -95,9 +103,14 @@ Field accesses:
 Words to define in `words` (each once, with every identifier it appears in):
 - `price`: price
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- AbstractOrder (java:com.acme.order/AbstractOrder)
+- Money (java:com.acme.order/Money)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 5 operation java:com.acme.order/Audited.value() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 5 operation java:com.acme.order/Audited.value() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Audited.value()
 
 ## The unit
@@ -115,7 +128,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 6 operation java:com.acme.order/Basket.<init>() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 6 operation java:com.acme.order/Basket.<init>() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Basket.<init>()
 
 ## The unit
@@ -181,7 +194,7 @@ Source (com/acme/order/Basket.java:7-57):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 7 operation java:com.acme.order/Basket.Cursor.<init>() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 7 operation java:com.acme.order/Basket.Cursor.<init>() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Basket.Cursor.<init>()
 
 ## The unit
@@ -204,7 +217,7 @@ Source (com/acme/order/Basket.java:49-56):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 8 operation java:com.acme.order/Basket.Cursor.next() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 8 operation java:com.acme.order/Basket.Cursor.next() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Basket.Cursor.next()
 
 ## The unit
@@ -227,9 +240,15 @@ Field accesses:
 Words to define in `words` (each once, with every identifier it appears in):
 - `next`: next
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Basket (java:com.acme.order/Basket)
+- Cursor (java:com.acme.order/Basket.Cursor)
+- Line (java:com.acme.order/Basket.Line)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 9 operation java:com.acme.order/Basket.Line.Discount.<init>() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 9 operation java:com.acme.order/Basket.Line.Discount.<init>() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Basket.Line.Discount.<init>()
 
 ## The unit
@@ -250,7 +269,7 @@ Source (com/acme/order/Basket.java:40-45):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 10 operation java:com.acme.order/Basket.Line.Discount.applyTo(long) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 10 operation java:com.acme.order/Basket.Line.Discount.applyTo(long) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Basket.Line.Discount.applyTo(long)
 
 ## The unit
@@ -271,7 +290,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 11 operation java:com.acme.order/Batch.allocator() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 11 operation java:com.acme.order/Batch.allocator() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Batch.allocator()
 
 ## The unit
@@ -295,7 +314,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 12 operation java:com.acme.order/Batch.priced() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 12 operation java:com.acme.order/Batch.priced() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Batch.priced()
 
 ## The unit
@@ -319,9 +338,13 @@ Field accesses:
 Words to define in `words` (each once, with every identifier it appears in):
 - `priced`: priced
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Batch (java:com.acme.order/Batch)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 13 operation java:com.acme.order/Batch.size() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 13 operation java:com.acme.order/Batch.size() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Batch.size()
 
 ## The unit
@@ -345,9 +368,13 @@ Field accesses:
 Words to define in `words` (each once, with every identifier it appears in):
 - `size`: size
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Batch (java:com.acme.order/Batch)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 14 operation java:com.acme.order/Channel.<init>() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 14 operation java:com.acme.order/Channel.<init>() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Channel.<init>()
 
 ## The unit
@@ -372,7 +399,7 @@ Source (com/acme/order/Channel.java:4-13):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 15 operation java:com.acme.order/Discountable.discount(int) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 15 operation java:com.acme.order/Discountable.discount(int) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Discountable.discount(int)
 
 ## The unit
@@ -389,9 +416,13 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `discount`: discount
 - `percent`: percent
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Money (java:com.acme.order/Money)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 16 operation java:com.acme.order/EmptyBasketException.<init>(java.lang.String) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 16 operation java:com.acme.order/EmptyBasketException.<init>(java.lang.String) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/EmptyBasketException.<init>(java.lang.String)
 
 ## The unit
@@ -413,7 +444,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 17 operation java:com.acme.order/Money.<init>(long) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 17 operation java:com.acme.order/Money.<init>(long) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Money.<init>(long)
 
 ## The unit
@@ -445,7 +476,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 18 operation java:com.acme.order/Money.cents() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 18 operation java:com.acme.order/Money.cents() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Money.cents()
 
 ## The unit
@@ -477,7 +508,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 19 operation java:com.acme.order/Money.price() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 19 operation java:com.acme.order/Money.price() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Money.price()
 
 ## The unit
@@ -496,9 +527,13 @@ Source (com/acme/order/Money.java:15-17):
 Words to define in `words` (each once, with every identifier it appears in):
 - `price`: price
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Money (java:com.acme.order/Money)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 20 operation java:com.acme.order/Notifications.<init>() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 20 operation java:com.acme.order/Notifications.<init>() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Notifications.<init>()
 
 ## The unit
@@ -547,7 +582,7 @@ Source (com/acme/order/Notifications.java:6-39):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 21 operation java:com.acme.order/Notifications.chain(java.lang.Runnable,java.lang.Runnable) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 21 operation java:com.acme.order/Notifications.chain(java.lang.Runnable,java.lang.Runnable) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Notifications.chain(java.lang.Runnable,java.lang.Runnable)
 
 ## The unit
@@ -575,7 +610,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 22 operation java:com.acme.order/Notifications.log(java.lang.String) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 22 operation java:com.acme.order/Notifications.log(java.lang.String) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Notifications.log(java.lang.String)
 
 ## The unit
@@ -600,7 +635,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 23 operation java:com.acme.order/Notifications.notifyShipped(com.acme.order.Order) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 23 operation java:com.acme.order/Notifications.notifyShipped(com.acme.order.Order) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Notifications.notifyShipped(com.acme.order.Order)
 
 ## The unit
@@ -623,9 +658,14 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `notifyShipped`: notify, shipped
 - `order`: order
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Notifications (java:com.acme.order/Notifications)
+- Order (java:com.acme.order/Order)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 24 operation java:com.acme.order/Priceable.price() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 24 operation java:com.acme.order/Priceable.price() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Priceable.price()
 
 ## The unit
@@ -641,9 +681,13 @@ Source (com/acme/order/Priceable.java:6-6):
 Words to define in `words` (each once, with every identifier it appears in):
 - `price`: price
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Money (java:com.acme.order/Money)
+
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 25 operation java:com.acme.order/Reporting.<init>() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 25 operation java:com.acme.order/Reporting.<init>() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Reporting.<init>()
 
 ## The unit
@@ -691,7 +735,7 @@ Source (com/acme/order/Reporting.java:9-41):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 26 operation java:com.acme.order/Reporting.first(java.util.List) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 26 operation java:com.acme.order/Reporting.first(java.util.List) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Reporting.first(java.util.List)
 
 ## The unit
@@ -714,7 +758,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 27 operation java:com.acme.order/Reporting.join(java.lang.String[]) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 27 operation java:com.acme.order/Reporting.join(java.lang.String[]) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Reporting.join(java.lang.String[])
 
 ## The unit
@@ -743,7 +787,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 28 operation java:com.acme.order/Reporting.lines(java.lang.String[]) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 28 operation java:com.acme.order/Reporting.lines(java.lang.String[]) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Reporting.lines(java.lang.String[])
 
 ## The unit
@@ -767,7 +811,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 29 operation java:com.acme.order/Reporting.max(java.util.List) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 29 operation java:com.acme.order/Reporting.max(java.util.List) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Reporting.max(java.util.List)
 
 ## The unit
@@ -797,7 +841,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 30 operation java:com.acme.order/Reporting.today() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 30 operation java:com.acme.order/Reporting.today() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Reporting.today()
 
 ## The unit
@@ -819,7 +863,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 31 operation java:com.acme.order/StockGuard.<init>() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 31 operation java:com.acme.order/StockGuard.<init>() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/StockGuard.<init>()
 
 ## The unit
@@ -850,7 +894,7 @@ Source (com/acme/order/StockGuard.java:9-24):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 32 operation java:com.acme.order/StockGuard.check(int) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 32 operation java:com.acme.order/StockGuard.check(int) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/StockGuard.check(int)
 
 ## The unit
@@ -870,7 +914,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 33 type java:com.acme.order.adapter/LedgerAdapter codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 33 type java:com.acme.order.adapter/LedgerAdapter codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order.adapter/LedgerAdapter
 
 ## The unit
@@ -898,15 +942,15 @@ Supertypes:
 Fields:
 - trail: AuditTrail (class, external)
 Members, as already explained:
-- java:com.acme.order.adapter/LedgerAdapter.<init>() [operation, owned by entity] (java:com.acme.order.adapter/LedgerAdapter.<init>()): Operation LedgerAdapter.<init>().
-- post [operation, owned by entity] (java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object)): Operation LedgerAdapter.post(java.lang.Object).
+- java:com.acme.order.adapter/LedgerAdapter.<init>() [operation] (java:com.acme.order.adapter/LedgerAdapter.<init>()): Operation LedgerAdapter.<init>().
+- post [operation] (java:com.acme.order.adapter/LedgerAdapter.post(java.lang.Object)): Operation LedgerAdapter.post(java.lang.Object).
 Words to define in `words` (each once, with every identifier it appears in):
 - `LedgerAdapter`: ledger, adapter
 - `trail`: trail
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 34 type java:com.acme.order.legacy/List codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 34 type java:com.acme.order.legacy/List codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order.legacy/List
 
 ## The unit
@@ -944,7 +988,7 @@ Fields:
 Members, as already explained:
 - java:com.acme.order.legacy/List.<init>(java.lang.String,com.acme.order.legacy.List) [operation] (java:com.acme.order.legacy/List.<init>(java.lang.String,com.acme.order.legacy.List)): Constructor: assigns the fields of `List` (`head`, `tail`).
 - head [operation] (java:com.acme.order.legacy/List.head()): Getter: returns the `head` field of `List`.
-- length [operation, owned by entity] (java:com.acme.order.legacy/List.length()): Operation List.length().
+- length [operation] (java:com.acme.order.legacy/List.length()): Operation List.length().
 Words to define in `words` (each once, with every identifier it appears in):
 - `List`: list
 - `head`: head
@@ -952,7 +996,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 35 type java:com.acme.order/Audited codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 35 type java:com.acme.order/Audited codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/Audited
 
 ## The unit
@@ -971,13 +1015,13 @@ public @interface Audited {
 }
 ````
 Members, as already explained:
-- value [operation, owned by entity] (java:com.acme.order/Audited.value()): Operation Audited.value().
+- value [operation] (java:com.acme.order/Audited.value()): Operation Audited.value().
 Words to define in `words` (each once, with every identifier it appears in):
 - `Audited`: audited
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 36 type java:com.acme.order/Basket.Line.Discount codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 36 type java:com.acme.order/Basket.Line.Discount codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/Basket.Line.Discount
 
 ## The unit
@@ -997,14 +1041,14 @@ Source (com/acme/order/Basket.java:40-45):
         }
 ````
 Members, as already explained:
-- java:com.acme.order/Basket.Line.Discount.<init>() [operation, owned by entity] (java:com.acme.order/Basket.Line.Discount.<init>()): Operation Basket.Line.Discount.<init>().
-- applyTo [operation, owned by entity] (java:com.acme.order/Basket.Line.Discount.applyTo(long)): Operation Basket.Line.Discount.applyTo(long).
+- java:com.acme.order/Basket.Line.Discount.<init>() [operation] (java:com.acme.order/Basket.Line.Discount.<init>()): Operation Basket.Line.Discount.<init>().
+- applyTo [operation] (java:com.acme.order/Basket.Line.Discount.applyTo(long)): Operation Basket.Line.Discount.applyTo(long).
 Words to define in `words` (each once, with every identifier it appears in):
 - `Discount`: discount
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 37 operation java:com.acme.order/Basket.add(com.acme.order.Basket.Line) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 37 operation java:com.acme.order/Basket.add(com.acme.order.Basket.Line) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Basket.add(com.acme.order.Basket.Line)
 
 ## The unit
@@ -1030,9 +1074,14 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `add`: add
 - `line`: line
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Basket (java:com.acme.order/Basket)
+- Line (java:com.acme.order/Basket.Line)
+
 ## What the dependencies do
 - amount [operation] (java:com.acme.order/Basket.Line.amount()): Getter: returns the `amount` field of `Line`.
-=== 38 operation java:com.acme.order/Basket.cursor() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 38 operation java:com.acme.order/Basket.cursor() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Basket.cursor()
 
 ## The unit
@@ -1052,9 +1101,13 @@ Calls:
 Words to define in `words` (each once, with every identifier it appears in):
 - `cursor`: cursor
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Cursor (java:com.acme.order/Basket.Cursor)
+
 ## What the dependencies do
-- java:com.acme.order/Basket.Cursor.<init>() [operation, owned by entity] (java:com.acme.order/Basket.Cursor.<init>()): Operation Basket.Cursor.<init>().
-=== 39 type java:com.acme.order/EmptyBasketException codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+- java:com.acme.order/Basket.Cursor.<init>() [operation] (java:com.acme.order/Basket.Cursor.<init>()): Operation Basket.Cursor.<init>().
+=== 39 type java:com.acme.order/EmptyBasketException codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/EmptyBasketException
 
 ## The unit
@@ -1076,13 +1129,13 @@ public class EmptyBasketException extends RuntimeException {
 Supertypes:
 - extends RuntimeException (external)
 Members, as already explained:
-- java:com.acme.order/EmptyBasketException.<init>(java.lang.String) [operation, owned by entity] (java:com.acme.order/EmptyBasketException.<init>(java.lang.String)): Operation EmptyBasketException.<init>(java.lang.String).
+- java:com.acme.order/EmptyBasketException.<init>(java.lang.String) [operation] (java:com.acme.order/EmptyBasketException.<init>(java.lang.String)): Operation EmptyBasketException.<init>(java.lang.String).
 Words to define in `words` (each once, with every identifier it appears in):
 - `EmptyBasketException`: empty, basket, exception
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 40 operation java:com.acme.order/Money.times(int) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 40 operation java:com.acme.order/Money.times(int) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Money.times(int)
 
 ## The unit
@@ -1105,9 +1158,13 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `times`: times
 - `factor`: factor
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Money (java:com.acme.order/Money)
+
 ## What the dependencies do
-- java:com.acme.order/Money.<init>(long) [operation, owned by entity] (java:com.acme.order/Money.<init>(long)): Operation Money.<init>(long).
-=== 41 operation java:com.acme.order/Money.zero() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+- java:com.acme.order/Money.<init>(long) [operation] (java:com.acme.order/Money.<init>(long)): Operation Money.<init>(long).
+=== 41 operation java:com.acme.order/Money.zero() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Money.zero()
 
 ## The unit
@@ -1127,9 +1184,13 @@ Calls:
 Words to define in `words` (each once, with every identifier it appears in):
 - `zero`: zero
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Money (java:com.acme.order/Money)
+
 ## What the dependencies do
-- java:com.acme.order/Money.<init>(long) [operation, owned by entity] (java:com.acme.order/Money.<init>(long)): Operation Money.<init>(long).
-=== 42 operation java:com.acme.order/Notifications.both(com.acme.order.Order) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+- java:com.acme.order/Money.<init>(long) [operation] (java:com.acme.order/Money.<init>(long)): Operation Money.<init>(long).
+=== 42 operation java:com.acme.order/Notifications.both(com.acme.order.Order) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Notifications.both(com.acme.order.Order)
 
 ## The unit
@@ -1154,11 +1215,17 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `both`: both
 - `order`: order
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- AbstractOrder (java:com.acme.order/AbstractOrder)
+- Notifications (java:com.acme.order/Notifications)
+- Order (java:com.acme.order/Order)
+
 ## What the dependencies do
 - reference [operation] (java:com.acme.order/AbstractOrder.reference()): Getter: returns the `reference` field of `AbstractOrder`.
-- chain [operation, owned by entity] (java:com.acme.order/Notifications.chain(java.lang.Runnable,java.lang.Runnable)): Operation Notifications.chain(java.lang.Runnable,java.lang.Runnable).
-- log [operation, owned by entity] (java:com.acme.order/Notifications.log(java.lang.String)): Operation Notifications.log(java.lang.String).
-=== 43 operation java:com.acme.order/OrderService.archive(com.acme.order.legacy.List) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+- chain [operation] (java:com.acme.order/Notifications.chain(java.lang.Runnable,java.lang.Runnable)): Operation Notifications.chain(java.lang.Runnable,java.lang.Runnable).
+- log [operation] (java:com.acme.order/Notifications.log(java.lang.String)): Operation Notifications.log(java.lang.String).
+=== 43 operation java:com.acme.order/OrderService.archive(com.acme.order.legacy.List) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/OrderService.archive(com.acme.order.legacy.List)
 
 ## The unit
@@ -1182,9 +1249,14 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `archive`: archive
 - `orders`: orders
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- List (java:com.acme.order.legacy/List)
+- OrderService (java:com.acme.order/OrderService)
+
 ## What the dependencies do
 - head [operation] (java:com.acme.order.legacy/List.head()): Getter: returns the `head` field of `List`.
-=== 44 operation java:com.acme.order/OrderService.archive(java.util.List) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 44 operation java:com.acme.order/OrderService.archive(java.util.List) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/OrderService.archive(java.util.List)
 
 ## The unit
@@ -1210,9 +1282,14 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `archive`: archive
 - `orders`: orders
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- AbstractOrder (java:com.acme.order/AbstractOrder)
+- OrderService (java:com.acme.order/OrderService)
+
 ## What the dependencies do
 - reference [operation] (java:com.acme.order/AbstractOrder.reference()): Getter: returns the `reference` field of `AbstractOrder`.
-=== 45 operation java:com.acme.order/OrderService.bill(com.acme.order.Order) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 45 operation java:com.acme.order/OrderService.bill(com.acme.order.Order) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/OrderService.bill(com.acme.order.Order)
 
 ## The unit
@@ -1239,9 +1316,15 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `bill`: bill
 - `order`: order
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- AbstractOrder (java:com.acme.order/AbstractOrder)
+- Order (java:com.acme.order/Order)
+- OrderService (java:com.acme.order/OrderService)
+
 ## What the dependencies do
 - reference [operation] (java:com.acme.order/AbstractOrder.reference()): Getter: returns the `reference` field of `AbstractOrder`.
-=== 46 operation java:com.acme.order/StockGuard.ensure(int) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 46 operation java:com.acme.order/StockGuard.ensure(int) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/StockGuard.ensure(int)
 
 ## The unit
@@ -1273,10 +1356,15 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `ensure`: ensure
 - `quantity`: quantity
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- EmptyBasketException (java:com.acme.order/EmptyBasketException)
+- StockGuard (java:com.acme.order/StockGuard)
+
 ## What the dependencies do
-- java:com.acme.order/EmptyBasketException.<init>(java.lang.String) [operation, owned by entity] (java:com.acme.order/EmptyBasketException.<init>(java.lang.String)): Operation EmptyBasketException.<init>(java.lang.String).
-- check [operation, owned by entity] (java:com.acme.order/StockGuard.check(int)): Operation StockGuard.check(int).
-=== 47 module java:com.acme.order.adapter codegraph_module model=openai/gpt-5.6-luna system=206d67daaf006b8b
+- java:com.acme.order/EmptyBasketException.<init>(java.lang.String) [operation] (java:com.acme.order/EmptyBasketException.<init>(java.lang.String)): Operation EmptyBasketException.<init>(java.lang.String).
+- check [operation] (java:com.acme.order/StockGuard.check(int)): Operation StockGuard.check(int).
+=== 47 module java:com.acme.order.adapter codegraph_module model=openai/gpt-5.6-luna system=0e5d29195fa4d1c8
 # Unit: module java:com.acme.order.adapter
 
 ## The unit
@@ -1297,7 +1385,7 @@ Words its types define, heaviest first (reconcile each in `glossary`):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 48 module java:com.acme.order.legacy codegraph_module model=openai/gpt-5.6-luna system=206d67daaf006b8b
+=== 48 module java:com.acme.order.legacy codegraph_module model=openai/gpt-5.6-luna system=0e5d29195fa4d1c8
 # Unit: module java:com.acme.order.legacy
 
 ## The unit
@@ -1316,7 +1404,7 @@ Words its types define, heaviest first (reconcile each in `glossary`):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 49 operation java:com.acme.order/AbstractOrder.<init>(java.lang.String) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 49 operation java:com.acme.order/AbstractOrder.<init>(java.lang.String) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/AbstractOrder.<init>(java.lang.String)
 
 ## The unit
@@ -1340,9 +1428,14 @@ Field accesses:
 Words to define in `words` (each once, with every identifier it appears in):
 - `reference`: reference
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- AbstractOrder (java:com.acme.order/AbstractOrder)
+- Money (java:com.acme.order/Money)
+
 ## What the dependencies do
-- zero [operation, owned by entity] (java:com.acme.order/Money.zero()): Operation Money.zero().
-=== 50 type java:com.acme.order/Basket.Line codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+- zero [operation] (java:com.acme.order/Money.zero()): Operation Money.zero().
+=== 50 type java:com.acme.order/Basket.Line codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/Basket.Line
 
 ## The unit
@@ -1387,7 +1480,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 51 operation java:com.acme.order/Batch.running() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 51 operation java:com.acme.order/Batch.running() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Batch.running()
 
 ## The unit
@@ -1427,9 +1520,15 @@ Field accesses:
 Words to define in `words` (each once, with every identifier it appears in):
 - `running`: running
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Batch (java:com.acme.order/Batch)
+- Money (java:com.acme.order/Money)
+- Priceable (java:com.acme.order/Priceable)
+
 ## What the dependencies do
-- zero [operation, owned by entity] (java:com.acme.order/Money.zero()): Operation Money.zero().
-=== 52 operation java:com.acme.order/Channel.price() codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+- zero [operation] (java:com.acme.order/Money.zero()): Operation Money.zero().
+=== 52 operation java:com.acme.order/Channel.price() codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Channel.price()
 
 ## The unit
@@ -1450,9 +1549,13 @@ Calls:
 Words to define in `words` (each once, with every identifier it appears in):
 - `price`: price
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Money (java:com.acme.order/Money)
+
 ## What the dependencies do
-- zero [operation, owned by entity] (java:com.acme.order/Money.zero()): Operation Money.zero().
-=== 53 type java:com.acme.order/Money codegraph_type_cycle model=openai/gpt-5.6-luna system=51b7c7ccdc9fe0e8
+- zero [operation] (java:com.acme.order/Money.zero()): Operation Money.zero().
+=== 53 type java:com.acme.order/Money codegraph_type_cycle model=openai/gpt-5.6-luna system=c8698280bc7c6a59
 # Unit: type java:com.acme.order/Money (a cycle of 2 types)
 
 ## Cycle members
@@ -1487,11 +1590,11 @@ Supertypes:
 Fields:
 - cents
 Members, as already explained:
-- java:com.acme.order/Money.<init>(long) [operation, owned by entity] (java:com.acme.order/Money.<init>(long)): Operation Money.<init>(long).
-- cents [operation, owned by entity] (java:com.acme.order/Money.cents()): Operation Money.cents().
-- price [operation, owned by entity] (java:com.acme.order/Money.price()): Operation Money.price().
-- times [operation, owned by entity] (java:com.acme.order/Money.times(int)): Operation Money.times(int).
-- zero [operation, owned by entity] (java:com.acme.order/Money.zero()): Operation Money.zero().
+- java:com.acme.order/Money.<init>(long) [operation] (java:com.acme.order/Money.<init>(long)): Operation Money.<init>(long).
+- cents [operation] (java:com.acme.order/Money.cents()): Operation Money.cents().
+- price [operation] (java:com.acme.order/Money.price()): Operation Money.price().
+- times [operation] (java:com.acme.order/Money.times(int)): Operation Money.times(int).
+- zero [operation] (java:com.acme.order/Money.zero()): Operation Money.zero().
 Words to define in `words` (each once, with every identifier it appears in):
 - `Money`: money
 - `cents`: cents
@@ -1510,13 +1613,13 @@ public interface Priceable {
 }
 ````
 Members, as already explained:
-- price [operation, owned by entity] (java:com.acme.order/Priceable.price()): Operation Priceable.price().
+- price [operation] (java:com.acme.order/Priceable.price()): Operation Priceable.price().
 Words to define in `words` (each once, with every identifier it appears in):
 - `Priceable`: priceable
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 54 operation java:com.acme.order/Notifications.freeOf(com.acme.order.Order) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 54 operation java:com.acme.order/Notifications.freeOf(com.acme.order.Order) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Notifications.freeOf(com.acme.order.Order)
 
 ## The unit
@@ -1547,11 +1650,19 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `freeOf`: free
 - `order`: order
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- AbstractOrder (java:com.acme.order/AbstractOrder)
+- Money (java:com.acme.order/Money)
+- Notifications (java:com.acme.order/Notifications)
+- Order (java:com.acme.order/Order)
+- Priceable (java:com.acme.order/Priceable)
+
 ## What the dependencies do
 - reference [operation] (java:com.acme.order/AbstractOrder.reference()): Getter: returns the `reference` field of `AbstractOrder`.
-- zero [operation, owned by entity] (java:com.acme.order/Money.zero()): Operation Money.zero().
-- log [operation, owned by entity] (java:com.acme.order/Notifications.log(java.lang.String)): Operation Notifications.log(java.lang.String).
-=== 55 operation java:com.acme.order/Order.discount(int) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+- zero [operation] (java:com.acme.order/Money.zero()): Operation Money.zero().
+- log [operation] (java:com.acme.order/Notifications.log(java.lang.String)): Operation Notifications.log(java.lang.String).
+=== 55 operation java:com.acme.order/Order.discount(int) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Order.discount(int)
 
 ## The unit
@@ -1577,9 +1688,14 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `discount`: discount
 - `percent`: percent
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- AbstractOrder (java:com.acme.order/AbstractOrder)
+- Money (java:com.acme.order/Money)
+
 ## What the dependencies do
-- times [operation, owned by entity] (java:com.acme.order/Money.times(int)): Operation Money.times(int).
-=== 56 type java:com.acme.order/Reporting codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+- times [operation] (java:com.acme.order/Money.times(int)): Operation Money.times(int).
+=== 56 type java:com.acme.order/Reporting codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/Reporting
 
 ## The unit
@@ -1626,18 +1742,18 @@ public class Reporting {
 }
 ````
 Members, as already explained:
-- java:com.acme.order/Reporting.<init>() [operation, owned by entity] (java:com.acme.order/Reporting.<init>()): Operation Reporting.<init>().
-- first [operation, owned by entity] (java:com.acme.order/Reporting.first(java.util.List)): Operation Reporting.first(java.util.List).
-- join [operation, owned by entity] (java:com.acme.order/Reporting.join(java.lang.String[])): Operation Reporting.join(java.lang.String[]).
-- lines [operation, owned by entity] (java:com.acme.order/Reporting.lines(java.lang.String[])): Operation Reporting.lines(java.lang.String[]).
-- max [operation, owned by entity] (java:com.acme.order/Reporting.max(java.util.List)): Operation Reporting.max(java.util.List).
-- today [operation, owned by entity] (java:com.acme.order/Reporting.today()): Operation Reporting.today().
+- java:com.acme.order/Reporting.<init>() [operation] (java:com.acme.order/Reporting.<init>()): Operation Reporting.<init>().
+- first [operation] (java:com.acme.order/Reporting.first(java.util.List)): Operation Reporting.first(java.util.List).
+- join [operation] (java:com.acme.order/Reporting.join(java.lang.String[])): Operation Reporting.join(java.lang.String[]).
+- lines [operation] (java:com.acme.order/Reporting.lines(java.lang.String[])): Operation Reporting.lines(java.lang.String[]).
+- max [operation] (java:com.acme.order/Reporting.max(java.util.List)): Operation Reporting.max(java.util.List).
+- today [operation] (java:com.acme.order/Reporting.today()): Operation Reporting.today().
 Words to define in `words` (each once, with every identifier it appears in):
 - `Reporting`: reporting
 
 ## What the dependencies do
 - Audited [type, entity] (java:com.acme.order/Audited): Type Audited.
-=== 57 type java:com.acme.order/StockGuard codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 57 type java:com.acme.order/StockGuard codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/StockGuard
 
 ## The unit
@@ -1670,15 +1786,15 @@ public class StockGuard {
 }
 ````
 Members, as already explained:
-- java:com.acme.order/StockGuard.<init>() [operation, owned by entity] (java:com.acme.order/StockGuard.<init>()): Operation StockGuard.<init>().
-- check [operation, owned by entity] (java:com.acme.order/StockGuard.check(int)): Operation StockGuard.check(int).
-- ensure [operation, owned by entity] (java:com.acme.order/StockGuard.ensure(int)): Operation StockGuard.ensure(int).
+- java:com.acme.order/StockGuard.<init>() [operation] (java:com.acme.order/StockGuard.<init>()): Operation StockGuard.<init>().
+- check [operation] (java:com.acme.order/StockGuard.check(int)): Operation StockGuard.check(int).
+- ensure [operation] (java:com.acme.order/StockGuard.ensure(int)): Operation StockGuard.ensure(int).
 Words to define in `words` (each once, with every identifier it appears in):
 - `StockGuard`: stock, guard
 
 ## What the dependencies do
 - EmptyBasketException [type, entity] (java:com.acme.order/EmptyBasketException): Type EmptyBasketException.
-=== 58 type java:com.acme.order/Basket codegraph_type_cycle model=openai/gpt-5.6-luna system=51b7c7ccdc9fe0e8
+=== 58 type java:com.acme.order/Basket codegraph_type_cycle model=openai/gpt-5.6-luna system=c8698280bc7c6a59
 # Unit: type java:com.acme.order/Basket (a cycle of 2 types)
 
 ## Cycle members
@@ -1748,9 +1864,9 @@ Fields:
 - lines: List (class, external)
 - total
 Members, as already explained:
-- java:com.acme.order/Basket.<init>() [operation, owned by entity] (java:com.acme.order/Basket.<init>()): Operation Basket.<init>().
-- add [operation, owned by entity] (java:com.acme.order/Basket.add(com.acme.order.Basket.Line)): Operation Basket.add(com.acme.order.Basket.Line).
-- cursor [operation, owned by entity] (java:com.acme.order/Basket.cursor()): Operation Basket.cursor().
+- java:com.acme.order/Basket.<init>() [operation] (java:com.acme.order/Basket.<init>()): Operation Basket.<init>().
+- add [operation] (java:com.acme.order/Basket.add(com.acme.order.Basket.Line)): Operation Basket.add(com.acme.order.Basket.Line).
+- cursor [operation] (java:com.acme.order/Basket.cursor()): Operation Basket.cursor().
 - total [operation] (java:com.acme.order/Basket.total()): Getter: returns the `total` field of `Basket`.
 - Cursor [type] (java:com.acme.order/Basket.Cursor): NOT EXPLAINED
 - Line [type, entity] (java:com.acme.order/Basket.Line): Type Basket.Line.
@@ -1779,15 +1895,15 @@ Source (com/acme/order/Basket.java:49-56):
 Fields:
 - index
 Members, as already explained:
-- java:com.acme.order/Basket.Cursor.<init>() [operation, owned by entity] (java:com.acme.order/Basket.Cursor.<init>()): Operation Basket.Cursor.<init>().
-- next [operation, owned by entity] (java:com.acme.order/Basket.Cursor.next()): Operation Basket.Cursor.next().
+- java:com.acme.order/Basket.Cursor.<init>() [operation] (java:com.acme.order/Basket.Cursor.<init>()): Operation Basket.Cursor.<init>().
+- next [operation] (java:com.acme.order/Basket.Cursor.next()): Operation Basket.Cursor.next().
 Words to define in `words` (each once, with every identifier it appears in):
 - `Cursor`: cursor
 - `index`: index
 
 ## What the dependencies do
 (no dependencies inside the corpus)
-=== 59 type java:com.acme.order/Batch codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 59 type java:com.acme.order/Batch codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/Batch
 
 ## The unit
@@ -1862,10 +1978,10 @@ Fields:
 - prices: Money (record)
 Members, as already explained:
 - java:com.acme.order/Batch.<init>(int[],com.acme.order.Money[]) [operation] (java:com.acme.order/Batch.<init>(int[],com.acme.order.Money[])): Constructor: assigns the fields of `Batch` (`counts`, `prices`).
-- allocator [operation, owned by entity] (java:com.acme.order/Batch.allocator()): Operation Batch.allocator().
-- priced [operation, owned by entity] (java:com.acme.order/Batch.priced()): Operation Batch.priced().
-- running [operation, owned by entity] (java:com.acme.order/Batch.running()): Operation Batch.running().
-- size [operation, owned by entity] (java:com.acme.order/Batch.size()): Operation Batch.size().
+- allocator [operation] (java:com.acme.order/Batch.allocator()): Operation Batch.allocator().
+- priced [operation] (java:com.acme.order/Batch.priced()): Operation Batch.priced().
+- running [operation] (java:com.acme.order/Batch.running()): Operation Batch.running().
+- size [operation] (java:com.acme.order/Batch.size()): Operation Batch.size().
 Words to define in `words` (each once, with every identifier it appears in):
 - `Batch`: batch
 - `counts`: counts
@@ -1874,7 +1990,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 ## What the dependencies do
 - Money [type, entity] (java:com.acme.order/Money): Type Money.
 - Priceable [type, entity] (java:com.acme.order/Priceable): Type Priceable.
-=== 60 type java:com.acme.order/Channel codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 60 type java:com.acme.order/Channel codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/Channel
 
 ## The unit
@@ -1904,8 +2020,8 @@ Fields:
 - STORE: Channel (enum)
 - WEB: Channel (enum)
 Members, as already explained:
-- java:com.acme.order/Channel.<init>() [operation, owned by entity] (java:com.acme.order/Channel.<init>()): Operation Channel.<init>().
-- price [operation, owned by entity] (java:com.acme.order/Channel.price()): Operation Channel.price().
+- java:com.acme.order/Channel.<init>() [operation] (java:com.acme.order/Channel.<init>()): Operation Channel.<init>().
+- price [operation] (java:com.acme.order/Channel.price()): Operation Channel.price().
 Words to define in `words` (each once, with every identifier it appears in):
 - `Channel`: channel
 - `PHONE`: phone
@@ -1915,7 +2031,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 ## What the dependencies do
 - Money [type, entity] (java:com.acme.order/Money): Type Money.
 - Priceable [type, entity] (java:com.acme.order/Priceable): Type Priceable.
-=== 61 type java:com.acme.order/Discountable codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 61 type java:com.acme.order/Discountable codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/Discountable
 
 ## The unit
@@ -1935,14 +2051,14 @@ public interface Discountable extends Priceable {
 Supertypes:
 - extends Priceable
 Members, as already explained:
-- discount [operation, owned by entity] (java:com.acme.order/Discountable.discount(int)): Operation Discountable.discount(int).
+- discount [operation] (java:com.acme.order/Discountable.discount(int)): Operation Discountable.discount(int).
 Words to define in `words` (each once, with every identifier it appears in):
 - `Discountable`: discountable
 
 ## What the dependencies do
 - Money [type, entity] (java:com.acme.order/Money): Type Money.
 - Priceable [type, entity] (java:com.acme.order/Priceable): Type Priceable.
-=== 62 operation java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 62 operation java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel)
 
 ## The unit
@@ -1966,9 +2082,15 @@ Words to define in `words` (each once, with every identifier it appears in):
 - `reference`: reference
 - `channel`: channel
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- AbstractOrder (java:com.acme.order/AbstractOrder)
+- Channel (java:com.acme.order/Channel)
+- Order (java:com.acme.order/Order)
+
 ## What the dependencies do
-- java:com.acme.order/AbstractOrder.<init>(java.lang.String) [operation, owned by entity] (java:com.acme.order/AbstractOrder.<init>(java.lang.String)): Operation AbstractOrder.<init>(java.lang.String).
-=== 63 type java:com.acme.order/AbstractOrder codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+- java:com.acme.order/AbstractOrder.<init>(java.lang.String) [operation] (java:com.acme.order/AbstractOrder.<init>(java.lang.String)): Operation AbstractOrder.<init>(java.lang.String).
+=== 63 type java:com.acme.order/AbstractOrder codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/AbstractOrder
 
 ## The unit
@@ -2007,8 +2129,8 @@ Fields:
 - reference: String (class, external)
 - total: Money (record)
 Members, as already explained:
-- java:com.acme.order/AbstractOrder.<init>(java.lang.String) [operation, owned by entity] (java:com.acme.order/AbstractOrder.<init>(java.lang.String)): Operation AbstractOrder.<init>(java.lang.String).
-- price [operation, owned by entity] (java:com.acme.order/AbstractOrder.price()): Operation AbstractOrder.price().
+- java:com.acme.order/AbstractOrder.<init>(java.lang.String) [operation] (java:com.acme.order/AbstractOrder.<init>(java.lang.String)): Operation AbstractOrder.<init>(java.lang.String).
+- price [operation] (java:com.acme.order/AbstractOrder.price()): Operation AbstractOrder.price().
 - reference [operation] (java:com.acme.order/AbstractOrder.reference()): Getter: returns the `reference` field of `AbstractOrder`.
 Words to define in `words` (each once, with every identifier it appears in):
 - `AbstractOrder`: order
@@ -2019,7 +2141,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 - Discountable [type, entity] (java:com.acme.order/Discountable): Type Discountable.
 - Money [type, entity] (java:com.acme.order/Money): Type Money.
 - Priceable [type, entity] (java:com.acme.order/Priceable): Type Priceable.
-=== 64 operation java:com.acme.order/Order.<init>(java.lang.String) codegraph_operation model=openai/gpt-5.6-luna system=fc839d97631a468a
+=== 64 operation java:com.acme.order/Order.<init>(java.lang.String) codegraph_operation model=openai/gpt-5.6-luna system=3f0f38bc959b0e5c
 # Unit: operation java:com.acme.order/Order.<init>(java.lang.String)
 
 ## The unit
@@ -2041,9 +2163,14 @@ Field accesses:
 Words to define in `words` (each once, with every identifier it appears in):
 - `reference`: reference
 
+## Types named
+The corpus types this operation's signature, field accesses, calls and throw sites name, each with its id (not yet explained; refer to one by its id):
+- Channel (java:com.acme.order/Channel)
+- Order (java:com.acme.order/Order)
+
 ## What the dependencies do
-- java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel) [operation, owned by entity] (java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel)): Operation Order.<init>(java.lang.String,com.acme.order.Channel).
-=== 65 type java:com.acme.order/Order codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+- java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel) [operation] (java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel)): Operation Order.<init>(java.lang.String,com.acme.order.Channel).
+=== 65 type java:com.acme.order/Order codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/Order
 
 ## The unit
@@ -2093,10 +2220,10 @@ Fields:
 - channel: Channel (enum)
 - trail: StringBuilder (class, external)
 Members, as already explained:
-- java:com.acme.order/Order.<init>(java.lang.String) [operation, owned by entity] (java:com.acme.order/Order.<init>(java.lang.String)): Operation Order.<init>(java.lang.String).
-- java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel) [operation, owned by entity] (java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel)): Operation Order.<init>(java.lang.String,com.acme.order.Channel).
+- java:com.acme.order/Order.<init>(java.lang.String) [operation] (java:com.acme.order/Order.<init>(java.lang.String)): Operation Order.<init>(java.lang.String).
+- java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel) [operation] (java:com.acme.order/Order.<init>(java.lang.String,com.acme.order.Channel)): Operation Order.<init>(java.lang.String,com.acme.order.Channel).
 - channel [operation] (java:com.acme.order/Order.channel()): Getter: returns the `channel` field of `Order`.
-- discount [operation, owned by entity] (java:com.acme.order/Order.discount(int)): Operation Order.discount(int).
+- discount [operation] (java:com.acme.order/Order.discount(int)): Operation Order.discount(int).
 Words to define in `words` (each once, with every identifier it appears in):
 - `Order`: order
 - `MAX_LINES`: max, lines
@@ -2109,7 +2236,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 - Channel [type, entity] (java:com.acme.order/Channel): Type Channel.
 - Money [type, entity] (java:com.acme.order/Money): Type Money.
 - Priceable [type, entity] (java:com.acme.order/Priceable): Type Priceable.
-=== 66 type java:com.acme.order/Notifications codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 66 type java:com.acme.order/Notifications codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/Notifications
 
 ## The unit
@@ -2159,12 +2286,12 @@ public class Notifications {
 Fields:
 - onShipped: Consumer (class, external)
 Members, as already explained:
-- java:com.acme.order/Notifications.<init>() [operation, owned by entity] (java:com.acme.order/Notifications.<init>()): Operation Notifications.<init>().
-- both [operation, owned by entity] (java:com.acme.order/Notifications.both(com.acme.order.Order)): Operation Notifications.both(com.acme.order.Order).
-- chain [operation, owned by entity] (java:com.acme.order/Notifications.chain(java.lang.Runnable,java.lang.Runnable)): Operation Notifications.chain(java.lang.Runnable,java.lang.Runnable).
-- freeOf [operation, owned by entity] (java:com.acme.order/Notifications.freeOf(com.acme.order.Order)): Operation Notifications.freeOf(com.acme.order.Order).
-- log [operation, owned by entity] (java:com.acme.order/Notifications.log(java.lang.String)): Operation Notifications.log(java.lang.String).
-- notifyShipped [operation, owned by entity] (java:com.acme.order/Notifications.notifyShipped(com.acme.order.Order)): Operation Notifications.notifyShipped(com.acme.order.Order).
+- java:com.acme.order/Notifications.<init>() [operation] (java:com.acme.order/Notifications.<init>()): Operation Notifications.<init>().
+- both [operation] (java:com.acme.order/Notifications.both(com.acme.order.Order)): Operation Notifications.both(com.acme.order.Order).
+- chain [operation] (java:com.acme.order/Notifications.chain(java.lang.Runnable,java.lang.Runnable)): Operation Notifications.chain(java.lang.Runnable,java.lang.Runnable).
+- freeOf [operation] (java:com.acme.order/Notifications.freeOf(com.acme.order.Order)): Operation Notifications.freeOf(com.acme.order.Order).
+- log [operation] (java:com.acme.order/Notifications.log(java.lang.String)): Operation Notifications.log(java.lang.String).
+- notifyShipped [operation] (java:com.acme.order/Notifications.notifyShipped(com.acme.order.Order)): Operation Notifications.notifyShipped(com.acme.order.Order).
 Words to define in `words` (each once, with every identifier it appears in):
 - `Notifications`: notifications
 - `onShipped`: shipped
@@ -2174,7 +2301,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 - Money [type, entity] (java:com.acme.order/Money): Type Money.
 - Priceable [type, entity] (java:com.acme.order/Priceable): Type Priceable.
 - Order [type, entity] (java:com.acme.order/Order): Type Order.
-=== 67 type java:com.acme.order/OrderService codegraph_type model=openai/gpt-5.6-luna system=e269e40492f79aa0
+=== 67 type java:com.acme.order/OrderService codegraph_type model=openai/gpt-5.6-luna system=dce7e3843e05c042
 # Unit: type java:com.acme.order/OrderService
 
 ## The unit
@@ -2216,9 +2343,9 @@ Fields:
 - ledger: LedgerClient (class, external)
 Members, as already explained:
 - java:com.acme.order/OrderService.<init>(com.megacorp.ledger.LedgerClient) [operation] (java:com.acme.order/OrderService.<init>(com.megacorp.ledger.LedgerClient)): Constructor: assigns the fields of `OrderService` (`ledger`).
-- archive [operation, owned by entity] (java:com.acme.order/OrderService.archive(com.acme.order.legacy.List)): Operation OrderService.archive(com.acme.order.legacy.List).
-- archive [operation, owned by entity] (java:com.acme.order/OrderService.archive(java.util.List)): Operation OrderService.archive(java.util.List).
-- bill [operation, owned by entity] (java:com.acme.order/OrderService.bill(com.acme.order.Order)): Operation OrderService.bill(com.acme.order.Order).
+- archive [operation] (java:com.acme.order/OrderService.archive(com.acme.order.legacy.List)): Operation OrderService.archive(com.acme.order.legacy.List).
+- archive [operation] (java:com.acme.order/OrderService.archive(java.util.List)): Operation OrderService.archive(java.util.List).
+- bill [operation] (java:com.acme.order/OrderService.bill(com.acme.order.Order)): Operation OrderService.bill(com.acme.order.Order).
 Words to define in `words` (each once, with every identifier it appears in):
 - `OrderService`: order, service
 - `ledger`: ledger
@@ -2227,7 +2354,7 @@ Words to define in `words` (each once, with every identifier it appears in):
 - List [type, entity] (java:com.acme.order.legacy/List): Type List.
 - AbstractOrder [type, entity] (java:com.acme.order/AbstractOrder): Type AbstractOrder.
 - Order [type, entity] (java:com.acme.order/Order): Type Order.
-=== 68 module java:com.acme.order codegraph_module model=openai/gpt-5.6-luna system=206d67daaf006b8b
+=== 68 module java:com.acme.order codegraph_module model=openai/gpt-5.6-luna system=0e5d29195fa4d1c8
 # Unit: module java:com.acme.order
 
 ## The unit

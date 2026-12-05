@@ -50,7 +50,10 @@ export type EventKind = (typeof EVENT_KINDS)[number];
 export const INTERFACE_ROLES = ["API", "SPI"] as const;
 export type InterfaceRole = (typeof INTERFACE_ROLES)[number];
 
-/** § Operation: "owned by exactly one" of these. */
+/**
+ * § Operation: "owned by exactly one" of these. Prompt 2's `owner`, read on a record of before and asked no more:
+ * prompt 3 leaves an operation's owner to its type's concept, once the type is answered (PLAN.md §31.3).
+ */
 export const OPERATION_OWNERS = [
   "entity",
   "aggregate",
@@ -71,9 +74,17 @@ export type Enforcement = (typeof ENFORCEMENTS)[number];
 export const SYNC_PATTERNS = ["synchronous-query", "asynchronous-projection"] as const;
 export type SyncPattern = (typeof SYNC_PATTERNS)[number];
 
-/** § Entity, "Structure": what a field's type is, in the metamodel's terms. */
+/** § Entity, "Structure": what a field's type is, in the metamodel's terms. Prompt 2's, on a record of before: the model holds the fields. */
 export const FIELD_KINDS = ["primitive", "valueType", "entityReference", "enum", "collection", "unknown"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
+
+/**
+ * What the operations a module holds directly, outside any type, form together (prompt 3, PLAN.md §31.3): a service
+ * of § Domain Service, § Application Service or § Infrastructure Service, a repository, or no domain code. `null` in
+ * the answer when the module holds none.
+ */
+export const SERVICE_KINDS = ["domainService", "applicationService", "infrastructureService", "repository", "notDomain"] as const;
+export type ServiceKind = (typeof SERVICE_KINDS)[number];
 
 /**
  * THE RULES OF AN OPERATION (PLAN.md §30.1) — ours, not the domain metamodel's:
@@ -85,9 +96,17 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 export const RULE_KINDS = ["guard", "branch", "loop"] as const;
 export type RuleKind = (typeof RULE_KINDS)[number];
 
-/** What a rule's predicate reads, by where the name comes from. */
-export const RULE_INPUT_ROLES = ["parameter", "field", "local", "result", "constant"] as const;
+/**
+ * What a rule's predicate reads, by where the name comes from. Prompt 3 splits prompt 2's `field` in two (PLAN.md
+ * §31.3): a field of the receiver makes a predicate over the state, P(state), an invariant's shape; a field of an
+ * object passed in makes one over the arguments too, P(state, arguments), a precondition's.
+ */
+export const RULE_INPUT_ROLES = ["parameter", "receiverField", "argumentField", "local", "result", "constant"] as const;
 export type RuleInputRole = (typeof RULE_INPUT_ROLES)[number];
+
+/** Prompt 2's roles, on a record of before: `field` was either half. */
+export const PROMPT2_RULE_INPUT_ROLES = ["parameter", "field", "local", "result", "constant"] as const;
+export type Prompt2RuleInputRole = (typeof PROMPT2_RULE_INPUT_ROLES)[number];
 
 /** What a rule does when its predicate holds. */
 export const RULE_EFFECT_KINDS = ["write", "raise", "return", "call", "emit"] as const;
@@ -100,8 +119,9 @@ export const RULE_KIND_DEFINITIONS: Readonly<Record<RuleKind, string>> = {
   loop: "the construct repeats over data; `when` says what it iterates and until when",
 };
 export const RULE_INPUT_ROLE_DEFINITIONS: Readonly<Record<RuleInputRole, string>> = {
-  parameter: "an argument of the operation",
-  field: "a field of the receiver or of an object reached from it",
+  parameter: "an argument of the operation itself",
+  receiverField: "a field of the receiver (`this`, `self`, the object the operation belongs to) or of an object reached from it",
+  argumentField: "a field of an object passed in as an argument, or of an object reached from it",
   local: "a variable declared earlier in the operation",
   result: "what an earlier call returned",
   constant: "a constant or a literal",
@@ -112,6 +132,14 @@ export const RULE_EFFECT_KIND_DEFINITIONS: Readonly<Record<RuleEffectKind, strin
   return: "`target` is `result`; `value` is what is returned",
   call: "`target` is the operation called only under the condition; `value` is null",
   emit: "`target` is the event published only under the condition; `value` is null",
+};
+
+export const SERVICE_KIND_DEFINITIONS: Readonly<Record<ServiceKind, string>> = {
+  domainService: "domain operations spanning several entities or aggregates",
+  applicationService: "use cases that orchestrate the domain for a caller, with no domain rule of their own",
+  infrastructureService: "adapters to an external system, in the domain's language",
+  repository: "storing and finding entities or aggregates",
+  notDomain: "technical code with no domain meaning: configuration, wiring, helpers",
 };
 
 /**

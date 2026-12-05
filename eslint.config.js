@@ -60,6 +60,7 @@ export default tseslint.config(
       "packages/navigator/**/*.ts",
       "packages/vocabulary/**/*.ts",
       "packages/dataop/**/*.ts",
+      "packages/domain/**/*.ts",
       "packages/insights/**/*.ts",
       "packages/cli/**/*.ts",
     ],

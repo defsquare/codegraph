@@ -4,9 +4,10 @@ import type { OperationUnit, TemplateKind } from "./units.js";
 
 /**
  * TEMPLATED BLOCKS for trivial members (units.ts decides which). No model call:
- * the block is a deterministic function of the facts, confidence 1, and the
- * `owner` is `unknown` because operations are explained before their type —
- * the type's record, not this one, says what the type is.
+ * the block is a deterministic function of the facts, confidence 1, in prompt
+ * 3's shape (PLAN.md §31.3) — no command handled, no event, no precondition,
+ * no port: a getter, a setter, an object contract and a constructor that only
+ * assigns hold none. What the type is, its own record says.
  */
 export function templateBlock(unit: OperationUnit, kind: TemplateKind, type: TypeDossier): OperationBlock {
   const typeName = type.name ?? type.id;
@@ -32,14 +33,10 @@ export function templateBlock(unit: OperationUnit, kind: TemplateKind, type: Typ
     description,
     safe: kind === "getter" || kind === "objectContract",
     idempotent: kind === "getter" || kind === "objectContract" || kind === "setter",
-    owner: "unknown",
-    handlesCommand: null,
+    handles: null,
     emits: [],
     preconditions: [],
-    postconditions: [],
-    invariantsEnforced: [],
     usesSpi: [],
-    domainTerms: fields,
     confidence: 1,
   };
 }

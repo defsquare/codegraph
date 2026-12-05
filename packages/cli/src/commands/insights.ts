@@ -22,7 +22,8 @@ import {
   type ClaimsDocument,
   type InsightStats,
   type InsightsStore,
-  type Rule,
+  type PromptCounts,
+  type StoredRule,
   type RuleEffect,
   type RunRow,
   type StoreHeader,
@@ -143,9 +144,10 @@ function summary(store: InsightsStore, path: string, options: InsightsOptions, i
   const header = store.header();
   const ledger = store.runs();
   const held = rulesReport(store);
+  const prompts = store.promptCounts();
   if (options.json) {
     const ruled = { rules: held.counts.rules, operations: held.holding, asked: held.asked, withoutRules: held.withoutRules };
-    outLine(io, JSON.stringify({ kind: "codegraph.insightsSummary/1", store: path, header: header ?? null, stats, rules: ruled, runs: ledger }));
+    outLine(io, JSON.stringify({ kind: "codegraph.insightsSummary/1", store: path, header: header ?? null, stats, rules: ruled, prompts, runs: ledger }));
     return EXIT.OK;
   }
   const lines = [`insights: ${path}`];
@@ -155,6 +157,7 @@ function summary(store: InsightsStore, path: string, options: InsightsOptions, i
       `(${byOrigin.llm} explained, ${byOrigin.template} templated)`,
   );
   if (header !== undefined) lines.push(modelsLine(header));
+  lines.push(...entriesLines(header));
   const concepts = Object.entries(stats.byConcept);
   if (concepts.length > 0) lines.push(`  concepts: ${concepts.map(([name, count]) => `${name} ${count}`).join(", ")}`);
   lines.push(stats.failures === 0 ? NOTHING_OWED : `  ${plural(stats.failures, "failure")} owed — 'codegraph insights --failures' lists them, 'codegraph explain --retry-failed' redoes them`);
@@ -164,10 +167,24 @@ function summary(store: InsightsStore, path: string, options: InsightsOptions, i
   }
   // Rules (PLAN.md §30.5): a line only where there is something to say, so a store that was never asked keeps its summary.
   if (held.asked > 0) lines.push(`  rules: ${held.counts.rules} held by ${held.holding} of the ${plural(held.asked, "operation")} asked`);
+  lines.push(...promptLines(prompts));
   if (held.withoutRules > 0) lines.push(`  ${withoutRulesPhrase(held.withoutRules, "explained")}, --no-rules keeps ${held.withoutRules === 1 ? "it" : "them"}`);
   lines.push(...openLines(ledger));
   outLine(io, lines.join("\n"));
   return EXIT.OK;
+}
+
+/**
+ * The records per prompt (PLAN.md §31.4): a record of before prompt 3 is replaced by the next explain run. The reader
+ * cannot plan (it reads no model), so it says what the store holds and no more. Nothing on an empty store.
+ */
+function promptLines(prompts: PromptCounts): string[] {
+  const p3 = prompts["3"];
+  const { before } = prompts;
+  if (p3 + before === 0) return [];
+  if (before === 0) return [`  prompts: all ${plural(p3, "record")} of prompt 3`];
+  const replaced = `'codegraph explain' replaces ${before === 1 ? "it" : `those ${before}`}`;
+  return [p3 === 0 ? `  prompts: ${plural(before, "record")} from before prompt 3 — ${replaced}` : `  prompts: ${plural(p3, "record")} of prompt 3, ${before} from before it — ${replaced}`];
 }
 
 /** The records per level; directories only for a store that holds one (M27d), so every other summary keeps its bytes. */
@@ -180,6 +197,17 @@ const NOTHING_OWED = "  nothing owed: every unit asked for has a record";
 
 function modelsLine(header: StoreHeader): string {
   return `  models: ${header.models.leaf} (operations), ${header.models.rollup} (types, modules); depth ${header.depth}${header.provider === undefined ? "" : `; provider ${header.provider}`}`;
+}
+
+/** The entries the last run that wrote stood alone (PLAN.md §31.6): a line only on a store that names some, so every other summary keeps its bytes. */
+function entriesLines(header: StoreHeader | undefined): string[] {
+  const entries = header?.entries;
+  if (entries === undefined) return [];
+  const one = entries.count === 1;
+  return [
+    `  entries: ${entries.count} standing alone as ${one ? "an operation unit" : "operation units"}, from a boundaries file (set ${entries.digest.slice(0, 12)}): ` +
+      `run with that file, or --no-boundaries to fold ${one ? "it" : "them"} back`,
+  ];
 }
 
 function costLine(stats: InsightStats): string {
@@ -208,6 +236,7 @@ function walkSummary(store: InsightsStore<WalkRecord, WalkRecordsHeader>, walk: 
       `(${byOrigin.llm} answered${byOrigin.template === 0 ? "" : `, ${byOrigin.template} templated`})`,
   ];
   if (header !== undefined) lines.push(modelsLine(header));
+  lines.push(...entriesLines(header));
   lines.push(
     stats.failures === 0
       ? NOTHING_OWED
@@ -286,6 +315,11 @@ const ABSENT_WORDS = {
 const RULES_NOT_ASKED = "  rules: not asked — explained before rules were asked, or with --no-rules; 'codegraph explain' asks it again";
 const rulesNotAsked = (record: InsightRecord): boolean => record.level === "operation" && record.origin === "llm" && record.block.rules === undefined;
 
+/**
+ * The envelope — its prompt said (PLAN.md §31.4) — what the checks removed on receipt, the description, then the
+ * block: a prompt-3 record by its fields, references printed as ids (the join key a reader pastes back into `--id`;
+ * the reader opens no model to name them); a record of before as it always printed, its block as JSON.
+ */
 function recordText(record: InsightRecord): string {
   const { description, confidence, ...rest } = record.block;
   const concept = typeConcept(record);
@@ -293,15 +327,123 @@ function recordText(record: InsightRecord): string {
   const absence = wordsAbsence(record);
   return [
     record.id,
-    `  ${[`${record.level} (${record.kind})`, concept, `confidence ${confidence.toFixed(2)}`].filter((part) => part !== undefined).join(" · ")}`,
+    `  ${[`${record.level} (${record.kind})`, concept, `confidence ${confidence.toFixed(2)}`, `prompt ${promptOf(record)}`].filter((part) => part !== undefined).join(" · ")}`,
     `  ${[record.file, record.origin, record.model, usage].filter((part) => part !== undefined).join(" · ")}`,
     ...(absence === undefined ? [] : [ABSENT_WORDS[absence]]),
     ...(rulesNotAsked(record) ? [RULES_NOT_ASKED] : []),
+    checksLine(record),
     "",
     description,
     "",
-    JSON.stringify(rest, null, 2),
+    ...(record.prompt === "3" ? prompt3Lines(record) : [JSON.stringify(rest, null, 2)]),
   ].join("\n");
+}
+
+/** A record's prompt: 3 by its key; before it, 1 when a model wrote it with no words (prompt 2 asked them), else 2. */
+const promptOf = (record: InsightRecord): string => (record.prompt ?? (wordsAbsence(record) === "prompt-1" ? "1" : "2"));
+
+/**
+ * What the checks removed on receipt (PLAN.md §31.5, §30.3), in words, from the record's metadata: the fields that
+ * lost something, each with the kinds checked in it. A prompt-3 record with no such key lost nothing; a template was
+ * not answered; a record of before had its references never checked (its rules, if any, were).
+ */
+function checksLine(record: InsightRecord): string {
+  if (record.origin === "template") return "  checks: none — templated, no model answered";
+  const metadata = record.metadata ?? {};
+  const lost = Object.entries(metadata).flatMap(([key, value]) => {
+    const field = /^checks\.field\.(.+)\.lost$/u.exec(key)?.[1];
+    const count = Number(value);
+    return field === undefined || !(count > 0) ? [] : [{ field, count, kinds: (metadata[`checks.field.${field}`] ?? "").split(",").filter((kind) => kind !== "").join(", ") }];
+  });
+  const total = lost.reduce((sum, entry) => sum + entry.count, 0);
+  const removed = lost.length === 0 ? undefined : `${total} removed on receipt: ${lost.map((entry) => `${entry.field} ${entry.count}${entry.kinds === "" ? "" : ` (${entry.kinds})`}`).join(", ")}`;
+  if (record.prompt === "3") return `  checks: ${removed ?? "nothing removed on receipt"}`;
+  const before = `explained under prompt ${promptOf(record)}, before references were checked; 'codegraph explain' replaces it`;
+  return removed === undefined ? `  checks: none — ${before}` : `  checks: ${removed}; ${before}`;
+}
+
+const noneIfEmpty = (items: readonly string[]): string => (items.length === 0 ? "none" : items.join(", "));
+const yesNo = (value: unknown): string => (value === true ? "yes" : value === false ? "no" : "unknown");
+const asList = (value: unknown): readonly Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isObject) : []);
+const asText = (value: unknown, otherwise: string): string => (typeof value === "string" && value !== "" ? value : otherwise);
+const asStrings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
+/** `name:` then its items, or `name: none`. */
+const listed = (name: string, items: readonly string[]): string[] => (items.length === 0 ? [`${name}: none`] : [`${name}:`, ...items.map((item) => `  - ${item}`)]);
+
+/** A prompt-3 block by its fields, in the block's order, each in words; ids as ids. */
+function prompt3Lines(record: InsightRecord): string[] {
+  const block = record.block as Readonly<Record<string, unknown>>;
+  const lines = [`name: ${asText(block["name"], "—")}`];
+  switch (record.level) {
+    case "operation": {
+      lines.push(`safe: ${yesNo(block["safe"])} · idempotent: ${yesNo(block["idempotent"])}`);
+      const handles = block["handles"];
+      lines.push(
+        `handles: ${isObject(handles) ? `${asText(handles["name"], "—")} (${typeof handles["command"] === "string" ? `command ${handles["command"]}` : "no type shown"})` : "none"}`,
+      );
+      const line = (at: unknown): string => (typeof at === "number" ? `line ${at}` : "no line");
+      lines.push(...listed("emits", asList(block["emits"]).map((e) => `${asText(e["name"], "—")} · ${asText(e["kind"], "—")} · ${asText(e["event"], "no type shown")} · ${line(e["at"])}`)));
+      lines.push(
+        ...listed(
+          "preconditions",
+          asList(block["preconditions"]).map((p) => `${asText(p["name"], "—")}: ${asText(p["predicate"], "—")} · refused: ${asText(p["violationReason"], "—")} · ${line(p["at"])}`),
+        ),
+      );
+      lines.push(...listed("uses SPI", asList(block["usesSpi"]).map((s) => `${asText(s["name"], "—")} (${asText(s["capability"], "—")}) · ${typeof s["port"] === "string" ? `port ${s["port"]}` : "no port shown"}`)));
+      if (Array.isArray(block["rules"])) lines.push(...rulesLines(block["rules"] as readonly StoredRule[]));
+      break;
+    }
+    case "type": {
+      for (const [key, label] of [["eventKind", "event kind"], ["interfaceRole", "interface role"]] as const) {
+        if (typeof block[key] === "string") lines.push(`${label}: ${block[key]}`);
+      }
+      if (typeof block["sourcedFrom"] === "string" || typeof block["syncPattern"] === "string") {
+        lines.push(`sourced from: ${asText(block["sourcedFrom"], "not said")}${typeof block["syncPattern"] === "string" ? ` (${block["syncPattern"]})` : ""}`);
+      }
+      lines.push(`identity: ${asText(block["identity"], "none")}`, `contains: ${noneIfEmpty(asStrings(block["contains"]))}`);
+      lines.push(`repository for: ${asText(block["repositoryFor"], "none")}`, `about: ${asText(block["about"], "none")}`);
+      lines.push(
+        ...listed(
+          "invariants",
+          asList(block["invariants"]).map(
+            (i) => `${asText(i["name"], "—")} (${asText(i["enforcement"], "—")}): ${asText(i["predicate"], "—")} · over ${noneIfEmpty(asStrings(i["over"]))} · enforced by ${noneIfEmpty(asStrings(i["enforcedBy"]))}`,
+          ),
+        ),
+      );
+      const machine = block["stateMachine"];
+      if (!isObject(machine)) lines.push("state machine: none");
+      else {
+        lines.push(`state machine: on ${asText(machine["field"], "—")}: ${noneIfEmpty(asStrings(machine["states"]))}`);
+        lines.push(...asList(machine["transitions"]).map((t) => `  - ${asText(t["from"], "—")} → ${asText(t["to"], "—")} by ${asText(t["operation"], "—")}`));
+      }
+      break;
+    }
+    case "module":
+    case "directory": {
+      lines.push(`service kind: ${asText(block["serviceKind"], "none")}`);
+      const hint = block["boundedContextHint"];
+      lines.push(`bounded context: ${isObject(hint) ? `${asText(hint["name"], "—")} — ${asText(hint["rationale"], "—")}` : "none"}`);
+      if (typeof block["sharedKernelHint"] === "string") lines.push(`shared kernel: ${block["sharedKernelHint"]}`);
+      lines.push(...listed("ubiquitous language", asList(block["ubiquitousLanguage"]).map((u) => `${asText(u["term"], "—")}: ${asText(u["definition"], "—")}`)));
+      break;
+    }
+  }
+  if (Array.isArray(block["words"])) lines.push(...listed("words", asList(block["words"]).map((w) => `${asText(w["word"], "—")} (${asText(w["concern"], "—")}, ${typeof w["confidence"] === "number" ? w["confidence"].toFixed(2) : "—"}): ${asText(w["sense"], "—")} — ${asText(w["meaning"], "—")}`)));
+  if (Array.isArray(block["glossary"])) lines.push(...listed("glossary", asList(block["glossary"]).map((g) => `${asText(g["word"], "—")} (${asText(g["concern"], "—")}): ${asText(g["sense"], "—")} — ${asText(g["meaning"], "—")}${g["polysemous"] === true ? " (polysemous)" : ""}`)));
+  return lines;
+}
+
+/** An operation's rules: kind, name and line; the predicate and the names it reads with their role; the effects of both arms. */
+function rulesLines(rules: readonly StoredRule[]): string[] {
+  if (rules.length === 0) return ["rules: none found"];
+  return [
+    "rules:",
+    ...rules.flatMap((rule) => [
+      `  - ${rule.kind}: ${rule.name} · ${rule.at.file}:${rule.at.line}`,
+      `    when ${rule.when}${rule.inputs.length === 0 ? "" : `; reads ${rule.inputs.map((input) => `${input.name} (${input.role})`).join(", ")}`}`,
+      `    then ${rule.effects.length === 0 ? "nothing" : rule.effects.map(effectText).join("; ")}${rule.otherwise.length === 0 ? "" : `; else ${rule.otherwise.map(effectText).join("; ")}`}`,
+    ]),
+  ];
 }
 
 /** The record's own word for what it is; the prompt-facing label ("owned by …") is for prompts. */
@@ -410,7 +552,7 @@ function effectText(effect: RuleEffect): string {
 const cell = (text: string): string => text.replace(/\s+/gu, " ");
 
 /** Tab-separated: operation, file:line, kind, name, predicate, effects, the else arm (empty without one). */
-function ruleLine(id: string, rule: Rule): string {
+function ruleLine(id: string, rule: StoredRule): string {
   const arm = (effects: readonly RuleEffect[]): string => effects.map(effectText).join("; ");
   return [id, `${rule.at.file}:${rule.at.line}`, rule.kind, rule.name, rule.when, arm(rule.effects), rule.otherwise.length === 0 ? "" : `else: ${arm(rule.otherwise)}`].map(cell).join("\t");
 }

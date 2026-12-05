@@ -1,0 +1,1481 @@
+{
+  "kind": "codegraph.readings/1",
+  "readings": {
+    "ts:legacy%2Facme-report.ts": {
+      "level": "module",
+      "name": "Legacy report",
+      "description": "The legacy namespace's report over a registry: script-era code.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:legacy%2Facme-report.ts/Acme.Order.Line": {
+      "level": "type",
+      "name": "Legacy line",
+      "description": "A line of the legacy report: a string.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.7
+    },
+    "ts:legacy%2Facme-report.ts/Acme.Order.Report": {
+      "level": "type",
+      "name": "Legacy report",
+      "description": "Renders the registry's items as one string.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.7
+    },
+    "ts:legacy%2Facme-report.ts/Acme.Order.Report.render": {
+      "level": "operation",
+      "name": "Render",
+      "description": "Joins the registry's items with commas.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:legacy%2Facme.ts": {
+      "level": "module",
+      "name": "Legacy registry",
+      "description": "The legacy namespace's registry of items: script-era code.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:legacy%2Facme.ts/Acme.Order.Registry": {
+      "level": "type",
+      "name": "Legacy registry",
+      "description": "Holds a list of item names.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.7
+    },
+    "ts:legacy-lib": {
+      "level": "module",
+      "name": "Legacy library",
+      "description": "The ambient declarations of an old library the corpus still loads things through.",
+      "serviceKind": "notDomain",
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:legacy-lib/Thing": {
+      "level": "type",
+      "name": "Legacy thing",
+      "description": "A thing of the legacy library, loaded by id.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.7
+    },
+    "ts:legacy-lib/Thing.describe": {
+      "level": "operation",
+      "name": "Describe",
+      "description": "Describes the thing.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.6
+    },
+    "ts:legacy-lib/Thing.extra": {
+      "level": "operation",
+      "name": "Extra",
+      "description": "An extra behaviour the augmentation adds.",
+      "safe": true,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.5
+    },
+    "ts:legacy-lib/load": {
+      "level": "operation",
+      "name": "Load",
+      "description": "Loads a thing by id.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.6
+    },
+    "ts:packages%2Forder%2Fsrc%2Fabstract-order.ts": {
+      "level": "module",
+      "name": "Order base",
+      "description": "The state every kind of order shares.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fabstract-order.ts/AbstractOrder": {
+      "level": "type",
+      "name": "Abstract order",
+      "description": "The reference and total every order shares; what it is belongs to its subclasses.",
+      "concept": "unknown",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.55
+    },
+    "ts:packages%2Forder%2Fsrc%2Fabstract-order.ts/AbstractOrder.constructor": {
+      "level": "operation",
+      "name": "AbstractOrder",
+      "description": "Constructor: assigns the fields of `AbstractOrder` (`reference`).",
+      "origin": "template",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "confidence": 1
+    },
+    "ts:packages%2Forder%2Fsrc%2Fabstract-order.ts/AbstractOrder.discount": {
+      "level": "operation",
+      "name": "Discount",
+      "description": "Marks the order down by a percentage.",
+      "safe": false,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.6
+    },
+    "ts:packages%2Forder%2Fsrc%2Fabstract-order.ts/AbstractOrder.price": {
+      "level": "operation",
+      "name": "Price",
+      "description": "The order's total as its price.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fambient.d.ts": {
+      "level": "module",
+      "name": "Ambient declarations",
+      "description": "Declares the legacy library's shape for the compiler.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Faugment.ts": {
+      "level": "module",
+      "name": "Library augmentation",
+      "description": "Extends the legacy library's types and wraps them.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Faugment.ts/AcmeWindow": {
+      "level": "type",
+      "name": "Acme window",
+      "description": "A global the page carries: no domain meaning.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.85
+    },
+    "ts:packages%2Forder%2Fsrc%2Faugment.ts/Wrapper": {
+      "level": "type",
+      "name": "Thing wrapper",
+      "description": "Opens a legacy thing by id.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Faugment.ts/Wrapper.open": {
+      "level": "operation",
+      "name": "Open",
+      "description": "Loads a thing by id and wraps it.",
+      "safe": false,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.6
+    },
+    "ts:packages%2Forder%2Fsrc%2Fbasket.ts": {
+      "level": "module",
+      "name": "Basket",
+      "description": "Baskets and their lines, and a namespace object that creates baskets.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [
+        {
+          "term": "basket",
+          "definition": "Lines gathered before they become an order."
+        }
+      ],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fbasket.ts/Basket": {
+      "level": "type",
+      "name": "Basket",
+      "description": "A basket being filled with lines, keeping their total.",
+      "concept": "aggregate",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [
+        "ts:packages%2Forder%2Fsrc%2Fbasket.ts/Line"
+      ],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [
+        {
+          "name": "totalIsSumOfLines",
+          "predicate": "the total equals the sum of the lines' amounts",
+          "enforcement": "rejection",
+          "over": [
+            "total",
+            "lines"
+          ],
+          "enforcedBy": [
+            "ts:packages%2Forder%2Fsrc%2Fbasket.ts/Basket.add"
+          ]
+        }
+      ],
+      "stateMachine": null,
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fbasket.ts/Basket.add": {
+      "level": "operation",
+      "name": "Add a line",
+      "description": "Adds a line to the basket and its amount to the total.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.85
+    },
+    "ts:packages%2Forder%2Fsrc%2Fbasket.ts/Basket.count": {
+      "level": "operation",
+      "name": "Count lines",
+      "description": "How many lines of the basket have a positive amount.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fbasket.ts/Line": {
+      "level": "type",
+      "name": "Basket line",
+      "description": "One line of a basket, with its amount.",
+      "concept": "entity",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Fbasket.ts/Line.constructor": {
+      "level": "operation",
+      "name": "Line",
+      "description": "Constructor: assigns the fields of `Line` (`amount`).",
+      "origin": "template",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "confidence": 1
+    },
+    "ts:packages%2Forder%2Fsrc%2Fbasket.ts/Ops.[Symbol%2Eiterator]#26:22": {
+      "level": "operation",
+      "name": "Iterate",
+      "description": "Yields a basket line of one unit.",
+      "safe": true,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.5
+    },
+    "ts:packages%2Forder%2Fsrc%2Fbasket.ts/Ops.create": {
+      "level": "operation",
+      "name": "Create a basket",
+      "description": "Creates an empty basket.",
+      "safe": false,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Fchannel.ts": {
+      "level": "module",
+      "name": "Channels",
+      "description": "Where an order comes from, and how urgent it is.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fchannel.ts/Channel": {
+      "level": "type",
+      "name": "Channel",
+      "description": "Where an order came from: the web, a store or the phone.",
+      "concept": "enum",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.95
+    },
+    "ts:packages%2Forder%2Fsrc%2Fchannel.ts/Priority": {
+      "level": "type",
+      "name": "Priority",
+      "description": "How urgent an order is.",
+      "concept": "enum",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fdecorators.ts": {
+      "level": "module",
+      "name": "Audit decorators",
+      "description": "Decorators that mark calls for auditing: framework glue.",
+      "serviceKind": "notDomain",
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fdecorators.ts/Audited": {
+      "level": "operation",
+      "name": "Audited",
+      "description": "Makes a decorator that marks a call for auditing under a tag.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Fdecorators.ts/Report": {
+      "level": "type",
+      "name": "Audited report",
+      "description": "Computes the largest of some values, audited.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Fdecorators.ts/Report.max": {
+      "level": "operation",
+      "name": "Largest value",
+      "description": "Returns the largest of the values.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fdiscountable.ts": {
+      "level": "module",
+      "name": "Discounts",
+      "description": "What can be marked down.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fdiscountable.ts/Discountable": {
+      "level": "type",
+      "name": "Discountable",
+      "description": "What an order offers to be marked down by a percentage.",
+      "concept": "interface",
+      "eventKind": null,
+      "interfaceRole": "API",
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.6
+    },
+    "ts:packages%2Forder%2Fsrc%2Fdiscountable.ts/Discountable.discount": {
+      "level": "operation",
+      "name": "Discount",
+      "description": "Marks down by a percentage.",
+      "safe": true,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Fhandler.ts": {
+      "level": "module",
+      "name": "Default handler",
+      "description": "A default handler that labels an order with the current promotion.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fhandler.ts/default": {
+      "level": "operation",
+      "name": "Label with promotion",
+      "description": "Labels an order with its reference and the current promotion.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Findex.ts": {
+      "level": "module",
+      "name": "Package entry",
+      "description": "Re-exports the order package's public surface.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Flazy.ts": {
+      "level": "module",
+      "name": "Lazy loading",
+      "description": "Loads the reporting module, or another, on demand.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Flazy.ts/load": {
+      "level": "operation",
+      "name": "Load lazily",
+      "description": "Loads the reporting module and another named one.",
+      "safe": true,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.6
+    },
+    "ts:packages%2Forder%2Fsrc%2Fledger-adapter.ts": {
+      "level": "module",
+      "name": "Ledger adapter",
+      "description": "Sends orders to the external ledger.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fledger-adapter.ts/LedgerAdapter": {
+      "level": "type",
+      "name": "Ledger adapter",
+      "description": "Sends an order's reference to the ledger, where orders are kept.",
+      "concept": "repository",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": "ts:packages%2Forder%2Fsrc%2Forder.ts/Order",
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.6
+    },
+    "ts:packages%2Forder%2Fsrc%2Fledger-adapter.ts/LedgerAdapter.post": {
+      "level": "operation",
+      "name": "Post an order",
+      "description": "Sends the order's reference to the ledger.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [
+        {
+          "port": null,
+          "name": "Ledger",
+          "capability": "receives an order's reference"
+        }
+      ],
+      "rules": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Flegacy%2Flist.ts": {
+      "level": "module",
+      "name": "Legacy list",
+      "description": "A hand-rolled linked list.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Flegacy%2Flist.ts/List": {
+      "level": "type",
+      "name": "Legacy list",
+      "description": "A hand-rolled linked list.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.9
+    },
+    "ts:packages%2Forder%2Fsrc%2Flegacy%2Flist.ts/List.length": {
+      "level": "operation",
+      "name": "Length",
+      "description": "Counts the cells of the list.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fmoney.ts": {
+      "level": "module",
+      "name": "Money",
+      "description": "Amounts of money in cents.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [
+        {
+          "term": "cents",
+          "definition": "The minor unit every amount is counted in."
+        }
+      ],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fmoney.ts/Cents": {
+      "level": "type",
+      "name": "Cents",
+      "description": "An amount counted in cents.",
+      "concept": "valueType",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.65
+    },
+    "ts:packages%2Forder%2Fsrc%2Fmoney.ts/Money": {
+      "level": "type",
+      "name": "Money",
+      "description": "An amount of money in cents, shown in units.",
+      "concept": "valueType",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.9
+    },
+    "ts:packages%2Forder%2Fsrc%2Fmoney.ts/Money.amount#get": {
+      "level": "operation",
+      "name": "Amount",
+      "description": "The amount in units.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.85
+    },
+    "ts:packages%2Forder%2Fsrc%2Fmoney.ts/Money.amount#set": {
+      "level": "operation",
+      "name": "Set the amount",
+      "description": "Records an amount in the private secret.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.6
+    },
+    "ts:packages%2Forder%2Fsrc%2Fmoney.ts/Money.as%2Etext": {
+      "level": "operation",
+      "name": "As text",
+      "description": "The amount with its secret, as text.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Fmoney.ts/Money.constructor": {
+      "level": "operation",
+      "name": "Money",
+      "description": "Constructor: assigns the fields of `Money` (`cents`).",
+      "origin": "template",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "confidence": 1
+    },
+    "ts:packages%2Forder%2Fsrc%2Fmoney.ts/Money.price": {
+      "level": "operation",
+      "name": "Price",
+      "description": "The amount in cents as its price.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.85
+    },
+    "ts:packages%2Forder%2Fsrc%2Fmoney.ts/Money.zero": {
+      "level": "operation",
+      "name": "Zero",
+      "description": "The amount zero.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.9
+    },
+    "ts:packages%2Forder%2Fsrc%2Fnotifications.ts": {
+      "level": "module",
+      "name": "Notifications",
+      "description": "Logs what happens to an order: packing, shipping, and the module loading.",
+      "serviceKind": "infrastructureService",
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fnotifications.ts#23:2": {
+      "level": "operation",
+      "name": "Log the loading",
+      "description": "Logs that the module was loaded.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Fnotifications.ts/both": {
+      "level": "operation",
+      "name": "Pack and ship",
+      "description": "A step that logs an order's packing, then its shipping.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fnotifications.ts/chain": {
+      "level": "operation",
+      "name": "Chain",
+      "description": "A step that runs the first step, then the second.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fnotifications.ts/log": {
+      "level": "operation",
+      "name": "Log",
+      "description": "Writes a message to the console.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [
+        {
+          "port": null,
+          "name": "Console",
+          "capability": "prints a line"
+        }
+      ],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fnotifications.ts/onShipped#4:26": {
+      "level": "operation",
+      "name": "Order shipped",
+      "description": "Logs that an order was shipped.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [
+        {
+          "event": null,
+          "name": "OrderShipped",
+          "kind": "internal",
+          "at": 4
+        }
+      ],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Fnotifications.ts/shout#19:22": {
+      "level": "operation",
+      "name": "Shout",
+      "description": "The message in capitals.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Forder.ts": {
+      "level": "module",
+      "name": "Orders",
+      "description": "The order: its reference, channel, total, discount and bill.",
+      "serviceKind": null,
+      "boundedContextHint": {
+        "name": "Ordering",
+        "rationale": "The order is what every other module serves."
+      },
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [
+        {
+          "term": "order",
+          "definition": "A customer's request, identified by its reference, placed through a channel."
+        }
+      ],
+      "confidence": 0.85
+    },
+    "ts:packages%2Forder%2Fsrc%2Forder.ts/Order": {
+      "level": "type",
+      "name": "Order",
+      "description": "A customer order placed through a channel, identified by its reference, with a running total.",
+      "concept": "entity",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": "reference",
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [
+        {
+          "name": "totalNeverNegative",
+          "predicate": "the order's total is zero or more",
+          "enforcement": "rejection",
+          "over": [
+            "total"
+          ],
+          "enforcedBy": []
+        }
+      ],
+      "stateMachine": null,
+      "confidence": 0.9
+    },
+    "ts:packages%2Forder%2Fsrc%2Forder.ts/Order.bill": {
+      "level": "operation",
+      "name": "Bill the order",
+      "description": "The order's total with tax applied.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Forder.ts/Order.constructor": {
+      "level": "operation",
+      "name": "Place an order",
+      "description": "Opens an order with its reference, through the web unless a channel is given.",
+      "safe": false,
+      "idempotent": null,
+      "handles": {
+        "command": null,
+        "name": "PlaceOrder"
+      },
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Forder.ts/Order.discount": {
+      "level": "operation",
+      "name": "Discount the order",
+      "description": "Takes the percentage off the order's total and returns the new total.",
+      "safe": true,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Forder.ts/Order.parse": {
+      "level": "operation",
+      "name": "Describe the order",
+      "description": "The order's reference and channel as text.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Forder.ts/Order.parse#static": {
+      "level": "operation",
+      "name": "Parse an order",
+      "description": "Makes a store order from its text.",
+      "safe": false,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Fpriceable.ts": {
+      "level": "module",
+      "name": "Pricing contract",
+      "description": "What has a price.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fpriceable.ts/Priceable": {
+      "level": "type",
+      "name": "Priceable",
+      "description": "Anything with a price.",
+      "concept": "interface",
+      "eventKind": null,
+      "interfaceRole": "SPI",
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.6
+    },
+    "ts:packages%2Forder%2Fsrc%2Fpriceable.ts/Priceable.price": {
+      "level": "operation",
+      "name": "Price",
+      "description": "The thing's price.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fpromo%232024.ts": {
+      "level": "module",
+      "name": "Promotion",
+      "description": "The current promotion code.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Freporting.ts": {
+      "level": "module",
+      "name": "Order reporting",
+      "description": "Totals and descriptions of orders, and the error an empty set of orders raises.",
+      "serviceKind": "domainService",
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Freporting.ts/OrderError": {
+      "level": "type",
+      "name": "Order error",
+      "description": "Raised when orders cannot be totalled or settled.",
+      "concept": "event",
+      "eventKind": "error",
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Freporting.ts/OrderError.constructor": {
+      "level": "operation",
+      "name": "Order error",
+      "description": "Creates the error with its message.",
+      "safe": false,
+      "idempotent": null,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Freporting.ts/describe": {
+      "level": "operation",
+      "name": "Describe orders",
+      "description": "Describes one order, or each of several.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Freporting.ts/ensure": {
+      "level": "operation",
+      "name": "Total the orders",
+      "description": "Sums the bills of the orders given, refusing an empty set.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [
+        {
+          "event": "ts:packages%2Forder%2Fsrc%2Freporting.ts/OrderError",
+          "name": "OrderError",
+          "kind": "error",
+          "at": 16
+        }
+      ],
+      "preconditions": [
+        {
+          "name": "ordersGiven",
+          "predicate": "at least one order is given",
+          "violationReason": "empty",
+          "at": 16
+        }
+      ],
+      "usesSpi": [],
+      "rules": [
+        {
+          "name": "refuse",
+          "kind": "guard",
+          "when": "no order is given",
+          "inputs": [
+            {
+              "name": "orders",
+              "role": "parameter"
+            }
+          ],
+          "effects": [
+            {
+              "kind": "raise",
+              "target": "OrderError",
+              "value": "\"empty\"",
+              "matched": true
+            }
+          ],
+          "otherwise": [],
+          "token": "orders",
+          "at": {
+            "file": "packages/order/src/reporting.ts",
+            "line": 16
+          }
+        }
+      ],
+      "confidence": 0.85
+    },
+    "ts:packages%2Forder%2Fsrc%2Freporting.ts/reject": {
+      "level": "operation",
+      "name": "Reject",
+      "description": "Refuses, throwing a message that is no error type.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [
+        {
+          "event": null,
+          "name": "OrderRejected",
+          "kind": "error",
+          "at": 34
+        }
+      ],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.6
+    },
+    "ts:packages%2Forder%2Fsrc%2Froutes.ts": {
+      "level": "module",
+      "name": "Order routes",
+      "description": "Registers the handlers of the order routes and settles batches of orders.",
+      "serviceKind": "applicationService",
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Froutes.ts/Router": {
+      "level": "type",
+      "name": "Router",
+      "description": "Maps paths to handlers: framework glue.",
+      "concept": "notDomain",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.85
+    },
+    "ts:packages%2Forder%2Fsrc%2Froutes.ts/Router.on": {
+      "level": "operation",
+      "name": "Register a route",
+      "description": "Maps a path to its handler.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Froutes.ts/audit#18:22": {
+      "level": "operation",
+      "name": "Audit an order",
+      "description": "The audit label of an order.",
+      "safe": true,
+      "idempotent": true,
+      "handles": {
+        "command": null,
+        "name": "AuditOrder"
+      },
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.7
+    },
+    "ts:packages%2Forder%2Fsrc%2Froutes.ts/label": {
+      "level": "operation",
+      "name": "Label an order",
+      "description": "The order's reference as its label.",
+      "safe": true,
+      "idempotent": true,
+      "handles": {
+        "command": null,
+        "name": "GetOrderLabel"
+      },
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Froutes.ts/mount": {
+      "level": "operation",
+      "name": "Mount the routes",
+      "description": "Registers the order routes, and the audit route on submit.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Froutes.ts/settle": {
+      "level": "operation",
+      "name": "Settle orders",
+      "description": "Totals the label lengths of the orders, refusing an order with no reference and, in strict mode, one too short.",
+      "safe": true,
+      "idempotent": true,
+      "handles": {
+        "command": null,
+        "name": "SettleOrders"
+      },
+      "emits": [
+        {
+          "event": "ts:packages%2Forder%2Fsrc%2Freporting.ts/OrderError",
+          "name": "OrderError",
+          "kind": "error",
+          "at": 33
+        }
+      ],
+      "preconditions": [
+        {
+          "name": "everyOrderHasReference",
+          "predicate": "every order has a reference",
+          "violationReason": "ORDER_WITHOUT_REFERENCE",
+          "at": 33
+        },
+        {
+          "name": "referenceLongEnough",
+          "predicate": "in strict mode, every reference is longer than one character",
+          "violationReason": "REFERENCE_TOO_SHORT",
+          "at": 37
+        }
+      ],
+      "usesSpi": [],
+      "rules": [
+        {
+          "name": "refuse",
+          "kind": "guard",
+          "when": "an order has an empty reference",
+          "inputs": [
+            {
+              "name": "order",
+              "role": "local"
+            }
+          ],
+          "effects": [
+            {
+              "kind": "raise",
+              "target": "OrderError",
+              "value": "\"ORDER_WITHOUT_REFERENCE\"",
+              "matched": true
+            }
+          ],
+          "otherwise": [],
+          "token": "order",
+          "at": {
+            "file": "packages/order/src/routes.ts",
+            "line": 32
+          }
+        }
+      ],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Frésumé.ts": {
+      "level": "module",
+      "name": "Résumé",
+      "description": "A note with non-ASCII text.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Frésumé.ts/Résumé": {
+      "level": "type",
+      "name": "Résumé",
+      "description": "A note with text; nothing says what it is for.",
+      "concept": "unknown",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.4
+    },
+    "ts:packages%2Forder%2Fsrc%2Fui%2Forder-table.tsx": {
+      "level": "module",
+      "name": "Order table",
+      "description": "Renders orders as a table: user interface.",
+      "serviceKind": "notDomain",
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.75
+    },
+    "ts:packages%2Forder%2Fsrc%2Fui%2Forder-table.tsx/OrderTable": {
+      "level": "operation",
+      "name": "Order table",
+      "description": "Renders the orders as table rows.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Forder%2Fsrc%2Fui%2Forder-table.tsx/Row": {
+      "level": "operation",
+      "name": "Order row",
+      "description": "Renders one order's reference as a row.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Fpricing%2Fsrc%2Findex.ts": {
+      "level": "module",
+      "name": "Pricing",
+      "description": "Tax rules applied to an amount.",
+      "serviceKind": "domainService",
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [
+        {
+          "term": "tax",
+          "definition": "The share of an amount the state takes, at the tax rate."
+        }
+      ],
+      "confidence": 0.75
+    },
+    "ts:packages%2Fpricing%2Fsrc%2Findex.ts/Priced": {
+      "level": "type",
+      "name": "Priced",
+      "description": "Something tax rules can price.",
+      "concept": "interface",
+      "eventKind": null,
+      "interfaceRole": "SPI",
+      "syncPattern": null,
+      "identity": null,
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.4
+    },
+    "ts:packages%2Fpricing%2Fsrc%2Findex.ts/Priced.price": {
+      "level": "operation",
+      "name": "Price",
+      "description": "The price before tax.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.8
+    },
+    "ts:packages%2Fpricing%2Fsrc%2Findex.ts/applyTax": {
+      "level": "operation",
+      "name": "Apply tax",
+      "description": "The amount with tax at the tax rate, rounded.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "rules": [],
+      "confidence": 0.9
+    }
+  }
+}

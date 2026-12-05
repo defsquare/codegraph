@@ -176,7 +176,7 @@ describe("walkReader: a walk's store read without its definition", () => {
     const unchangedExplain = untouched(explainStore, folder);
     expect(() => opening(walkStore, (db) => sqliteInsightsStore(db, { readOnly: true, format: walkReader("other") }))).toThrow(WalkMismatchError);
     expect(() => opening(walkStore, (db) => sqliteInsightsStore(db, { readOnly: true, format: walkReader("other") }))).toThrow(/of the walk "risk" \(codegraph\.walkRecords\/1\), not of the walk "other" \(codegraph\.walkRecords\/1\)/u);
-    expect(() => opening(explainStore, (db) => sqliteInsightsStore(db, { readOnly: true, format: walkReader("risk") }))).toThrow(/of the walk "explain" \(codegraph\.insights\/1\), not of the walk "risk"/u);
+    expect(() => opening(explainStore, (db) => sqliteInsightsStore(db, { readOnly: true, format: walkReader("risk") }))).toThrow(/of the walk "explain" \(codegraph\.insights\/2\), not of the walk "risk"/u);
     unchangedWalk();
     unchangedExplain();
   });
@@ -280,7 +280,7 @@ describe("explain's projections are explain's", () => {
     } finally {
       store.close();
     }
-    // Explain's store keeps both: its operation's owner label, and its records owed words.
+    // Explain's store keeps both: its operation's owner label (a record of before, listed as it was), and its records owed words.
     const explainStore = storeOf(join(folder, "model.insights.db"), EXPLAIN_SIDECAR);
     const explained = sqliteInsightsStore(open(explainStore), { readOnly: true });
     try {

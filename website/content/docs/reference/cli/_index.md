@@ -42,6 +42,7 @@ global options:
 | [`vocabulary`](/docs/reference/cli/vocabulary/) | Report the words the model's names are made of, per corpus, directory, module or type; or drift against a glossary. |
 | [`serve`](/docs/reference/cli/serve/) | Serve the navigator with the code city as a tab, over this model. |
 | [`domain-facts`](/docs/reference/cli/domain-facts/) | Write per-type domain dossiers: joined facts for domain extraction. |
+| [`domain`](/docs/reference/cli/domain/) | Write the model and explain's answers as a Specy domain model (`.domain`, observed), each element with its basis and findings. |
 | [`explain`](/docs/reference/cli/explain/) | Explain every operation, type and module with an LLM, bottom-up, into a side-car. |
 | [`walk`](/docs/reference/cli/walk/) | Ask a question of every selected unit, bottom-up, with an LLM: a prompt or a walk definition, into its own store. |
 | [`insights`](/docs/reference/cli/insights/) | Query what `explain` — or a walk, `--walk N` — has written: a summary, a list, one explanation, the words and their glossary, the run ledger. |

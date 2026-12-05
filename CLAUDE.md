@@ -99,6 +99,25 @@ packages/dataop/     @codegraph/dataop — the model LOWERED into a Specy Data &
                      or a finding where it holds no fact. Per-language type
                      tables are data. A projection, never read back. Pure
                      computation (PLAN §26, docs/dataop.md).
+packages/domain/     @codegraph/domain — the model and explain's READINGS lowered
+                     into a Specy domain model (`.domain`, Specy's `observed`
+                     conformance level): `lower(graph, readings)` → a
+                     typed DomainModel built on dataop's lowering (modules,
+                     concept elements, enums, fields, references, identity,
+                     an aggregate's entities, `for`, `about`) and behaviour
+                     (`behaviour.ts`: operations and their owner by the five
+                     rules, `safe` against the writes, preconditions joined
+                     to throw sites, `emits`, invariants, state machines,
+                     commands and queries implied by a boundaries value's
+                     entry points), each element and clause with its code
+                     entities, anchor and basis (declared | derived |
+                     claimed | said); `print(model)` → the text. The
+                     readings are DECLARED here (never @codegraph/insights)
+                     and pinned to explain's blocks by a CLI test.
+                     `codegraph domain` projects explain's prompt-3 records
+                     into them; a contexts file folds modules into contexts.
+                     Imports core, analyzer and dataop alone (a boundary
+                     test). Pure computation (PLAN §31.7, docs/domain.md).
 packages/behaviour/  @codegraph/behaviour — WHAT THE CODE DOES WHEN THE OUTSIDE
                      CALLS IT: `buildBehaviour(graph, boundaries)` → a
                      `codegraph.behaviour/1` document (every classified entry
@@ -169,7 +188,7 @@ fixtures/            Reference corpora + expected model.jsonl snapshots.
 
 ### Hard boundaries (convenience does not override architecture)
 
-- **`core`, `analyzer`, `city`, `navigator`, `vocabulary` and `dataop` never import Three.js or React**
+- **`core`, `analyzer`, `city`, `navigator`, `vocabulary`, `dataop` and `domain` never import Three.js or React**
   — they must run in Node with no DOM. `viz` reads the city model and
   `navigator-ui` the navigator model; neither mutates its model and neither
   re-derives graph facts the analyzer already computes.
@@ -339,6 +358,15 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   model (.dataop, observed): structs, globals, operations with depends on / uses / reads / writes / errors; the summary of
 #   what was not lowered on stderr; docs/dataop.md. Snapshot: fixtures/java/expected/model.dataop
 #   (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/dataop test fixtures)
+./bin/codegraph domain model.jsonl [--boundaries FILE] [--contexts FILE] [--insights FILE] [--level module|directory] [--depth N] [--out FILE]
+#   explain's prompt-3 answers and the model as a Specy domain model (.domain, observed): concepts, fields, operations and
+#   their owners, events, commands, each with its basis and findings; reads <model>.insights.db READ-ONLY and stops without
+#   one; a note when the store's entries are not the file's; docs/domain.md. Snapshots: fixtures/{java,typescript}/expected/
+#   model*.domain (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/domain test)
+#   --contexts: a codegraph.contexts/1 file (fixtures/typescript/contexts.json): each module in ONE context (named twice:
+#   refused), the rest in one named after the model; the map's pattern the file's, its position the import graph's (DM-24/25)
+./bin/codegraph domain contexts model.jsonl [--out FILE] --estimate   # a model proposes the contexts file in one call,
+#   checked on receipt as boundaries propose's; a file a person edited is never replaced (FILE.proposed + a diff); DM-26
 ./bin/codegraph behaviour model.jsonl --boundaries FILE [--out behaviour.json] [--html behaviour.html] [--via dispatch] [--exclude SEL]...
 #   every entry point with its flow, its rules (raise sites: code, message, conditions), its structures and its exits; the page
 #   is one self-contained file; docs/behaviour.md
@@ -365,6 +393,8 @@ OPENROUTER_API_KEY=… ./bin/codegraph explain model.jsonl --src DIR [--max-call
 ./bin/codegraph insights model.jsonl --concept aggregate   # a list (also --level, --min/--max-confidence, --limit)
 ./bin/codegraph insights model.jsonl --id ID               # one explanation whole; --failures, --runs, --json
 #   reads <model>.insights.db and NOTHING else (not the model, no provider); writes nothing
+#   a store holds prompt-3 records and records of before until a run replaces them: --id prints the prompt, what the
+#   checks removed on receipt, a prompt-3 block field by field (references as ids), a record of before as JSON (IN-18)
 ./bin/codegraph serve model.jsonl --insights FILE          # the explanation panel's store, if not beside the model
 ./bin/codegraph query model.jsonl "SELECT …" [--param NAME=VALUE] [--param-file NAME=FILE] [--json|--csv]
 #   ONE read-only statement over the store, views node + dep created; --views prints their SQL
@@ -400,8 +430,9 @@ claude plugin tag plugin --push                            # at a release: codeg
 #   rules it holds itself (guard | branch | loop: predicate, inputs, effects, else arm, line), its source shown
 #   numbered. Checked on receipt: a rule on a line its own source did not show is dropped; each effect gets
 #   `matched` true | false | null from the facts, never from the model. `rules` absent = not asked, [] = none found.
-#   The plan's `rules:` line prices them (265 output tokens per expected rule, fitted on two live runs) and counts the operations a store explained
+#   The plan's `rules:` line prices them (145 output tokens per expected rule, fitted on two live runs of prompt 3) and counts the operations a store explained
 #   before is asked again; --no-rules (a --walk file: answer.rules false) keeps every byte of before
+./bin/codegraph explain model.jsonl --src DIR --no-boundaries --estimate   # a store whose header names `entries` refuses a run without its file; this folds them back (IN-15, PLAN §31.6; walk too)
 ./bin/codegraph insights model.jsonl --rules [--kind guard|branch|loop] [--unmatched] [--json]
 #   every rule of explain's store, one line each, effects marked [matched] / [unmatched] / [unchecked]; the summary
 #   and --id say which operations were explained without their rules

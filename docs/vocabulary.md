@@ -664,7 +664,9 @@ $0.1343, no failure), reasoning tokens included since they are billed: 470,
 word and 125 per glossary entry** (r² 0.81 per call; a word entry's own JSON
 is about 50 tokens, the rest the reasoning that goes with it). `--estimate`
 prices a re-explanation before anyone pays; the glossary figure rests on five
-module calls, and a corpus with more modules should refit it.
+module calls, and a corpus with more modules should refit it. Prompt 3's live
+runs did (M31i, docs/insights.md IN-9): 65 per word and 50 per glossary
+entry, on 2 872 entries.
 
 ## VO-13 · The store at version 2
 

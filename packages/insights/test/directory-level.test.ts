@@ -245,15 +245,16 @@ describe("a directory's pack and prompt", () => {
 describe("explain answers a directory with a module block", () => {
   it("validates a ModuleBlock with its words and an empty glossary", () => {
     const block: ModuleBlock = {
-      name: "Orders", description: "The order package.", apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: { name: "Ordering", rationale: "r" },
+      name: "Orders", description: "The order package.", serviceKind: null, boundedContextHint: { name: "Ordering", rationale: "r" },
       sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.7,
     };
     expect(ANSWER_BLOCKS.directory.parse(block)).toEqual(block);
     expect(() => ANSWER_BLOCKS.directory.parse({ ...block, glossary: undefined })).toThrow();
     expect(responseSchemaName("directory")).toBe("codegraph_directory");
-    expect(COMPLETION_TOKENS_PER_BLOCK.directory).toBe(COMPLETION_TOKENS_PER_BLOCK.module);
+    // A directory answers a module block, priced at the module figure of prompt 2: no live run of prompt 3 asked one (M31i).
+    expect(COMPLETION_TOKENS_PER_BLOCK.directory).toBe(530);
     expect(summaryOf({ level: "directory", block })).toEqual({ description: "The order package.", concept: "context: Ordering" });
-    const record = { t: "i", id: SRC, level: "directory", kind: "directory", name: "packages/order/src", origin: "llm", block, fingerprint: "f".repeat(64) };
+    const record = { t: "i", id: SRC, level: "directory", kind: "directory", name: "packages/order/src", origin: "llm", prompt: "3", block, fingerprint: "f".repeat(64) };
     expect(InsightRecord.parse(record)).toEqual(record);
   });
 
@@ -265,7 +266,7 @@ describe("explain answers a directory with a module block", () => {
     const complete: Completer = async (request) => {
       requests.push(request);
       const block = {
-        name: "D", description: "A directory.", apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null,
+        name: "D", description: "A directory.", serviceKind: null, boundedContextHint: null,
         sharedKernelHint: null, ubiquitousLanguage: [], words: [], glossary: [], confidence: 0.5,
       };
       return { json: block, model: request.model };

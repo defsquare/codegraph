@@ -25,7 +25,7 @@ codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <o
 |---|---|---|
 | `--store FILE` | Read this store instead of the one beside the model (explain --out FILE puts it at FILE with .db for .jsonl) — explain's or a walk's, as its header says, unless --walk names whose it must be. | — |
 | `--walk N` | Read the store of the walk N (`<model>.N.walk.db`, beside the model) instead of explain's: its answers and fields, listed and shown as they are; a concept or words, which only explain asks for, are none. `explain` is the default. | `explain` |
-| `--id ID` | Print ONE explanation in full — envelope, description, block — for this entity id, exactly as the model renders it. An id that failed is answered with the reason (exit 3). | — |
+| `--id ID` | Print ONE explanation in full — envelope with the record's prompt, what the checks removed on receipt, description, block — for this entity id, exactly as the model renders it. A prompt-3 block is printed field by field, a reference as its id; a record of before prompt 3 prints its block as JSON. An id that failed is answered with the reason (exit 3). | — |
 | `--level <operation\|type\|module\|directory>` | List the records of one level. `directory` lists the directories a run that named the level asked ([directories](/docs/reference/cli/explain/#directories)); the summary counts them, `, N directories`, only when the store holds one. | — |
 | `--concept NAME` | List the TYPES the model classified as this domain concept (aggregate, entity, valueType, repository…). | — |
 | `--min-confidence X` | List records whose confidence is at least this (0 to 1). | — |
@@ -54,6 +54,68 @@ codegraph insights [model.jsonl] [--store FILE] [--walk N] [--id ID] [--level <o
 | `--store FILE --walk N` | FILE | the walk N's; refused if FILE is another walk's, explain's included |
 
 A refused store is named, with both walks, and left untouched; the exit code is `2`.
+
+## One explanation, and the two prompts
+
+A store holds records of prompt 3 and records of before it (prompt 1 or 2) until an `explain` run replaces the old ones. `--id` prints a prompt-3 record field by field — a reference as its id, the key to paste into another `--id` (`insights` opens no model to name it) — and says what the checks [removed on receipt](/docs/reference/cli/explain/#prompt-3-what-a-block-holds):
+
+```console
+$ codegraph insights model.jsonl --id 'java:com.acme.order/StockGuard.ensure(int)'
+java:com.acme.order/StockGuard.ensure(int)
+  operation (method) · confidence 0.85 · prompt 3
+  com/acme/order/StockGuard.java · llm · hand/written
+  checks: 1 removed on receipt: handles 1 (entity)
+
+Refuses a negative quantity, then checks the stock.
+
+name: Ensure the stock
+safe: yes · idempotent: yes
+handles: none
+emits:
+  - Basket empty · error · java:com.acme.order/EmptyBasketException · line 13
+preconditions:
+  - Quantity is not negative: quantity >= 0 · refused: negative quantity · line 12
+uses SPI: none
+rules:
+  - guard: A negative quantity is refused · com/acme/order/StockGuard.java:12
+    when the quantity is below zero; reads quantity (parameter)
+    then raise EmptyBasketException "negative quantity" [matched]
+words:
+  - ensure (technical, 0.80): guard — To make sure a condition holds before going on.
+```
+
+```console
+$ codegraph insights model.jsonl --id java:com.acme.order/Order
+java:com.acme.order/Order
+  type (class) · aggregate · confidence 0.70 · prompt 3
+  com/acme/order/Order.java · llm · hand/written
+  checks: 1 removed on receipt: contains 1 (entity)
+
+A customer order, priced per channel, with a trail of what happened to it.
+
+name: Order
+identity: none
+contains: java:com.acme.order/Money
+repository for: none
+about: none
+invariants:
+  - At most MAX_LINES lines (rejection): the order holds no more than MAX_LINES lines · over MAX_LINES, trail · enforced by java:com.acme.order/Order.discount(int)
+state machine: on channel: WEB, SHOP
+  - WEB → SHOP by java:com.acme.order/Order.channel()
+words: none
+```
+
+A record of before prints its block as JSON, as it always did, its prompt and its unchecked references said:
+
+```console
+$ codegraph insights model.jsonl --id java:com.acme.order/Money | head -4
+java:com.acme.order/Money
+  type (class) · valueType · confidence 0.75 · prompt 2
+  com/acme/order/Money.java · llm · hand/written
+  checks: none — explained under prompt 2, before references were checked; 'codegraph explain' replaces it
+```
+
+(A scratch store over `fixtures/java`, its records written by hand and imported with `explain --import`: no model was called.) `checks:` reads `nothing removed on receipt` on a prompt-3 record that lost nothing, and `none — templated, no model answered` on a template. The summary counts the records per prompt, `prompts: 3 records of prompt 3, 1 from before it — 'codegraph explain' replaces it` (`prompts` in `--json`); it does not plan, it reads no model. A list labels an operation by what it `handles`, else `safe` or `unsafe`, and a record of before by its `owned by …`; a type by its concept, a module by its context hint.
 
 ## On a walk's store
 

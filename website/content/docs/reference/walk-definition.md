@@ -43,14 +43,14 @@ On the Java fixture: the two operations annotated `@Audited`, and the types abov
 ```console
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --walk audit.json --dry-run
 walk plan (audit): 77 units in 8 layers
-  operation     57 units      2 calls ~1250 prompt tokens
-  type          17 units      2 calls ~1792 prompt tokens
+  operation     57 units      2 calls ~1750 prompt tokens
+  type          17 units      2 calls ~2292 prompt tokens
   module         3 units      0 calls ~0 prompt tokens
   statuses: llm 4, template 0, reuse 0, skip-scope 73, skip-budget 0
   selection: 13 dependencies of the selection are not walked (12 unselected, 1 trivial, skipped); without a record, shown as NOT EXPLAINED
   --closure all adds 24 units (operation 19, type 5, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 4 calls, ~3042 prompt tokens in, ~2240 completion tokens out
+  total: 4 calls, ~4042 prompt tokens in, ~2240 completion tokens out
 ```
 
 (The cache line and the per-unit lines are trimmed. The four `llm` units are `Reporting.max(List)`, `Order.discount(int)`, `Reporting` and `Order`.)
@@ -197,7 +197,7 @@ Two more types ask for **evidence** and refuse an answer that has none. Both are
 | an anchor that mentions a field | `{ "anchor": { "mentions": "key" } }` | the same | as above, and that line contains the text of the sibling field `key` (a string or an enum of the same level, or of the same list item) — the check against an invented name |
 | an entity | `"entity"`, `{ "type": "entity" }` | an entity id | the id is one the prompt wrote: a member's, a part's, a dependency's |
 
-The checks run when the answer is received. **A list item that fails is dropped; a block field that fails is set to `null`.** So a checked block field is always nullable — `"nullable": false` on one is refused — while a checked item field is nullable only when it says so (`null` claims nothing and passes). The record's `metadata` counts what was lost (`checks.dropped`, `checks.nulled`, and per field `checks.field.NAME` with the kinds checked and `checks.field.NAME.lost`), and a level that declares a checked field states each check in an `## Evidence` section of its system message. In the prompts of a level that declares an anchor, every shown source line carries its file line number (`  9 | public int total() {`; an elided middle keeps its marker, unnumbered), and an anchor's `line` is that number; a `mentions` check reads the line's own text, never its number. A level with no anchor shows its source unnumbered, exactly as before. A checked field cannot be the `answer.label`.
+The checks run when the answer is received. **A list item that fails is dropped; a block field that fails is set to `null`.** So a checked block field is always nullable — `"nullable": false` on one is refused — while a checked item field is nullable only when it says so (`null` claims nothing and passes). The record's `metadata` counts what was lost (`checks.dropped`, `checks.nulled`, and per field `checks.field.NAME` with the kinds checked and `checks.field.NAME.lost`), and a level that declares a checked field states each check in an `## Evidence` section of its system message. In the prompts of a level that declares an anchor, every shown source line carries its file line number (`  9 | public int total() {`; an elided middle keeps its marker, unnumbered), and an anchor's `line` is that number; a `mentions` check reads the line's own text, never its number. A level with no anchor shows its source unnumbered, exactly as before. An `entity` field's Evidence line says how the id is written — copied from the parentheses, never composed nor a name in its place, `null` where the field may be null and left out where a list item may not — and an operation level that declares one also shows its prompt `## Types named`: the corpus types the operation's signature, field accesses, calls and throw sites name, each with its id, as explain's operation prompt does since prompt 3. A checked field cannot be the `answer.label`.
 
 A passed check proves that the line was shown and holds the name — never that the line means what the answer says. What a checked walk writes is still a judgement: `codegraph insights --claims` prints it as a claim.
 
@@ -301,14 +301,14 @@ The plan prices what a selection leaves out. On the Java fixture, the two `@Audi
 ```console
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Which of these is audited, and what does the audit record?" --include 'edge:annotationUse>name:Audited' --dry-run
 walk plan (adhoc): 77 units in 8 layers
-  operation     57 units      2 calls ~1122 prompt tokens
+  operation     57 units      2 calls ~1622 prompt tokens
   type          17 units      0 calls ~0 prompt tokens
   module         3 units      0 calls ~0 prompt tokens
   statuses: llm 2, template 0, reuse 0, skip-scope 75, skip-budget 0
   selection: 1 dependency of the selection is not walked (1 unselected); without a record, shown as NOT EXPLAINED
   --closure dependencies adds 2 units (operation 2, type 0, module 0)
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 2 calls, ~1122 prompt tokens in, ~1000 completion tokens out
+  total: 2 calls, ~1622 prompt tokens in, ~1000 completion tokens out
 ```
 
 The `selection:` line counts the direct dependencies of asked units that are not asked, by why; the `--closure` line what the next closure would add, transitively. Both are a cold plan's figures: a dependency the store already answered is reused and quoted rather than shown as NOT EXPLAINED.
@@ -337,9 +337,9 @@ The plan prices each depth before any spend — one plan per bound, with no budg
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Say what it does." --roots entry:unclassified --boundaries plugin/references/stacks/spring.json --max-depth 1 --closure containers --estimate --price-in 0.10 --price-out 0.60
   reach: from entry:unclassified (32 root units) via facts, max depth 1; the reach ends at depth 2
     depth        units   calls   input tokens  output tokens       cost
-    0               49      49         29 102         28 020    $0.0197
-    ≤ 1             56      56         32 697         31 640    $0.0223
-    all (≤ 2)       58      58         33 728         32 640    $0.0230
+    0               49      49         41 368         28 020    $0.0209
+    ≤ 1             56      56         46 713         31 640    $0.0237
+    all (≤ 2)       58      58         48 244         32 640    $0.0244
 ```
 
 The last row, under a bound the reach goes past, is the whole reach: what lifting the bound would cost. `--json` carries the table as `reach.depths`. Under `--max-calls`, the calls go to the nearest units first: `skip-budget` falls on the farthest (ties in walk order). Without `roots` the budget is spent in walk order, dependencies first, as before.
@@ -361,7 +361,7 @@ The walk stays the one built over the whole model: roots, reach and the boundari
 
 That plans 58 calls on the Java fixture: none in `legacy/`, none for the types something extends (`AbstractOrder`, `Priceable`) nor for their members — and none for `Money`, which shares a type cycle with `Priceable`: one excluded member leaves the whole cycle unasked (rule 3).
 
-**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version, the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, the entity instructions that reach its members, `context.members` when it is `true` (with the members its facts then show), and the directories its prompt shows (the section *Where this is written*, unless `context.directories` is `false`). A down unit hashes the callers it quotes in place of its dependencies, and `direction` and `layering`; a quoting unit, each quoted record's fingerprint. `name`, `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `trivial` and the boundaries file are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
+**What moves a fingerprint.** A unit hashes what explain's units hash — the prompt version (`3`, one for explain and every walk: a walk's store written under `2` is asked again once, its estimate's `reasked:` line counting the units it replaces), the model slug, the level, its members' source slices as shown (so `context.maxLines` counts), comments, signatures and facts, `context.depth`, its dependencies' hashes and the ids of those that had no record — plus, for a defined walk, the definition's `version`, its level's system message (the task and `prompt.instructions`), its level's answer schema, the label, the entity instructions that reach its members, `context.members` when it is `true` (with the members its facts then show), and the directories its prompt shows (the section *Where this is written*, unless `context.directories` is `false`). A down unit hashes the callers it quotes in place of its dependencies, and `direction` and `layering`; a quoting unit, each quoted record's fingerprint. `name`, `select`, `exclude`, `roots`, `reach`, `levels`, `closure`, `trivial` and the boundaries file are not hashed: a selection moves a fingerprint only through a dependency it leaves without a record. Editing `prompt.instructions`, `version`, a string task or the label asks every unit again; editing the operation task or an operation field asks the operations again and every unit that depends on them; an entity instruction, the units of the members it selects and their dependents. The answer text is never hashed.
 
 ## Down: what reaches a unit first
 
@@ -388,16 +388,16 @@ That plans 58 calls on the Java fixture: none in `legacy/`, none for the types s
 ```text
 $ codegraph walk fixtures/java/expected/model.jsonl --src fixtures/java/src --prompt "Say which use this operation serves, from what reaches it." --name purpose --direction down --levels operation --roots entry:unclassified --boundaries plugin/references/stacks/spring.json --max-depth 3 --dry-run
 walk plan (purpose): 77 units in 4 layers
-  operation     57 units     38 calls ~22963 prompt tokens
+  operation     57 units     38 calls ~32477 prompt tokens
   type          17 units      0 calls ~0 prompt tokens
   module         3 units      0 calls ~0 prompt tokens
   statuses: llm 38, template 0, reuse 0, skip-scope 39, skip-budget 0
   selection: 3 dependencies of the selection are not walked (3 trivial, skipped); without a record, shown as NOT EXPLAINED
   reach: from entry:unclassified (32 root units) via facts, max depth 3; the reach ends at depth 2
     depth        units   calls   input tokens  output tokens
-    0               30      30         18 110         15 000
-    ≤ 1             36      36         21 712         18 000
-    ≤ 2             38      38         22 963         19 000
+    0               30      30         25 624         15 000
+    ≤ 1             36      36         30 726         18 000
+    ≤ 2             38      38         32 477         19 000
     each row is a plan of its own at that bound, with no budget; units are those asked (records reused are not).
   cone: an edit re-asks its unit and every unit that quotes it, transitively (43 units in reach, layering nearest)
     a root's edit: 1 to 5 units, 1.6 on average over 32 roots; largest: java:com.acme.order/Notifications.freeOf(com.acme.order.Order) (5), java:com.acme.order/Notifications.both(com.acme.order.Order) (4), java:com.acme.order/Batch.running() (3)
@@ -510,7 +510,7 @@ On the fixtures they ask 30 operations (Java, `spring`; 30 on Elixir with `phoen
 }
 ```
 
-A customized explain keeps its kind (`codegraph.insights/1`) and its store (`<model>.insights.db`); its header gains `walk: { name: "explain", version: "2", digest }`, the digest over the instructions, and `context: { directories: false }` when the section is off; a plain explain shows the section and writes no `walk` key. A unit no instruction reaches — and every templated unit, which sends no prompt — keeps explain's fingerprint, so the records already bought for it are reused.
+A customized explain keeps its kind (`codegraph.insights/2`) and its store (`<model>.insights.db`); its header gains `walk: { name: "explain", version: "3", digest }`, the digest over the instructions, and `context: { directories: false }` when the section is off; a plain explain shows the section and writes no `walk` key. A unit no instruction reaches — and every templated unit, which sends no prompt — keeps explain's fingerprint, so the records already bought for it are reused.
 
 `codegraph walk --print-definition explain` prints explain as a definition: the one form the grammar cannot spell, its answer, named.
 
@@ -518,7 +518,7 @@ A customized explain keeps its kind (`codegraph.insights/1`) and its store (`<mo
 {
   "kind": "codegraph.walk/1",
   "name": "explain",
-  "version": "2",
+  "version": "3",
   "levels": [
     "operation",
     "type",

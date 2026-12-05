@@ -71,9 +71,10 @@ interface GoldenCase {
 }
 
 /**
- * THE M30a GATE (PLAN.md §30.2). Every case pinned before an operation was asked its rules now runs with `--no-rules`
- * and its files were NOT regenerated: the plan, the hashes, every prompt and the side-car of explain as it was, byte
- * for byte. What explain asks by default is pinned by the `-rules` cases below, in files of their own.
+ * `--no-rules` (PLAN.md §30.2): every case pinned before an operation was asked its rules runs without them; what
+ * explain asks by default is pinned by the `-rules` cases below, in files of their own. Regenerated whole for prompt 3
+ * (PLAN.md §31.4, M31a): the side-cars of prompt 2 these files held are kept, as they were, under
+ * `packages/insights/test/fixtures/prompt2*.insights.jsonl`.
  */
 const BEFORE_RULES = ["--no-rules"] as const;
 
@@ -284,12 +285,12 @@ function answer(parsed: ParsedRequest): unknown {
     const words = [...wordsAsked(section)].map(([word, identifiers]) => ({ word, in: identifiers, concern: "domain", sense: word, meaning: `${word} in ${short}.`, confidence: 0.5 }));
     switch (parsed.level) {
       case "operation":
-        return { name: short, description: `Operation ${short}.`, safe: true, idempotent: null, owner: "entity", handlesCommand: null, emits: [], preconditions: [], postconditions: [], invariantsEnforced: [], usesSpi: [], ...rules, domainTerms: [], words, confidence: 0.5 };
+        return { name: short, description: `Operation ${short}.`, safe: true, idempotent: null, handles: null, emits: [], preconditions: [], usesSpi: [], ...rules, words, confidence: 0.5 };
       case "type":
-        return { name: short, description: `Type ${short}.`, concept: "entity", eventKind: null, interfaceRole: null, aggregateRoot: null, containedIn: null, syncPattern: null, identity: null, fields: [], invariants: [], stateMachine: null, relatesTo: [], exposes: [], dependsOn: [], domainTerms: [], words, confidence: 0.5 };
+        return { name: short, description: `Type ${short}.`, concept: "entity", eventKind: null, interfaceRole: null, syncPattern: null, identity: null, contains: [], repositoryFor: null, about: null, sourcedFrom: null, invariants: [], stateMachine: null, words, confidence: 0.5 };
       case "module": {
         const glossary = glossaryAsked(section).map((word) => ({ word, concern: "domain", sense: word, meaning: `${word} in ${short}.`, polysemous: false, senses: [] }));
-        return { name: short, description: `Module ${short}.`, apis: [], spis: [], dependsOn: [], concepts: [], boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words, glossary, confidence: 0.5 };
+        return { name: short, description: `Module ${short}.`, serviceKind: null, boundedContextHint: null, sharedKernelHint: null, ubiquitousLanguage: [], words, glossary, confidence: 0.5 };
       }
     }
   };

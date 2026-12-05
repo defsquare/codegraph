@@ -194,7 +194,10 @@ The page's rules, and only those. Define each term once (`words.md`).
 - **`NULL` in `stimulus` is unclassified**, not "nothing". It is not an entry
   point until someone says so. A model can be asked what calls each one, with
   the line that shows it: the paid walk `walks/entry-residue.json`, run with
-  this step's table as `--boundaries` at step 5 (`walks/README.md`).
+  this step's table as `--boundaries` at step 5 (`walks/README.md`). Step 5
+  passes this table to `explain` too, unless the `behaviour` skill wrote its
+  own file, so an entry point written inside the function that registers it
+  is explained on its own.
 - **A row whose `kind` is not an operation is a marker**: a class-level
   mapping is a path prefix, an annotated parameter is a binding.
 - **A chain** is what *can* run: calls and accesses, and the operations

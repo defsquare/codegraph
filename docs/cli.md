@@ -91,6 +91,18 @@ codegraph dataop   [model.jsonl] [--out FILE] [--name NAME]
                    # the model as a Specy Data & Operation model (.dataop,
                    # observed); what was not lowered is counted on stderr
 
+codegraph domain   [model.jsonl] [--out FILE] [--name NAME] [--boundaries FILE]
+                   [--contexts FILE] [--insights FILE] [--level module|directory]
+                   [--depth N] [--scope SEL]... [--min-confidence X]
+                   # the model and explain's answers as a Specy domain model
+                   # (.domain, observed); reads the store read-only
+
+codegraph domain contexts [model.jsonl] [--out FILE] [--insights FILE]
+                   [--level module|directory] [--depth N] [--estimate | --dry-run]
+                   [--yes] [--provider P] [--model SLUG] [--json]
+                   # a model writes the contexts file in one call, checked on
+                   # receipt; a file a person edited is never replaced
+
 codegraph behaviour [model.jsonl] --boundaries FILE [--out FILE] [--html FILE]
                    [--via facts|candidates|dispatch] [--exclude SEL]...
                    # every entry point with its flow, its rules, its structures
@@ -104,6 +116,7 @@ codegraph explain  [model.jsonl] [--src DIR] [--out FILE] [--dry-run]
                    [--max-calls N] [--max-tokens N] [--scope IDS]
                    [--include SEL]... [--exclude SEL]... [--levels LEVELS]
                    [--closure none|dependencies|containers|all]
+                   [--boundaries FILE | --no-boundaries]
                    [--instructions TEXT|@FILE] [--walk FILE] [--no-directories]
                    [--no-rules] [--concurrency N]
                    [--max-lines N] [--max-scc N] [--terms N] [--force] [--retry-failed]
@@ -549,6 +562,62 @@ nothing above them, and every
 `invocation`, `access` and `throws` edge not declared, by reason. Two runs
 print the same bytes. It reads the `.jsonl`, never `model.db`.
 
+### `domain`
+The model and explain's answers lowered into a Specy domain model (`.domain`)
+at an `observed` level (PLAN.md §31.7, §31.10; docs/domain.md): modules, the
+concept each type was answered (entity, aggregate, value, services,
+repository, events, command, query, interfaces) with its fields, references
+and identity, enums, operations in their owner (five rules, the first that
+decides), `safe`, preconditions joined to the throw sites, `emits`,
+invariants and state machines, each element and clause with its
+`// source: file:lines <basis>` (`declared`, `derived`, `claimed`) and its
+`// FINDING:` lines. It opens explain's store (`<model>.insights.db`, or
+`--insights FILE`) READ-ONLY and writes nothing but `--out`; with no store it
+stops (exit 2) and says that explain has not run. Each record of prompt 3 is
+a reading; a record of an earlier prompt is skipped, and a `note:` counts them
+by origin: those a model wrote, which an explain run would ask again (and pay
+for), and the templated ones, which it would rewrite with no call. `--boundaries FILE` (a
+`codegraph.boundaries/1` file or a stack table, read as `dataop` reads it)
+gives the commands and queries its inbound entry points imply, and its
+entries are set against the store's stamp: when the store was built with
+other entries, or with none while the file stands some apart, a `note:` says
+that explain was run without this file and that those entry points have no
+reading of their own. `--level directory [--depth N]` makes each domain
+module the directory of its files (a model with no directory prints the same
+text); `--scope SEL` lowers only the modules it matches; `--min-confidence X`
+(default 0.5) is the floor below which a concept is written with
+`candidate-concept`; `--name` names the model, the context taking it in
+PascalCase. stdout carries the text; stderr the notes and the summary (what
+was lowered, owners by rule, findings by code, what was not lowered by
+reason). Two runs print the same bytes.
+`--contexts FILE` reads a `codegraph.contexts/1` file (docs/domain.md DM-24),
+checked before any model or store, every fault listed with its path: each
+module goes into the one context whose patterns (boundaries patterns, BD-4)
+name it, and a module two contexts name refuses the file, also when the
+directory fold brings two contexts' files into one module; the modules no
+context names go into one more context named after the model, listed on
+stderr. The text then holds the `organization` with its `subdomain`s, each
+`context Name (SHORT) observed` with `models` and its `map`: the pattern is
+the file's (`said`), the position the folded import graph's, the context
+that depends being downstream; `unqualified-dependency` and
+`mutual-dependency` are written where the file states no pattern or the two
+import each other (DM-25). Without the flag, one context named after the
+model, as before.
+`domain contexts [model.jsonl]` has a model write that file in ONE call,
+from the modules the lowering prints, their descriptions and their
+bounded-context and shared-kernel hints (the store, read-only), the folded
+imports and the words two modules use in two senses (DM-26). It is
+`boundaries propose` for one call: `--estimate` and `--dry-run` make none,
+the estimate and `[y/N]` come first (`--yes` skips it, no terminal refuses),
+the provider flags are explain's; the answer is checked on receipt (a
+pattern naming a module the model does not hold or matching nothing is
+dropped, of two patterns naming one module the broader is dropped, a
+context left empty goes) and the file that remains parses and lowers with no
+fault; it is written to `--out` (default `<model>.contexts.json`) with a
+`proposal` header, and a file there that a person wrote or edited is left
+as it is: the proposal goes to `FILE.proposed` and the diff to stdout. Each
+form refuses the other's flags.
+
 ### `explain`
 Walks the graph bottom-up — leaf operations, then callers, then owning types,
 then modules — and asks a language model to explain each unit, feeding every
@@ -563,7 +632,9 @@ side-car with no store beside it is imported by the first run that writes, and
 one edited by hand is warned about and overwritten unless taken with
 `--import FILE` (replaces the store's records; asks, or `--yes`). `--export`
 writes the side-car from the store and stops — after an interrupted run, or a
-deleted file. Neither flag reads the model or needs a key.
+deleted file. Neither flag reads the model or needs a key. Both carry the
+header's `entries` stamp with the records (below), so a store imported from a
+stamped side-car is run with its boundaries file too.
 Mutually dependent units (a cycle) are explained as one unit. Re-runs redo
 only what changed (Merkle fingerprints over inputs, never over explanation
 text). The model calls go through one of three adapters of one port
@@ -675,9 +746,10 @@ the totals); K of them hold a record and are asked again`, a line absent when
 no prompt to send asks a rule (and under `--no-rules`); `--json` carries it
 as `rules` (`estimates.rules` in a plan). An operation is expected to answer
 its cyclomatic complexity less one where the metrics pass measured it, 1
-where it did not, at 265 output tokens a rule: both figures were fitted on
-the two live runs of M30e (docs/insights.md IN-17, "Measured"), and the
-estimate says so.
+where it did not, at 145 output tokens a rule: the count was set on the two
+live runs of M30e (docs/insights.md IN-17, "Measured"), the figure refitted
+with the others on two live runs of prompt 3 (IN-9), and the estimate says
+so.
 **Upgrading:** a store filled before this version asks its asked
 operations again on its first default run, and nothing above them: a type,
 a module and a directory quote an operation's description and owner, never
@@ -690,8 +762,8 @@ its rules. A file handed to `--walk` turns the rules off with
 members a selector selects) and `answer.rules`, and is refused for `prompt.task`,
 any other `answer` key, `trivial`, another name or version; a flag replaces the file's key. Trivial
 members stay templated whatever the selection. A customized run keeps kind
-`codegraph.insights/1` and `<model>.insights.db`; its header gains `walk: {
-name: "explain", version: "2", digest }` (the digest over the instructions,
+`codegraph.insights/2` and `<model>.insights.db`; its header gains `walk: {
+name: "explain", version: "3", digest }` (the digest over the instructions,
 and `context: { directories: false }` under `--no-directories`; a plain
 explain, the section shown, writes no `walk` key),
 and a unit no instruction reaches keeps its fingerprint. When the store already
@@ -719,6 +791,11 @@ optionally `"nullable": true`). Every answer also carries `answer`, a
 and `confidence`. Neither flag: the default definition (name `adhoc`, a neutral
 task). `walk --print-definition` prints it with every key spelled, and
 `walk --print-definition explain` prints explain's; neither reads a model.
+One prompt version, `3`, is explain's and every walk's: a walk's store written
+under version 2 is asked again once on its next run, and the plan, the
+estimate and the question count it first (`reasked: N of the N units to ask
+hold a record this run replaces …`). An operation level that asks for an
+`entity` field is shown `## Types named`, as explain's operations are.
 
 `--include SEL` / `--exclude SEL` take one selector term each, repeatable —
 `id:ID`, `kind:K`, `trait:T`, `lang:L`, `name:GLOB`, `module:GLOB`,
@@ -751,7 +828,23 @@ boundaries file stand as operation units of their own, …` when the file stands
 some apart, and with `note: N units holding a record are asked again and their
 records REPLACED: they call, or sit above, one of the K operation units this
 store holds no record of …` when a store written before those units meets
-them. Every other run flag is explain's (`--src`, `--out`,
+them.
+
+A store says which entries it was built with (PLAN.md §31.6): a run that
+writes and stands entries apart records `"entries": { "count", "digest" }` in
+the header of the store and of its side-car — absent when none stood alone, so
+a store of before keeps its bytes — and `codegraph insights` prints it. On a
+store that names entries, a plan, an estimate or a run that reads no boundaries
+file is refused (exit 2, the store untouched: `… was built with N entries of a
+boundaries file standing alone as operation units, and this run reads no
+boundaries file`, and the hint names `--boundaries FILE` and `--no-boundaries`).
+`--no-boundaries` (refused with `--boundaries`) reads no file on purpose: the
+plan opens with `note: --no-boundaries: the N entries this store was built with
+standing alone fold back into the operations they are written in: K units
+holding a record are asked again and their records REPLACED …`, and a run that
+writes removes the stamp. A file naming another set, or none, opens the plan
+with `note: this store was built with N entries …; this run's file names M, a
+different set: …`. Every other run flag is explain's (`--src`, `--out`,
 `--provider`, `--claude-path`, `--model`, `--rollup-model`, `--max-calls`,
 `--max-tokens`, `--concurrency`, `--max-scc`, the view flags, `--no-cache`,
 `--dry-run`, `--estimate` and its prices, `--force`, `--export`, `--import`,
@@ -800,15 +893,25 @@ invocation:
   once an operation was asked its rules, `rules: R held by K of the N
   operations asked`, and whenever some were not, `N operations explained
   without their rules (before rules were asked, or with --no-rules):
-  'codegraph explain' asks them again, --no-rules keeps them`;
+  'codegraph explain' asks them again, --no-rules keeps them`; and the
+  records per prompt, `prompts: N records of prompt 3, M from before it —
+  'codegraph explain' replaces those M` (docs/insights.md IN-18);
 - `--level operation|type|module|directory`, `--concept NAME` (types: `aggregate`,
   `entity`, `valueType`, `repository`…), `--min-confidence X` /
   `--max-confidence X` (what deserves a second look), `--limit N` — a list,
-  one tab-separated line per record: id, concept, confidence, the
-  description's first line. Made for `cut`, `sort` and a spreadsheet;
-- `--id ID` — one explanation whole: envelope, description, block (an
-  operation's rules among it, each effect with its `matched`; `rules: not
-  asked — …` on an operation a model explained without them). An id that
+  one tab-separated line per record: id, label, confidence, the
+  description's first line. The label is a type's concept, a module's
+  context hint, a prompt-3 operation's `handles <name>` (else `safe` or
+  `unsafe`), a record of before's `owned by <owner>`. Made for `cut`, `sort`
+  and a spreadsheet;
+- `--id ID` — one explanation whole: envelope with the record's prompt, what
+  the checks removed on receipt (`checks: 1 removed on receipt: emits 1
+  (entity, line)`, `nothing removed`, or for a record of before prompt 3
+  that its references were never checked), description, block. A prompt-3
+  block is printed field by field, a reference as its id (the join key for
+  another `--id`); a record of before prints its block as JSON. An
+  operation's rules are among it, each effect with its `matched`; `rules: not
+  asked — …` on an operation a model explained without them. An id that
   was asked for and **failed** is answered with the reason, exit `3`; an id the
   store has never heard of is a usage error;
 - `--word WORD` — every explained entity whose names spell the word (looked up

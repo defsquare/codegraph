@@ -64,7 +64,8 @@ export interface BoundariesSeam {
   readonly confirm: ((question: string) => Promise<boolean>) | undefined;
 }
 
-function realSeam(): BoundariesSeam {
+/** The seam of a real run: the disk, the environment, the provider, the terminal. `domain contexts` takes it too. */
+export function realSeam(): BoundariesSeam {
   return {
     env: process.env,
     fs: {

@@ -259,6 +259,8 @@ export async function executeRun<R extends WalkRecord = InsightRecord>(
       ...(meta.file === undefined ? {} : { file: meta.file }),
       ...(unit.members.length > 1 ? { scc: [...unit.members] } : {}),
       origin,
+      // Explain's since prompt 3 (`WalkSpec.prompt`); no key from a walk, nor from explain before.
+      ...(spec.prompt === undefined ? {} : { prompt: spec.prompt }),
       block,
       fingerprint,
       ...(model === undefined ? {} : { model }),

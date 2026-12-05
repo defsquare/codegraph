@@ -1,0 +1,473 @@
+// A domain model lowered by codegraph from a code graph and explain's readings (observed, PLAN.md §31.7).
+// basis, after each anchor: declared, a fact of the code model; derived, computed from facts; claimed, an answer whose references passed their checks; said, a person's file.
+// written at Specy's observed conformance level, which adds: the level word after a context's name and shortname, opaque "..." where the code holds no word of the type or expression language, @"..." names, and the source, basis and finding comments.
+// contexts: a contexts file's, said: the modules of each context, the map's patterns, the subdomains; a position in the map is the import graph's, else the file's.
+// a concept answered below confidence 0.5 is written with the finding candidate-concept.
+// not lowered: reactions, temporal events, agreements, postconditions, resolves/creates/sets/service calls (PLAN.md §31.15).
+
+organization Acme {
+  // basis: said
+  subdomain OrderTaking core
+    // basis: said
+  subdomain PriceSetting supporting
+    // basis: said
+
+  context Ordering (ORD) observed {
+    // basis: said
+    models OrderTaking
+    map {
+      downstream Pricing : ACL
+        // source: packages/order/src/order.ts:1-1 declared
+        // pattern: said
+    }
+
+    module @"packages/order/src/basket.ts" :: "Baskets and their lines, and a namespace object that creates baskets." {
+      // source: packages/order/src/basket.ts:1-29 declared
+      // FINDING: unowned-operation: Ops.[Symbol.iterator]#26 (packages/order/src/basket.ts) has no owner: it is written in no type, writes the fields of no entity or value through a parameter, does not take and return one, and its module forms no service
+      // FINDING: unowned-operation: Ops.create (packages/order/src/basket.ts) has no owner: it is written in no type, writes the fields of no entity or value through a parameter, does not take and return one, and its module forms no service
+      // description: claimed
+
+      entity Line :: "One line of a basket, with its amount." {
+        // source: packages/order/src/basket.ts:16-18 claimed
+        // FINDING: no-identity: entity with no identity: none was answered and no field carries an identity annotation
+        fields {
+          amount : decimal
+            // source: packages/order/src/basket.ts:17-17 declared
+        }
+      }
+
+      aggregate Basket :: "A basket being filled with lines, keeping their total." {
+        // source: packages/order/src/basket.ts:2-14 claimed
+        // FINDING: no-identity: aggregate with no identity: none was answered and no field carries an identity annotation
+        fields {
+          total : opaque "?"
+            // source: packages/order/src/basket.ts:3-3 declared
+        }
+        entities {
+          Line
+            // source: packages/order/src/basket.ts:4-4 claimed
+        }
+        references {
+          lines : Line 0..n
+            // source: packages/order/src/basket.ts:4-4 derived
+        }
+        operations {
+          add(line : Line) :: "Adds a line to the basket and its amount to the total." {
+            // source: packages/order/src/basket.ts:6-9 declared
+            // description: claimed
+            unsafe
+              // source: packages/order/src/basket.ts:6-9 claimed
+          }
+          count() : decimal :: "How many lines of the basket have a positive amount." {
+            // source: packages/order/src/basket.ts:11-13 declared
+            // description: claimed
+            safe idempotent
+              // source: packages/order/src/basket.ts:11-13 claimed
+          }
+        }
+        invariants {
+          totalIsSumOfLines { opaque "the total equals the sum of the lines' amounts" enforcement rejection }
+            // source: packages/order/src/basket.ts:2-14 claimed
+        }
+      }
+    }
+
+    module @"packages/order/src/channel.ts" :: "Where an order comes from, and how urgent it is." {
+      // source: packages/order/src/channel.ts:1-12 declared
+      // description: claimed
+
+      enum Channel :: "Where an order came from: the web, a store or the phone." {
+        // source: packages/order/src/channel.ts:2-6 declared
+        // description: claimed
+        Web = 0
+          // source: packages/order/src/channel.ts:3-3 declared
+        Store = 10
+          // source: packages/order/src/channel.ts:4-4 declared
+        Phone = 11
+          // source: packages/order/src/channel.ts:5-5 declared
+      }
+
+      enum Priority :: "How urgent an order is." {
+        // source: packages/order/src/channel.ts:9-12 declared
+        // description: claimed
+        Low = 0
+          // source: packages/order/src/channel.ts:10-10 declared
+        High = 1
+          // source: packages/order/src/channel.ts:11-11 declared
+      }
+    }
+
+    module @"packages/order/src/discountable.ts" :: "What can be marked down." {
+      // source: packages/order/src/discountable.ts:1-11 declared
+      // description: claimed
+      depends on {
+        @"packages/order/src/priceable.ts"
+          // source: packages/order/src/discountable.ts:1-1 declared
+      }
+
+      api interface Discountable :: "What an order offers to be marked down by a percentage." {
+        // source: packages/order/src/discountable.ts:4-6 claimed
+        discount(pct : decimal) : decimal :: "Marks down by a percentage."
+          // source: packages/order/src/discountable.ts:5-5 declared
+          // description: claimed
+          // safe, claimed: a signature holds no safety
+      }
+    }
+
+    module @"packages/order/src/handler.ts" :: "A default handler that labels an order with the current promotion." {
+      // source: packages/order/src/handler.ts:1-7 declared
+      // FINDING: unowned-operation: default (packages/order/src/handler.ts) has no owner: it is written in no type, writes the fields of no entity or value through a parameter, does not take and return one, and its module forms no service
+      // description: claimed
+      depends on {
+        @"packages/order/src/order.ts"
+          // source: packages/order/src/handler.ts:1-1 declared
+      }
+    }
+
+    module @"packages/order/src/lazy.ts" :: "Loads the reporting module, or another, on demand." {
+      // source: packages/order/src/lazy.ts:1-6 declared
+      // FINDING: unowned-operation: load (packages/order/src/lazy.ts) has no owner: it is written in no type, writes the fields of no entity or value through a parameter, does not take and return one, and its module forms no service
+      // description: claimed
+      depends on {
+        @"packages/order/src/reporting.ts"
+          // source: packages/order/src/lazy.ts:3-3 declared
+      }
+    }
+
+    module @"packages/order/src/ledger-adapter.ts" :: "Sends orders to the external ledger." {
+      // source: packages/order/src/ledger-adapter.ts:1-13 declared
+      // description: claimed
+      depends on {
+        @"packages/order/src/order.ts"
+          // source: packages/order/src/ledger-adapter.ts:2-2 declared
+      }
+
+      repository LedgerAdapter for Order :: "Sends an order's reference to the ledger, where orders are kept." {
+        // source: packages/order/src/ledger-adapter.ts:9-13 claimed
+        post(order : Order) :: "Sends the order's reference to the ledger."
+          // source: packages/order/src/ledger-adapter.ts:10-12 declared
+          // FINDING: safe-disagrees: answered unsafe, but it writes nothing and no call leaves the corpus
+          // description: claimed
+          // unsafe, claimed: a signature holds no safety
+      }
+    }
+
+    module @"packages/order/src/money.ts" :: "Amounts of money in cents." {
+      // source: packages/order/src/money.ts:1-32 declared
+      // description: claimed
+      depends on {
+        @"packages/order/src/priceable.ts"
+          // source: packages/order/src/money.ts:1-1 declared
+      }
+
+      value Cents :: "An amount counted in cents." {
+        // source: packages/order/src/money.ts:4-4 claimed
+        fields { }
+      }
+
+      value Money :: "An amount of money in cents, shown in units." {
+        // source: packages/order/src/money.ts:7-32 claimed
+        fields {
+          @"#secret" : opaque "?"
+            // source: packages/order/src/money.ts:8-8 declared
+          cents : Cents
+            // source: packages/order/src/money.ts:10-10 declared
+        }
+        operations {
+          amount() : decimal :: "The amount in units." {
+            // source: packages/order/src/money.ts:16-18 declared
+            // description: claimed
+            safe idempotent
+              // source: packages/order/src/money.ts:16-18 claimed
+          }
+          amount(@"value" : decimal) : opaque "?" :: "Records an amount in the private secret." {
+            // source: packages/order/src/money.ts:20-22 declared
+            // description: claimed
+            unsafe
+              // source: packages/order/src/money.ts:20-22 claimed
+          }
+          @"as.text"() : string :: "The amount with its secret, as text." {
+            // source: packages/order/src/money.ts:29-31 declared
+            // description: claimed
+            safe idempotent
+              // source: packages/order/src/money.ts:29-31 claimed
+          }
+          price() : decimal :: "The amount in cents as its price." {
+            // source: packages/order/src/money.ts:24-26 declared
+            // description: claimed
+            safe idempotent
+              // source: packages/order/src/money.ts:24-26 claimed
+          }
+          zero() : Money :: "The amount zero." {
+            // source: packages/order/src/money.ts:12-14 declared
+            // description: claimed
+            safe idempotent
+              // source: packages/order/src/money.ts:12-14 claimed
+          }
+        }
+      }
+    }
+
+    module @"packages/order/src/notifications.ts" :: "Logs what happens to an order: packing, shipping, and the module loading." {
+      // source: packages/order/src/notifications.ts:1-29 declared
+      // description: claimed
+      depends on {
+        @"packages/order/src/order.ts"
+          // source: packages/order/src/notifications.ts:1-1 declared
+      }
+
+      infrastructure service @"packages/order/src/notifications.ts" :: "Logs what happens to an order: packing, shipping, and the module loading." {
+        // source: packages/order/src/notifications.ts:1-29 claimed
+        operations {
+          @"#23"() : opaque "?" :: "Logs that the module was loaded."
+            // source: packages/order/src/notifications.ts:23-25 claimed
+            // unsafe, claimed: a signature holds no safety
+          both(order : Order) : opaque "() -> void" :: "A step that logs an order's packing, then its shipping."
+            // source: packages/order/src/notifications.ts:7-9 claimed
+            // safe idempotent, claimed: a signature holds no safety
+          chain(first : opaque "() -> void", second : opaque "() -> void") : opaque "() -> void" :: "A step that runs the first step, then the second."
+            // source: packages/order/src/notifications.ts:11-16 claimed
+            // safe idempotent, claimed: a signature holds no safety
+          log(message : string) :: "Writes a message to the console."
+            // source: packages/order/src/notifications.ts:27-29 claimed
+            // unsafe, claimed: a signature holds no safety
+          @"onShipped#4"(order : Order) :: "Logs that an order was shipped."
+            // source: packages/order/src/notifications.ts:4-4 claimed
+            // unsafe, claimed: a signature holds no safety
+          @"shout#19"(message : string) : string :: "The message in capitals."
+            // source: packages/order/src/notifications.ts:19-21 claimed
+            // safe idempotent, claimed: a signature holds no safety
+        }
+      }
+    }
+
+    module @"packages/order/src/order.ts" :: "The order: its reference, channel, total, discount and bill." {
+      // source: packages/order/src/order.ts:1-38 declared
+      // description: claimed
+      depends on {
+        @"packages/order/src/channel.ts"
+          // source: packages/order/src/order.ts:2-2 declared
+        @"packages/order/src/money.ts"
+          // source: packages/order/src/order.ts:4-4 declared
+      }
+
+      entity Order :: "A customer order placed through a channel, identified by its reference, with a running total." {
+        // source: packages/order/src/order.ts:7-38 claimed
+        identity @"reference" : string
+          // source: packages/order/src/abstract-order.ts:7-7 claimed
+        fields {
+          CURRENCY : opaque "?"
+            // source: packages/order/src/order.ts:12-12 declared
+          @"MAX_LINES" : opaque "?"
+            // source: packages/order/src/order.ts:9-9 declared
+          channel : Channel
+            // source: packages/order/src/order.ts:14-14 declared
+          total : opaque "?"
+            // source: packages/order/src/abstract-order.ts:5-5 declared
+        }
+        operations {
+          bill() : Cents :: "The order's total with tax applied." {
+            // source: packages/order/src/order.ts:35-37 declared
+            // description: claimed
+            safe idempotent
+              // source: packages/order/src/order.ts:35-37 claimed
+          }
+          discount(pct : decimal) : decimal :: "Takes the percentage off the order's total and returns the new total." {
+            // source: packages/order/src/order.ts:21-24 declared
+            // FINDING: safe-disagrees: answered safe, but it writes
+            // description: claimed
+            safe
+              // source: packages/order/src/order.ts:21-24 claimed
+          }
+          new(@"reference" : string, channel : Channel) : Order :: "Opens an order with its reference, through the web unless a channel is given." {
+            // source: packages/order/src/order.ts:16-19 declared
+            // description: claimed
+            unsafe
+              // source: packages/order/src/order.ts:16-19 claimed
+          }
+          parse() : string :: "The order's reference and channel as text." {
+            // source: packages/order/src/order.ts:31-33 declared
+            // description: claimed
+            safe idempotent
+              // source: packages/order/src/order.ts:31-33 claimed
+          }
+          parse(text : string) : Order :: "Makes a store order from its text." {
+            // source: packages/order/src/order.ts:27-29 declared
+            // FINDING: safe-disagrees: answered unsafe, but it writes nothing and no call leaves the corpus
+            // description: claimed
+            unsafe
+              // source: packages/order/src/order.ts:27-29 claimed
+          }
+        }
+        invariants {
+          totalNeverNegative { opaque "the order's total is zero or more" enforcement rejection }
+            // source: packages/order/src/order.ts:7-38 claimed
+            // FINDING: unguarded-write: Order.discount writes total and is not among the operations that enforce it
+        }
+      }
+    }
+
+    module @"packages/order/src/priceable.ts" :: "What has a price." {
+      // source: packages/order/src/priceable.ts:1-4 declared
+      // description: claimed
+
+      spi interface Priceable :: "Anything with a price." {
+        // source: packages/order/src/priceable.ts:2-4 claimed
+        price() : decimal :: "The thing's price."
+          // source: packages/order/src/priceable.ts:3-3 declared
+          // description: claimed
+          // safe idempotent, claimed: a signature holds no safety
+      }
+    }
+
+    module @"packages/order/src/reporting.ts" :: "Totals and descriptions of orders, and the error an empty set of orders raises." {
+      // source: packages/order/src/reporting.ts:1-35 declared
+      // description: claimed
+      depends on {
+        @"packages/order/src/order.ts"
+          // source: packages/order/src/reporting.ts:1-1 declared
+      }
+
+      error event OrderError :: "Raised when orders cannot be totalled or settled." {
+        // source: packages/order/src/reporting.ts:4-8 claimed
+        fields { }
+      }
+
+      error event OrderRejected {
+        // source: packages/order/src/reporting.ts:34-34 claimed
+        // FINDING: implied-event: implied by the answer of reject (packages/order/src/reporting.ts): no type declares this event, and the model holds no throw site on the line the answer gave (packages/order/src/reporting.ts:34)
+        fields { }
+      }
+
+      domain service @"packages/order/src/reporting.ts" :: "Totals and descriptions of orders, and the error an empty set of orders raises." {
+        // source: packages/order/src/reporting.ts:1-35 claimed
+        operations {
+          describe(input : opaque "Order | Order[]") : opaque "string | string[]" :: "Describes one order, or each of several." {
+            // source: packages/order/src/reporting.ts:28-31 claimed
+            safe idempotent
+              // source: packages/order/src/reporting.ts:28-31 claimed
+          }
+          ensure(orders : list<Order>) : decimal :: "Sums the bills of the orders given, refusing an empty set." {
+            // source: packages/order/src/reporting.ts:15-23 claimed
+            safe idempotent
+              // source: packages/order/src/reporting.ts:15-23 claimed
+            precondition ordersGiven { opaque "at least one order is given" } rejects "empty" raising OrderError
+              // source: packages/order/src/reporting.ts:16-16 claimed
+            emits OrderError
+              // source: packages/order/src/reporting.ts:16-16 claimed
+          }
+          reject() : opaque "never" :: "Refuses, throwing a message that is no error type." {
+            // source: packages/order/src/reporting.ts:33-35 claimed
+            safe idempotent
+              // source: packages/order/src/reporting.ts:33-35 claimed
+            emits OrderRejected
+              // source: packages/order/src/reporting.ts:34-34 claimed
+          }
+        }
+      }
+    }
+
+    module @"packages/order/src/routes.ts" :: "Registers the handlers of the order routes and settles batches of orders." {
+      // source: packages/order/src/routes.ts:1-44 declared
+      // description: claimed
+      depends on {
+        @"packages/order/src/order.ts"
+          // source: packages/order/src/routes.ts:1-1 declared
+        @"packages/order/src/reporting.ts"
+          // source: packages/order/src/routes.ts:2-2 declared
+      }
+
+      command SettleOrders {
+        // source: packages/order/src/routes.ts:28-44 claimed
+        // FINDING: no-identity: command with no identity: the entry point's parameters hold none
+        // FINDING: implied-command: implied by the entry point settle (packages/order/src/routes.ts) (inbound command): no type declares this command
+        fields {
+          orders : list<Order>
+            // source: packages/order/src/routes.ts:28-44 declared
+          mode : string
+            // source: packages/order/src/routes.ts:28-44 declared
+        }
+      }
+
+      query AuditOrder {
+        // source: packages/order/src/routes.ts:18-18 claimed
+        // FINDING: implied-query: implied by the entry point audit#18 (packages/order/src/routes.ts) (inbound request): no type declares this query
+        fields {
+          order : Order
+            // source: packages/order/src/routes.ts:18-18 declared
+        }
+      }
+
+      query GetOrderLabel {
+        // source: packages/order/src/routes.ts:14-16 claimed
+        // FINDING: implied-query: implied by the entry point label (packages/order/src/routes.ts) (inbound request): no type declares this query
+        fields {
+          order : Order
+            // source: packages/order/src/routes.ts:14-16 declared
+        }
+      }
+
+      application service @"packages/order/src/routes.ts" :: "Registers the handlers of the order routes and settles batches of orders." {
+        // source: packages/order/src/routes.ts:1-44 claimed
+        operations {
+          @"audit#18"(order : Order) : string :: "The audit label of an order." {
+            // source: packages/order/src/routes.ts:18-18 claimed
+            safe idempotent
+              // source: packages/order/src/routes.ts:18-18 claimed
+          }
+          label(order : Order) : string :: "The order's reference as its label." {
+            // source: packages/order/src/routes.ts:14-16 claimed
+            safe idempotent
+              // source: packages/order/src/routes.ts:14-16 claimed
+          }
+          mount(router : opaque "Router") : opaque "Router" :: "Registers the order routes, and the audit route on submit." {
+            // source: packages/order/src/routes.ts:20-25 claimed
+            unsafe
+              // source: packages/order/src/routes.ts:20-25 claimed
+          }
+          "Settle orders" on SettleOrders :: "Totals the label lengths of the orders, refusing an order with no reference and, in strict mode, one too short." {
+            // source: packages/order/src/routes.ts:28-44 claimed
+            safe idempotent
+              // source: packages/order/src/routes.ts:28-44 claimed
+            precondition everyOrderHasReference { opaque "every order has a reference" } rejects "ORDER_WITHOUT_REFERENCE" raising OrderError
+              // source: packages/order/src/routes.ts:33-33 claimed
+            precondition referenceLongEnough { opaque "in strict mode, every reference is longer than one character" } rejects "REFERENCE_TOO_SHORT" raising OrderError
+              // source: packages/order/src/routes.ts:37-37 claimed
+            emits OrderError
+              // source: packages/order/src/routes.ts:33-33 claimed
+          }
+        }
+      }
+    }
+  }
+
+  context Pricing (PRC) observed {
+    // basis: said
+    models PriceSetting
+
+    module @"packages/pricing/src/index.ts" :: "Tax rules applied to an amount." {
+      // source: packages/pricing/src/index.ts:1-10 declared
+      // description: claimed
+
+      domain service @"packages/pricing/src/index.ts" :: "Tax rules applied to an amount." {
+        // source: packages/pricing/src/index.ts:1-10 claimed
+        operations {
+          applyTax(amount : decimal) : decimal :: "The amount with tax at the tax rate, rounded." {
+            // source: packages/pricing/src/index.ts:8-10 claimed
+            safe idempotent
+              // source: packages/pricing/src/index.ts:8-10 claimed
+          }
+        }
+      }
+
+      spi interface Priced :: "Something tax rules can price." {
+        // source: packages/pricing/src/index.ts:4-6 claimed
+        // FINDING: candidate-concept: answered interface with confidence 0.4, below 0.5
+        price() : decimal :: "The price before tax."
+          // source: packages/pricing/src/index.ts:5-5 declared
+          // description: claimed
+          // safe idempotent, claimed: a signature holds no safety
+      }
+    }
+  }
+}

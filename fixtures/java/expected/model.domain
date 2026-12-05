@@ -1,0 +1,300 @@
+// A domain model lowered by codegraph from a code graph and explain's readings (observed, PLAN.md §31.7).
+// basis, after each anchor: declared, a fact of the code model; derived, computed from facts; claimed, an answer whose references passed their checks; said, a person's file.
+// written at Specy's observed conformance level, which adds: the level word after a context's name and shortname, opaque "..." where the code holds no word of the type or expression language, @"..." names, and the source, basis and finding comments.
+// contexts: no contexts file was given, so one context, named after the model, holds every module.
+// a concept answered below confidence 0.5 is written with the finding candidate-concept.
+// not lowered: reactions, temporal events, agreements, postconditions, resolves/creates/sets/service calls (PLAN.md §31.15).
+
+context Src observed {
+  // basis: derived
+
+  module @"com.acme.order" :: "Orders, baskets and money, and the services that bill, guard and notify around them." {
+    // basis: declared
+    // description: claimed
+
+    enum Channel :: "Where an order came from: the web, the phone or a store." {
+      // source: com/acme/order/Channel.java:4-13 declared
+      // description: claimed
+      WEB
+        // source: com/acme/order/Channel.java:5-5 declared
+      PHONE
+        // source: com/acme/order/Channel.java:6-6 declared
+      STORE
+        // source: com/acme/order/Channel.java:7-7 declared
+    }
+
+    value Batch :: "Counts and prices carried together, read like one bundle of values." {
+      // source: com/acme/order/Batch.java:20-62 claimed
+      // FINDING: candidate-concept: answered valueType with confidence 0.35, below 0.5
+      fields {
+        counts : list<int>
+          // source: com/acme/order/Batch.java:22-22 declared
+        prices : list<Money>
+          // source: com/acme/order/Batch.java:24-24 declared
+      }
+      operations {
+        allocator() : opaque "java.util.function.IntFunction<int[]>" :: "Returns a function that allocates an array of counts of a given size." {
+          // source: com/acme/order/Batch.java:42-44 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Batch.java:42-44 claimed
+        }
+        priced() : int :: "How many prices the batch holds." {
+          // source: com/acme/order/Batch.java:37-39 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Batch.java:37-39 claimed
+        }
+        running() : opaque "com.acme.order.Priceable" :: "Returns something priceable whose price starts at zero." {
+          // source: com/acme/order/Batch.java:47-61 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Batch.java:47-61 claimed
+        }
+        size() : int :: "How many counts the batch holds." {
+          // source: com/acme/order/Batch.java:32-34 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Batch.java:32-34 claimed
+        }
+      }
+    }
+
+    value Money :: "An amount of money in minor units, with no currency." {
+      // source: com/acme/order/Money.java:4-18 claimed
+      fields {
+        cents : long
+          // source: com/acme/order/Money.java:4-18 declared
+      }
+      operations {
+        cents() : long :: "The amount in minor units." {
+          // source: com/acme/order/Money.java:4-18 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Money.java:4-18 claimed
+        }
+        new(cents : long) : Money :: "Creates an amount from its minor units." {
+          // source: com/acme/order/Money.java:4-18 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Money.java:4-18 claimed
+        }
+        price() : Money :: "An amount is its own price." {
+          // source: com/acme/order/Money.java:15-17 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Money.java:15-17 claimed
+        }
+        times(factor : int) : Money :: "Returns this amount multiplied by a whole factor." {
+          // source: com/acme/order/Money.java:10-12 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Money.java:10-12 claimed
+        }
+        zero() : Money :: "The amount zero." {
+          // source: com/acme/order/Money.java:6-8 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Money.java:6-8 claimed
+        }
+      }
+    }
+
+    entity @"Basket.Line" :: "One line of a basket, with its amount." {
+      // source: com/acme/order/Basket.java:27-46 claimed
+      // FINDING: no-identity: entity with no identity: none was answered and no field carries an identity annotation
+      fields {
+        amount : long
+          // source: com/acme/order/Basket.java:29-29 declared
+      }
+    }
+
+    entity Order :: "A customer order placed through a channel, identified by its reference, which can be marked down." {
+      // source: com/acme/order/Order.java:6-35 claimed
+      identity @"reference" : string
+        // source: com/acme/order/AbstractOrder.java:8-8 claimed
+      fields {
+        channel : Channel
+          // source: com/acme/order/Order.java:14-14 declared
+        trail : opaque "java.lang.StringBuilder"
+          // source: com/acme/order/Order.java:12-12 declared
+        total : Money
+          // source: com/acme/order/AbstractOrder.java:6-6 declared
+      }
+      operations {
+        discount(percent : int) : Money :: "Returns the order's total reduced by the percentage given; the call is audited." {
+          // source: com/acme/order/Order.java:31-34 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Order.java:31-34 claimed
+        }
+        new(@"reference" : string) : Order :: "Opens an order with its reference, placed through the web." {
+          // source: com/acme/order/Order.java:16-18 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Order.java:16-18 claimed
+        }
+        new(@"reference" : string, channel : Channel) : Order :: "Opens an order with its reference and the channel it came through." {
+          // source: com/acme/order/Order.java:20-23 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Order.java:20-23 claimed
+        }
+      }
+    }
+
+    aggregate Basket :: "A basket being filled with lines, which keeps their running total." {
+      // source: com/acme/order/Basket.java:7-57 claimed
+      // FINDING: no-identity: aggregate with no identity: none was answered and no field carries an identity annotation
+      fields {
+        total : long
+          // source: com/acme/order/Basket.java:9-9 declared
+      }
+      entities {
+        @"Basket.Line"
+          // source: com/acme/order/Basket.java:11-11 claimed
+      }
+      references {
+        lines : @"Basket.Line" 0..n
+          // source: com/acme/order/Basket.java:11-11 derived
+      }
+      operations {
+        add(line : @"Basket.Line") :: "Adds the line to the basket and adds its amount to the total." {
+          // source: com/acme/order/Basket.java:13-16 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Basket.java:13-16 claimed
+        }
+        cursor() : opaque "com.acme.order.Basket.Cursor" :: "Returns a cursor over the basket's lines." {
+          // source: com/acme/order/Basket.java:22-24 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/Basket.java:22-24 claimed
+        }
+        new() : Basket :: "Creates an empty basket." {
+          // source: com/acme/order/Basket.java:7-57 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/Basket.java:7-57 claimed
+        }
+      }
+      invariants {
+        totalIsSumOfLines { opaque "the total equals the sum of the amounts of the lines" enforcement rejection }
+          // source: com/acme/order/Basket.java:7-57 claimed
+      }
+    }
+
+    error event EmptyBasketException :: "Raised when a quantity cannot be taken: the basket would hold a negative quantity." {
+      // source: com/acme/order/EmptyBasketException.java:4-9 claimed
+      fields { }
+    }
+
+    domain service StockGuard :: "Refuses a quantity before stock is taken." {
+      // source: com/acme/order/StockGuard.java:9-24 claimed
+      // FINDING: candidate-concept: answered domainService with confidence 0.45, below 0.5
+      operations {
+        check(quantity : int) :: "Declares that a quantity may be refused; its body checks nothing yet." {
+          // source: com/acme/order/StockGuard.java:22-23 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/StockGuard.java:22-23 claimed
+        }
+        ensure(quantity : int) :: "Refuses a negative quantity, then has the quantity checked, rethrowing its refusal." {
+          // source: com/acme/order/StockGuard.java:11-20 declared
+          // description: claimed
+          safe idempotent
+            // source: com/acme/order/StockGuard.java:11-20 claimed
+          precondition quantityNotNegative { opaque "the quantity is zero or more" } rejects "negative quantity" raising EmptyBasketException
+            // source: com/acme/order/StockGuard.java:13-13 claimed
+          emits EmptyBasketException
+            // source: com/acme/order/StockGuard.java:13-13 claimed
+        }
+        new() : StockGuard :: "Creates the stock guard; it holds nothing." {
+          // source: com/acme/order/StockGuard.java:9-24 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/StockGuard.java:9-24 claimed
+        }
+      }
+    }
+
+    application service OrderService :: "Bills an order by posting its invoice to the ledger, and archives orders there." {
+      // source: com/acme/order/OrderService.java:9-32 claimed
+      operations {
+        archive(orders : opaque "com.acme.order.legacy.List") :: "Archives the order whose reference heads the legacy list." {
+          // source: com/acme/order/OrderService.java:29-31 declared
+          // description: claimed
+          unsafe idempotent
+            // source: com/acme/order/OrderService.java:29-31 claimed
+        }
+        archive(orders : list<opaque "? extends Order">) :: "Archives every order given in the ledger, by its reference." {
+          // source: com/acme/order/OrderService.java:23-27 declared
+          // description: claimed
+          unsafe idempotent
+            // source: com/acme/order/OrderService.java:23-27 claimed
+        }
+        bill(order : Order) : opaque "Invoice" :: "Issues the order's invoice and posts it to the ledger." {
+          // source: com/acme/order/OrderService.java:17-21 declared
+          // description: claimed
+          unsafe
+            // source: com/acme/order/OrderService.java:17-21 claimed
+        }
+      }
+    }
+
+    infrastructure service Notifications :: "Delivery hooks: logs that an order is being packed, shipped, or given away free." {
+      // source: com/acme/order/Notifications.java:6-39 claimed
+      operations {
+        both(order : Order) : opaque "java.lang.Runnable" :: "Returns a step that logs the order's packing, then its shipping."
+          // source: com/acme/order/Notifications.java:10-12 declared
+          // description: claimed
+          // safe idempotent, claimed: a signature holds no safety
+        chain(first : opaque "java.lang.Runnable", second : opaque "java.lang.Runnable") : opaque "java.lang.Runnable" :: "Returns a step that runs the first step, then the second."
+          // source: com/acme/order/Notifications.java:14-19 declared
+          // description: claimed
+          // safe idempotent, claimed: a signature holds no safety
+        freeOf(order : Order) : opaque "com.acme.order.Priceable" :: "Returns something priceable at zero that logs the order as given away."
+          // source: com/acme/order/Notifications.java:21-30 declared
+          // description: claimed
+          // safe idempotent, claimed: a signature holds no safety
+        log(message : string) :: "Writes a message to the standard output."
+          // source: com/acme/order/Notifications.java:36-38 declared
+          // description: claimed
+          // unsafe, claimed: a signature holds no safety
+        new() : Notifications :: "Creates the hooks, with the one that logs a shipment."
+          // source: com/acme/order/Notifications.java:6-39 declared
+          // description: claimed
+          // unsafe, claimed: a signature holds no safety
+        notifyShipped(order : Order) :: "Logs that the order was shipped."
+          // source: com/acme/order/Notifications.java:32-34 declared
+          // description: claimed
+          // unsafe, claimed: a signature holds no safety
+      }
+    }
+
+    api interface Discountable :: "What an order offers to be marked down by a percentage." {
+      // source: com/acme/order/Discountable.java:4-7 claimed
+      discount(percent : int) : Money :: "Marks the order down by a percentage and returns the discounted amount."
+        // source: com/acme/order/Discountable.java:6-6 declared
+        // description: claimed
+        // safe idempotent, claimed: a signature holds no safety
+    }
+  }
+
+  module @"com.acme.order.adapter" :: "The adapter through which orders and their documents reach the external ledger." {
+    // basis: declared
+    // description: claimed
+
+    repository LedgerAdapter for Order :: "Posts documents to the ledger where orders are archived, keeping a local audit trail." {
+      // source: com/acme/order/adapter/LedgerAdapter.java:6-15 claimed
+      new() : LedgerAdapter :: "Creates the adapter with an empty audit trail."
+        // source: com/acme/order/adapter/LedgerAdapter.java:6-15 declared
+        // description: claimed
+        // unsafe, claimed: a signature holds no safety
+      post(document : opaque "java.lang.Object") :: "Records the document in the audit trail, then posts it to the ledger."
+        // source: com/acme/order/adapter/LedgerAdapter.java:11-14 declared
+        // description: claimed
+        // unsafe, claimed: a signature holds no safety
+    }
+  }
+}

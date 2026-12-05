@@ -4,7 +4,7 @@ import { PROMPT_VERSION, type Level } from "./schema.js";
 /**
  * WHAT A RECORD IS A FUNCTION OF. The fingerprint is a sha256 over every input
  * the explanation was computed from — the source slices, the comments, the
- * signature, a digest of the model facts, the prompt version, the model slug
+ * signature, a digest of the model facts, the walk's prompt version, the model slug
  * — plus the fingerprints of the units it depended on. Merkle-style: change a
  * leaf's source and exactly its transitive dependents and containers change
  * fingerprint; nothing else does.
@@ -65,6 +65,8 @@ export interface FingerprintInputs {
   readonly quotes?: JsonValue;
   /** `context.directories` (M27d): each directory the prompt shows, with what it holds. Absent when it shows none. */
   readonly directories?: JsonValue;
+  /** Per member, the types `## Types named` lists, by id and name (`WalkSpec.namesTypes`). Absent for a spec that names none. */
+  readonly typesNamed?: JsonValue;
 }
 
 /** JSON with object keys sorted at every level, so equal values hash equal. */
@@ -92,11 +94,14 @@ export function digestOf(value: unknown): string {
   return sha256(canonicalJson(value));
 }
 
-export function fingerprintOf(inputs: FingerprintInputs): string {
-  return digestOf({ promptVersion: PROMPT_VERSION, ...inputs });
+/**
+ * `promptVersion`: `PROMPT_VERSION`, explain's and every walk's (PLAN.md §31.14, ruling 10).
+ */
+export function fingerprintOf(inputs: FingerprintInputs, promptVersion: string = PROMPT_VERSION): string {
+  return digestOf({ promptVersion, ...inputs });
 }
 
 /** A unit as its word-blind dependents see it: every input but the words and what only it is asked, over its dependencies' chains. */
-export function chainOf(inputs: Omit<FingerprintInputs, "words" | "asks">): string {
-  return digestOf({ promptVersion: PROMPT_VERSION, chain: true, ...inputs });
+export function chainOf(inputs: Omit<FingerprintInputs, "words" | "asks">, promptVersion: string = PROMPT_VERSION): string {
+  return digestOf({ promptVersion, chain: true, ...inputs });
 }

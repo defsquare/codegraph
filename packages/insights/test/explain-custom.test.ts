@@ -192,7 +192,7 @@ describe("a definition file handed to explain (`explain --walk FILE`)", () => {
     ["another builtin", { ...K, answer: { builtin: "other/1" } }, "answer.builtin", /explain's answer is "specy\.domain\/3"/],
     ["trivial", { ...K, trivial: "skip" }, "trivial", /templates trivial members/],
     ["another name", { ...K, name: "domain" }, "name", /explain's walk is named "explain".*codegraph walk/],
-    ["another version", { ...K, version: "3" }, "version", /prompt version, "2".*--force/],
+    ["another version", { ...K, version: "2" }, "version", /prompt version, "3".*--force/],
     ["an unknown key, as any file", { ...K, filter: {} }, "filter", /unknown key "filter"/],
     ["a bad selector, as any file", { ...K, prompt: { entities: [{ select: { edge: { kind: "calls" } }, instructions: "x" }] } }, "prompt.entities[0].select.edge.kind", /unknown edge kind/],
   ];
@@ -205,7 +205,7 @@ describe("a definition file handed to explain (`explain --walk FILE`)", () => {
   });
 
   it("restating the built-in exactly is no customization", () => {
-    expect(PROMPT_VERSION).toBe("2");
+    expect(PROMPT_VERSION).toBe("3");
     const file = parseExplainFile({ ...K, name: "explain", version: PROMPT_VERSION, answer: { builtin: INSIGHTS_METAMODEL } });
     expect(file.customization).toEqual({ instructions: "", entities: [] });
   });

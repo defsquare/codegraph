@@ -8,7 +8,7 @@ Explain every operation, type and module with an LLM, bottom-up, into a side-car
 ## Synopsis
 
 ```
-codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--no-directories] [--max-scc N] [--terms N] [--no-rules] [--scope IDS] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--roots SEL|entries|sources] [--max-depth N] [--via <facts|candidates|dispatch>] [--boundaries FILE] [--insights FILE] [--instructions TEXT|@FILE] [--walk FILE] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
+codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|openrouter|cloudflare|claude-code>] [--claude-path FILE] [--model SLUG] [--rollup-model SLUG] [--depth N] [--max-calls N] [--max-tokens N] [--concurrency N] [--max-lines N] [--no-directories] [--max-scc N] [--terms N] [--no-rules] [--scope IDS] [--include SEL] [--exclude SEL] [--levels LEVELS] [--closure <none|dependencies|containers|all>] [--roots SEL|entries|sources] [--max-depth N] [--via <facts|candidates|dispatch>] [--boundaries FILE] [--no-boundaries] [--insights FILE] [--instructions TEXT|@FILE] [--walk FILE] [--framework <spring>] [--internal-only] [--declared-only] [--no-cache] [--dry-run] [--estimate] [--price-in USD] [--price-out USD] [--force] [--retry-failed] [--export] [--import FILE] [--yes] [--json]
 ```
 
 ## Arguments
@@ -43,7 +43,8 @@ codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|op
 | `--roots SEL\|entries\|sources` | Ask only the units within `--max-depth` breadth-first steps of these roots: a selector term (rule 1, as `--include`), `entries` (the `entry` term: the classified entry points, with `--boundaries`) or `sources` (the units nothing of their level depends on). Replaces the `--walk` file's `roots`. Types, modules and directories come in through `--closure containers`. See [reach](/docs/reference/walk-definition/#reach-what-lies-near-the-roots). | none |
 | `--max-depth N` | With `--roots`: at most N steps from a root (0: the roots alone). Replaces the file's `reach.maxDepth`. | the whole reach |
 | `--via <facts\|candidates\|dispatch>` | With `--roots`: the inferences a step may take, each adding to the one before. Replaces the file's `reach.via`. | `facts` |
-| `--boundaries FILE` | The [boundaries file](/docs/reference/boundaries/) (or an M23 stack table) the `entry`, `outbound` and `rule` terms read, in `--include`, `--exclude`, `--roots` and the definition's selectors. A term without it is refused; a file no selector reads is said and not applied. Its rules enter the walk's digest when a selector reads them. | — |
+| `--boundaries FILE` | The [boundaries file](/docs/reference/boundaries/) (or an M23 stack table) the `entry`, `outbound` and `rule` terms read, in `--include`, `--exclude`, `--roots` and the definition's selectors. A term without it is refused. Whether a selector reads it or not, each entry it classifies stands as an operation unit of its own, and a store built with it is run with it: [entry points as units](#entry-points-as-units). Its rules enter the walk's digest when a selector reads them. | — |
+| `--no-boundaries` | Read no boundaries file, on purpose: the entries a store was built with standing alone fold back into the operations they are written in, which are asked again. Without it, a run that reads no file on such a store is refused. Not with `--boundaries`. | — |
 | `--insights FILE` | The insights store whose type concepts the boundaries file's [`concepts` rules](/docs/reference/boundaries/#concepts-rules-over-insights) read, opened read-only; only with `--boundaries`, and read only when the file holds a `concepts` rule. With none, a selector naming a `concepts` rule is refused, and `entry` and `outbound` match the other rules alone. | `<model>.insights.db` beside the first model |
 | `--instructions TEXT\|@FILE` | Instructions added to every unit's system message, after the task (a definition's prompt.instructions); @FILE reads them from a file. Every unit asked under them is asked again when they change. | — |
 | `--walk FILE` | A codegraph.walk/1 file customizing explain: select, exclude, roots, reach, levels, closure, context, prompt.instructions, prompt.entities and answer.rules: false (never prompt.task, another answer key, trivial, another name or version: explain's answer is the Specy blocks). A flag replaces the file's key. `codegraph walk --print-definition explain` prints one. | — |
@@ -75,7 +76,7 @@ codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|op
 - **A file.** `--walk FILE` reads a [walk definition](/docs/reference/walk-definition/#customizing-explain-with-a-file) restricted to the selection, the context, `prompt.instructions` and `prompt.entities`; a task or answer fields are refused. A flag replaces the file's key.
 - **Neither retries.** `--retry-failed` takes its scope from the failure records, so it is refused with `--scope` or any selection flag.
 
-A customized explain keeps `codegraph.insights/1` and `<model>.insights.db`; the header records `walk: { name: "explain", version: "2", digest }`, and a unit no instruction reaches keeps its fingerprint, so its record is reused. When the instructions change, the plan's first line says how many records the run replaces, before anything is spent. With none of these flags, `explain` plans, prompts and records exactly the bytes it did before they existed, but for the section *Where this is written* on a model with directories ([below](#directories)).
+A customized explain keeps `codegraph.insights/2` and `<model>.insights.db`; the header records `walk: { name: "explain", version: "3", digest }`, and a unit no instruction reaches keeps its fingerprint, so its record is reused. When the instructions change, the plan's first line says how many records the run replaces, before anything is spent. With none of these flags, `explain` plans, prompts and records exactly the bytes it did before they existed, but for the section *Where this is written* on a model with directories ([below](#directories)).
 
 ## Directories
 
@@ -90,15 +91,15 @@ On a model whose files are written in directories (TypeScript, Python and Elixir
 ```console
 $ codegraph explain fixtures/typescript/expected/model.jsonl --src fixtures/typescript/src --levels operation,type,module,directory --dry-run
 explain plan: 107 units in 11 layers
-  operation     51 units     48 calls ~110572 prompt tokens
-  type          23 units     23 calls ~40562 prompt tokens
-  module        25 units     25 calls ~43555 prompt tokens
-  directory      8 units      8 calls ~13450 prompt tokens
+  operation     51 units     48 calls ~139633 prompt tokens
+  type          23 units     23 calls ~53051 prompt tokens
+  module        25 units     25 calls ~52855 prompt tokens
+  directory      8 units      8 calls ~16362 prompt tokens
   statuses: llm 104, template 3, reuse 0, skip-scope 0, skip-budget 0
   directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
-  rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~3445 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~1885 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
-  total: 104 calls, ~208139 prompt tokens in, ~81490 completion tokens out
+  total: 104 calls, ~261901 prompt tokens in, ~75550 completion tokens out
 ```
 
 The cache line and the per-unit lines are trimmed; the last unit asked is `ts:packages#dir`. The definition keys are in [Walk definitions](/docs/reference/walk-definition/#directories-where-a-unit-is-written-and-a-level-of-their-own).
@@ -112,7 +113,7 @@ By default every operation that is asked is also asked the **rules** it holds it
 | `name` | the rule as the business would say it |
 | `kind` | `guard` (rejects or exits early), `branch` (chooses between outcomes), `loop` (repeats per element or while a condition holds) |
 | `when` | the predicate, in domain words |
-| `inputs` | every name the predicate reads, each with its `role`: `parameter`, `field`, `local`, `result`, `constant` |
+| `inputs` | every name the predicate reads, each with its `role`: `parameter`, `receiverField` (a field of the object the operation runs on), `argumentField` (a field of an object passed in), `local`, `result`, `constant`; a record of before prompt 3 has `field` for either |
 | `effects` | what happens when the predicate holds: `write`, `raise`, `return`, `call`, `emit`, each with a `target` and a `value` |
 | `otherwise` | the effects of the else arm; empty without one |
 | `token`, `at` | a name or literal on the line that decides the rule, and that line (`file`, `line`) |
@@ -132,16 +133,46 @@ The checks prove the line and the name. They do not prove that the effect happen
 **What they cost.** The plan and the estimate print one line, absent when no prompt to send asks a rule:
 
 ```text
-  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
 ```
 
-An operation is expected to answer its cyclomatic complexity less one where the [metrics pass](/docs/reference/metrics-pass/) measured it, 1 where it did not, at 265 output tokens a rule. Both figures were fitted on two live runs (`openai/gpt-5.6-luna`: Spring PetClinic, and one bounded context of a TypeScript back office), where the operations asked answered 57 rules for 60 expected and 78 for 74, and the refitted estimate of their output lands within 5% of what was received. Another model writes rules of another length: read the figure as that model's. `--json` carries the line as `rules` (`estimates.rules` in a plan).
+An operation is expected to answer its cyclomatic complexity less one where the [metrics pass](/docs/reference/metrics-pass/) measured it, 1 where it did not, at 145 output tokens a rule, fitted with the other output figures on two live runs of prompt 3 (below, *What the estimate rests on*). The expected count was set on two earlier runs, where the operations asked answered 57 rules for 60 expected and 78 for 74. Another model writes rules of another length: read the figure as that model's. `--json` carries the line as `rules` (`estimates.rules` in a plan).
 
 **`--no-rules`** asks the question as it was: the plan, every fingerprint, every prompt and every response schema of before. A `--walk` file says the same with `"answer": { "rules": false }`, and the store's header records it.
 
-**Upgrading.** A store filled before rules were asked asks its asked operations again on its first default run — the `rules:` line counts them, *K of them hold a record and are asked again* — and nothing above them: a type, a module and a directory quote an operation's description and owner, never its rules. To keep such a store as it is, run it with `--no-rules`.
+**Upgrading.** Under prompt 3 (below) every unit a model explained is asked again once, whatever `--no-rules` says.
 
-**Older versions of codegraph.** A store this version has opened for a run is at store version 3, and a codegraph from before rules were asked refuses it (*written by a newer codegraph … left untouched*): it would otherwise read each operation without its rules and export a side-car that has lost them. The other way costs nothing: `insights`, `serve` and `--insights FILE` read a store the previous version wrote as it is. The side-car carries no such number, so do not `--import` one that holds rules into an older codegraph.
+**Older versions of codegraph.** A store this version has opened for a run is at store version 4, and a codegraph from before prompt 3 refuses it (*written by a newer codegraph … left untouched*): it would otherwise read a prompt-3 block with the shape of before. The other way costs nothing: `insights`, `serve` and `--insights FILE` read a store an earlier version wrote as it is. A side-car this version writes is of kind `codegraph.insights/2`, which an older codegraph refuses by its kind.
+
+## Prompt 3: what a block holds
+
+Since prompt 3 each block asks the language model only what it is the authority for — what a thing means, which concept it is — and refers to another element by the **id** its prompt wrote, or `null` when the element was not shown. What the code model holds (a type's fields and relations, a module's imports and APIs) is no longer asked.
+
+- **An operation**: `safe`, `idempotent`, `handles` (the command it handles: the command's type id when one was shown, and a name), `emits` (each event's type id, name, kind and the line that emits or throws it), `preconditions` (each with its violation reason and line), `usesSpi` (each capability with the port it goes through), its `rules`. Its prompt lists **Types named**: the corpus types its signature, field accesses, calls and throw sites name, each by id, since an operation is asked before its types.
+- **A type**: its `concept`, `identity` (a field it holds), what an aggregate `contains`, what a repository is `for`, what an event is `about`, what a read-only entity is `sourcedFrom`, its invariants with the fields they are `over` and the operations that enforce them, its state machine on a field.
+- **A module, a directory**: its `serviceKind` (what the operations written outside any type form together), a bounded-context hint, the ubiquitous language.
+
+**Checked on receipt.** An id the prompt never wrote, a field the type does not hold, a line the operation's own source did not show: each is nulled, or its list item dropped, and counted in the record's metadata (`checks.field.NAME.lost`). [`insights --id`](/docs/reference/cli/insights/) says what was removed, in words. The [side-car reference](/docs/reference/artifacts/insights-jsonl/#blocks) has every field.
+
+**A store of before.** A record explained before prompt 3 keeps its shape (an operation's `owner`, a type's `fields`…) and its bytes until a run replaces it. The first run under prompt 3 asks every unit a model explained again, once; the plan, the estimate and the question before any call count them:
+
+```text
+  reasked: 106 of the 106 units to ask hold a record this run replaces (paid for before; on a store of an earlier prompt, every unit a model explained)
+```
+
+(Spring PetClinic's store of prompt 2, planned with `--estimate`.) Prompt 2 cannot be asked again.
+
+**What the estimate rests on.** Its output figures — operation 645, type 385, module 660 tokens a block, 65 a word and 50 a glossary entry asked, 145 a rule expected — are one fit on two live runs of prompt 3 (`openai/gpt-5.6-luna` through OpenRouter, reasoning included): a TypeScript corpus of 4,169 calls, whose output they give to 0.02%, and Spring PetClinic's 106 calls, to +3.8%. A directory block keeps the module figure of prompt 2 (530), never measured. Its input adds 250 tokens a call on OpenRouter (the request's envelope and response schema, measured on the same runs; nothing on Cloudflare, unmeasured). Sonnet through `claude-code` was not measured again. A completion can run to the model's limit: 9 of those 4,275 calls did; `--max-tokens` bounds it, and `--retry-failed` answered all nine.
+
+## Entry points as units
+
+An entry point a boundaries file classifies is asked on its own, as an operation unit, wherever it is written: a Hono handler passed inside the function that registers it is otherwise part of that function, and what explain says of it, it says of the function. A file no selector reads is read for that alone (`note: --boundaries F is read for its entries alone …`). Where every entry point is a method (Spring), each is a unit already, and the file moves nothing.
+
+- **A store says which entries it was built with.** A run that writes records them in the store's header and its side-car's: `"entries": { "count": N, "digest": "…" }`, the digest of their ids sorted. The key is absent when no entry stood alone, so a store of before keeps its bytes. `codegraph insights` prints it (`entries: N standing alone as operation units, from a boundaries file (set …)`).
+- **A store built with a file is run with it.** A plan, an estimate or a run that reads no boundaries file on a store that names entries is refused, exit `2`, the store and its side-car untouched: *this insights store (…) was built with N entries of a boundaries file standing alone as operation units, and this run reads no boundaries file*. Pass the file again, or `--no-boundaries`.
+- **`--no-boundaries`** folds them back on purpose: the plan opens with `note: --no-boundaries: the N entries this store was built with standing alone fold back into the operations they are written in: K units holding a record are asked again and their records REPLACED`, and a run that writes removes the stamp.
+- **Another file, another set.** When the file names other entries, or none, the plan and the estimate open with `note: this store was built with N entries …; this run's file names M, a different set: K units holding a record are asked again and their records REPLACED`, before any count, and the run that writes records the new set.
+- **The side-car carries the stamp.** `--export` writes it in the header; `--import FILE` takes it with the records, so a store imported from a stamped side-car is run with its file too. A side-car alone (no store yet) is refused the same way.
 
 ## Exit codes
 
@@ -157,17 +188,17 @@ A `401`, `402` or `403` is about the account, not the unit: the run **aborts** �
 $ codegraph explain fixtures/java/expected/model.jsonl --src fixtures/java/src --dry-run
 cache: fixtures/java/expected/model.db
 explain plan: 77 units in 8 layers
-  operation     57 units     48 calls ~104953 prompt tokens
-  type          17 units     17 calls ~31003 prompt tokens
-  module         3 units      3 calls ~4990 prompt tokens
+  operation     57 units     48 calls ~133542 prompt tokens
+  type          17 units     17 calls ~40234 prompt tokens
+  module         3 units      3 calls ~6106 prompt tokens
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
-  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~2385 completion tokens (in the totals); 0 of them hold a record and are asked again
+  rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
-  total: 68 calls, ~140946 prompt tokens in, ~54800 completion tokens out
+  total: 68 calls, ~179882 prompt tokens in, ~50725 completion tokens out
 ```
 
 Trimmed after the plan summary; one line per unit follows. `--dry-run` needs no API key and no binary; its `models:` line shows the default the resolved provider would run (`sonnet` when `auto` lands on an installed Claude Code).
 
 ## See also
 
-[insights.jsonl](/docs/reference/artifacts/insights-jsonl/) · [`walk`](/docs/reference/cli/walk/) · [Walk definitions and selectors](/docs/reference/walk-definition/) · [`insights`](/docs/reference/cli/insights/) · [Environment variables](/docs/reference/environment/) · [CLI conventions](/docs/reference/cli/)
+[insights.jsonl](/docs/reference/artifacts/insights-jsonl/) · [`walk`](/docs/reference/cli/walk/) · [Walk definitions and selectors](/docs/reference/walk-definition/) · [`insights`](/docs/reference/cli/insights/) · [`domain`](/docs/reference/cli/domain/) · [Environment variables](/docs/reference/environment/) · [CLI conventions](/docs/reference/cli/)
