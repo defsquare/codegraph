@@ -1,7 +1,7 @@
 import { DomainError } from "../domain/errors.js";
 import { Mailer } from "../infra/mailer.js";
 import { defineOperation, type Context } from "./define.js";
-import { complete, type CompleteInput } from "./service.js";
+import { complete, type CompleteInput, type Order } from "./service.js";
 
 export function routes(): void {
   defineOperation({
