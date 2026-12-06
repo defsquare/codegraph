@@ -434,6 +434,9 @@ importers:
       '@codegraph/core':
         specifier: workspace:*
         version: link:../core
+      '@codegraph/domain':
+        specifier: workspace:*
+        version: link:../domain
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

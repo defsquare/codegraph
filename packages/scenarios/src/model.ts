@@ -6,14 +6,19 @@ import type { BehaviourDocument, Place } from "@codegraph/behaviour";
  * behaviour document says of the way to it. From M32a it holds the targets
  * alone; the join, the witnesses and the runs come after (docs/scenarios.md).
  *
- * Three kinds of knowledge, as in the behaviour document (never merged):
+ * Four kinds of knowledge, as in the behaviour document (never merged):
  *
  *  - a FACT of the behaviour document: a rule, its place, the call steps on
- *    the way, the constructs each is written under.
+ *    the way, the constructs each is written under. From M32b, a FACT of the
+ *    model joined against: a refusal, its code or its line, the command a twin
+ *    document binds an entry to.
  *  - a CANDIDATE: a target whose path holds a call step dispatch chose (`via`)
  *    or whose edge is an inference (`inferred`).
  *  - a READING made by a stated rule: `own` and `before`. Each rule is written
  *    beside the field, with where it is wrong.
+ *  - a DERIVATION (M32b): the join, which refusal of the model a raise site
+ *    is. Made by equality alone (a line, a code), within the entry's command,
+ *    and printed with what joined each pair. Never a name or a message read.
  *
  * Never stored, never read back by codegraph.
  */
@@ -90,6 +95,13 @@ export interface Target {
   readonly before: readonly number[];
   /** How many call steps of the request side call the operation whose steps hold the raise. More than one: several ways in. */
   readonly entered: number;
+  /**
+   * DERIVATION (M32b, PLAN.md §32.4): the refusals of the entry's command this
+   * rule is, each with what joined it (a line or a code). Present when the
+   * document holds a join and the entry has a command; empty: the
+   * `no-model-rule` finding says why. Absent from a document without a join.
+   */
+  readonly joined?: readonly JoinedRefusal[];
 }
 
 /** A rule a selector named that no scenario can be written for. */
@@ -122,6 +134,145 @@ export interface ScenariosDocument {
   readonly refused: readonly Refused[];
   /** The entry's stored rules that no selector named. */
   readonly stored: number;
+  /** DERIVATION (M32b): the entry's command and the findings of the join. Absent: no join was asked (M32a's document, byte for byte). */
+  readonly join?: Join;
+}
+
+// ---------------------------------------------------------------------------
+// The join (M32b, PLAN.md §32.4, docs/scenarios.md SC-10 to SC-14)
+// ---------------------------------------------------------------------------
+
+/**
+ * A refusal of a domain model, as the join reads it: FACTS of the model it
+ * comes from (the lowered model's precondition, or the refusals document's
+ * entry), never re-read from a Specy text. `kind` is OPEN: the synthesis owns
+ * the vocabulary (`precondition`, `not-in-state`, `not-found`, `invariant`…).
+ */
+export interface ModelRefusal {
+  readonly kind: string;
+  /** The precondition's or the invariant's name; a `not-found` or `not-in-state` refusal may have none. */
+  readonly name?: string;
+  /** The reason the model words: a precondition's violation reason, the reason the synthesis gives. */
+  readonly text?: string;
+  /** The code the twin answers it with, RESOLVED by whoever wrote the refusals (the synthesis): what a join by code reads. */
+  readonly code?: string;
+  /** The throw-site line the lowered model keeps for it: what a join by line reads. Absent: it can never join by line. */
+  readonly at?: { readonly file: string; readonly line: number };
+  /** Where the model states it, when that is not the handling operation (an element's or an operation's name). */
+  readonly statedIn?: string;
+}
+
+/** One command of the model: the operation that handles it, and every refusal trying the command can answer with. */
+export interface CommandRefusals {
+  readonly command: string;
+  readonly operation: string;
+  /** The lowered model's: the code entities the handling operation was lowered from, how an entry finds its command there. */
+  readonly entities?: readonly string[];
+  readonly refusals: readonly ModelRefusal[];
+}
+
+/**
+ * THE MODEL'S SIDE OF THE JOIN, from either source: `lowered`, the
+ * `DomainModel` codegraph lowers (its preconditions, by line), or `document`,
+ * a `codegraph.refusals/1` document the synthesis writes (by code).
+ */
+export interface ModelRefusals {
+  readonly source: JoinSource;
+  readonly commands: readonly CommandRefusals[];
+  /**
+   * Every refusal the model keeps on a line, with the operation that states
+   * it, whatever command (if any) that operation handles: what names another
+   * operation sitting on a rule's line. Information, never a join.
+   */
+  readonly placed: readonly { readonly operation: string; readonly refusal: ModelRefusal }[];
+}
+
+export type JoinSource = "lowered" | "document";
+
+/** What a twin document binds one of its operations to: the part of it the join reads (Specy's `TwinBinding`). */
+export type TwinBinding =
+  | { readonly kind: "command"; readonly command: string; readonly operation?: string }
+  | { readonly kind: "view"; readonly view: "read" | "list" | "created" | "evaluate"; readonly of: string }
+  | { readonly kind: "unbound"; readonly why: string };
+
+/** A twin document's `operations`, by operation id: the name an entry declares (BH-7). */
+export type TwinOperations = ReadonlyMap<string, TwinBinding>;
+
+/** The model to join against: the lowered model finds an entry's command by its entities, a refusals document through the twin. */
+export type JoinInput =
+  | { readonly source: "lowered"; readonly refusals: ModelRefusals }
+  | { readonly source: "document"; readonly refusals: ModelRefusals; readonly twin: TwinOperations };
+
+/** DERIVATION: a refusal a rule was joined to, and what joined them. */
+export interface JoinedRefusal extends ModelRefusal {
+  /** `line`: the rule's place is the line the model keeps (lowered model); `code`: the rule's code is the refusal's (refusals document). */
+  readonly by: "line" | "code";
+}
+
+/** The entry's command, and the FACT that settled it. */
+export interface JoinCommand {
+  readonly name: string;
+  /** The operation that handles it: the join's scope, and nowhere else. */
+  readonly operation: string;
+  readonly settled:
+    /** The twin document binds the name the entry declares to this command (and names its handler, when it does). */
+    | { readonly by: "twin"; readonly operationId: string; readonly handler?: string }
+    /** The lowered model's operation that handles a command was lowered from the entry. */
+    | { readonly by: "lowered"; readonly entity: string };
+}
+
+/** A rule as a finding names it: its number, place and message (the message tells two sites apart on the wire). */
+export interface RuleRef {
+  readonly rule: number;
+  readonly at: Place;
+  readonly message?: string;
+}
+
+/**
+ * What the join could not do, each RECOMPUTABLE from the inputs and worded
+ * with what a person needs to act. `no-command` is the entry's; `no-model-rule`
+ * a selected target's; `shared-code`, `model-only` and `stored-only` are the
+ * whole entry's, whatever the selection.
+ */
+export type JoinFinding =
+  | {
+      readonly finding: "no-command";
+      /**
+       * `view`: the twin binds the entry to a read, list, created or evaluate; `unbound`: the twin says it does not
+       * answer it; `no-binding`: the twin has no operation of the name the entry declares (or it declares none);
+       * `not-in-refusals`: the refusals document holds no such command (or no such handler of it);
+       * `several-operations`: several operations handle the command and nothing names one; `no-handler`: no
+       * operation of the lowered model that handles a command was lowered from the entry.
+       */
+      readonly case: "view" | "unbound" | "no-binding" | "not-in-refusals" | "several-operations" | "no-handler";
+      /** The operations that answered, for `several-operations`. */
+      readonly operations?: readonly string[];
+      readonly text: string;
+    }
+  | {
+      readonly finding: "no-model-rule";
+      readonly rule: number;
+      readonly at: Place;
+      /**
+       * `no-code`: the rule carries no code (refusals document); `code-not-carried`: no refusal of the command's
+       * operation carries its code; `no-refusal-on-line`: no precondition of it sits on its line (lowered model).
+       */
+      readonly case: "no-code" | "code-not-carried" | "no-refusal-on-line";
+      /** Information, never a join: another command's refusals that carry the code, another operation's precondition on the line. */
+      readonly elsewhere: readonly { readonly operation: string; readonly command?: string; readonly name?: string }[];
+      readonly text: string;
+    }
+  | { readonly finding: "shared-code"; readonly code: string; readonly rules: readonly RuleRef[]; readonly text: string }
+  | { readonly finding: "model-only"; readonly refusal: ModelRefusal; readonly text: string }
+  | { readonly finding: "stored-only"; readonly refusal: ModelRefusal; readonly rules: readonly number[]; readonly text: string };
+
+/** DERIVATION: the join of one entry, as the document holds it. */
+export interface Join {
+  readonly source: JoinSource;
+  /** Absent: the entry has no command (`no-command`), and no target holds `joined`. */
+  readonly command?: JoinCommand;
+  /** `no-command`; then `no-model-rule` in flow order; then `shared-code` by code; then `model-only`, then `stored-only`, each by refusal. */
+  readonly findings: readonly JoinFinding[];
 }
 
 /**

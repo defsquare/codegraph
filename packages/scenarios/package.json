@@ -23,7 +23,8 @@
   "dependencies": {
     "@codegraph/analyzer": "workspace:*",
     "@codegraph/behaviour": "workspace:*",
-    "@codegraph/core": "workspace:*"
+    "@codegraph/core": "workspace:*",
+    "@codegraph/domain": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
