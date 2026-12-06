@@ -114,6 +114,13 @@ codegraph scenarios targets [model.jsonl] --boundaries FILE --entry ID|NAME
                    # one entry's rules on its request path, in flow order, each
                    # with its path and conditions (codegraph.scenarios/1)
 
+codegraph scenarios join [model.jsonl] --boundaries FILE --entry ID|NAME
+                   [--fail RULE]... [--pass RULE]...
+                   (--refusals FILE --twin FILE | [--insights FILE] [--contexts FILE])
+                   [--via facts|candidates|dispatch] [--exclude SEL]... [--out FILE] [--json]
+                   # the same targets, each joined to the refusals of the entry's
+                   # command in a domain model: by code or by line, with findings
+
 codegraph explain  [model.jsonl] [--src DIR] [--out FILE] [--dry-run]
                    [--estimate [--price-in USD --price-out USD]]
                    [--provider auto|openrouter|cloudflare|claude-code]
@@ -529,8 +536,9 @@ model's extractor wrote them on the edge (MM-9: TypeScript today).
 
 ### `scenarios`
 For each rule of an entry point, a run it refuses and a run that succeeds
-(docs/scenarios.md, PLAN.md §32). One verb is built: `targets`. A missing or
-unknown verb is a usage error that lists it; `write` and `run` come later.
+(docs/scenarios.md, PLAN.md §32). Two verbs are built: `targets` and `join`.
+A missing or unknown verb is a usage error that lists them; `write` and `run`
+come later.
 
 `scenarios targets` builds the behaviour document exactly as `behaviour`
 does (`--boundaries` required, `--via` and `--exclude` the same, same
@@ -552,6 +560,31 @@ the entry's codes; one naming a `stored` rule is listed under `refused`, and
 the stored rules nobody named are counted. Text on stdout by default,
 `--json` the `codegraph.scenarios/1` document; `--out FILE` also writes the
 document. Two runs are byte-identical.
+
+`scenarios join` reads the same targets (same flags, same selection) and joins
+each to the refusals of the entry's command in a domain model (SC-10 to
+SC-14). A DERIVATION, made within the operation that handles the command and
+nowhere else, printed with what joined each pair. Two sources:
+
+- `--refusals FILE --twin FILE`: a `codegraph.refusals/1` document (SC-12), to
+  be written by Specy's synthesis, joined BY CODE; the entry's command is the
+  twin document's binding of the name the entry declares. One without the
+  other is a usage error that says why. Both are checked before any model is
+  read; a fault is a usage error listing every fault with its JSON path.
+- neither: the model `codegraph domain` lowers (the same function, the same
+  `--boundaries`, `--contexts`, and `--insights` or `<model>.insights.db`,
+  read-only; no store stops with `domain`'s message), joined BY LINE: a
+  precondition's throw-site line against the rule's place. `--insights` or
+  `--contexts` beside `--refusals` is a usage error; so is any of the four on
+  `targets`.
+
+The text prints the entry, its command and what settled it, each target in
+flow order with what it joined (`by code CODE`, `by line FILE:LINE`, and
+where the model states the refusal when that is not the handler), then the
+findings (`no-command`, `no-model-rule`, `shared-code`, `model-only`,
+`stored-only`). `--json` prints the document with its `join`, `--out` writes
+it besides. What was read and how many targets joined go to stderr. Exit 0,
+3 when the models are not clean, 2 for a usage error.
 
 ### `dataop`
 The model lowered into a Specy Data & Operation model (`.dataop`) at the

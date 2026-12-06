@@ -3,17 +3,23 @@
 `codegraph scenarios` answers, for one entry point, **which run of it does
 each of its rules refuse, and which run passes it?** It is the phase BH-10
 names as owed (`docs/behaviour.md`), planned in PLAN.md §32 in five steps.
-The package is `@codegraph/scenarios`. Built so far: the first step, the
-**targets** (M32a): which rules a scenario is to be written for, and what the
-behaviour document says of the way to each.
+The package is `@codegraph/scenarios`. Built so far: the first two steps.
+The **targets** (M32a): which rules a scenario is to be written for, and what
+the behaviour document says of the way to each (SC-1 to SC-8). The **join**
+(M32b): which refusal of a domain model each of those rules is (SC-10 to
+SC-14).
 
-> **Status (M32a):** `targetsOf` and `codegraph scenarios targets`. Nothing is
-> joined to a `.domain`, nothing is synthesized, nothing is run (SC-9).
+> **Status (M32b):** `targetsOf`, `joinOf`, `codegraph scenarios targets` and
+> `codegraph scenarios join`. Nothing is synthesized, nothing is run (SC-9).
 
 ```bash
 codegraph scenarios targets model.jsonl --boundaries FILE --entry ID|NAME
                   [--fail RULE]... [--pass RULE]... [--via facts|candidates|dispatch]
                   [--exclude SEL]... [--out FILE] [--json]
+codegraph scenarios join    model.jsonl --boundaries FILE --entry ID|NAME
+                  [--fail RULE]... [--pass RULE]...
+                  ( --refusals FILE --twin FILE | [--insights FILE] [--contexts FILE] )
+                  [--via facts|candidates|dispatch] [--exclude SEL]... [--out FILE] [--json]
 ```
 
 ## SC-1 · Read off the behaviour document, and nothing else
@@ -149,11 +155,181 @@ JSON of `complete_order` are pinned beside it.
 
 The rest of PLAN.md §32, in order:
 
-- **M32b, the join**: entry to command, rule to the model's refusals (by
-  line, then by code), the findings `no-command`, `no-model-rule`,
-  `shared-code`, `model-only`.
-- **M32c, the witness** (in the synthesis): the refusals of a model as data,
-  `witness` with arguments that abide by the rules, the exchanges.
+- **M32b, the join**: built (SC-10 to SC-14). Owed from it: the back
+  office's live figure (§32.10, "the 371 of §32.1 restated per command")
+  needs the refusals document of its hand-made model, which the synthesis
+  writes in M32c; and a hand-made model joined WITHOUT a twin document
+  (SC-11).
+- **M32c, the witness** (in the synthesis): the refusals of a model as data
+  (the `codegraph.refusals/1` document of SC-12, written to what codegraph
+  reads), `witness` with arguments that abide by the rules, the exchanges.
 - **M32d, binding**: the read-back steps, `scenarios` in the document, the
   synthesis behind one port and its subprocess adapter; `scenarios write`.
 - **M32e, the run**: the transport port, the verdicts; `scenarios run`.
+
+## SC-10 · The join is a derivation, within the entry's command
+
+`joinOf(behaviour, selection, input)` answers, for one entry and its
+targets: **which refusal of the domain model is this raise site?** It returns
+the targets document of SC-7 with two more members: `join` (its source, the
+entry's command and what settled it, the findings) and, on each target,
+`joined` (the refusals it is, each with what joined them). Without a join the
+document is M32a's byte for byte: a property over generated inputs strips the
+two members and compares.
+
+It is a DERIVATION (`model.ts` marks it so, beside FACT, CANDIDATE and
+READING) and is printed as one, with what joined each pair:
+
+- **By equality alone.** A line, or a code. Never a name compared, never a
+  message read, never a condition evaluated, never a value drawn.
+- **Within the operation that handles the entry's command, and nowhere
+  else.** A code that only another command's refusals carry does not join:
+  the finding names that command, as information (PLAN.md §32.11, "a join by
+  code that crosses commands").
+- **Grouped by code first.** One code on several sites is the common case
+  (46 of 57 entries of the back office): every site with the code joins the
+  refusals that carry it, and `shared-code` says the wire tells them apart by
+  their message alone.
+- **One code, several refusals.** A precondition and a `not-in-state`
+  refusal answering one code are both joined: a witness refused by either
+  counts (§32.4).
+
+The refusals and the findings come in one order whatever order the model
+gives them (sorted by kind, name, code, place); shuffling the refusals
+document changes no byte (a property).
+
+## SC-11 · Two sources, and how each finds the entry's command
+
+Both give the same neutral value, `ModelRefusals`: per command, the operation
+that handles it and its refusals, each with an open `kind`, an optional
+`name`, `text`, `code`, line (`at`) and `statedIn`.
+
+**The lowered model, by line** (`refusalsOfDomain(model)`). The `DomainModel`
+of `codegraph domain` (§31.7), in memory: nothing parsed. Only preconditions
+are read, since nothing else the lowering writes keeps a throw-site line. A
+precondition keeps the line of the throw site the reading named; one with
+`unanchored-precondition` is carried with no line and can never join (it
+shows as `model-only`, "the model keeps no line for it"). An operation is
+named `Element.operation`, as the `.domain` text owns it. **The entry's
+command** is the command `handles` names on the operation whose `entities`
+hold the entry's id (`behaviour.ts` builds `handles` from the entry's reading,
+or implies the command from the entry). On the fixture the behaviour
+document's entry id is that operation's first entity: an entry a boundaries
+rule names stands alone in the lowering, as in explain (IN-15). **The scope**
+is that one operation's preconditions. A precondition of another operation on
+the rule's line is named in the finding, and is not a join.
+
+**A refusals document, by code** (`parseRefusals` + `parseTwin`). Codegraph
+reads no Specy grammar. **The entry's command** is the twin document's
+`operations[<the name the entry declares>]` (BH-7): a command binding gives
+the command, and its `operation` the handler when several operations handle
+it. **The scope** is that handler's list in the refusals document: every
+refusal trying the command can answer with, as the synthesis computes it,
+whether the model states it in the handler or elsewhere (a reference
+resolved: `not-found`; a value built from an argument: an invariant; an
+operation the handler calls). `statedIn` says where, when it is not the
+handler, and the text prints it beside the join.
+
+**Narrower than PLAN.md §32.4, on purpose.** Codegraph does not apply the
+twin document's regular expression to a refusal's text, nor restate the
+twin's order for resolving a code (the binding's, then the one the reason
+carries, then the kind's): the synthesis writes each code already resolved,
+as its twin would answer it, and codegraph compares strings. And a refusals
+document is joined through a twin document only (`--refusals` needs
+`--twin`): §32.4's "without a twin document" case, a hand-made model whose
+entry finds its command another way, is not built.
+
+## SC-12 · The refusals document codegraph reads (to be written by the synthesis, M32c)
+
+`codegraph.refusals/1`, JSON. Codegraph DEFINES it and reads it; Specy's
+synthesis is to write it from a runnable `.domain` (PLAN.md §32.8, item 1).
+Until then the fixture's (`fixtures/scenarios/refusals.json`) is written by
+hand. Checked on receipt, strictly: every fault is collected with its JSON
+path, and a malformed document is a usage error, never an empty join.
+
+```json
+{
+  "kind": "codegraph.refusals/1",
+  "commands": [
+    {
+      "command": "ShipOrder",
+      "operation": "ship",
+      "refusals": [
+        { "kind": "precondition", "name": "isCompleted", "reason": "Only a completed order ships (ORDER_NOT_COMPLETED)", "code": "ORDER_NOT_COMPLETED" },
+        { "kind": "not-found", "reason": "No Order with this id", "code": "ORDER_NOT_FOUND", "statedIn": "Order" }
+      ]
+    }
+  ]
+}
+```
+
+| Key | Required | What it is |
+|---|---|---|
+| `kind` | yes | `"codegraph.refusals/1"` |
+| `commands` | yes | one entry per (command, handler); a pair given twice is a fault |
+| `commands[].command` | yes | the command's name, as the twin document binds it |
+| `commands[].operation` | yes | the operation that handles it, as the twin binding's `operation` names it when several handle one command |
+| `commands[].refusals` | yes | EVERY refusal trying this command can answer with, as the synthesis computes it; may be empty |
+| `refusals[].kind` | yes | the kind of rejection: an open text, the synthesis's vocabulary (`precondition`, `not-in-state`, `not-found`, `invariant`, …) |
+| `refusals[].name` | no | the precondition's or the invariant's name |
+| `refusals[].reason` | no | the reason the model gives |
+| `refusals[].code` | no | the code the twin answers this refusal with, ALREADY RESOLVED. Without one, the refusal can never join (`model-only`, "it has no code to join by") |
+| `refusals[].statedIn` | no | where the model states it when that is not the handling operation: an element's or an operation's name (`Order`, `Money`, `Order.state`); absent means the handler |
+
+Any other key, at any level, is a fault. Every text is non-empty.
+
+**What codegraph reads of a twin document**: `operations`, an object keyed by
+operation id; each binding states exactly one of `command`, `read`, `list`,
+`created`, `evaluate` or `unbound`, as a non-empty text, and a command
+binding may name its handler in `operation`. Every other key of the document
+and of a binding is tolerated, unread. A binding that states none or two, or
+a kind that is not a text, is a fault (`parseTwin` restates the part of
+Specy's `parseTwin` it needs; `created` is accepted as a view because the
+twin's type lists it among them).
+
+## SC-13 · The findings
+
+Each finding is recomputable from the inputs and carries a sentence with what
+a person needs to act.
+
+| Finding | About | When |
+|---|---|---|
+| `no-command` | the entry | no command to join within: the twin binds the entry to a `view` (read, list, created, evaluate), leaves it `unbound`, has `no-binding` for its declared name (or the entry declares none); the refusals document holds no such command or handler (`not-in-refusals`); `several-operations` handle it and nothing names one; no lowered operation that handles a command holds the entry (`no-handler`). Its targets have no `joined` |
+| `no-model-rule` | a selected target | its `joined` is empty: the rule has `no-code` (by code); no refusal of the command's handler carries its code (`code-not-carried`, naming the other commands whose refusals do); no precondition of the handler keeps its line (`no-refusal-on-line`, naming another operation's precondition there) |
+| `shared-code` | the entry | several request-path raise sites answer one code: each with its place and message, which is what tells them apart on the wire |
+| `model-only` | the entry | a refusal of the command's handler that no rule within the entry's reach carries |
+| `stored-only` | the entry | a refusal only `stored` rules carry (BH-5): not `model-only`, but no request triggers it |
+
+`shared-code`, `model-only` and `stored-only` are about the whole entry,
+whatever `--fail`/`--pass` selected; `no-model-rule` and `joined` follow the
+selection. `stored-only` is not in §32.4's list: §32.4 says a refusal a
+stored rule carries is not `model-only`, and the finding says so.
+Findings come in one order: `no-command`; `no-model-rule` in flow order;
+`shared-code` by code; `model-only`, then `stored-only`, each by refusal.
+
+## SC-14 · The command
+
+`codegraph scenarios join` takes the flags of `targets` and one source:
+`--refusals FILE --twin FILE` (one without the other is a usage error that
+says why), or neither, and then the model `codegraph domain` lowers, built by
+the same function (`domainModelOf`) from the same `--boundaries`, the store
+`--insights FILE` or `<model>.insights.db` opened read-only (none: it stops
+with `domain`'s message), and `--contexts`. The two documents are refused
+before any model is read.
+
+The text prints the entry, its command (`command`, `settled`: the twin's
+binding, or the lowered operation the entry is), how it joins (`by code` or
+`by line`, within the handler alone, marked `[derivation]`), then each target
+in flow order with what it joined:
+
+```
+rule 7  ORDER_ALREADY_COMPLETED  DomainError "The order is already completed"
+  at       domain/order.ts:14 in Order.complete
+  joined   not-in-state  by code ORDER_ALREADY_COMPLETED, stated in Order.state  [derivation]
+           precondition notCompleted  by code ORDER_ALREADY_COMPLETED  [derivation]
+```
+
+then the findings, one line each. `--json` prints the document, `--out FILE`
+also writes it; stderr says what was read and how many targets joined. The
+fixture pins `complete_order` by code (text and JSON) and by line (text, from
+a store built of `fixtures/scenarios/readings.json` with no provider).
