@@ -23,6 +23,7 @@ import {
   print,
   ReadingsError,
   type ContextsFile,
+  type DomainModel,
   type Readings,
 } from "@codegraph/domain";
 import {
@@ -56,51 +57,9 @@ import { asUsageError } from "./walk-input.js";
  * STREAM PURITY (decision 3): stdout carries the `.domain` text and nothing else; notes and the summary go to stderr.
  */
 export function domainCommand(options: DomainOptions, io: IoSink): ExitCode {
-  // A faulty boundaries or contexts file is refused before any model or store is read.
-  const boundaries = options.boundaries === undefined ? undefined : readBoundaries(options.boundaries);
-  const contexts = options.contexts === undefined ? undefined : readContexts(options.contexts);
-  const modelPath = options.models[0] ?? "model.jsonl";
-  const storePath = options.insights ?? storePathForModel(modelPath);
-  const { records, header } = readStore(storePath, options.insights !== undefined);
-  const projected = readingsFromRecords(records);
-
-  const loaded = loadModelFiles(options.models);
-  const graph = buildGraph(loaded.union);
-  const concepts = conceptsOf(projected.readings);
-  const result = boundaries === undefined ? undefined : applyBoundaries(graph, boundaries, { concepts });
-
-  let scope: { matches(id: string): boolean } | undefined;
-  if (options.scope.length > 0) {
-    const selector: Selector = options.scope.length === 1 ? (options.scope[0] as Selector) : { type: "any", of: options.scope };
-    try {
-      scope = compileSelector(selector, graph, undefined, result === undefined ? {} : { boundaries: result });
-    } catch (error) {
-      throw asUsageError(error, "--scope");
-    }
-  }
-
-  let text: string;
-  let summary: readonly string[];
-  try {
-    const model = lower(graph, projected.readings, {
-      name: options.name,
-      minConfidence: options.minConfidence,
-      scope,
-      level: options.level,
-      depth: options.depth,
-      boundaries,
-      contexts,
-    });
-    text = print(model);
-    summary = formatSummary(model.summary);
-  } catch (error) {
-    // The file is applied to this model's modules: one named by two contexts is a fault of the file, as its own are.
-    if (error instanceof ContextsError) throw contextsUsageError(options.contexts ?? "", error);
-    if (error instanceof DomainError) {
-      throw new UsageError(error.message, "codegraph domain --help names the flags; --scope selects the modules lowered.", { cause: error });
-    }
-    throw error;
-  }
+  const { model, loaded, graph, boundaries, concepts, storePath, header, projected } = domainModelOf(options);
+  const text = print(model);
+  const summary = formatSummary(model.summary);
 
   if (!loaded.clean) {
     errLines(io, [
@@ -124,6 +83,64 @@ export function domainCommand(options: DomainOptions, io: IoSink): ExitCode {
     io.out(text);
   }
   return loaded.clean ? EXIT.OK : EXIT.FINDINGS;
+}
+
+/**
+ * The domain model of the models, as this command lowers it: `codegraph scenarios join` reads the same one. A faulty
+ * boundaries or contexts file is refused before any model or store is read; no store stops with `noStoreError`.
+ */
+export function domainModelOf(options: Pick<DomainOptions, "models" | "boundaries" | "contexts" | "insights" | "name" | "minConfidence" | "scope" | "level" | "depth">): {
+  readonly model: DomainModel;
+  readonly loaded: ReturnType<typeof loadModelFiles>;
+  readonly graph: CodeGraph;
+  readonly boundaries: Boundaries | undefined;
+  readonly concepts: ConceptProjection;
+  readonly storePath: string;
+  readonly header: InsightsHeader | undefined;
+  readonly projected: { readonly readings: Readings; readonly earlier: EarlierRecords };
+} {
+  // A faulty boundaries or contexts file is refused before any model or store is read.
+  const boundaries = options.boundaries === undefined ? undefined : readBoundaries(options.boundaries);
+  const contexts = options.contexts === undefined ? undefined : readContexts(options.contexts);
+  const modelPath = options.models[0] ?? "model.jsonl";
+  const storePath = options.insights ?? storePathForModel(modelPath);
+  const { records, header } = readStore(storePath, options.insights !== undefined);
+  const projected = readingsFromRecords(records);
+
+  const loaded = loadModelFiles(options.models);
+  const graph = buildGraph(loaded.union);
+  const concepts = conceptsOf(projected.readings);
+  const result = boundaries === undefined ? undefined : applyBoundaries(graph, boundaries, { concepts });
+
+  let scope: { matches(id: string): boolean } | undefined;
+  if (options.scope.length > 0) {
+    const selector: Selector = options.scope.length === 1 ? (options.scope[0] as Selector) : { type: "any", of: options.scope };
+    try {
+      scope = compileSelector(selector, graph, undefined, result === undefined ? {} : { boundaries: result });
+    } catch (error) {
+      throw asUsageError(error, "--scope");
+    }
+  }
+
+  try {
+    const model = lower(graph, projected.readings, {
+      name: options.name,
+      minConfidence: options.minConfidence,
+      scope,
+      level: options.level,
+      depth: options.depth,
+      boundaries,
+      contexts,
+    });
+    return { model, loaded, graph, boundaries, concepts, storePath, header, projected };
+  } catch (error) {
+    // The file is applied to this model's modules: one named by two contexts is a fault of the file, as its own are.
+    if (error instanceof ContextsError) throw contextsUsageError(options.contexts ?? "", error);
+    if (error instanceof DomainError) {
+      throw new UsageError(error.message, "codegraph domain --help names the flags; --scope selects the modules lowered.", { cause: error });
+    }
+    throw error;
+  }
 }
 
 /** Every fault of a contexts file, one line each with its path (BD-2). */
