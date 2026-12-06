@@ -4,11 +4,14 @@ import { targetsOf } from "./targets.js";
 
 /**
  * THE JOIN (M32b, PLAN.md §32.4): for one entry and its targets, which refusal
- * of the model each raise site is. A DERIVATION, made by equality alone and
- * within the operation that handles the entry's command, nowhere else: by the
- * line the lowered model keeps, or by the code a refusals document gives.
- * Nothing is evaluated, no name or message compared. The targets are
- * `targetsOf`'s, unchanged but for `joined`.
+ * of the model each raise site is. A DERIVATION, made by equality alone. BY
+ * CODE (a refusals document) within the list of the operation that handles
+ * the entry's command, nowhere else: several commands may share a code. BY
+ * LINE (the lowered model) anywhere in the model: a line is the raise site's
+ * own address, and a precondition another operation states is joined with
+ * `statedIn` (the reviewer's decision, docs/scenarios.md SC-11). Nothing is
+ * evaluated, no name or message compared. The targets are `targetsOf`'s,
+ * unchanged but for `joined`.
  */
 export function joinOf(behaviour: BehaviourDocument, selection: Selection, input: JoinInput): TargetsResult {
   const selected = targetsOf(behaviour, selection);
@@ -29,10 +32,17 @@ export function joinOf(behaviour: BehaviourDocument, selection: Selection, input
   const carries = (rule: { readonly code?: string | undefined; readonly at: { readonly file: string; readonly line: number } }) => (refusal: ModelRefusal): boolean =>
     by === "code" ? rule.code !== undefined && refusal.code === rule.code : refusal.at !== undefined && refusal.at.file === rule.at.file && refusal.at.line === rule.at.line;
 
+  // By line, every precondition the model keeps on the rule's place: the handler's, and another operation's with `statedIn`.
+  const others = sortedRefusals(
+    input.refusals.placed.filter((item) => item.operation !== handling.operation).map((item) => ({ ...item.refusal, statedIn: item.refusal.statedIn ?? item.operation })),
+  );
+  const onLine = (target: Target): JoinedRefusal[] => sortedRefusals([...own, ...others].filter(carries(target))).map((refusal) => joined(refusal, by));
+
   // Grouped by code before joining: one code on several sites joins the same refusals (§32.14).
   const byCode = new Map<string, JoinedRefusal[]>();
   const joinedOf = (target: Target): JoinedRefusal[] => {
-    if (by === "line" || target.code === undefined) return own.filter(carries(target)).map((refusal) => joined(refusal, by));
+    if (by === "line") return onLine(target);
+    if (target.code === undefined) return [];
     const cached = byCode.get(target.code);
     if (cached !== undefined) return cached;
     const list = own.filter(carries(target)).map((refusal) => joined(refusal, by));
@@ -114,20 +124,9 @@ export function describeRefusal(refusal: ModelRefusal): string {
 function noModelRule(target: Target, handling: CommandRefusals, input: JoinInput, by: "line" | "code"): JoinFinding {
   const rule = `rule ${target.rule} (${target.code ?? target.error} at ${where(target.at)})`;
   const scope = `${handling.command}, handled by ${handling.operation},`;
+  // By line, the whole model was searched: there is nowhere else to name.
   if (by === "line") {
-    const elsewhere = input.refusals.placed
-      .filter((item) => item.operation !== handling.operation && item.refusal.at?.file === target.at.file && item.refusal.at.line === target.at.line)
-      .map((item) => ({ operation: item.operation, ...(item.refusal.name === undefined ? {} : { name: item.refusal.name }) }))
-      .sort((a, b) => compareText(a.operation, b.operation) || compareText(a.name ?? "", b.name ?? ""));
-    const also = elsewhere.map((item) => `the precondition ${item.name ?? "(unnamed)"} of ${item.operation}`).join(", ");
-    return {
-      finding: "no-model-rule",
-      rule: target.rule,
-      at: target.at,
-      case: "no-refusal-on-line",
-      elsewhere,
-      text: `${rule}: no precondition of ${scope} keeps its line${elsewhere.length === 0 ? "" : `; ${also} does: another operation's, not a join`}`,
-    };
+    return { finding: "no-model-rule", rule: target.rule, at: target.at, case: "no-refusal-on-line", elsewhere: [], text: `${rule}: no precondition of the lowered model keeps its line` };
   }
   if (target.code === undefined) {
     return { finding: "no-model-rule", rule: target.rule, at: target.at, case: "no-code", elsewhere: [], text: `${rule} carries no code, and a refusals document is joined by code alone` };

@@ -182,10 +182,13 @@ READING) and is printed as one, with what joined each pair:
 
 - **By equality alone.** A line, or a code. Never a name compared, never a
   message read, never a condition evaluated, never a value drawn.
-- **Within the operation that handles the entry's command, and nowhere
-  else.** A code that only another command's refusals carry does not join:
-  the finding names that command, as information (PLAN.md §32.11, "a join by
-  code that crosses commands").
+- **By code, within the operation that handles the entry's command, and
+  nowhere else.** A code that only another command's refusals carry does not
+  join: the finding names that command, as information (PLAN.md §32.11, "a
+  join by code that crosses commands").
+- **By line, anywhere in the lowered model.** A line is the raise site's own
+  address, so a precondition another operation keeps on it is the same rule,
+  and is joined with `statedIn` naming that operation (SC-11).
 - **Grouped by code first.** One code on several sites is the common case
   (46 of 57 entries of the back office): every site with the code joins the
   refusals that carry it, and `shared-code` says the wire tells them apart by
@@ -216,8 +219,19 @@ hold the entry's id (`behaviour.ts` builds `handles` from the entry's reading,
 or implies the command from the entry). On the fixture the behaviour
 document's entry id is that operation's first entity: an entry a boundaries
 rule names stands alone in the lowering, as in explain (IN-15). **The scope**
-is that one operation's preconditions. A precondition of another operation on
-the rule's line is named in the finding, and is not a join.
+is the whole lowered model: a target joins every precondition whose kept line
+is its place. One stated by an operation other than the handler carries
+`statedIn` with that operation's name (the member a refusals document uses),
+and the text prints `by line FILE:LINE, stated in X`. `model-only` still reads
+the handler's preconditions alone.
+
+*The reviewer's decision (M32b review), replacing the first brief's.* The
+brief had a precondition of another operation on the rule's line named and
+not joined. Seen against a real corpus that is wrong for a line: a line is an
+exact address of the raise site, the target is on the entry's request path by
+construction, and the cross-command hazard of PLAN.md §32.11 is about codes,
+which several commands can share, not about lines. So the scope differs per
+source: by code within the command's list, by line anywhere in the model.
 
 **A refusals document, by code** (`parseRefusals` + `parseTwin`). Codegraph
 reads no Specy grammar. **The entry's command** is the twin document's
@@ -295,7 +309,7 @@ a person needs to act.
 | Finding | About | When |
 |---|---|---|
 | `no-command` | the entry | no command to join within: the twin binds the entry to a `view` (read, list, created, evaluate), leaves it `unbound`, has `no-binding` for its declared name (or the entry declares none); the refusals document holds no such command or handler (`not-in-refusals`); `several-operations` handle it and nothing names one; no lowered operation that handles a command holds the entry (`no-handler`). Its targets have no `joined` |
-| `no-model-rule` | a selected target | its `joined` is empty: the rule has `no-code` (by code); no refusal of the command's handler carries its code (`code-not-carried`, naming the other commands whose refusals do); no precondition of the handler keeps its line (`no-refusal-on-line`, naming another operation's precondition there) |
+| `no-model-rule` | a selected target | its `joined` is empty: the rule has `no-code` (by code); no refusal of the command's handler carries its code (`code-not-carried`, naming the other commands whose refusals do); no precondition of the whole lowered model keeps its line (`no-refusal-on-line`, with nothing else to name) |
 | `shared-code` | the entry | several request-path raise sites answer one code: each with its place and message, which is what tells them apart on the wire |
 | `model-only` | the entry | a refusal of the command's handler that no rule within the entry's reach carries |
 | `stored-only` | the entry | a refusal only `stored` rules carry (BH-5): not `model-only`, but no request triggers it |
@@ -319,8 +333,9 @@ before any model is read.
 
 The text prints the entry, its command (`command`, `settled`: the twin's
 binding, or the lowered operation the entry is), how it joins (`by code` or
-`by line`, within the handler alone, marked `[derivation]`), then each target
-in flow order with what it joined:
+`by line`, marked `[derivation]`), then each target
+in flow order with what it joined. The header line states the scope: by code
+within the handler's refusals, by line any operation of the model.
 
 ```
 rule 7  ORDER_ALREADY_COMPLETED  DomainError "The order is already completed"

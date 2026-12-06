@@ -155,7 +155,7 @@ describe("scenarios join: the lowered model, end to end on a store of the fixtur
     expect(code).toBe(EXIT.OK);
     expect(stdout).toBe(pinned("complete_order.join-lowered.txt", stdout));
     expect(stderr).toContain(`join: the domain model lowered from ${join(model, "..", "model.insights.db")} (read-only)\n`);
-    expect(stderr).toContain("join: complete_order — CompleteOrder, by line; 1 of 7 targets joined; 8 findings.\n");
+    expect(stderr).toContain("join: complete_order — CompleteOrder, by line; 3 of 7 targets joined; 6 findings.\n");
     const document = JSON.parse(scenarios([...lowered(), "--json"]).stdout) as ScenariosDocument;
     expect(document.join?.source).toBe("lowered");
     expect(document.targets.find((target) => target.rule === 1)?.joined).toEqual([{ by: "line", kind: "precondition", name: "signedIn", at: { file: "app/routes.ts", line: 13 }, text: "Sign in first" }]);

@@ -563,8 +563,7 @@ document. Two runs are byte-identical.
 
 `scenarios join` reads the same targets (same flags, same selection) and joins
 each to the refusals of the entry's command in a domain model (SC-10 to
-SC-14). A DERIVATION, made within the operation that handles the command and
-nowhere else, printed with what joined each pair. Two sources:
+SC-14). A DERIVATION, printed with what joined each pair. Two sources:
 
 - `--refusals FILE --twin FILE`: a `codegraph.refusals/1` document (SC-12), to
   be written by Specy's synthesis, joined BY CODE; the entry's command is the
@@ -574,7 +573,9 @@ nowhere else, printed with what joined each pair. Two sources:
 - neither: the model `codegraph domain` lowers (the same function, the same
   `--boundaries`, `--contexts`, and `--insights` or `<model>.insights.db`,
   read-only; no store stops with `domain`'s message), joined BY LINE: a
-  precondition's throw-site line against the rule's place. `--insights` or
+  precondition's throw-site line against the rule's place, any operation of
+  the model (one other than the handler is printed `stated in` it), where the
+  join by code stays within the handler's refusals. `--insights` or
   `--contexts` beside `--refusals` is a usage error; so is any of the four on
   `targets`.
 

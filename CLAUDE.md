@@ -136,12 +136,12 @@ packages/scenarios/  @codegraph/scenarios — for each rule of an entry point, a
                      "request path" is behaviour's exported walk (`reachOf`),
                      never restated. And the JOIN (M32b): `joinOf` → the
                      same document plus `join` and each target's `joined`
-                     (a DERIVATION: which refusal of the entry's command a
-                     raise site is, by line against the lowered model —
-                     `refusalsOfDomain` — or by code against a
-                     `codegraph.refusals/1` document through a twin
-                     document — `parseRefusals`, `parseTwin` — with its
-                     findings). Imports behaviour, analyzer, core, and
+                     (a DERIVATION: which refusal of the model a raise site
+                     is, by line anywhere in the lowered model —
+                     `refusalsOfDomain` — or by code within the entry's
+                     command in a `codegraph.refusals/1` document through
+                     a twin document — `parseRefusals`, `parseTwin` — with
+                     its findings). Imports behaviour, analyzer, core, and
                      domain for its TYPES only (a boundary test). Pure
                      computation (docs/scenarios.md).
 packages/insights/   @codegraph/insights — the bottom-up EXPLANATION walk: units

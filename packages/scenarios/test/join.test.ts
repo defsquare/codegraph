@@ -246,18 +246,29 @@ describe("join by line: the lowered model", () => {
     ]);
   });
 
-  it("names another operation's precondition on a rule's line, and does not join it", () => {
-    expect(target(scenarios, 5).joined).toEqual([]);
-    expect(findings(scenarios, "no-model-rule").find((item) => "rule" in item && item.rule === 5)).toEqual({
+  it("joins another operation's precondition on a rule's line, saying where it is stated: a line is the site's own address", () => {
+    expect(target(scenarios, 5).joined).toEqual([
+      { by: "line", kind: "precondition", name: "noteIsShort", statedIn: "app/service.ts.complete", at: { file: "app/service.ts", line: 22 }, text: "The note is too long" },
+    ]);
+    expect(target(scenarios, 7).joined).toEqual([
+      { by: "line", kind: "precondition", name: "notCompleted", statedIn: "Order.complete", at: { file: "domain/order.ts", line: 14 }, text: "The order is already completed" },
+    ]);
+    expect(findings(scenarios, "no-model-rule").map((item) => ("rule" in item ? item.rule : -1))).toEqual([2, 4, 6, 8]);
+  });
+
+  it("no-model-rule: no precondition of the whole lowered model keeps the line; nothing else to name", () => {
+    expect(findings(scenarios, "no-model-rule").find((item) => "rule" in item && item.rule === 2)).toEqual({
       finding: "no-model-rule",
-      rule: 5,
-      at: { file: "app/service.ts", line: 22 },
+      rule: 2,
+      at: { file: "app/routes.ts", line: 16 },
       case: "no-refusal-on-line",
-      elsewhere: [{ operation: "app/service.ts.complete", name: "noteIsShort" }],
-      text: `rule 5 (INPUT_INVALID at app/service.ts:22): no precondition of CompleteOrder, handled by ${HANDLER}, keeps its line; the precondition noteIsShort of app/service.ts.complete does: another operation's, not a join`,
+      elsewhere: [],
+      text: "rule 2 (INPUT_INVALID at app/routes.ts:16): no precondition of the lowered model keeps its line",
     });
-    expect(findings(scenarios, "no-model-rule").find((item) => "rule" in item && item.rule === 7)).toMatchObject({ elsewhere: [{ operation: "Order.complete", name: "notCompleted" }] });
-    expect(findings(scenarios, "no-model-rule").find((item) => "rule" in item && item.rule === 2)).toMatchObject({ case: "no-refusal-on-line", elsewhere: [] });
+  });
+
+  it("model-only still reads the handler's preconditions alone", () => {
+    expect(findings(scenarios, "model-only").map((item) => ("refusal" in item ? item.refusal.name : undefined))).toEqual(["idGiven"]);
   });
 
   it("an entry no lowered operation handles a command for has no command", () => {

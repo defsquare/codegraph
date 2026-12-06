@@ -2,7 +2,7 @@ complete_order — POST /orders/{id}/complete
   entry    ts:app%2Froutes.ts/routes#11:13 at app/routes.ts:11
   command  CompleteOrder, handled by Order.complete
   settled  the twin document binds operations["complete_order"] to CompleteOrder
-  joined   by code: a refusal's code is the rule's; within Order.complete alone  [derivation]
+  joined   by code: a refusal's code is the rule's; within Order.complete's refusals alone  [derivation]
   7 targets in flow order; 0 rules refused; 1 stored rule no selector named.
 
 rule 1  UNAUTHORIZED  DomainError "Sign in first"

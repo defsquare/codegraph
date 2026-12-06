@@ -17,8 +17,10 @@ import type { BehaviourDocument, Place } from "@codegraph/behaviour";
  *  - a READING made by a stated rule: `own` and `before`. Each rule is written
  *    beside the field, with where it is wrong.
  *  - a DERIVATION (M32b): the join, which refusal of the model a raise site
- *    is. Made by equality alone (a line, a code), within the entry's command,
- *    and printed with what joined each pair. Never a name or a message read.
+ *    is. Made by equality alone: by code within the entry's command (several
+ *    commands may share a code), by line anywhere in the lowered model (a
+ *    line is the raise site's address). Printed with what joined each pair.
+ *    Never a name or a message read.
  *
  * Never stored, never read back by codegraph.
  */
@@ -158,7 +160,10 @@ export interface ModelRefusal {
   readonly code?: string;
   /** The throw-site line the lowered model keeps for it: what a join by line reads. Absent: it can never join by line. */
   readonly at?: { readonly file: string; readonly line: number };
-  /** Where the model states it, when that is not the handling operation (an element's or an operation's name). */
+  /**
+   * Where the model states it, when that is not the handling operation (an element's or an operation's name):
+   * the refusals document's own, or, joined by line, the lowered operation that keeps the precondition.
+   */
   readonly statedIn?: string;
 }
 
@@ -181,8 +186,9 @@ export interface ModelRefusals {
   readonly commands: readonly CommandRefusals[];
   /**
    * Every refusal the model keeps on a line, with the operation that states
-   * it, whatever command (if any) that operation handles: what names another
-   * operation sitting on a rule's line. Information, never a join.
+   * it, whatever command (if any) that operation handles: what a join by line
+   * reads, since a line is the raise site's own address (the whole lowered
+   * model is its scope; one not the handler's is joined with `statedIn`).
    */
   readonly placed: readonly { readonly operation: string; readonly refusal: ModelRefusal }[];
 }
@@ -212,7 +218,10 @@ export interface JoinedRefusal extends ModelRefusal {
 /** The entry's command, and the FACT that settled it. */
 export interface JoinCommand {
   readonly name: string;
-  /** The operation that handles it: the join's scope, and nowhere else. */
+  /**
+   * The operation that handles it. By code, the join's scope and nowhere else (its list of refusals); by line, the
+   * operation whose preconditions `model-only` reads, the join itself reaching any precondition on the rule's line.
+   */
   readonly operation: string;
   readonly settled:
     /** The twin document binds the name the entry declares to this command (and names its handler, when it does). */
@@ -255,10 +264,10 @@ export type JoinFinding =
       readonly at: Place;
       /**
        * `no-code`: the rule carries no code (refusals document); `code-not-carried`: no refusal of the command's
-       * operation carries its code; `no-refusal-on-line`: no precondition of it sits on its line (lowered model).
+       * operation carries its code; `no-refusal-on-line`: no precondition of the whole lowered model keeps its line.
        */
       readonly case: "no-code" | "code-not-carried" | "no-refusal-on-line";
-      /** Information, never a join: another command's refusals that carry the code, another operation's precondition on the line. */
+      /** By code, information and never a join: the other commands whose refusals carry the code. Empty by line. */
       readonly elsewhere: readonly { readonly operation: string; readonly command?: string; readonly name?: string }[];
       readonly text: string;
     }

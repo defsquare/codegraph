@@ -271,8 +271,12 @@ export function renderJoin(document: ScenariosDocument, nameOf: (id: string) => 
         ? `  settled  the twin document binds operations[${JSON.stringify(settled.operationId)}] to ${command.name}${settled.handler === undefined ? "" : ` and names its handler ${settled.handler}`}`
         : `  settled  the lowered model's operation ${command.operation}, which handles ${command.name}, was lowered from the entry`,
     );
-    const scope = join?.source === "lowered" ? "by line: the line a precondition's throw site keeps is the rule's place" : "by code: a refusal's code is the rule's";
-    lines.push(`  joined   ${scope}; within ${command.operation} alone  [derivation]`);
+    // The scope per source: by code within the handler's list (codes are shared across commands), by line the whole model.
+    const scope =
+      join?.source === "lowered"
+        ? "by line: the line a precondition's throw site keeps is the rule's place; any operation of the model, named when not the handler"
+        : `by code: a refusal's code is the rule's; within ${command.operation}'s refusals alone`;
+    lines.push(`  joined   ${scope}  [derivation]`);
   }
   lines.push(`  ${count(document.targets.length, "target")} in flow order; ${count(document.refused.length, "rule")} refused; ${count(document.stored, "stored rule")} no selector named.`);
 
