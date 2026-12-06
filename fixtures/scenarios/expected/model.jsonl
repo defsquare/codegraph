@@ -13,8 +13,10 @@
 {"t":"f","i":11,"path":"infra/mailer.ts"}
 {"t":"f","i":12,"path":"infra/mapper.ts"}
 {"t":"f","i":13,"path":"infra/repository.ts"}
-{"t":"f","i":14,"path":"test/"}
-{"t":"f","i":15,"path":"test/fake-notifier.ts"}
+{"t":"f","i":14,"path":"shipping/"}
+{"t":"f","i":15,"path":"shipping/routes.ts"}
+{"t":"f","i":16,"path":"test/"}
+{"t":"f","i":17,"path":"test/fake-notifier.ts"}
 {"t":"e","i":0,"k":7,"tr":[5,4,11],"m":0,"s":"<lib>","name":"<lib>","isStub":true,"definedIn":[]}
 {"t":"e","i":1,"k":5,"tr":[5,8,0],"m":0,"s":"Error","name":"Error","isStub":true,"parent":0,"space":["type"]}
 {"t":"e","i":2,"k":5,"tr":[5,8,0],"m":0,"s":"ErrorConstructor","name":"ErrorConstructor","isStub":true,"parent":0,"space":["type"]}
@@ -38,7 +40,7 @@
 {"t":"e","i":20,"k":8,"tr":[5,7,9,0,6],"m":17,"s":"routesV2","d":"10:13#param:input","name":"input","typeExpr":{"k":"unevaluated","source":"{ id: string }"},"parent":19,"space":["value"],"anchor":[2,10,10]}
 {"t":"e","i":21,"k":7,"tr":[5,4,11,0,6,3],"m":21,"s":"app%2Froutes.ts","name":"app/routes.ts","isStub":false,"parent":6,"definedIn":[3],"metrics":{"sloc":28},"space":["value"],"anchor":[3,1,30]}
 {"t":"e","i":22,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":21,"s":"routes","name":"routes","signature":"(): void","typeExpr":{"k":"primitive","name":"void"},"parent":21,"parameters":[],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":24},"space":["value"],"anchor":[3,6,30]}
-{"t":"e","i":23,"k":0,"tr":[2,11,16,15,14,10,0,6,3],"m":21,"s":"routes","d":"11:13","signature":"(input: CompleteInput, context: Context): import(\"/home/jeremie/codegraph/.claude/worktrees/agent-af41f8c227e69b359/fixtures/scenarios/src/domain/order\").Order","parent":22,"parameters":[25,24],"localVariables":[],"metrics":{"cyclomatic":3,"sloc":9},"space":["value"],"anchor":[3,11,19]}
+{"t":"e","i":23,"k":0,"tr":[2,11,16,15,14,10,0,6,3],"m":21,"s":"routes","d":"11:13","signature":"(input: CompleteInput, context: Context): import(\"/home/jeremie/codegraph/.claude/worktrees/agent-a660cc9e93c7a35d5/fixtures/scenarios/src/domain/order\").Order","parent":22,"parameters":[25,24],"localVariables":[],"metrics":{"cyclomatic":3,"sloc":9},"space":["value"],"anchor":[3,11,19]}
 {"t":"e","i":24,"k":8,"tr":[5,7,9,0,6],"m":21,"s":"routes","d":"11:13#param:context","name":"context","declaredType":8,"typeExpr":{"k":"named","type":8},"parent":23,"space":["value"],"anchor":[3,11,11]}
 {"t":"e","i":25,"k":8,"tr":[5,7,9,0,6],"m":21,"s":"routes","d":"11:13#param:input","name":"input","declaredType":29,"typeExpr":{"k":"named","type":29},"parent":23,"space":["value"],"anchor":[3,11,11]}
 {"t":"e","i":26,"k":0,"tr":[2,11,16,15,14,10,0,6,3],"m":21,"s":"routes","d":"26:13","signature":"(input: { id: string; }): never","parent":22,"parameters":[27],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[3,26,28]}
@@ -103,11 +105,17 @@
 {"t":"e","i":85,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":84,"s":"load","name":"load","signature":"(id: string): Order | undefined","declaredType":57,"typeExpr":{"k":"nullable","of":{"k":"named","type":57}},"parent":84,"parameters":[87],"localVariables":[86],"metrics":{"cyclomatic":2,"sloc":5},"space":["value"],"anchor":[13,4,8]}
 {"t":"e","i":86,"k":10,"tr":[5,7,9,0,6],"m":84,"s":"load","d":"local:text:5:9","name":"text","parent":85,"space":["value"],"anchor":[13,5,5]}
 {"t":"e","i":87,"k":8,"tr":[5,7,9,0,6],"m":84,"s":"load","d":"param:id","name":"id","typeExpr":{"k":"primitive","name":"string"},"parent":85,"space":["value"],"anchor":[13,4,4]}
-{"t":"e","i":88,"k":3,"tr":[5,4,11],"m":88,"s":"test","d":"dir","name":"test","isStub":false,"definedIn":[14]}
-{"t":"e","i":89,"k":7,"tr":[5,4,11,0,6,3],"m":89,"s":"test%2Ffake-notifier.ts","name":"test/fake-notifier.ts","isStub":false,"parent":88,"definedIn":[15],"metrics":{"sloc":8},"space":["value"],"anchor":[15,1,10]}
-{"t":"e","i":90,"k":1,"tr":[5,8,13,12,11,0,6,3,1],"m":89,"s":"FakeNotifier","name":"FakeNotifier","isStub":false,"parent":89,"comments":["A test double: a dispatch walk reaches it as it reaches the real one."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[15,6,10]}
-{"t":"e","i":91,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":89,"s":"FakeNotifier.send","name":"send","signature":"(order: Order): void","typeExpr":{"k":"primitive","name":"void"},"parent":90,"parameters":[92],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[15,7,9]}
-{"t":"e","i":92,"k":8,"tr":[5,7,9,0,6],"m":89,"s":"FakeNotifier.send","d":"param:order","name":"order","declaredType":57,"typeExpr":{"k":"named","type":57},"parent":91,"space":["value"],"anchor":[15,7,7]}
+{"t":"e","i":88,"k":3,"tr":[5,4,11],"m":88,"s":"shipping","d":"dir","name":"shipping","isStub":false,"definedIn":[14]}
+{"t":"e","i":89,"k":7,"tr":[5,4,11,0,6,3],"m":89,"s":"shipping%2Froutes.ts","name":"shipping/routes.ts","isStub":false,"parent":88,"definedIn":[15],"metrics":{"sloc":17},"space":["value"],"anchor":[15,1,19]}
+{"t":"e","i":90,"k":4,"tr":[5,2,11,16,15,14,10,0,6,3,9,1],"m":89,"s":"shippingRoutes","name":"shippingRoutes","signature":"(): void","typeExpr":{"k":"primitive","name":"void"},"parent":89,"parameters":[],"localVariables":[],"comments":["Ships an order: the order the request names must exist."],"metrics":{"cyclomatic":1,"sloc":14},"space":["value"],"anchor":[15,6,19]}
+{"t":"e","i":91,"k":0,"tr":[2,11,16,15,14,10,0,6,3],"m":89,"s":"shippingRoutes","d":"11:13","signature":"(input: { id: string; }): import(\"/home/jeremie/codegraph/.claude/worktrees/agent-a660cc9e93c7a35d5/fixtures/scenarios/src/domain/order\").Order","parent":90,"parameters":[93],"localVariables":[92],"metrics":{"cyclomatic":2,"sloc":7},"space":["value"],"anchor":[15,11,17]}
+{"t":"e","i":92,"k":10,"tr":[5,7,9,0,6],"m":89,"s":"shippingRoutes","d":"11:13#local:order:12:13","name":"order","declaredType":57,"parent":91,"space":["value"],"anchor":[15,12,12]}
+{"t":"e","i":93,"k":8,"tr":[5,7,9,0,6],"m":89,"s":"shippingRoutes","d":"11:13#param:input","name":"input","typeExpr":{"k":"unevaluated","source":"{ id: string }"},"parent":91,"space":["value"],"anchor":[15,11,11]}
+{"t":"e","i":94,"k":3,"tr":[5,4,11],"m":94,"s":"test","d":"dir","name":"test","isStub":false,"definedIn":[16]}
+{"t":"e","i":95,"k":7,"tr":[5,4,11,0,6,3],"m":95,"s":"test%2Ffake-notifier.ts","name":"test/fake-notifier.ts","isStub":false,"parent":94,"definedIn":[17],"metrics":{"sloc":8},"space":["value"],"anchor":[17,1,10]}
+{"t":"e","i":96,"k":1,"tr":[5,8,13,12,11,0,6,3,1],"m":95,"s":"FakeNotifier","name":"FakeNotifier","isStub":false,"parent":95,"comments":["A test double: a dispatch walk reaches it as it reaches the real one."],"metrics":{"sloc":5},"space":["type","value"],"anchor":[17,6,10]}
+{"t":"e","i":97,"k":6,"tr":[5,2,11,16,15,14,10,0,6,3,9],"m":95,"s":"FakeNotifier.send","name":"send","signature":"(order: Order): void","typeExpr":{"k":"primitive","name":"void"},"parent":96,"parameters":[98],"localVariables":[],"metrics":{"cyclomatic":1,"sloc":3},"space":["value"],"anchor":[17,7,9]}
+{"t":"e","i":98,"k":8,"tr":[5,7,9,0,6],"m":95,"s":"FakeNotifier.send","d":"param:order","name":"order","declaredType":57,"typeExpr":{"k":"named","type":57},"parent":97,"space":["value"],"anchor":[17,7,7]}
 {"t":"x","k":5,"f":11,"o":8,"p":0,"anchor":[1,9,9]}
 {"t":"x","k":5,"f":15,"o":10,"p":0,"anchor":[1,13,13]}
 {"t":"x","k":5,"f":16,"o":10,"p":0,"anchor":[1,13,13]}
@@ -205,12 +213,19 @@
 {"t":"x","k":5,"f":85,"o":57,"p":0,"anchor":[13,4,4]}
 {"t":"x","k":5,"f":85,"o":78,"p":0,"anchor":[13,7,7]}
 {"t":"x","k":4,"f":85,"o":82,"p":0,"anchor":[13,7,7]}
-{"t":"x","k":1,"f":89,"o":42,"p":0,"anchor":[15,1,1]}
-{"t":"x","k":1,"f":89,"o":56,"p":0,"anchor":[15,2,2]}
-{"t":"x","k":1,"f":89,"o":68,"p":0,"anchor":[15,3,3]}
-{"t":"x","k":3,"f":90,"o":69,"p":0,"anchor":[15,6,6]}
-{"t":"x","k":6,"f":91,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"FAKE_REFUSAL"}},{"name":"1","value":{"k":"unevaluated","source":"`Refused ${order.id} on purpose`"}}],"anchor":[15,8,8]}
-{"t":"x","k":4,"f":91,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"FAKE_REFUSAL"}},{"name":"1","value":{"k":"unevaluated","source":"`Refused ${order.id} on purpose`"}}],"anchor":[15,8,8]}
-{"t":"x","k":0,"f":91,"o":65,"p":0,"isRead":true,"isWrite":false,"anchor":[15,8,8]}
-{"t":"x","k":5,"f":92,"o":57,"p":0,"anchor":[15,7,7]}
-{"t":"eof","counts":{"files":16,"entities":93,"edges":105}}
+{"t":"x","k":1,"f":89,"o":7,"p":0,"anchor":[15,1,1]}
+{"t":"x","k":1,"f":89,"o":42,"p":0,"anchor":[15,2,2]}
+{"t":"x","k":1,"f":89,"o":84,"p":0,"anchor":[15,3,3]}
+{"t":"x","k":4,"f":90,"o":15,"p":0,"arguments":[{"name":"0","value":{"k":"object","entries":[{"name":"name","value":{"k":"string","v":"ship_order"}},{"name":"method","value":{"k":"string","v":"POST"}},{"name":"path","value":{"k":"string","v":"/orders/{id}/ship"}},{"name":"handle","value":{"k":"invocable","id":91}}]}}],"anchor":[15,7,18]}
+{"t":"x","k":6,"f":91,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"ORDER_NOT_FOUND"}},{"name":"1","value":{"k":"unevaluated","source":"`No order ${input.id}`"}}],"under":[{"k":"if","branch":"then","anchor":[15,13,13],"source":"order === undefined"}],"anchor":[15,14,14]}
+{"t":"x","k":4,"f":91,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"ORDER_NOT_FOUND"}},{"name":"1","value":{"k":"unevaluated","source":"`No order ${input.id}`"}}],"under":[{"k":"if","branch":"then","anchor":[15,13,13],"source":"order === undefined"}],"anchor":[15,14,14]}
+{"t":"x","k":4,"f":91,"o":85,"p":0,"anchor":[15,12,12]}
+{"t":"x","k":1,"f":95,"o":42,"p":0,"anchor":[17,1,1]}
+{"t":"x","k":1,"f":95,"o":56,"p":0,"anchor":[17,2,2]}
+{"t":"x","k":1,"f":95,"o":68,"p":0,"anchor":[17,3,3]}
+{"t":"x","k":3,"f":96,"o":69,"p":0,"anchor":[17,6,6]}
+{"t":"x","k":6,"f":97,"o":43,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"FAKE_REFUSAL"}},{"name":"1","value":{"k":"unevaluated","source":"`Refused ${order.id} on purpose`"}}],"anchor":[17,8,8]}
+{"t":"x","k":4,"f":97,"o":45,"p":0,"arguments":[{"name":"0","value":{"k":"string","v":"FAKE_REFUSAL"}},{"name":"1","value":{"k":"unevaluated","source":"`Refused ${order.id} on purpose`"}}],"anchor":[17,8,8]}
+{"t":"x","k":0,"f":97,"o":65,"p":0,"isRead":true,"isWrite":false,"anchor":[17,8,8]}
+{"t":"x","k":5,"f":98,"o":57,"p":0,"anchor":[17,7,7]}
+{"t":"eof","counts":{"files":18,"entities":99,"edges":112}}

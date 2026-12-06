@@ -120,7 +120,7 @@ describe("scenarios targets: usage errors", () => {
   it("an entry nobody answers to lists every entry; one two answer to lists both", () => {
     const none = refused([...BASE, "--entry", "complete"]);
     expect(none).toContain('--entry "complete": no entry has this id, name or label');
-    expect(none).toContain("The entries (3), those that declare a name first:");
+    expect(none).toContain("The entries (4), those that declare a name first:");
     expect(none).toContain("  complete_order  ts:app%2Froutes.ts/routes#11:13");
     const several = refused([...BASE, "--entry", "cancel_order"]);
     expect(several).toContain('--entry "cancel_order": 2 entries answer to it');
