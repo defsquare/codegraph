@@ -11622,12 +11622,15 @@ not change a byte (BH-1's property, inherited).
   name the entry declares, when it is bound to a command. Without a twin
   document, the command the lowering of §31.7 implies for the entry. An entry
   bound to a read or a list has no command: `no-command`.
-- **Rule to the model's refusals**, within the operation that handles that
-  command and nowhere else. On a `.domain` codegraph lowered, by the
+- **Rule to the model's refusals.** On a `.domain` codegraph lowered, by the
   throw-site line a precondition keeps (§31.7): the typed model is in memory
-  and nothing is parsed. On a hand-made one, by code: the code a `rejects`
-  text ends with, read by the regular expression the twin document declares,
-  and the codes the twin document gives a kind of refusal (`refusals`).
+  and nothing is parsed. A line is the raise site's own address, so the
+  precondition joins whatever operation states it, and the join names that
+  operation when it is not the handler. On a hand-made one, by code, within
+  the refusals of the entry's command and nowhere else: the code the
+  synthesis resolved for each refusal, as its twin answers it (§32.8).
+  Codegraph applies no expression of the twin document and does not restate
+  its order of resolution.
 - **One code, several refusals.** A precondition and the state machine's own
   refusal may answer with the same code. A witness refused by any of them
   counts.
@@ -11635,7 +11638,8 @@ not change a byte (BH-1's property, inherited).
   command's operation carries, or a rule with no code); `shared-code`
   (several raise sites of the entry with one code: the wire tells them apart
   by their message alone); `model-only` (a refusal of the model no raise site
-  within reach carries).
+  within reach carries); `stored-only` (a refusal only a stored rule carries,
+  which no request triggers).
 
 The join is a derivation and is printed as one, with what joined each pair:
 a line or a code.
@@ -11750,9 +11754,14 @@ Three things, in its repository, each behind its command line so that
 codegraph reads no Specy grammar:
 
 1. **The refusals of a model**, as data: per command, the operation that
-   handles it and each refusal with its name, its kind, its text and the
-   code the twin document's expression reads from it. The join by code needs
-   it on a hand-made `.domain`.
+   handles it and EVERY refusal that trying the command can answer with,
+   each with its kind, its name, its reason, the code its twin answers it
+   with, and where the model states it when that is not the handler: a value
+   type built from an argument, a reference the handler resolves, an
+   operation it calls. The join by code needs it on a hand-made `.domain`.
+   The shape codegraph reads is fixed since M32b (`docs/scenarios.md`,
+   SC-12); on the back office the handler's own preconditions carry one
+   coded rule in five (§32.14).
 2. **`witness`** (§32.5), which needs arguments that abide by the rules: the
    item its M14 still owes.
 3. **The exchanges**: with a twin document, a witness's steps as requests
@@ -11832,6 +11841,14 @@ Open, each the builder's proposal:
 - With a twin document, the synthesis writes the requests; codegraph binds
   only without one.
 - `scenarios run` makes requests from the command line: one file, pinned.
+- From M32b: a fourth verb, `scenarios join`, prints the join alone.
+- From M32b: the refusals document is named `codegraph.refusals/1`, a
+  codegraph name on a document the synthesis is to write. Its shape was
+  fixed here before the synthesis was asked.
+- From M32b: by line, a precondition joins whatever operation states it;
+  by code, only within the command's own list (§32.4).
+- From M32b: a hand-made model is joined through its twin document only.
+  §32.4's case without one is not built.
 
 ### 32.13 Deferred, explicitly
 
@@ -11930,6 +11947,110 @@ left out. Two runs give the same bytes.
 - **The test doubles.** A live run names the directory of the test doubles
   in `--exclude`: without it one target in seven of the back office is a
   candidate that no request can reach.
+
+**M32b, 2026-12-06.** Built by an agent on
+`worktree-agent-a660cc9e93c7a35d5`, set on `feat/m31-domain-model` at
+`d38563d` before its first commit: `main` had moved and no longer holds the
+branch. Seven commits, tip `600053c`, two of them corrections asked at
+review. Merged into `feat/m31-domain-model` on 2026-12-06 (`540dd9e`), the
+gate run again on the merge.
+
+- **The join is `joinOf(behaviour, selection, input)`.** It returns
+  `targetsOf`'s document with `join` (the source, the command and what
+  settled it, the findings) and each target's `joined` (the refusals, each
+  `by` a line or a code). Without a join the document is M32a's byte for
+  byte, a property. `model.ts` marks it DERIVATION beside FACT, CANDIDATE
+  and READING. Nothing is compared but a line or a code: never a name, never
+  a message.
+- **Two sources, one value.**
+  - The lowered model: `refusalsOfDomain(DomainModel)` reads the
+    preconditions with the line each keeps. The entry's command is the one
+    handled by the operation lowered from the entry: on the fixture the
+    entry's id is that operation's first entity.
+  - A refusals document, `codegraph.refusals/1`, read with the twin
+    document's `operations`. Per command: the handling operation and every
+    refusal trying the command can answer with, each with `kind` (open: the
+    synthesis owns the words), `name`, `reason`, `code` already resolved,
+    and `statedIn` when the model states it outside the handler. Reading is
+    strict: an unknown key or an empty text is a fault, named with its path.
+    Of the twin document codegraph reads `operations` alone.
+- **The scope differs by source** (§32.4, restated). By code: within the
+  list of the entry's command, and a code only another command carries is
+  named in the finding and is not a join. By line: any precondition of the
+  model on the rule's place, named when not the handler's. The first pass
+  kept both to the handler; the back office's figures below changed it at
+  review. `model-only` reads the handler's refusals on both.
+- **Findings.** `no-command` in six cases (`view`, `unbound`, `no-binding`,
+  `not-in-refusals`, `several-operations`, `no-handler`); `no-model-rule` in
+  three (`no-code`, `code-not-carried`, `no-refusal-on-line`);
+  `shared-code`; `model-only`; `stored-only`. The last three are about the
+  whole entry, whatever was selected.
+- **`codegraph scenarios join`**: with `--refusals FILE --twin FILE`, or
+  with neither for the model `codegraph domain` lowers, built by the
+  function that command uses (`domainModelOf`, extracted from it). One of
+  the two flags without the other is a usage error.
+- **The fixture** gains an entry `ship_order` in a file that sorts last, so
+  no rule is renumbered and M32a's two pins keep their bytes; `twin.json`,
+  `refusals.json`, `readings.json`; three pins of the join.
+- **`docs/scenarios.md`**, SC-10 to SC-14.
+
+**Found at review: a snapshot that held a path of the machine.**
+`fixtures/scenarios/expected/model.jsonl` carried
+`import("<absolute path>").Order` in a signature since M32a: the TypeScript
+extractor writes an inferred return type as the compiler prints it
+(`extractors/typescript/src/entities.ts`, `signatureToString`), and the
+compiler names by its file a type the file does not import. The fixture's
+sources now name the type where they return it, with no line moved, and
+`packages/core/test/fixtures-portable.test.ts` refuses an absolute import
+path in any file under `fixtures/*/expected/`. The extractor is unchanged:
+on the back office's model 1,000 of 91,526 lines carry such a path. Its own
+defect, owed.
+
+**Departures from §32.4, each kept:** the codes arrive resolved; a refusals
+document needs its twin document; `stored-only` is a fifth finding; the
+package's tests of the join were written after `join.ts` and shown to bite
+by widening the scope (7 of 28 went red).
+
+**The gate, run again at review in the agent's worktree:** typecheck of
+scenarios, behaviour, domain and the command line; scenarios 90 tests, core
+752 (42 of them the new guard), behaviour 33, domain 368, dataop 212, the
+command line 2471 run alone. `pnpm -r build` passes without the website,
+which the agent reports failing in its worktree on the untouched base too.
+
+**Live, on a copy of the back office's model; nothing committed.** The
+synthesis writes no refusals document yet, so two were derived in scratch
+from the hand-made `.domain`, read through the synthesis's own loader, with
+the twin document's order of resolution. Over the 57 named entries: 39 have
+a command and 18 are `view`. The 39 hold 401 targets with the test doubles
+left out, 355 with a code and 46 without.
+
+| Refusals listed per command | In all | Targets joined | Entries with every coded target joined |
+|---|---|---|---|
+| the handler's own preconditions and state | 81 | 73 | 0 of 39 |
+| and the value types of the arguments, the references resolved | 211 | 311 | 24 of 39 |
+
+The first row is §32.10's figure: the 371 of §32.1 (355 without the test
+doubles) was a match over the whole file, and within the handler it is 73.
+Of the 282 others the model states 195 in a value type, 41 under another
+command's operation, 9 in an operation that handles no command or in an
+entity's invariant,
+and 37 where a scan of the elements did not find them. In the second row
+238 of the 311 are stated outside the handler; 44 coded targets stay
+unjoined, 22 of them under another command alone; `model-only` is 28 and
+`stored-only` 3. 71 codes are shared by several sites of one entry. The
+command agreed to the unit with a count made apart from it.
+
+**What the step changes for the ones after:**
+
+- **M32c's first item is a closure.** A command's refusals are those of
+  everything trying it evaluates. The second row is a crude one, by the
+  types of the arguments; the synthesis has the interpreter to compute it.
+- **A rule under another command** (41 targets) is a rule the code reaches
+  and the model states elsewhere: the code calls across what the model keeps
+  apart, or the model misses a call. No witness can be asked for it as the
+  model stands; it is a finding for the person who keeps the model.
+- **The 46 targets without a code** can only be joined by line, so on a
+  lowered model, or stay out (§32.13).
 
 ## 33. Milestones
 
@@ -12032,7 +12153,7 @@ left out. Two runs give the same bytes.
 | M31h | Domain — Specy's side | built (§31.16 as built), on two branches of Specy's repositories, not merged (the owner's, with the panel's review): an `observed` level, `opaque`, quoted names and ten recomputable findings in `.domain`; `domain-extract-from-code` tightens the lowered file |
 | M31i | Domain — two live runs | run (§31.16 as built): PetClinic and the TypeScript corpus under prompt 3, both lowered and accepted by Specy's validator; the census again, the estimate refitted; the owner's reading of twenty elements of each `.domain` is still owed |
 | M32a | Scenarios — targets | built (§32.14 as built), merged into `feat/m31-domain-model` (`eceec08`); as planned (§32.3): `@codegraph/scenarios` and `codegraph scenarios targets`: for an entry and the rules to pass or to fail, each rule's path, its own condition, the conditions above it and the rules met before, from the behaviour document alone; a stored rule refused with its reason |
-| M32b | Scenarios — the join | planned (§32.4): entry to command, raise site to the model's refusals, by throw-site line then by code; the findings `no-command`, `no-model-rule`, `shared-code`, `model-only` |
+| M32b | Scenarios — the join | built (§32.14 as built), merged into `feat/m31-domain-model` (`540dd9e`); as planned (§32.4): entry to command, raise site to the model's refusals, by throw-site line then by code; the findings `no-command`, `no-model-rule`, `shared-code`, `model-only`, and `stored-only` |
 | M32c | Scenarios — the witness (Specy's synthesis) | planned (§32.5, §32.8), in its repository: the refusals of a model as data, a pair of histories one edit apart (refused by one rule alone, accepted), arguments that abide by the rules, the exchanges with a twin document |
 | M32d | Scenarios — binding and the document | planned (§32.7): requests from the witness, the read-back steps, `codegraph.scenarios/1` with its scenarios, the synthesis behind one port and a subprocess adapter; `scenarios write` |
 | M32e | Scenarios — the run | planned (§32.7): `scenarios run` against a base URL, the verdicts on both sides, a pass being an operation that succeeds (§32.6); live against the twin, then the application |
