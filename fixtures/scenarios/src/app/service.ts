@@ -34,3 +34,5 @@ export function complete(input: CompleteInput, notifier: Notifier): Order {
   notifier.send(order);
   return order;
 }
+
+export type { Order } from "../domain/order.js";

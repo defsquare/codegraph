@@ -134,9 +134,16 @@ packages/scenarios/  @codegraph/scenarios — for each rule of an entry point, a
                      readings `own` and `before`; stored rules refused or
                      counted). Reads a behaviour document and nothing else;
                      "request path" is behaviour's exported walk (`reachOf`),
-                     never restated. Imports behaviour, analyzer and core
-                     alone (a boundary test). Pure computation
-                     (docs/scenarios.md).
+                     never restated. And the JOIN (M32b): `joinOf` → the
+                     same document plus `join` and each target's `joined`
+                     (a DERIVATION: which refusal of the model a raise site
+                     is, by line anywhere in the lowered model —
+                     `refusalsOfDomain` — or by code within the entry's
+                     command in a `codegraph.refusals/1` document through
+                     a twin document — `parseRefusals`, `parseTwin` — with
+                     its findings). Imports behaviour, analyzer, core, and
+                     domain for its TYPES only (a boundary test). Pure
+                     computation (docs/scenarios.md).
 packages/insights/   @codegraph/insights — the bottom-up EXPLANATION walk: units
                      (operations → types → modules), SCC-condensed walk order,
                      context packs, prompts, Merkle fingerprints, plan/run, the
@@ -385,6 +392,11 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   one entry's rules on its request path in flow order (path, outer conditions, own and before as readings); a RULE is a
 #   number, a code or CODE@file:line; a stored rule named is refused; docs/scenarios.md. Fixture: fixtures/scenarios (its
 #   text and JSON pinned there: CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/cli test scenarios)
+./bin/codegraph scenarios join model.jsonl --boundaries FILE --entry ID|NAME [--fail RULE]... (--refusals FILE --twin FILE | [--insights FILE] [--contexts FILE]) [--json] [--out FILE]
+#   the targets joined to the refusals of the entry's command: by code (a codegraph.refusals/1 document, the synthesis's,
+#   through the twin document's binding of the entry's declared name) or by line (the model codegraph domain lowers from
+#   <model>.insights.db, read-only); findings no-command, no-model-rule, shared-code, model-only, stored-only;
+#   docs/scenarios.md SC-10..SC-14. Fixture: fixtures/scenarios (refusals.json, twin.json, readings.json; join pins there)
 ./bin/codegraph analyze model.jsonl --report flow --boundaries FILE --from entries|ID [--via dispatch] [--max-depth N] [--exclude SEL]... [--format mermaid]
 #   the ordered call tree behind an entry point: calls, raises (with what the site writes), exits; docs/boundaries.md BD-12
 ./bin/codegraph serve model.jsonl --height vocabulary:order --height-scale sqrt   # where one word lives, in the city

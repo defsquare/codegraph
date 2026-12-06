@@ -1,0 +1,42 @@
+complete_order — POST /orders/{id}/complete
+  entry    ts:app%2Froutes.ts/routes#11:13 at app/routes.ts:11
+  command  CompleteOrder, handled by app/routes.ts.routes#11
+  settled  the lowered model's operation app/routes.ts.routes#11, which handles CompleteOrder, was lowered from the entry
+  joined   by line: the line a precondition's throw site keeps is the rule's place; any operation of the model, named when not the handler  [derivation]
+  7 targets in flow order; 0 rules refused; 1 stored rule no selector named.
+
+rule 1  UNAUTHORIZED  DomainError "Sign in first"
+  at       app/routes.ts:13 in routes
+  joined   precondition signedIn  by line app/routes.ts:13  [derivation]
+
+rule 2  INPUT_INVALID  DomainError "An order id is required"
+  at       app/routes.ts:16 in routes
+  joined   nothing: see no-model-rule below
+
+rule 5  INPUT_INVALID  DomainError "The note is too long"
+  at       app/service.ts:22 in complete
+  joined   precondition noteIsShort  by line app/service.ts:22, stated in app/service.ts.complete  [derivation]
+
+rule 4  (no code)  NotFound
+  at       app/service.ts:16 in missing
+  joined   nothing: see no-model-rule below
+
+rule 7  ORDER_ALREADY_COMPLETED  DomainError "The order is already completed"
+  at       domain/order.ts:14 in Order.complete
+  joined   precondition notCompleted  by line domain/order.ts:14, stated in Order.complete  [derivation]
+
+rule 6  AMOUNT_NEGATIVE  DomainError "An amount cannot be negative"
+  at       domain/money.ts:8 in Money.of
+  joined   nothing: see no-model-rule below
+
+rule 8  MAIL_REJECTED  DomainError "The order has no address to write to"  [candidate]
+  at       infra/mailer.ts:8 in Mailer.send
+  joined   nothing: see no-model-rule below
+
+findings  [derivation]
+  no-model-rule  rule 2 (INPUT_INVALID at app/routes.ts:16): no precondition of the lowered model keeps its line
+  no-model-rule  rule 4 (NotFound at app/service.ts:16): no precondition of the lowered model keeps its line
+  no-model-rule  rule 6 (AMOUNT_NEGATIVE at domain/money.ts:8): no precondition of the lowered model keeps its line
+  no-model-rule  rule 8 (MAIL_REJECTED at infra/mailer.ts:8): no precondition of the lowered model keeps its line
+  shared-code  2 raise sites of the entry answer INPUT_INVALID (rules 2, 5): the wire tells them apart by their message alone
+  model-only  CompleteOrder's precondition idGiven is carried by no rule within the entry's reach: the model keeps no line for it

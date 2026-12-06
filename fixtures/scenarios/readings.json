@@ -1,0 +1,107 @@
+{
+  "kind": "codegraph.readings/1",
+  "readings": {
+    "ts:app%2Froutes.ts": {
+      "level": "module",
+      "name": "Order routes",
+      "description": "The operations of the order API: each checks the caller and hands the order to the service.",
+      "serviceKind": "applicationService",
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.8
+    },
+    "ts:app%2Froutes.ts/routes#11:13": {
+      "level": "operation",
+      "name": "Complete an order",
+      "description": "Refuses an anonymous caller and an empty order id, then completes the order.",
+      "safe": false,
+      "idempotent": false,
+      "handles": { "command": null, "name": "CompleteOrder" },
+      "emits": [],
+      "preconditions": [
+        { "name": "signedIn", "predicate": "a user is signed in", "violationReason": "Sign in first", "at": 13 },
+        { "name": "idGiven", "predicate": "the order id is not empty", "violationReason": "An order id is required", "at": null }
+      ],
+      "usesSpi": [],
+      "confidence": 0.85
+    },
+    "ts:app%2Froutes.ts/routes": {
+      "level": "operation",
+      "name": "Declare the order routes",
+      "description": "Declares the operations of the order API.",
+      "safe": true,
+      "idempotent": true,
+      "handles": null,
+      "emits": [],
+      "preconditions": [],
+      "usesSpi": [],
+      "confidence": 0.7
+    },
+    "ts:app%2Fservice.ts": {
+      "level": "module",
+      "name": "Order service",
+      "description": "Completes an order: loads it, checks it, notifies.",
+      "serviceKind": "applicationService",
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.8
+    },
+    "ts:app%2Fservice.ts/complete": {
+      "level": "operation",
+      "name": "Complete the order",
+      "description": "Checks the note, loads the order, completes it unless forced, and notifies.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [
+        { "name": "noteIsShort", "predicate": "the note is at most 200 characters", "violationReason": "The note is too long", "at": 22 }
+      ],
+      "usesSpi": [],
+      "confidence": 0.8
+    },
+    "ts:domain%2Forder.ts": {
+      "level": "module",
+      "name": "Orders",
+      "description": "The order and its life.",
+      "serviceKind": null,
+      "boundedContextHint": null,
+      "sharedKernelHint": null,
+      "ubiquitousLanguage": [],
+      "confidence": 0.8
+    },
+    "ts:domain%2Forder.ts/Order": {
+      "level": "type",
+      "name": "Order",
+      "description": "An order, open until it is completed.",
+      "concept": "aggregate",
+      "eventKind": null,
+      "interfaceRole": null,
+      "syncPattern": null,
+      "identity": "id",
+      "contains": [],
+      "repositoryFor": null,
+      "about": null,
+      "sourcedFrom": null,
+      "invariants": [],
+      "stateMachine": null,
+      "confidence": 0.85
+    },
+    "ts:domain%2Forder.ts/Order.complete": {
+      "level": "operation",
+      "name": "Complete",
+      "description": "Marks the order done, refusing one already done.",
+      "safe": false,
+      "idempotent": false,
+      "handles": null,
+      "emits": [],
+      "preconditions": [
+        { "name": "notCompleted", "predicate": "the order is not done", "violationReason": "The order is already completed", "at": 14 }
+      ],
+      "usesSpi": [],
+      "confidence": 0.85
+    }
+  }
+}

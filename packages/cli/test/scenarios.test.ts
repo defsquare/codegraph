@@ -96,13 +96,13 @@ describe("scenarios targets: usage errors", () => {
     return stderr;
   };
 
-  it("a missing or unknown verb lists the verbs there are: targets alone", () => {
+  it("a missing or unknown verb lists the verbs there are: targets and join", () => {
     expect(refused([])).toContain("scenarios needs a verb");
-    expect(refused([])).toContain("Verbs: targets.");
+    expect(refused([])).toContain("Verbs: targets, join.");
     for (const verb of ["write", "run", "nonsense"]) {
       const stderr = refused([verb, MODEL, "--boundaries", BOUNDARIES, "--entry", "complete_order"]);
       expect(stderr).toContain(`unknown scenarios verb '${verb}'`);
-      expect(stderr).toContain("Verbs: targets.");
+      expect(stderr).toContain("Verbs: targets, join.");
     }
   });
 
@@ -120,7 +120,7 @@ describe("scenarios targets: usage errors", () => {
   it("an entry nobody answers to lists every entry; one two answer to lists both", () => {
     const none = refused([...BASE, "--entry", "complete"]);
     expect(none).toContain('--entry "complete": no entry has this id, name or label');
-    expect(none).toContain("The entries (3), those that declare a name first:");
+    expect(none).toContain("The entries (4), those that declare a name first:");
     expect(none).toContain("  complete_order  ts:app%2Froutes.ts/routes#11:13");
     const several = refused([...BASE, "--entry", "cancel_order"]);
     expect(several).toContain('--entry "cancel_order": 2 entries answer to it');

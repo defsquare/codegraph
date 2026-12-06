@@ -795,21 +795,31 @@ export const BEHAVIOUR_SPEC: CommandSpec = {
 };
 
 /** `scenarios` verbs (PLAN.md §32.9): only what is built. `write` and `run` come with M32d and M32e. */
-export const SCENARIOS_VERBS = ["targets"] as const;
+export const SCENARIOS_VERBS = ["targets", "join"] as const;
 export type ScenariosVerb = (typeof SCENARIOS_VERBS)[number];
+
+/** The flags of `scenarios join` alone: the model joined against (PLAN.md §32.4). */
+export const SCENARIOS_JOIN_FLAGS = ["refusals", "twin", "insights", "contexts"] as const;
 
 /**
  * `codegraph scenarios targets`: for one entry point, the rules a scenario is
  * to be written for, in flow order, each with the way to it (PLAN.md §32.3).
- * The behaviour document is built as `codegraph behaviour` builds it; the
- * targets are `@codegraph/scenarios`'; this command reads files and prints.
+ * `codegraph scenarios join`: the same targets, each joined to the refusals of
+ * a domain model (§32.4): a refusals document through a twin document, by
+ * code, or the model `codegraph domain` lowers, by line. The behaviour
+ * document is built as `codegraph behaviour` builds it; the targets and the
+ * join are `@codegraph/scenarios`'; this command reads files and prints.
  */
 export const SCENARIOS_SPEC: CommandSpec = {
   name: "scenarios",
-  summary: "targets: for one entry point, the rules on its request path in flow order, each with its path, its conditions and the rules met before it (codegraph.scenarios/1).",
+  summary:
+    "targets: for one entry point, the rules on its request path in flow order, each with its path, its conditions and the rules met before it (codegraph.scenarios/1). " +
+    "join: the same, each rule joined to the refusals of the entry's command in a domain model, with what joined them (a line or a code) and the findings.",
   positional: {
-    name: "targets",
-    describe: "targets: read the entry's rules off its behaviour document, as what a scenario is to be written for.",
+    name: "targets|join",
+    describe:
+      "targets: read the entry's rules off its behaviour document, as what a scenario is to be written for. " +
+      "join: also join each to the refusals of a domain model: --refusals FILE --twin FILE, or the model codegraph domain lowers from explain's store.",
     variadic: false,
     required: true,
     second: { name: "model.jsonl", describe: "The model. Defaults to <current-dir>-codegraph.jsonl." },
@@ -866,6 +876,32 @@ export const SCENARIOS_SPEC: CommandSpec = {
       placeholder: "FILE",
     },
     { ...JSON_OPTION, describe: "Print the document (codegraph.scenarios/1, JSON) on stdout instead of the text." },
+    {
+      name: "refusals",
+      type: "string",
+      describe:
+        "join: a codegraph.refusals/1 document (per command, its handler and every refusal trying it can answer with, codes resolved), joined by code. " +
+        "Needs --twin, through which the entry finds its command. Without both, the join reads the model codegraph domain lowers, by line.",
+      placeholder: "FILE",
+    },
+    {
+      name: "twin",
+      type: "string",
+      describe: "join: the twin document whose operations[<the name the entry declares>] binds the entry to a command. Needs --refusals.",
+      placeholder: "FILE",
+    },
+    {
+      name: "insights",
+      type: "string",
+      describe: "join, without --refusals: explain's store the domain model is lowered from, opened read-only. Default: <model>.insights.db beside the model; with none, the command stops.",
+      placeholder: "FILE",
+    },
+    {
+      name: "contexts",
+      type: "string",
+      describe: "join, without --refusals: a codegraph.contexts/1 file, as codegraph domain reads it.",
+      placeholder: "FILE",
+    },
   ],
 };
 
@@ -2192,6 +2228,12 @@ export interface ScenariosOptions extends ModelInputOptions {
   /** `--out FILE`: the document, beside what stdout prints. */
   readonly out: string | undefined;
   readonly json: boolean;
+  /** join: `--refusals FILE` and `--twin FILE`, both or neither; neither = the lowered model. */
+  readonly refusals: string | undefined;
+  readonly twin: string | undefined;
+  /** join, lowered model: `--insights FILE` (default `<model>.insights.db`) and `--contexts FILE`. */
+  readonly insights: string | undefined;
+  readonly contexts: string | undefined;
 }
 
 export interface DataOpOptions extends ModelInputOptions {
@@ -3390,7 +3432,7 @@ function checkRetrySelection(values: ParsedValues, verb: string): void {
   );
 }
 
-/** `scenarios VERB [model.jsonl]`: the verb first, the model defaulted after it; the flags `targets` needs. */
+/** `scenarios VERB [model.jsonl]`: the verb first, the model defaulted after it; the flags each verb needs. */
 function scenariosOf(values: ParsedValues, spec: CommandSpec, positionals: readonly string[]): ScenariosOptions {
   const [verb, model, ...rest] = positionals;
   if (verb === undefined || !(SCENARIOS_VERBS as readonly string[]).includes(verb)) {
@@ -3403,6 +3445,32 @@ function scenariosOf(values: ParsedValues, spec: CommandSpec, positionals: reado
   }
   const entry = stringOf(values, "entry");
   if (entry === undefined) throw new UsageError(`scenarios ${verb} needs --entry ID|NAME`, "An entry's id, the name it declares or its label: codegraph behaviour lists them.");
+  const refusals = stringOf(values, "refusals");
+  const twin = stringOf(values, "twin");
+  const insights = stringOf(values, "insights");
+  const contexts = stringOf(values, "contexts");
+  if (verb === "targets") {
+    const flag = SCENARIOS_JOIN_FLAGS.find((name) => stringOf(values, name) !== undefined);
+    if (flag !== undefined) throw new UsageError(`--${flag} is a flag of 'scenarios join', not of 'scenarios targets'`, usageLine(spec));
+  } else {
+    // M32b joins a refusals document through its twin document only: the twin is how an entry finds its command.
+    if (refusals !== undefined && twin === undefined) {
+      throw new UsageError(
+        "--refusals needs --twin FILE",
+        "A refusals document is joined through the twin document that binds the name the entry declares to a command. Without both, the join reads the model codegraph domain lowers.",
+      );
+    }
+    if (twin !== undefined && refusals === undefined) {
+      throw new UsageError(
+        "--twin needs --refusals FILE",
+        "The twin document gives the entry's command; the refusals document gives that command's refusals. Without both, the join reads the model codegraph domain lowers.",
+      );
+    }
+    const lowering = (["insights", "contexts"] as const).find((name) => stringOf(values, name) !== undefined);
+    if (refusals !== undefined && lowering !== undefined) {
+      throw new UsageError(`--${lowering} is read to lower the domain model, which --refusals replaces`, "Give --refusals and --twin, or the lowered model's inputs (--insights, --contexts), not both.");
+    }
+  }
   return {
     verb: verb as ScenariosVerb,
     models: [model ?? readableDefault(spec, defaultModelPath())],
@@ -3414,6 +3482,10 @@ function scenariosOf(values: ParsedValues, spec: CommandSpec, positionals: reado
     exclude: stringsOf(values, "exclude").map((text) => ({ text, selector: termOf("exclude", text) })),
     out: stringOf(values, "out"),
     json: flagOf(values, "json"),
+    refusals,
+    twin,
+    insights,
+    contexts,
   };
 }
 

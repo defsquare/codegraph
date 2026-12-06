@@ -1,0 +1,17 @@
+{
+  "openapi": "orders.openapi.yaml",
+  "model": "orders.domain",
+  "errors": {
+    "code": "\\(([A-Z][A-Z0-9_]*)\\)\\s*$",
+    "kinds": { "not-found": { "status": 404, "code": "{ENTITY}_NOT_FOUND" } }
+  },
+  "resources": {
+    "Order": { "members": { "id": "id", "state": "state" } }
+  },
+  "operations": {
+    "complete_order": { "command": "CompleteOrder", "arguments": { "order": "path.id" }, "status": 200 },
+    "ship_order": { "command": "ShipOrder", "operation": "ship", "arguments": { "order": "path.id" } },
+    "cancel_order": { "unbound": "cancelling is not in the model yet" },
+    "get_order": { "read": "Order", "id": "path.id" }
+  }
+}

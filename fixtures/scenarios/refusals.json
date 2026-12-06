@@ -1,0 +1,44 @@
+{
+  "kind": "codegraph.refusals/1",
+  "commands": [
+    {
+      "command": "CompleteOrder",
+      "operation": "Order.complete",
+      "refusals": [
+        { "kind": "precondition", "name": "signedIn", "reason": "Sign in first (UNAUTHORIZED)", "code": "UNAUTHORIZED" },
+        { "kind": "precondition", "name": "noteIsShort", "reason": "The note is too long (INPUT_INVALID)", "code": "INPUT_INVALID" },
+        { "kind": "not-found", "reason": "No Order with this id", "code": "ORDER_NOT_FOUND", "statedIn": "Order" },
+        { "kind": "precondition", "name": "notCompleted", "reason": "The order is already completed (ORDER_ALREADY_COMPLETED)", "code": "ORDER_ALREADY_COMPLETED" },
+        { "kind": "not-in-state", "reason": "Order is done, not open", "code": "ORDER_ALREADY_COMPLETED", "statedIn": "Order.state" },
+        { "kind": "invariant", "name": "notNegative", "reason": "An amount cannot be negative (AMOUNT_NEGATIVE)", "code": "AMOUNT_NEGATIVE", "statedIn": "Money" },
+        { "kind": "invariant", "name": "wholeRecord", "reason": "An order is read whole (CORRUPT_ROW)", "code": "CORRUPT_ROW", "statedIn": "Order" }
+      ]
+    },
+    {
+      "command": "ShipOrder",
+      "operation": "shipExpress",
+      "refusals": [{ "kind": "precondition", "name": "expressAvailable", "reason": "Express shipping is not available (EXPRESS_UNAVAILABLE)", "code": "EXPRESS_UNAVAILABLE" }]
+    },
+    {
+      "command": "NotifyCustomer",
+      "operation": "Customer.notify",
+      "refusals": [{ "kind": "precondition", "name": "hasAddress", "reason": "The order has no address to write to (MAIL_REJECTED)", "code": "MAIL_REJECTED" }]
+    },
+    {
+      "command": "ShipOrder",
+      "operation": "ship",
+      "refusals": [
+        { "kind": "precondition", "name": "isCompleted", "reason": "Only a completed order ships (ORDER_NOT_COMPLETED)", "code": "ORDER_NOT_COMPLETED" },
+        { "kind": "not-found", "reason": "No Order with this id", "code": "ORDER_NOT_FOUND", "statedIn": "Order" }
+      ]
+    },
+    {
+      "command": "CancelOrder",
+      "operation": "Order.cancel",
+      "refusals": [
+        { "kind": "precondition", "name": "idGiven", "reason": "An order id is required (INPUT_INVALID)", "code": "INPUT_INVALID" },
+        { "kind": "precondition", "name": "cancellable", "reason": "This order cannot be cancelled (CANCEL_FORBIDDEN)", "code": "CANCEL_FORBIDDEN" }
+      ]
+    }
+  ]
+}
