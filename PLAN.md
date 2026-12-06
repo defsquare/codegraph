@@ -11086,6 +11086,16 @@ Ruled on 2026-12-05, once the runs of §31.16 were read:
     answers; `--max-tokens` as typed still wins.
 18. **`domain contexts` is called for real,** on both models.
 
+Ruled on 2026-12-06, once the built state of §31.16 was read:
+
+19. **`main` takes rulings 15 to 17,** pushed.
+20. **The red run is repaired here:** CI's Node is fetched, the failure
+    reproduced, the statement fixed.
+21. **`no-provider` stays a finding under `observed`** (the panel's
+    question 2).
+22. **The rule that lets a tool refuse an observed model stands as
+    worded** (question 7). With 21 and 22, Specy's two branches merge.
+
 Set aside for the moment, by the owner: **operations in the navigator's
 panel.** navigator.json gives members no id, so an operation's reading
 has no panel and is read through `insights --id`.
@@ -11614,6 +11624,40 @@ Built after the rulings 13 to 18 of §31.14, on 2026-12-05:
   navigator 57, scm 56, behaviour 31, none failing; the single-executable
   image passes its gates. On `feat/m31-followups`, not pushed.
 
+Built after the rulings 19 to 22 of §31.14, on 2026-12-06:
+
+- **The red run** (ruling 20; `72f26fe`). Reproduced on Node 22.23.5,
+  whose SQLite is 3.54.1 (Node 22.22.2 holds 3.51.2). That SQLite counts
+  the CTE and view references a statement expands while it prepares it
+  and refuses the statement at 1000; measured there, a reference costs
+  between 2 and 3, and a CTE is copied at each place it is read,
+  `MATERIALIZED` or not. `entry-points.sql` read `found` five times,
+  each copy reading `uncalled` three times: 252 references before
+  `318fe69`, 312 with its arm, and the statement written before it
+  fails as well once `found` is read seven times. The cause is the
+  shape, not the arm. Each arm of `found` now carries its layer's
+  strength and one window keeps the strongest per entity: 64
+  references, the same rows in the same order (the oracle against
+  `applyBoundaries` and the page's tables hold). A test counts each
+  plugin query's references from its text against a budget of 150
+  (the next largest, `residue.sql`, is at 81), so the failure shows on
+  any Node. The Java job's failure was a download; nothing of it is in
+  the tree.
+- **The gate** on `72f26fe`: every TypeScript suite on both Nodes, one
+  package at a time (CLI 2472 tests, the others as in the list above,
+  none failing), typecheck, the single-executable image and its gates.
+  Run while another build loaded the machine, fourteen tests of the
+  analyzer and the CLI ran over their five-second limit; alone they
+  pass.
+- **`main`** (ruling 19) takes `feat/m31-followups` by a merge commit,
+  pushed.
+- **Specy** (rulings 21 and 22): `main` of its metamodels is `2d7ffd6`
+  and `main` of its skills `cee4983`, both fast-forwards, pushed; the
+  skills' `dist/`, rebuilt from the merged metamodels, does not differ.
+  What follows there (synthesis's fixtures, which must skip the two
+  observed examples since they share the name of its orders model; the
+  site's copies; the app's bundle) is Specy's.
+
 ## 32. Milestones
 
 | # | Milestone | Definition of done |
@@ -11712,7 +11756,7 @@ Built after the rulings 13 to 18 of §31.14, on 2026-12-05:
 | M31e | Domain — the lowering, structure | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.7): `@codegraph/domain` over the Data & Operation model and the readings; modules, concepts, fields, references, identity, the basis; `codegraph domain`; the Java fixture's `model.domain` |
 | M31f | Domain — the lowering, behaviour | built (§31.16 as built), on `feat/m31-domain-model`, with the directory fold and `codegraph domain`; as planned (§31.7): owners, operations, preconditions joined to rules and throw sites, events, invariants, state machines, commands and queries from entry points, the closed list of findings |
 | M31g | Domain — contexts | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.8): `codegraph.contexts/1`, proposed by a model (`domain contexts`, no provider called yet), ruled by a person; the map's positions from the import graph |
-| M31h | Domain — Specy's side | built (§31.16 as built), on two branches of Specy's repositories, not merged (the owner's, with the panel's review): an `observed` level, `opaque`, quoted names and ten recomputable findings in `.domain`; `domain-extract-from-code` tightens the lowered file |
+| M31h | Domain — Specy's side | built (§31.16 as built), merged into `main` of Specy's metamodels and skills on 2026-12-06 (rulings 21 and 22 of §31.14): an `observed` level, `opaque`, quoted names and ten recomputable findings in `.domain`; `domain-extract-from-code` tightens the lowered file |
 | M31i | Domain — two live runs | run (§31.16 as built): PetClinic and the TypeScript corpus under prompt 3, both lowered and accepted by Specy's validator; the census again, the estimate refitted; the owner's reading of twenty elements of each `.domain` is still owed |
 
 ## 33. Decisions made in this plan (deltas vs. the design doc)
