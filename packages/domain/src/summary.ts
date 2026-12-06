@@ -24,6 +24,7 @@ export interface Tally {
   qualifiedNames: number;
   owners: DomainSummary["owners"];
   implied: DomainSummary["implied"];
+  readonly unwrapped: Record<string, number>;
 }
 
 function opaqueIn(type: DomainType): number {
@@ -117,12 +118,17 @@ export function summarize(contexts: readonly ContextDecl[], tally: Tally, contex
     emits,
     invariants,
     stateMachines,
-    implied: { ...tally.implied },
+    implied: { ...tally.implied, afterOperation: { ...tally.implied.afterOperation } },
+    unwrapped: { ...tally.unwrapped },
     contextsFile,
   };
 }
 
 const plural = (count: number, noun: string, many = `${noun}s`): string => `${count} ${count === 1 ? noun : many}`;
+
+/** Who named the implied commands or queries: a reading, or the entry point's operation, its own code name (M31j). */
+const namedBy = (total: number, afterOperation: number): string =>
+  total === 0 ? "" : ` (${total - afterOperation} named by the reading, ${afterOperation} after their operation)`;
 
 /** The summary as the lines `codegraph domain` will write on stderr. */
 export function formatSummary(summary: DomainSummary): string[] {
@@ -140,12 +146,18 @@ export function formatSummary(summary: DomainSummary): string[] {
     `behaviour: ${plural(summary.operations, "operation")} (owners: ${summary.owners["rule 1"]} by rule 1, ${summary.owners["rule 2"]} by rule 2, ` +
       `${summary.owners["rule 3"]} by rule 3, ${summary.owners["rule 4"]} by rule 4), ${plural(summary.preconditions, "precondition")}, ` +
       `${summary.emits} emits, ${plural(summary.invariants, "invariant")}, ${plural(summary.stateMachines, "state machine")}.`,
-    `implied: ${plural(summary.implied.commands, "command")}, ${plural(summary.implied.queries, "query", "queries")}, ` +
+    `implied: ${plural(summary.implied.commands, "command")}${namedBy(summary.implied.commands, summary.implied.afterOperation.commands)}, ` +
+      `${plural(summary.implied.queries, "query", "queries")}${namedBy(summary.implied.queries, summary.implied.afterOperation.queries)}, ` +
       `${plural(summary.implied.errorEvents, "error event")}, ${plural(summary.implied.services, "service")} formed by a module.`,
   );
+  if (summary.implied.afterOperation.qualified > 0) {
+    lines.push(`implied names an operation's code name shares, printed with its type or module: ${summary.implied.afterOperation.qualified}.`);
+  }
   if (summary.contextsFile !== undefined) lines.push(...contextsLines(summary.contextsFile));
   const written = FINDING_CODES.filter((code) => (summary.findings[code] ?? 0) > 0).map((code) => `${summary.findings[code]} ${code}`);
   lines.push(`findings written: ${written.length === 0 ? "none" : written.join(", ")}.`);
+  const unwrapped = Object.keys(summary.unwrapped).sort().map((name) => `${summary.unwrapped[name]} ${name}`);
+  if (unwrapped.length > 0) lines.push(`printed without their asynchronous wrapper, asynchrony being no domain fact: ${unwrapped.join(", ")}.`);
   if (summary.qualifiedNames > 0) lines.push(`element names two structs share, printed with their module: ${summary.qualifiedNames}.`);
   for (const reason of NOT_LOWERED_REASONS) {
     const count = summary.notLowered[reason];

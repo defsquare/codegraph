@@ -69,6 +69,7 @@ explain plan: 77 units in 8 layers
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
   rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
+  cap: 8 000 completion tokens per unit a call answers (the default; a cycle of n units: n × 8 000); --max-tokens N sets one per call
   total: 68 calls, ~179882 prompt tokens in, ~50725 completion tokens out
 ```
 

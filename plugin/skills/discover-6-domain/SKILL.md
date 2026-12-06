@@ -163,7 +163,9 @@ these words: start from `.codegraph/$ROOT.domain`, a model lowered by
 codegraph at the `observed` level; each element and clause says what it
 rests on after `// source:` — `declared` a fact of the code, `derived`
 computed from facts, `claimed` step 5's answer, to confirm with a domain
-expert; each `// FINDING:` is a question to resolve; each `opaque "…"`
+expert; a `derived` command or query named like an operation
+(`@"showOwner"`) carries the code's name because the answer gave none, to
+rename in the domain's words; each `// FINDING:` is a question to resolve; each `opaque "…"`
 predicate is to be written as an expression; `.codegraph/reports/$ROOT.domain-summary.txt`
 says what was not lowered. The workspace is `.codegraph/` (`discovery.json`);
 the dossiers are `.codegraph/$ROOT.domain-facts.json`; the source root is

@@ -644,7 +644,8 @@ text). The model calls go through one of three adapters of one port
 `--provider claude-code` needs an installed and logged-in Claude Code and no
 key — it runs the CLI in headless mode (`claude -p`), one process per call, so
 `--concurrency N` is N processes and `--max-tokens` does not apply (the CLI has
-no output cap; the flag is noted and ignored). The binary is `--claude-path
+no output cap; the default below is not sent, and a typed flag is noted and
+ignored). The binary is `--claude-path
 FILE` (which implies `claude-code` under `auto`, and is refused with a key
 provider), else `CLAUDE_CODE_PATH`, else `claude` on `PATH`, else the known
 install locations; naming one that does not exist is an error, never a
@@ -673,8 +674,17 @@ interactive terminal it is required. A unit that could not be explained exits
 `3` and leaves a failure record (`t:"f"`: entity, reason, HTTP status) in the
 side-car; `--retry-failed` redoes just those units and their direct
 dependents. A `401`/`402`/`403` aborts the run instead of failing every
-remaining unit the same way; `--max-tokens N` caps what one answer may cost,
-which on a prepaid account is what keeps a low balance from refusing every call.
+remaining unit the same way. Every call carries an output cap, which on a
+prepaid account is what keeps a low balance from refusing every call: by
+default 8 000 completion tokens per unit the call answers (a cycle of n units
+asked together: n × 8 000), `--max-tokens N` instead caps every call at N. The
+plan, the estimate and the question before a run say which in one line
+(`cap: …`). The default was measured on two corpora with one model, where no
+answer that was not a runaway passed 4 421 tokens; a reasoning model spends
+its reasoning inside the cap and may need `--max-tokens`. An answer cut at the
+cap fails its unit (`--retry-failed` redoes it); the cap is in no fingerprint,
+so changing it asks nothing again. `boundaries propose` and `domain contexts`
+keep no default cap. Design record: [insights.md](insights.md) IN-9.
 Each unit is also asked for the meaning of the words its names spell (`words`:
 its own name, an operation's parameters, a type's fields, split as `vocabulary`
 splits them), and a module reconciles what its types said into a `glossary`

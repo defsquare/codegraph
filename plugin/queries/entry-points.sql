@@ -56,29 +56,29 @@ uncalled(ref, type, name) AS MATERIALIZED (
      AND (p.id IS NULL OR p.trait_set_id NOT IN (SELECT trait_set_id FROM operation))
      AND e.id NOT IN (SELECT ref FROM called)
      AND e.id NOT IN (SELECT ref FROM overriding)),
-found(ref, id, layer, evidence, stimulus, arguments) AS MATERIALIZED (
-  SELECT x.from_id, NULL, 'annotation', a.name, w.stimulus, x.arguments
+found(ref, id, layer, strength, evidence, stimulus, arguments) AS MATERIALIZED (
+  SELECT x.from_id, NULL, 'annotation', 1, a.name, w.stimulus, x.arguments
     FROM by_annotation w
     JOIN entity a     ON a.name = w.name
     JOIN edge x       ON x.to_id = a.id
     JOIN edge_kind ek ON ek.id = x.kind_id AND ek.name = 'annotationUse'
   UNION ALL
-  SELECT u.ref, NULL, 'supertype', s.name, w.stimulus, NULL
+  SELECT u.ref, NULL, 'supertype', 2, s.name, w.stimulus, NULL
     FROM by_supertype w
     JOIN entity s   ON s.name = w.name
     JOIN above a    ON a.super = s.id
     JOIN uncalled u ON u.type = a.type
   UNION ALL
-  SELECT n.ref, w.id, 'by hand', NULL, w.stimulus, NULL
+  SELECT n.ref, w.id, 'by hand', 3, NULL, w.stimulus, NULL
     FROM by_hand w
     LEFT JOIN node n ON n.id = w.id
   UNION ALL
-  SELECT u.ref, NULL, 'type name', w.pattern, w.stimulus, NULL
+  SELECT u.ref, NULL, 'type name', 4, w.pattern, w.stimulus, NULL
     FROM by_type_name w
     JOIN entity t   ON t.name GLOB w.pattern
     JOIN uncalled u ON u.type = t.id
   UNION ALL
-  SELECT u.ref, NULL, 'no caller', NULL, w.stimulus, NULL
+  SELECT u.ref, NULL, 'no caller', 5, NULL, w.stimulus, NULL
     FROM uncalled u
     LEFT JOIN by_name w ON w.name = u.name
    -- a name the language itself calls is not a stimulus, unless the table says so
@@ -88,21 +88,9 @@ SELECT coalesce(n.id, f.id) AS entry_point, n.kind, f.layer, f.evidence, f.stimu
        (SELECT count(*) FROM dep o
          WHERE o.from_ref = f.ref AND o.kind = 'invocation') AS calls,
        f.arguments
-  FROM found f
+  -- found is read ONCE: SQLite copies a CTE at each place it is read, and refuses a statement that copies too much
+  FROM (SELECT *, min(strength) OVER (PARTITION BY ref) AS strongest FROM found) f
   LEFT JOIN node n ON n.ref = f.ref
- WHERE f.layer = 'annotation'
-    OR (f.layer = 'supertype'
-        AND f.ref NOT IN (SELECT ref FROM found WHERE layer = 'annotation'))
-    OR (f.layer = 'by hand'
-        AND (f.ref IS NULL OR f.ref NOT IN (
-              SELECT ref FROM found WHERE layer IN ('annotation', 'supertype'))))
-    OR (f.layer = 'type name'
-        AND f.ref NOT IN (SELECT ref FROM found
-                           WHERE layer IN ('annotation', 'supertype', 'by hand')
-                             AND ref IS NOT NULL))
-    OR (f.layer = 'no caller'
-        AND f.ref NOT IN (SELECT ref FROM found
-                           WHERE layer <> 'no caller' AND ref IS NOT NULL))
- ORDER BY CASE f.layer WHEN 'annotation' THEN 1 WHEN 'supertype' THEN 2
-                       WHEN 'by hand' THEN 3 WHEN 'type name' THEN 4 ELSE 5 END,
-          f.stimulus IS NULL, calls DESC, entry_point, f.evidence;
+ -- an entity is listed under the strongest layer that found it; an id nobody declares has no entity and stays
+ WHERE f.ref IS NULL OR f.strength = f.strongest
+ ORDER BY f.strength, f.stimulus IS NULL, calls DESC, entry_point, f.evidence;

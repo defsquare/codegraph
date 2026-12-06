@@ -30,6 +30,7 @@ import {
 } from "@codegraph/analyzer";
 import { formatJson, tableCells } from "../src/commands/query.js";
 import { DOCS_ROOT, REPO_ROOT, fences, pageCommandTables, pageSql, queryFiles, readDoc, type QueryFile } from "./plugin-support.js";
+import { expansions } from "./sql-expansions.js";
 
 /**
  * THE PAGES AND THE SKILLS RUN THE SAME SQL (PLAN.md §24.4, §24.8).
@@ -274,6 +275,22 @@ describe("a query file is a header and one statement that reads", () => {
     expect([...shape.params].sort()).toEqual([...file.parameters].sort());
     expect(file.statement.endsWith(";")).toBe(true);
     expect(existsSync(join(DOCS_ROOT, file.page)), `${file.name}.sql names a page that does not exist: ${file.page}`).toBe(true);
+  });
+});
+
+describe("no statement makes SQLite expand more references than it accepts", () => {
+  // SQLite 3.54 refuses a statement at 1000 counted expansions, a reference costing 2 to 3 (sql-expansions.ts).
+  const BUDGET = 150;
+
+  it("counts a CTE read twice as two expansions of everything it reads", () => {
+    const sql = "WITH a AS (SELECT 1 FROM dep), b AS (SELECT 1 FROM a JOIN a x), r(n) AS (SELECT 1 UNION SELECT n FROM r JOIN b) SELECT 1 FROM b JOIN r -- FROM a";
+    // a = 1 + dep; b = 1 + 2a = 5; r = 1 + b = 6 (its own name is the recursion, not a reference)
+    expect(expansions(sql, ["dep"])).toBe(11);
+    expect(expansions("SELECT 'FROM dep' FROM node", ["node", "dep"])).toBe(1);
+  });
+
+  it.each(QUERIES.map((file) => [file.name, file] as const))("%s.sql stays under the budget", (_name, file) => {
+    expect(expansions(file.statement, ["node", "dep"])).toBeLessThanOrEqual(BUDGET);
   });
 });
 

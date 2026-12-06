@@ -11067,6 +11067,35 @@ Ruled later the same day, once M31a to M31f and the command were built
 12. **A prompt-3 operation's label in a list** is `handles <name>`, else
     `safe` or `unsafe`, as built.
 
+Ruled on 2026-12-05, once the runs of §31.16 were read:
+
+13. **`main` takes the phase** by a merge commit, pushed. Specy's two
+    branches wait on the owner's answers to the panel's questions 2
+    (`no-provider`) and 7 (the wording of the rule that lets a tool refuse
+    an observed model).
+14. **The owner reads twenty elements of each text** from a sheet that
+    sets each beside the source lines its anchor names.
+15. **An entry point whose reading names no command or query is named
+    after its operation,** with no call. Asking `handles` of queries too is
+    a prompt change, folded into the next one and not paid for alone.
+16. **A TypeScript `Promise<T>` prints as `T`:** asynchrony is no domain
+    fact. An optional type in a signature goes to Specy's panel with the
+    eight questions. The named types the text does not declare (36% of the
+    corpus's opaque texts) wait on the owner's reading.
+17. **A completion is capped by default:** 8,000 tokens per unit a call
+    answers; `--max-tokens` as typed still wins.
+18. **`domain contexts` is called for real,** on both models.
+
+Ruled on 2026-12-06, once the built state of §31.16 was read:
+
+19. **`main` takes rulings 15 to 17,** pushed.
+20. **The red run is repaired here:** CI's Node is fetched, the failure
+    reproduced, the statement fixed.
+21. **`no-provider` stays a finding under `observed`** (the panel's
+    question 2).
+22. **The rule that lets a tool refuse an observed model stands as
+    worded** (question 7). With 21 and 22, Specy's two branches merge.
+
 Set aside for the moment, by the owner: **operations in the navigator's
 panel.** navigator.json gives members no id, so an operation's reading
 has no panel and is read through `insights --id`.
@@ -11494,6 +11523,141 @@ Built after the rulings 6 to 12 of §31.14, the same day:
   `domain --contexts`. eslint over the packages reports the six errors
   of the base commit and no other.
 
+Built after the rulings 13 to 18 of §31.14, on 2026-12-05:
+
+- **`main`** (ruling 13) is `2829064`, the merge of `5aab364` into
+  `318fe69` (a fix of the owner's the branch did not hold), made in a
+  worktree of its own: the checkout was mid-merge in another hand, which
+  has since put M32a on `feat/m31-domain-model`. The whole gate passed on
+  it before the push (the figures of the last bullet below, less what
+  rulings 15 to 17 added). On GitHub the run is red for two reasons of
+  before: the plugin's SQL (129 tests of the CLI) is refused by the SQLite
+  of Node 22.23.5, "VIEWs and/or subqueries nested too deep", since
+  `318fe69` added a subquery to `entry-points.sql`, and passes here on
+  Node 22.22.2; the Java job could not download its Maven wrapper.
+  Neither is repaired.
+- **The default cap** (ruling 17; `631d892`, `9f4f961`).
+  `DEFAULT_MAX_TOKENS_PER_UNIT`, 8,000, in `args.ts`. A request carries
+  the number of units its prompt asks (`CompletionRequest.units`: 1, a
+  cycle's members, a chunk's when a cycle is split), and the CLI sends
+  8,000 times that where no `--max-tokens` is typed; a typed one is sent
+  on every call as before. Claude Code has no cap and gets none; the note
+  that the flag is ignored prints only when it is typed. The plan, the
+  estimate and the question before a run print one `cap:` line; their
+  JSON does not carry it. It enters no fingerprint, store or side-car: a
+  store answered under one cap plans no unit under another. `boundaries
+  propose` and `domain contexts` keep no default. Its basis, on the two
+  stores of M31i (4,275 answered calls, one model):
+
+  | | PetClinic | TypeScript corpus |
+  |---|---|---|
+  | median completion | 727 | 776 |
+  | p99.9 | 2,682 | 4,174 |
+  | largest | 2,682 | 4,421 |
+  | calls answering a cycle | none | 4, the largest of 5 units, 4,227 tokens |
+
+  A reasoning model spends its reasoning inside the cap and may need the
+  flag: said in IN-9 and in the help.
+- **An entry named after its operation** (ruling 15; `83b6769`). An
+  inbound entry whose reading gives no name, or one that says nothing,
+  implies its command or query under the operation's code name, basis
+  `derived`, its kind decided as before. These names are settled after
+  every name a reading gave and all at once: the operation's name, then
+  `Type.name`, then `module.Type.name`, every holder of a shared spelling
+  moving together; one that still clashes is counted. The summary tells
+  the two apart. An entry with no reading of its own stays counted.
+- **`Promise<T>` as `T`** (ruling 16; `6580955`, docs `22ef528`). A row of
+  the domain's own type table, `async`; `.dataop` keeps every byte. A
+  `Promise<void>` returns nothing. The summary counts the positions.
+  Java's `CompletableFuture`, C#'s `Task` and the like have no row.
+- **No snapshot moved** for either: no fixture holds an entry whose
+  reading names none, and the TypeScript fixture's one `Promise` is never
+  printed. Unit tests pin both rules.
+- **The two contexts calls** (ruling 18), `openai/gpt-5.6-luna`, about
+  $0.015 for both (estimated $0.018):
+
+  | | PetClinic | TypeScript corpus |
+  |---|---|---|
+  | prompt + completion | 997 + 1,190 | 47,751 + 2,626 |
+  | proposed | 3 contexts, 2 map entries, 2 subdomains | 11 contexts (69 module patterns), 21 map entries, no subdomain |
+  | dropped on receipt | none | 2: a duplicate map entry, a pattern naming a module another context names |
+
+  - *On the corpus the file is refused at level `directory`* (12 faults):
+    its code is layered, a directory holds one file per business area,
+    and the proposal names files, so the fold gives one module to several
+    contexts. At level `module` it is taken: 12 contexts, the twelfth
+    named after the model for the 15 modules none names. `domain
+    contexts` is not told the level the text will be lowered at.
+  - *Two thirds of the proposed map has no import under it:* of 21
+    entries, 5 have a position the import graph gives, 14 lie between
+    contexts with no import either way and 2 between contexts that
+    import each other; 7 dependencies between contexts have no entry.
+  - *On PetClinic* each code module is a context, the shared model a
+    shared kernel of the two others. Specy warns that a context models no
+    subdomain where the organization declares some.
+- **Lowered again,** with the contexts where they are taken, and accepted
+  by Specy's validator with no error:
+
+  | | PetClinic, before → after | Corpus, before → after |
+  |---|---|---|
+  | commands | 3 → 5 | 111 → 184 |
+  | queries | 1 → 12 | 3 → 77 |
+  | named after their operation | 13 | 147 |
+  | fields, opaque among them | 31, 9 → 46, 16 | 725, 356 → 909, 536 |
+  | opaque texts in all | 57 → 60 | 2,006 → 1,856 |
+  | `Promise` positions unwrapped | none | 395 |
+  | Specy's findings | 61 → 88 | 2,151 → 2,222 |
+
+  The share of opaque fields rises on both: an implied command or query
+  brings its entry's parameters as fields, and a controller's are the
+  framework's. On PetClinic a fourth module prints, the system package,
+  for its two entries.
+- **The sheets** (ruling 14): `reading-sheet.md` beside each kept model,
+  twenty elements spread over the kinds (structure, commands, queries,
+  events, a repository, a service, operations, a precondition, an
+  invariant), each with its text, its source lines and its findings. The
+  reading is the owner's.
+- **The gate on the tree that holds rulings 15 to 17** (`8c943ef`):
+  typecheck over the 17 packages; CLI 2449 tests, analyzer 1217, insights
+  817, core 708, domain 565, vocabulary 381, dataop 206, viz 169,
+  navigator-ui 157, llm 139, the TypeScript extractor 138, city 132,
+  navigator 57, scm 56, behaviour 31, none failing; the single-executable
+  image passes its gates. On `feat/m31-followups`, not pushed.
+
+Built after the rulings 19 to 22 of §31.14, on 2026-12-06:
+
+- **The red run** (ruling 20; `72f26fe`). Reproduced on Node 22.23.5,
+  whose SQLite is 3.54.1 (Node 22.22.2 holds 3.51.2). That SQLite counts
+  the CTE and view references a statement expands while it prepares it
+  and refuses the statement at 1000; measured there, a reference costs
+  between 2 and 3, and a CTE is copied at each place it is read,
+  `MATERIALIZED` or not. `entry-points.sql` read `found` five times,
+  each copy reading `uncalled` three times: 252 references before
+  `318fe69`, 312 with its arm, and the statement written before it
+  fails as well once `found` is read seven times. The cause is the
+  shape, not the arm. Each arm of `found` now carries its layer's
+  strength and one window keeps the strongest per entity: 64
+  references, the same rows in the same order (the oracle against
+  `applyBoundaries` and the page's tables hold). A test counts each
+  plugin query's references from its text against a budget of 150
+  (the next largest, `residue.sql`, is at 81), so the failure shows on
+  any Node. The Java job's failure was a download; nothing of it is in
+  the tree.
+- **The gate** on `72f26fe`: every TypeScript suite on both Nodes, one
+  package at a time (CLI 2472 tests, the others as in the list above,
+  none failing), typecheck, the single-executable image and its gates.
+  Run while another build loaded the machine, fourteen tests of the
+  analyzer and the CLI ran over their five-second limit; alone they
+  pass.
+- **`main`** (ruling 19) takes `feat/m31-followups` by a merge commit,
+  pushed.
+- **Specy** (rulings 21 and 22): `main` of its metamodels is `2d7ffd6`
+  and `main` of its skills `cee4983`, both fast-forwards, pushed; the
+  skills' `dist/`, rebuilt from the merged metamodels, does not differ.
+  What follows there (synthesis's fixtures, which must skip the two
+  observed examples since they share the name of its orders model; the
+  site's copies; the app's bundle) is Specy's.
+
 ## 32. Milestones
 
 | # | Milestone | Definition of done |
@@ -11592,7 +11756,7 @@ Built after the rulings 6 to 12 of §31.14, the same day:
 | M31e | Domain — the lowering, structure | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.7): `@codegraph/domain` over the Data & Operation model and the readings; modules, concepts, fields, references, identity, the basis; `codegraph domain`; the Java fixture's `model.domain` |
 | M31f | Domain — the lowering, behaviour | built (§31.16 as built), on `feat/m31-domain-model`, with the directory fold and `codegraph domain`; as planned (§31.7): owners, operations, preconditions joined to rules and throw sites, events, invariants, state machines, commands and queries from entry points, the closed list of findings |
 | M31g | Domain — contexts | built (§31.16 as built), on `feat/m31-domain-model`; as planned (§31.8): `codegraph.contexts/1`, proposed by a model (`domain contexts`, no provider called yet), ruled by a person; the map's positions from the import graph |
-| M31h | Domain — Specy's side | built (§31.16 as built), on two branches of Specy's repositories, not merged (the owner's, with the panel's review): an `observed` level, `opaque`, quoted names and ten recomputable findings in `.domain`; `domain-extract-from-code` tightens the lowered file |
+| M31h | Domain — Specy's side | built (§31.16 as built), merged into `main` of Specy's metamodels and skills on 2026-12-06 (rulings 21 and 22 of §31.14): an `observed` level, `opaque`, quoted names and ten recomputable findings in `.domain`; `domain-extract-from-code` tightens the lowered file |
 | M31i | Domain — two live runs | run (§31.16 as built): PetClinic and the TypeScript corpus under prompt 3, both lowered and accepted by Specy's validator; the census again, the estimate refitted; the owner's reading of twenty elements of each `.domain` is still owed |
 
 ## 33. Decisions made in this plan (deltas vs. the design doc)

@@ -26,6 +26,7 @@ explain plan: 77 units in 8 layers
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
   rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
+  cap: 8 000 completion tokens per unit a call answers (the default; a cycle of n units: n × 8 000); --max-tokens N sets one per call
   total: 68 calls, ~179882 prompt tokens in, ~50725 completion tokens out
 
 llm         L0 operation java:com.acme.order.adapter/LedgerAdapter.<init>() calls=1 ~2723tok
@@ -108,6 +109,18 @@ dependents' prompts as NOT EXPLAINED — and, when there are some, what the next
 **Combine them:** scope to one package, estimate, then run. That is the cheapest
 way to see whether the output is worth paying for on the rest of the corpus.
 
+**What one call may cost.** Every call carries an output cap, and the plan says
+which (`cap: …`). By default it is 8 000 completion tokens per unit the call
+answers — a cycle of n units asked together gets n × 8 000. On two live runs
+(4 275 calls, `openai/gpt-5.6-luna`) no answer passed 4 421 tokens except a
+handful of runaway loops, which a cap stops early and `--retry-failed` redoes.
+A prepaid account reserves each call's cap while it is in flight, so the cap is
+also what keeps a low balance from refusing calls (`402`). `--max-tokens N`
+sets one cap for every call instead: raise it for a reasoning model, which
+spends its reasoning inside the cap, or for a walk that asks long answers. The
+cap is in no fingerprint: changing it asks nothing again. It does not apply to
+`--provider claude-code`, which has no output cap.
+
 ## Directories: what they add, and when to turn them off
 
 On a model whose files are written in directories (TypeScript, Python and Elixir),
@@ -127,6 +140,7 @@ codegraph explain fixtures/typescript/expected/model.jsonl --src fixtures/typesc
   directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
   rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~1885 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
+  cap: 8 000 completion tokens per unit a call answers (the default; a cycle of n units: n × 8 000); --max-tokens N sets one per call
 
   level        calls   input tokens  output tokens
   operation       48        139 633         37 785

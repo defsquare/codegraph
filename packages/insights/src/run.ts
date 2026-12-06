@@ -72,6 +72,11 @@ export interface CompletionRequest {
   readonly user: string;
   readonly schemaName: string;
   readonly jsonSchema: JsonSchema;
+  /**
+   * How many units the call answers: 1, or the cycle members one prompt asks together (a chunk's, past
+   * `maxScc`). What a per-unit output cap scales with; absent on a call that answers no unit (a proposal).
+   */
+  readonly units?: number;
 }
 
 export interface Completion {
@@ -327,7 +332,7 @@ export async function executeRun<R extends WalkRecord = InsightRecord>(
     try {
       for (const prompt of prompts) {
         const jsonSchema = strictJsonSchema(responseSchemaOf(spec, unit.level, prompt.shape));
-        const request: CompletionRequest = { model: step.model, system: prompt.system, user: prompt.user, schemaName: prompt.schemaName, jsonSchema };
+        const request: CompletionRequest = { model: step.model, system: prompt.system, user: prompt.user, schemaName: prompt.schemaName, jsonSchema, units: prompt.memberIds.length };
         let completion = await complete(request);
         calls += 1;
         addUsage(stepUsage, completion.usage);

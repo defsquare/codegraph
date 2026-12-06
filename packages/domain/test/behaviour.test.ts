@@ -4,7 +4,7 @@ import { lower as lowerDataOp } from "@codegraph/dataop";
 import type { ElementDecl, DomainModel, OperationDecl, Reading } from "../src/index.js";
 import { agreementViolations, closureViolations, lexicalViolations, realizationViolations } from "../src/properties.js";
 import { edge, field, graphOf, javaStubs, lowered, method, moduleReading, named, operationReading, param, pkg, primitive, type, typeReading, readingsOf } from "./toy.js";
-import { lower, print } from "../src/index.js";
+import { formatSummary, lower, print } from "../src/index.js";
 
 /**
  * PLAN.md §31.7, the rows that are behaviour (M31f), each on a hand-built graph written to produce it:
@@ -444,11 +444,12 @@ describe("a name that says nothing is no name (`none`, `n/a`…): read as no han
   const model = lower(graphOf(functions), readingsOf(sayNothing), { boundaries: BOUNDARIES });
   const text = print(model);
 
-  it("implies no command and no query from the entry point; counts it under the reading that names none", () => {
+  it("takes no element name from it: the entry point's element is named after its operation, as when the reading names none", () => {
     const names = elements(model).map((item) => item.name.trim().toLowerCase());
     for (const word of ["none", "n/a"]) expect(names).not.toContain(word);
     expect(text).not.toMatch(/@"\s*none\s*"|N\/A/iu);
-    expect(model.summary.notLowered["entry point: its reading names no command or query"]).toBe(2);
+    expect(element(model, "open")).toMatchObject({ kind: "query", evidence: { basis: "derived" } });
+    expect(element(model, "credit")).toMatchObject({ kind: "command", evidence: { basis: "derived" } });
     expect(model.summary.notLowered["handles: a command no type declares, and no entry point implies"]).toBeUndefined();
     // The entry point that names a real command still implies it.
     expect(element(model, "AuditBank").kind).toBe("command");
@@ -474,6 +475,139 @@ describe("a name that says nothing is no name (`none`, `n/a`…): read as no han
     expect(emitted.summary.notLowered["emits: no event, and a name that says nothing"]).toBe(3);
     expect(emitted.summary.findings["implied-event"]).toBeUndefined();
     expect(lexicalViolations(printed)).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Entry points whose reading names no command or query: named after their operation (the owner's ruling, M31j).
+// ---------------------------------------------------------------------------
+const WEB = "java:com.acme.web";
+const OWN = `${WEB}/Owner`;
+const OC = `${WEB}/OwnerController`;
+const PC = `${WEB}/PetController`;
+const OC_CREATE = `${OC}.processCreationForm(com.acme.web.Owner)`;
+const PC_CREATE = `${PC}.processCreationForm(com.acme.web.Owner)`;
+const SHOW = `${OC}.showOwner(long)`;
+const SEARCH = `${OC}.search(java.lang.String)`;
+const PC_LIST = `${PC}.listOwners()`;
+const FIND_S = `${OC}.find(java.lang.String)`;
+const FIND_L = `${OC}.find(long)`;
+const WF = "Web.java";
+
+const web = {
+  entities: [
+    ...javaStubs(),
+    pkg(WEB, "com.acme.web"),
+    type(OWN, "Owner", WEB, { file: "Owner.java" }),
+    field(`${OWN}.name`, "name", OWN, { typeExpr: named("java:java.lang/String"), file: "Owner.java", line: 2 }),
+    type(OC, "OwnerController", WEB, { file: WF, line: 1 }),
+    type(PC, "PetController", WEB, { file: "Pet.java", line: 1 }),
+    method(OC_CREATE, "processCreationForm", OC, { params: [`${OC_CREATE}#owner`], file: WF, line: 3, endLine: 5 }),
+    param(`${OC_CREATE}#owner`, "owner", OC_CREATE, named(OWN)),
+    method(PC_CREATE, "processCreationForm", PC, { params: [`${PC_CREATE}#owner`], file: "Pet.java", line: 3, endLine: 5 }),
+    param(`${PC_CREATE}#owner`, "owner", PC_CREATE, named(OWN)),
+    method(SHOW, "showOwner", OC, { params: [`${SHOW}#id`], file: WF, line: 6 }),
+    param(`${SHOW}#id`, "id", SHOW, primitive("long")),
+    method(SEARCH, "search", OC, { params: [`${SEARCH}#q`], file: WF, line: 7 }),
+    param(`${SEARCH}#q`, "q", SEARCH, named("java:java.lang/String")),
+    method(PC_LIST, "listOwners", PC, { file: "Pet.java", line: 6 }),
+    method(FIND_S, "find", OC, { params: [`${FIND_S}#q`], file: WF, line: 8 }),
+    param(`${FIND_S}#q`, "q", FIND_S, named("java:java.lang/String")),
+    method(FIND_L, "find", OC, { params: [`${FIND_L}#id`], file: WF, line: 9 }),
+    param(`${FIND_L}#id`, "id", FIND_L, primitive("long")),
+  ],
+  edges: [
+    edge("access", OC_CREATE, `${OWN}.name`, { isRead: false, isWrite: true, receiver: "other", anchor: { file: WF, span: [4, 4] } }),
+    edge("access", PC_CREATE, `${OWN}.name`, { isRead: false, isWrite: true, receiver: "other", anchor: { file: "Pet.java", span: [4, 4] } }),
+  ],
+};
+
+const WEB_READINGS: Readonly<Record<string, Reading>> = {
+  [WEB]: moduleReading(),
+  [OWN]: typeReading("entity"),
+  [OC]: typeReading("applicationService"),
+  [PC]: typeReading("applicationService"),
+  [OC_CREATE]: operationReading({ name: "Create owner", safe: false }),
+  [PC_CREATE]: operationReading({ name: "Create pet", safe: false, handles: { command: null, name: "n/a" } }),
+  [SHOW]: operationReading({ name: "Show owner" }),
+  // The reading names a query; another entry's code name is that name.
+  [SEARCH]: operationReading({ name: "Search owners", handles: { command: null, name: "listOwners" } }),
+  [PC_LIST]: operationReading({ name: "List owners" }),
+  [FIND_S]: operationReading({ name: "Find by name" }),
+  [FIND_L]: operationReading({ name: "Find by id" }),
+};
+
+const WEB_BOUNDARIES = parseBoundaries({
+  kind: "codegraph.boundaries/1",
+  lang: "java",
+  inbound: {
+    operations: {
+      processCreationForm: "inbound request",
+      showOwner: "inbound request",
+      search: "inbound request",
+      listOwners: "inbound request",
+      find: "inbound request",
+    },
+  },
+});
+
+describe("an entry point whose reading names no command or query: an element named after its operation", () => {
+  const graph = graphOf(web);
+  const model = lower(graph, readingsOf(WEB_READINGS), { boundaries: WEB_BOUNDARIES });
+  const text = print(model);
+
+  it("implies a query named by the operation's own code name, derived, its fields the entry's parameters, declared", () => {
+    const query = element(model, "showOwner");
+    expect(query).toMatchObject({ kind: "query", evidence: { basis: "derived" } });
+    expect(query.entities).toEqual([SHOW]);
+    expect(query.fields?.map((item) => [item.name, item.evidence.basis])).toEqual([["id", "declared"]]);
+    expect(codes(query)).toEqual(["implied-query"]);
+    expect(query.findings[0]?.text).toContain("its reading names none: the name is the operation's own");
+    expect(text).toContain('query @"showOwner" {');
+  });
+
+  it("two of one code name are both qualified by their owning type (DM-3), each a command where its reach writes", () => {
+    for (const [name, entry] of [["OwnerController.processCreationForm", OC_CREATE], ["PetController.processCreationForm", PC_CREATE]] as const) {
+      const command = element(model, name);
+      expect(command).toMatchObject({ kind: "command", evidence: { basis: "derived" }, entities: [entry] });
+      expect(codes(command)).toEqual(["no-identity", "implied-command"]);
+    }
+    expect(elements(model).map((item) => item.name)).not.toContain("processCreationForm");
+    // The operation handles it in the full form, its label the reading's own name.
+    expect(text).toContain('"Create owner" on @"OwnerController.processCreationForm"');
+    expect(text).toContain('"Create pet" on @"PetController.processCreationForm"');
+  });
+
+  it("where the owner's form has no `on`, the comment that keeps `handles` says the link is derived, not claimed", () => {
+    const signature = print(lower(graph, readingsOf({ ...WEB_READINGS, [PC]: typeReading("infrastructureService") }), { boundaries: WEB_BOUNDARIES }));
+    expect(signature).toContain("// handles PetController.processCreationForm, derived: a signature operation has no command-triggered form");
+  });
+
+  it("a code name another element holds is qualified; the element named by a reading keeps its name and its basis", () => {
+    expect(element(model, "listOwners")).toMatchObject({ kind: "query", evidence: { basis: "claimed" }, entities: [SEARCH] });
+    expect(element(model, "PetController.listOwners")).toMatchObject({ kind: "query", evidence: { basis: "derived" }, entities: [PC_LIST] });
+  });
+
+  it("a name qualification does not resolve (two overloads of one type) is counted as a name taken, both", () => {
+    expect(elements(model).filter((item) => item.name.endsWith("find"))).toEqual([]);
+    expect(model.summary.notLowered["implied element: its name is taken"]).toBe(2);
+  });
+
+  it("the summary tells the two apart: named by the reading, named after the operation", () => {
+    expect(model.summary.implied).toMatchObject({ commands: 2, queries: 3, afterOperation: { commands: 2, queries: 2 } });
+    expect(formatSummary(model.summary).join("\n")).toContain("implied: 2 commands (0 named by the reading, 2 after their operation), 3 queries (1 named by the reading, 2 after their operation)");
+    expect(Object.keys(model.summary.notLowered).filter((reason) => reason.startsWith("entry point"))).toEqual([]);
+  });
+
+  it("does not depend on the order the model lists its entities", () => {
+    const reversed = { ...web, entities: [...web.entities].reverse(), edges: [...web.edges].reverse() };
+    expect(print(lower(graphOf(reversed), readingsOf(WEB_READINGS), { boundaries: WEB_BOUNDARIES }))).toBe(text);
+  });
+
+  it("holds the properties", () => {
+    expect(lexicalViolations(text)).toEqual([]);
+    expect(closureViolations(text)).toEqual([]);
+    expect(realizationViolations(model)).toEqual([]);
   });
 });
 

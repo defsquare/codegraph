@@ -75,8 +75,9 @@ the cost (list price; a subscription is billed by its plan). The fingerprint
 carries the slug as requested (`sonnet`), the record's `model` the id that
 served (`modelUsage`'s key, `claude-sonnet-5-5`): a new Sonnet behind the
 alias does not re-explain what was explained, a full id in `--model` does.
-`--max-tokens` has no counterpart on the CLI and is noted, then
-ignored. Like the SDK behind `OpenRouterTransport`, the process is held
+`--max-tokens` has no counterpart on the CLI: typed, it is noted, then
+ignored; explain's and walk's default cap (IN-9) is not applied here, and
+nothing is said. Like the SDK behind `OpenRouterTransport`, the process is held
 behind a one-function seam (`ClaudeCodeProcess.run`): every test drives the
 adapter with recorded stdout, stderr and exit codes, and nothing is spawned.
 
@@ -566,15 +567,20 @@ why the summary of an aborted run points at a plain re-run, which redoes the
 failures and resumes the rest, rather than at `--retry-failed`, which would
 miss what was never tried.
 
-`--max-tokens N` is the other half of that lesson. With no `max_tokens` on the
+The output cap is the other half of that lesson. With no `max_tokens` on the
 request a provider assumes the model's whole output window (131 072 tokens on
 the run above) and a prepaid account must be able to afford *that* for every
-call — so a balance that would have paid for thousands more 1k-token blocks
-refuses all of them. The cap is not part of the fingerprint: it changes what a
-call may cost, not what it is asked. There is deliberately no default — models
-differ in output window and in how much of it reasoning eats — and an answer
-cut at the cap is reported as exactly that by `@codegraph/llm` (finish reason
-`length`), not as broken JSON.
+call in flight — so a balance that would have paid for thousands more 1k-token
+blocks refuses all of them. explain and walk therefore send a cap on every
+call: `--max-tokens N` as typed, every call alike, and otherwise
+`DEFAULT_MAX_TOKENS_PER_UNIT` (8 000) per unit the call answers — a cycle of
+n units asked together gets n × 8 000 (IN-9 "The default cap" gives its
+basis). The cap is not part of the fingerprint, the store or the side-car: it
+changes what a call may cost, not what it is asked, so no unit is asked again
+because it moved. An answer cut at the cap is reported as exactly that by
+`@codegraph/llm` (finish reason `length`), not as broken JSON, and fails its
+unit like any other failure: `--retry-failed` redoes it, nothing retries it
+on its own.
 
 ## IN-7 · Trivial members are templated
 
@@ -972,8 +978,35 @@ until a live run fits them.
 **A completion can run to the model's limit.** One call of 106 on PetClinic
 (no cap: 65 536 tokens) and 8 of 4 169 on the corpus at `--max-tokens 16000`
 (7 operations, 1 module) came back cut at the cap; `--retry-failed` answered
-all nine on one retry. `--max-tokens` bounds what one runaway costs; no
-default cap is set.
+all nine on one retry. `--max-tokens` bounds what one runaway costs.
+
+**The default cap (M31j).** Without `--max-tokens`, explain and walk cap a
+call at `DEFAULT_MAX_TOKENS_PER_UNIT` = **8 000** completion tokens per unit
+it answers (`packages/cli/src/args.ts`): one unit, 8 000; a cycle of n units
+asked in one prompt (a chunk's, past `--max-scc`), n × 8 000. Its basis is
+the two stores above, 4 275 answered calls of `openai/gpt-5.6-luna` through
+OpenRouter: the largest answer that was not a runaway was 2 682 tokens on one
+and 4 421 on the other, the median about 750, the 99.9th percentile 4 174,
+none above 8 000; the 4 calls that answered a cycle together (5 units at
+most) used up to 4 227. The 9 runaways (0.2 %) ran to whatever limit there
+was — 65 536 with no cap, 16 000 with one — and a single `--retry-failed`
+answered every one: loops, not long answers, so a higher cap would only have
+paid for longer loops. With no cap, the provider reserved each call's whole
+window against a prepaid balance and 32 calls in flight were refused with a
+402. The cap applies to `--retry-failed` runs too, and to every walk,
+`boundaries audit`'s included; an explicit `--max-tokens N` keeps its meaning
+(N per call, whatever the call answers). It does not apply to
+`--provider claude-code`, which has no output cap: the default is not sent,
+and only a typed flag is noted. `boundaries propose` and `domain contexts`
+are single calls of another shape and keep no default: omitted, the
+provider's window stands. The plan, the estimate and the question before a
+run say the cap in effect in one line (`cap: …`); their JSON documents do not
+carry it.
+
+The figure rests on two corpora and one model. A reasoning model spends its
+reasoning inside the cap, so such a model — or a walk whose definition asks
+long answers — may need `--max-tokens` set higher; a unit cut at the cap says
+so in its failure record (`finish reason: length`).
 
 **A defined walk's figures** (operation 500, type 620, above) are unchanged:
 they were measured on a walk that declares no field, whose prompt prompt 3
@@ -2115,6 +2148,7 @@ walk estimate (adhoc): fixtures/typescript/expected/model.jsonl
   selection: 3 dependencies of the selection are not walked (3 trivial, skipped); without a record, shown as NOT EXPLAINED
   directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
+  cap: 8 000 completion tokens per unit a call answers (the default; a cycle of n units: n × 8 000); --max-tokens N sets one per call
 
   level        calls   input tokens  output tokens
   operation       48         31 290         24 000

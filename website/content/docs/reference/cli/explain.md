@@ -56,7 +56,7 @@ codegraph explain [model.jsonl...] [--src DIR] [--out FILE] [--provider <auto|op
 | `--estimate` | Print the token volume this run would send and receive (input and output, per level) and make no call. Add --price-in/--price-out for a cost. | — |
 | `--price-in USD` | Input price in USD per million tokens, for --estimate's cost line. | — |
 | `--price-out USD` | Output price in USD per million tokens, for --estimate's cost line. | — |
-| `--max-tokens N` | Cap on the tokens one answer may use (reasoning included). Omitted, the provider assumes the model's full output window and a prepaid account must afford THAT for every call; a block is ~1k tokens, a full cycle call ~12k. An answer cut at the cap fails its unit. Does not apply to claude-code (the CLI has no output cap): noted on stderr, ignored. | — |
+| `--max-tokens N` | Cap on the tokens one answer may use (reasoning included), every call alike. Omitted: 8 000 per unit a call answers (a cycle of n units: n × 8 000), measured on two corpora and one model — a reasoning model spends its reasoning inside it and may need more. An answer cut at the cap fails its unit (`--retry-failed` redoes it). The plan, the estimate and the question before a run say the cap in effect (`cap: …`). Does not apply to claude-code (the CLI has no output cap): typed, noted on stderr and ignored. | 8 000 per unit |
 | `--force` | Re-explain every unit, ignoring records whose fingerprint still matches. | — |
 | `--retry-failed` | Redo only the units the side-car records as failed (its `t:"f"` lines, each with the reason), plus their direct dependents, which were explained without them. Everything else is reused or left alone. Pass the same --model/--depth as the run that failed. | — |
 | `--export` | Write the side-car from the insights store (<model>.insights.db) and stop: no model is read, no call is made. Every run ends with this export; use it after an interrupted one. | — |
@@ -99,6 +99,7 @@ explain plan: 107 units in 11 layers
   directories: shown in 97 prompts, ~12652 prompt tokens (in the totals); 0 of the units they ask hold a record and are asked again
   rules: asked of 48 operations, ~13 expected (48 measured, 0 assumed), ~1885 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules, directories); depth 1
+  cap: 8 000 completion tokens per unit a call answers (the default; a cycle of n units: n × 8 000); --max-tokens N sets one per call
   total: 104 calls, ~261901 prompt tokens in, ~75550 completion tokens out
 ```
 
@@ -194,6 +195,7 @@ explain plan: 77 units in 8 layers
   statuses: llm 68, template 9, reuse 0, skip-scope 0, skip-budget 0
   rules: asked of 48 operations, ~9 expected (48 measured, 0 assumed), ~1305 completion tokens (in the totals); 0 of them hold a record and are asked again
   models: openai/gpt-5.6-luna (operations), openai/gpt-5.6-luna (types, modules); depth 1
+  cap: 8 000 completion tokens per unit a call answers (the default; a cycle of n units: n × 8 000); --max-tokens N sets one per call
   total: 68 calls, ~179882 prompt tokens in, ~50725 completion tokens out
 ```
 
