@@ -96,13 +96,13 @@ describe("scenarios targets: usage errors", () => {
     return stderr;
   };
 
-  it("a missing or unknown verb lists the verbs there are: targets alone", () => {
+  it("a missing or unknown verb lists the verbs there are: targets and join", () => {
     expect(refused([])).toContain("scenarios needs a verb");
-    expect(refused([])).toContain("Verbs: targets.");
+    expect(refused([])).toContain("Verbs: targets, join.");
     for (const verb of ["write", "run", "nonsense"]) {
       const stderr = refused([verb, MODEL, "--boundaries", BOUNDARIES, "--entry", "complete_order"]);
       expect(stderr).toContain(`unknown scenarios verb '${verb}'`);
-      expect(stderr).toContain("Verbs: targets.");
+      expect(stderr).toContain("Verbs: targets, join.");
     }
   });
 

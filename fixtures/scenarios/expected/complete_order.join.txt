@@ -1,0 +1,42 @@
+complete_order — POST /orders/{id}/complete
+  entry    ts:app%2Froutes.ts/routes#11:13 at app/routes.ts:11
+  command  CompleteOrder, handled by Order.complete
+  settled  the twin document binds operations["complete_order"] to CompleteOrder
+  joined   by code: a refusal's code is the rule's; within Order.complete alone  [derivation]
+  7 targets in flow order; 0 rules refused; 1 stored rule no selector named.
+
+rule 1  UNAUTHORIZED  DomainError "Sign in first"
+  at       app/routes.ts:13 in routes
+  joined   precondition signedIn  by code UNAUTHORIZED  [derivation]
+
+rule 2  INPUT_INVALID  DomainError "An order id is required"
+  at       app/routes.ts:16 in routes
+  joined   precondition noteIsShort  by code INPUT_INVALID  [derivation]
+
+rule 5  INPUT_INVALID  DomainError "The note is too long"
+  at       app/service.ts:22 in complete
+  joined   precondition noteIsShort  by code INPUT_INVALID  [derivation]
+
+rule 4  (no code)  NotFound
+  at       app/service.ts:16 in missing
+  joined   nothing: see no-model-rule below
+
+rule 7  ORDER_ALREADY_COMPLETED  DomainError "The order is already completed"
+  at       domain/order.ts:14 in Order.complete
+  joined   not-in-state  by code ORDER_ALREADY_COMPLETED, stated in Order.state  [derivation]
+           precondition notCompleted  by code ORDER_ALREADY_COMPLETED  [derivation]
+
+rule 6  AMOUNT_NEGATIVE  DomainError "An amount cannot be negative"
+  at       domain/money.ts:8 in Money.of
+  joined   invariant notNegative  by code AMOUNT_NEGATIVE, stated in Money  [derivation]
+
+rule 8  MAIL_REJECTED  DomainError "The order has no address to write to"  [candidate]
+  at       infra/mailer.ts:8 in Mailer.send
+  joined   nothing: see no-model-rule below
+
+findings  [derivation]
+  no-model-rule  rule 4 (NotFound at app/service.ts:16) carries no code, and a refusals document is joined by code alone
+  no-model-rule  rule 8 (MAIL_REJECTED at infra/mailer.ts:8): no refusal of CompleteOrder, handled by Order.complete, carries MAIL_REJECTED; NotifyCustomer (handled by Customer.notify) carries it: another command's, not a join
+  shared-code  2 raise sites of the entry answer INPUT_INVALID (rules 2, 5): the wire tells them apart by their message alone
+  model-only  CompleteOrder's not-found (ORDER_NOT_FOUND), stated in Order, is carried by no rule within the entry's reach
+  stored-only  CompleteOrder's invariant wholeRecord (CORRUPT_ROW), stated in Order, is carried by the stored rule 9 alone, which no request triggers (BH-5)
