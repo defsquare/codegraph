@@ -751,3 +751,59 @@ the diff is on stdout (`writeDecision`, insights' own). `--estimate` and
 asked before the call; `--yes` skips it; no terminal refuses. The provider
 is reached through `@codegraph/llm`'s client alone; every test runs on the
 fake client (`packages/cli/test/domain-contexts.test.ts`).
+
+## DM-27 · Page entries: what answers a person is no query and, alone, no command
+
+Ruled by the owner on reading the two live models (PLAN §31.14, ruling 24):
+a handler that returns HTML is the application's, not an operation of the
+domain. DM-16 implies a command or a query from every inbound command,
+request and query. An entry the boundaries file's `inbound.pages`
+recognises (docs/boundaries.md BD-14) is treated apart:
+
+- **No query.** A page entry whose stimulus is `inbound query`, or
+  `inbound request` with no write in its reach, implies nothing: counted
+  `entry point: answers with a page and writes nothing, no query implied`.
+  Its reading's `handles.name` is not used.
+- **A command only where the handler holds the write.** Its OWN code is the
+  entry and whatever its reach (facts) holds inside the entry's home: the
+  nearest type above it, else the nearest module (a TypeScript file). A
+  write is the ledger's (DM-15) or an outbound `write` effect, as for any
+  request. With one in its own code the command is implied as DM-16 implies
+  it, and its `implied-command` finding says `a page handler (EVIDENCE)
+  that holds the write itself`: the use case is written in the interface,
+  which is what a person tightening the model wants to see. With none (the
+  write is another type's operation, which the text already holds as that
+  element's, or there is no write at all) nothing is implied: counted
+  `entry point: answers with a page, no write in its own type or module`.
+- **No new code.** Specy's list of finding codes is closed: the text of
+  `implied-command` carries the difference, and
+  `summary.implied.heldByPage` counts those commands.
+- **The entry stays an operation** of the element that owns it (DM-13):
+  only the implied element is withheld. An entry that handles a command a
+  type declares is untouched.
+- **The list.** `model.pages`, by entity id: the entity, its label, its
+  anchor, the stimulus, the rule and its evidence, and the outcome
+  (`command`, `no query`, `no write of its own`, `declared command`,
+  `name taken`, `no reading`, `no operation`). A type an annotation
+  made an entry is no handler and is not listed. The list is never printed
+  in the text, which holds the domain alone: the summary prints one line,
+  `page entries: N (…): …` by outcome, and `codegraph domain --pages
+  FILE` writes it as a `codegraph.pages/1` document (`kind`, `model`,
+  `boundaries`, `pages`: `entry`, `label`, `file`, `line`,
+  `stimulus`, `rule`, `evidence`, `outcome`), which is where a model
+  of the interface would start. `--pages` needs `--boundaries`.
+- **A store call is a write only where the file says so.** On PetClinic the
+  handlers call Spring Data's inherited `save`, a `derived` edge to a
+  stub. With the outbound rule of BD-11's note (`save*` → `write`) the
+  five form handlers keep their commands, each a page handler that holds
+  the write itself, and the eleven that show a page imply nothing. Without
+  it the only writes in reach are the entities' setters, another type's,
+  and the five commands go too.
+- **Measured** (2026-12-07, on the stores of M31i, nothing asked again).
+  PetClinic, the Spring table as a boundaries file with
+  `pages.annotations` and that outbound rule: 5 commands and 12 queries
+  become 5 and 1. The TypeScript corpus with `Context.html` and
+  `Context.redirect`: 132 commands and 77 queries become 74 and 61 (91
+  page entries: 1 command held, 17 no query, 73 no write of its own); with
+  Hono's JSX context added, 61 and 39 (128 page entries). Its API
+  operations alone imply 55 and 11. Specy's validator accepts each text.

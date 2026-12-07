@@ -11096,6 +11096,22 @@ Ruled on 2026-12-06, once the built state of §31.16 was read:
 22. **The rule that lets a tool refuse an observed model stands as
     worded** (question 7). With 21 and 22, Specy's two branches merge.
 
+Ruled on 2026-12-06 and 2026-12-07, on the owner's reading of the two
+sheets:
+
+23. **Specy's three downstream repositories take the change,** merged and
+    pushed, and the site is deployed. **Synthy does not refuse an observed
+    model:** the rule says a tool may, and this one does not.
+24. **The reading.** The findings are right for the majority of the
+    concepts. Commands and queries are not: a handler that returns HTML
+    (the back office's Hono routes, `GET` and the other verbs) is the
+    application's, and the text read each as an operation of the domain.
+25. **Page entries.** What tells a page is written as data in the
+    boundaries file. A page entry implies no query. It implies a command
+    only where no other element's operation in its reach does the write,
+    and that command says a page handler holds the use case. The page
+    entries are counted and listed: a model of the interface starts there.
+
 Set aside for the moment, by the owner: **operations in the navigator's
 panel.** navigator.json gives members no id, so an operation's reading
 has no panel and is read through `insights --id`.
@@ -11657,6 +11673,72 @@ Built after the rulings 19 to 22 of §31.14, on 2026-12-06:
   What follows there (synthesis's fixtures, which must skip the two
   observed examples since they share the name of its orders model; the
   site's copies; the app's bundle) is Specy's.
+
+Built after the rulings 23 to 25 of §31.14, on 2026-12-07:
+
+- **Specy downstream** (ruling 23): synthesis `60ad4fc` (its fixture sync
+  skips the observed examples), the site `b5f0f63` (the synced pages and
+  schemas; three templates read `hugo.Data`, which the machine's Hugo
+  requires) and deployed, the app `9118280` (the parser bundle and its
+  cache key). Synthy is unchanged.
+- **The cause** (ruling 24), measured before anything was changed. The
+  boundaries file classifies every Hono route an `inbound request`, which
+  is right as a stimulus, and DM-16 implies an element from each. Of the
+  corpus's 132 implied commands and 77 queries, the routes give 77 and 66
+  and the 69 API operations 55 and 11. PetClinic has the same fault: 16 of
+  its 17 implied elements are MVC handlers that return a view. A
+  registration cannot tell a page from data; what the handler calls can:
+  of the 156 routes, 48 call `Context.html`, 42 only `redirect`, 17
+  `text`, 10 `json`, and 39 build a `Response` by hand (37 of those
+  render through Hono's JSX context).
+- **`inbound.pages`** (ruling 25; BD-14). Two keys: `calls`, a target
+  and member globs, matched on the entry's request path (the slice of
+  facts); `annotations`, a name and the names that take the page back
+  (`unless`). It adds no rule: `rules`, the inventory, `rule:NAME`
+  and `entry-points.sql` are untouched, and a stack table may not hold
+  it. `pageEntries` (`packages/analyzer/src/boundaries/pages.ts`) is
+  the lookup. The plugin's `hono.json` names `html`, `render` and
+  `redirect`.
+- **The lowering** (ruling 25; DM-27). A page entry that writes nothing
+  implies no query. One that writes implies a command only where the write
+  is written in its own type, or for a function in its own module: "no
+  other element's operation does the write" is read on where the code is
+  written, which needs no owner and so no order between the two passes.
+  The finding stays `implied-command`, its text saying `a page handler
+  (…) that holds the write itself`: Specy's list of codes is closed, and
+  one more code would have been a change to its metamodel, parser and
+  every copy of them. `summary.implied.heldByPage` counts them. The
+  entry stays an operation of its owner. `model.pages` lists every page
+  entry with its rule, its evidence and its outcome; the summary prints
+  one line; `codegraph domain --pages FILE` writes the list as
+  `codegraph.pages/1`.
+- **What the two models became**, on the stores of M31i, nothing asked
+  again, each text accepted by Specy's validator:
+
+  | | commands | queries | page entries |
+  |---|---|---|---|
+  | PetClinic, as read | 5 | 12 | |
+  | with `@Controller` unless `@ResponseBody`, and `save*` a write | 5 | 1 | 16 |
+  | the same without the `save*` rule | 0 | 1 | 16 |
+  | the corpus, as read | 132 | 77 | |
+  | with `Context.html` and `redirect` | 74 | 61 | 91 |
+  | and Hono's JSX context (`hono: useContext`) | 61 | 39 | 128 |
+  | its API operations alone | 55 | 11 | |
+
+  On PetClinic a store call is a write only where the file says so: the
+  handlers call Spring Data's inherited `save`, and without an outbound
+  rule the only writes in reach are the entities' setters, another
+  type's. The five commands kept are each a page handler that holds the
+  write. On the corpus one command is held by a page; 73 page entries
+  write through another type or module.
+- **Left as it is.** What a hand-built response serves is not read: the
+  17 `text` routes and the routes outside any rule still imply. The
+  boundaries file of a corpus is its owner's to complete.
+- **The gate:** typecheck over the packages; CLI 2476 tests on both
+  Nodes, analyzer 1230, domain 574, the other suites as before, none
+  failing. The site's pages were not rendered here: the machine's Hugo
+  (0.171) refuses the site's configuration before reading a page, and CI
+  pins 0.165. On `feat/m31-page-entries`, not pushed.
 
 ## 32. Milestones
 

@@ -358,11 +358,13 @@ node scripts/homebrew/render.mjs --version X.Y.Z --sums SHA256SUMS [--npm-sha256
 #   model (.dataop, observed): structs, globals, operations with depends on / uses / reads / writes / errors; the summary of
 #   what was not lowered on stderr; docs/dataop.md. Snapshot: fixtures/java/expected/model.dataop
 #   (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/dataop test fixtures)
-./bin/codegraph domain model.jsonl [--boundaries FILE] [--contexts FILE] [--insights FILE] [--level module|directory] [--depth N] [--out FILE]
+./bin/codegraph domain model.jsonl [--boundaries FILE] [--pages FILE] [--contexts FILE] [--insights FILE] [--level module|directory] [--depth N] [--out FILE]
 #   explain's prompt-3 answers and the model as a Specy domain model (.domain, observed): concepts, fields, operations and
 #   their owners, events, commands, each with its basis and findings; reads <model>.insights.db READ-ONLY and stops without
 #   one; a note when the store's entries are not the file's; docs/domain.md. Snapshots: fixtures/{java,typescript}/expected/
 #   model*.domain (CODEGRAPH_UPDATE_SNAPSHOTS=1 pnpm --filter @codegraph/domain test)
+#   an entry the boundaries file's inbound.pages names (a call: Hono's Context.html; an annotation: @Controller unless @ResponseBody) answers a
+#   person with a page: no query implied, a command only where its own type or module holds the write; --pages FILE lists them (BD-14, DM-27)
 #   --contexts: a codegraph.contexts/1 file (fixtures/typescript/contexts.json): each module in ONE context (named twice:
 #   refused), the rest in one named after the model; the map's pattern the file's, its position the import graph's (DM-24/25)
 ./bin/codegraph domain contexts model.jsonl [--out FILE] --estimate   # a model proposes the contexts file in one call,

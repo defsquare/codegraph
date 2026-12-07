@@ -10,7 +10,7 @@ Write the model and explain's answers as a Specy domain model (.domain, observed
 ## Synopsis
 
 ```
-codegraph domain [model.jsonl...] [--out FILE] [--name NAME] [--boundaries FILE] [--contexts FILE] [--insights FILE] [--level <module|directory>] [--depth N] [--scope SEL] [--min-confidence X]
+codegraph domain [model.jsonl...] [--out FILE] [--name NAME] [--boundaries FILE] [--pages FILE] [--contexts FILE] [--insights FILE] [--level <module|directory>] [--depth N] [--scope SEL] [--min-confidence X]
 codegraph domain contexts [model.jsonl] [--out FILE] [--insights FILE] [--level <module|directory>] [--depth N] [--estimate | --dry-run] [--yes] [--provider P] [--model SLUG] [--json]
 ```
 
@@ -27,6 +27,7 @@ codegraph domain contexts [model.jsonl] [--out FILE] [--insights FILE] [--level 
 | `--out FILE` | Write the .domain text to this file instead of stdout. | — |
 | `--name NAME` | The model's name, kebab-case, from which the context takes its own (order-service: context OrderService). Default: the last segment of the first model's root, made kebab-case. | — |
 | `--boundaries FILE` | A codegraph.boundaries/1 file (or an M23 stack table such as plugin/references/stacks/spring.json): its inbound commands, requests and queries with no command type give implied commands and queries, and its entries are set against the store's stamp. Without it, only the types and the answers speak. | — |
+| `--pages FILE` | Write the [page entries](#page-entries) to this file, a `codegraph.pages/1` JSON document: each entry point the boundaries file's `inbound.pages` recognises, what recognised it and what the lowering made of it. Needs `--boundaries`. | — |
 | `--contexts FILE` | A [codegraph.contexts/1 file](/docs/reference/contexts/): the modules of each bounded context (boundaries patterns), the map's patterns, the organization and its subdomains. A module two contexts name refuses the file; the modules none names go into one context named after the model. Without it, one context named after the model holds every module. | — |
 | `--insights FILE` | Explain's store to read, opened read-only. Default: <model>.insights.db beside the first model; with none, the command stops. | — |
 | `--level <module\|directory>` | What a domain module is: module, a code module; directory, the directory of its files (PLAN §28.3). A model whose extractor writes no directory prints the same text at both. | `module` |
@@ -145,6 +146,30 @@ context Src observed {
 
 **Commands and queries from the entry points.** With `--boundaries`, each inbound command, request or query that handles no command type implies a `command` (an inbound request whose reach writes) or a `query` (one whose reach writes nothing), its fields the entry's parameters. Its name is the one the entry's answer gives in `handles`. Explain asks `handles` of command handlers only, so a read endpoint usually answers none: the element is then named after the operation's own code name (`query @"showOwner"`), `derived`, never a name made up. Two entries of one code name, or a code name another element holds, are printed qualified by their type (`@"OwnerController.processCreationForm"`), then their module; one that qualification does not set apart (two overloads of one type) is counted, not printed. The summary's `implied:` line says how many were named by the answer and how many after their operation.
 
+### Page entries
+
+A handler that answers a person with a page is the application's, not an operation of the domain. Where the boundaries file names what tells one ([`inbound.pages`](/docs/reference/boundaries/#pages-entries-that-answer-a-person)), such an entry is treated apart:
+
+- **It implies no query.** The summary counts it under `entry point: answers with a page and writes nothing, no query implied`.
+- **It implies a command only where it holds the write itself:** a write written in the entry's own type, or, for a function, in its own module. The command's `implied-command` finding then says `a page handler (…) that holds the write itself`: the use case is written in the interface. Where the write is another type's operation, the text already holds it as that element's, and nothing is implied: `entry point: answers with a page, no write in its own type or module`.
+- **A call to a store is a write only where the file says so**, with an `outbound` rule and an `effects` rule (Spring Data: `save*` is a `write`). Without one, a handler that only calls `save` holds no write the model can see.
+
+The entry stays an operation of the service that owns it. The summary prints `page entries: N (…)` by outcome, and `--pages FILE` writes the list, which the text never holds:
+
+```json
+{
+  "kind": "codegraph.pages/1",
+  "model": "petclinic",
+  "boundaries": "spring.boundaries.json",
+  "pages": [
+    { "entry": "java:…/OwnerController.initCreationForm()", "label": "OwnerController.initCreationForm", "file": "…/OwnerController.java", "line": 73,
+      "stimulus": "inbound query", "rule": "inbound.pages.annotations:Controller", "evidence": "@Controller", "outcome": "no query" }
+  ]
+}
+```
+
+`outcome` is one of `command`, `no query`, `no write of its own`, `declared command` (it handles a command a type declares), `name taken`, `no reading`, `no operation`.
+
 **Types.** A TypeScript `Promise<T>` is printed as `T` wherever it is written (a field, a parameter, a return): asynchrony is no domain fact. `Promise<void>` returns nothing, as `void` does. The summary counts the types printed without their wrapper. Other languages' wrappers (`CompletableFuture`, `Task`) are printed as the code writes them.
 
 **Directories.** `--level directory` makes each domain module the directory of its files, through the same fold as [`analyze --level directory`](/docs/reference/cli/analyze/); `--depth N` folds to the directory N segments below the model root. A folded module is described by its directory's own explanation when `explain` was asked the directory level; else it has none, and the summary counts it. Where the extractor writes no directory (Java, C#…) the text is the same at both levels.
@@ -188,7 +213,7 @@ An import between two contexts leaves the modules' `depends on`: the map holds i
 | `--max-tokens N` | Cap on the tokens the answer may use. Omitted, none: `explain`'s per-unit default does not apply to this single call. | — |
 | `--json` | The estimate, the plan or the outcome as one JSON object on stdout. | — |
 
-The lowering's own flags (`--boundaries`, `--contexts`, `--scope`, `--min-confidence`) are refused here, and the proposal's on `domain`.
+The lowering's own flags (`--boundaries`, `--pages`, `--contexts`, `--scope`, `--min-confidence`) are refused here, and the proposal's on `domain`.
 
 ```console
 $ codegraph domain contexts model.jsonl --estimate --price-in 0.10 --price-out 0.60
