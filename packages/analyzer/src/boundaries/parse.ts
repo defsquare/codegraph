@@ -67,7 +67,30 @@ const ROOT_KEYS = ["kind", "name", "lang", "proposal", "inbound", "outbound"] as
 
 /** BD-10: the header `boundaries propose` writes, `{ "digest": sha256 hex }`. Checked, then ignored: no rule reads it. */
 export const PROPOSAL_KEY = "proposal";
-const INBOUND_KEYS = [...INBOUND_MAPS, "conventional"] as const;
+const INBOUND_KEYS = [...INBOUND_MAPS, "conventional", "pages"] as const;
+
+/**
+ * BD-14: what tells that an entry point ANSWERS A PERSON WITH A PAGE (`inbound.pages`). It classifies no
+ * stimulus and finds no entry, so it is no rule of `rules`: {@link pageEntries} reads it over the entries the
+ * rules found. No stack table holds it.
+ */
+export const PAGE_KEYS = ["calls", "annotations"] as const;
+export interface PageCallRule {
+  /** A pattern over the name of an external type or module, or of a container above it (`Context`, `hono`). */
+  readonly target: string;
+  /** Member GLOBS, over the member as written (`html`, `redirect`). */
+  readonly members: readonly string[];
+}
+export interface PageAnnotationRule {
+  /** The annotation's name, on the entry or on a container above it (`Controller`). */
+  readonly name: string;
+  /** Annotation names that take the page back: on the entry or above it (`ResponseBody`). */
+  readonly unless: readonly string[];
+}
+export interface PageRules {
+  readonly calls: readonly PageCallRule[];
+  readonly annotations: readonly PageAnnotationRule[];
+}
 
 /**
  * A rule's stable name: `HALF.MAP:KEY`, and for the two maps that are two levels deep
@@ -117,6 +140,8 @@ export interface Boundaries {
   readonly rules: readonly BoundaryRule[];
   /** The names the language itself calls: left out of the no-caller layer unless `operations` names them. */
   readonly conventional: readonly string[];
+  /** BD-14: absent when the file says nothing of pages. */
+  readonly pages: PageRules | undefined;
 }
 
 export function ruleName(half: "inbound" | "outbound", map: string, key: string, member?: string): RuleName {
@@ -304,9 +329,10 @@ export function parseBoundaries(json: unknown): Boundaries {
 
   const rules: BoundaryRule[] = [];
   const conventional = inboundAt(inbound, inboundPath, rules, issues);
+  const pages = stackTable || !isPlainObject(inbound) ? undefined : pagesAt(inbound["pages"], field(inboundPath, "pages"), issues);
   outboundAt(outbound, "outbound", rules, issues);
   if (issues.length > 0) throw new BoundariesError(issues);
-  return { kind: BOUNDARIES_KIND, name, lang, stackTable, rules, conventional };
+  return { kind: BOUNDARIES_KIND, name, lang, stackTable, rules, conventional, pages };
 }
 
 /** The text of a file: JSON first, then the rules. A syntax error is one fault at the document. */
@@ -391,6 +417,54 @@ function conventionalAt(value: unknown, path: string, issues: Issues): readonly 
     else fault(issues, `${path}[${i}]`, `expected a non-empty name, got ${describeValue(name)}`);
   });
   return names;
+}
+
+/** A list of non-empty names or globs; `pattern` holds each to BD-4. */
+function namesAt(value: unknown, path: string, what: string, pattern: boolean, issues: Issues): readonly string[] {
+  if (!Array.isArray(value)) {
+    fault(issues, path, `expected an array of ${what}, got ${describeValue(value)}`);
+    return [];
+  }
+  const names: string[] = [];
+  value.forEach((name, i) => {
+    const at = `${path}[${i}]`;
+    if (typeof name !== "string" || name === "") fault(issues, at, `expected a non-empty name, got ${describeValue(name)}`);
+    else if (!pattern || patternAt(name, at, issues)) names.push(name);
+  });
+  return names;
+}
+
+/** `{ calls: { target: [member glob] }, annotations: { name: { unless: [name] } } }` (BD-14). */
+function pagesAt(value: unknown, path: string, issues: Issues): PageRules | undefined {
+  if (value === undefined) return undefined;
+  if (!isPlainObject(value)) {
+    fault(issues, path, `expected an object { ${PAGE_KEYS.join(", ")} }, got ${describeValue(value)}`, PAGE_KEYS);
+    return undefined;
+  }
+  unknownKeys(value, PAGE_KEYS, path, issues);
+  const calls: PageCallRule[] = [];
+  const callsPath = field(path, "calls");
+  for (const [target, members] of mapAt(value["calls"], callsPath, issues)) {
+    const at = entry(callsPath, target);
+    if (!patternAt(target, at, issues)) continue;
+    const globs = namesAt(members, at, "member globs", true, issues);
+    if (Array.isArray(members) && members.length === 0) fault(issues, at, "names no member: a call rule lists the members that answer with a page");
+    if (globs.length > 0) calls.push({ target, members: globs });
+  }
+  const annotations: PageAnnotationRule[] = [];
+  const annotationsPath = field(path, "annotations");
+  for (const [name, raw] of mapAt(value["annotations"], annotationsPath, issues)) {
+    const at = entry(annotationsPath, name);
+    if (!isPlainObject(raw)) {
+      fault(issues, at, `expected an object { "unless": [annotation names] } (or {}), got ${describeValue(raw)}`);
+      continue;
+    }
+    unknownKeys(raw, ["unless", "why"], at, issues);
+    optionalText(raw["why"], field(at, "why"), issues);
+    const unless = raw["unless"] === undefined ? [] : namesAt(raw["unless"], field(at, "unless"), "annotation names", false, issues);
+    annotations.push({ name, unless });
+  }
+  return { calls, annotations };
 }
 
 function outboundAt(value: unknown, path: string, rules: BoundaryRule[], issues: Issues): void {
