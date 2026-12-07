@@ -391,6 +391,8 @@ export const NOT_LOWERED_REASONS = [
   "query: reads-from and returns not stated",
   "entry point: no reading of its own",
   "entry point: no operation of the model",
+  "entry point: answers with a page and writes nothing, no query implied",
+  "entry point: answers with a page, no write in its own type or module",
   "implied element: its name is taken",
   "a static member (a global)",
   "a field of a kind with no fields block",
@@ -438,7 +440,11 @@ export interface DomainSummary {
     readonly errorEvents: number;
     readonly services: number;
     readonly afterOperation: { readonly commands: number; readonly queries: number; readonly qualified: number };
+    /** The commands a page entry implies: its own type or module holds the write (DM-27). */
+    readonly heldByPage: number;
   };
+  /** The page entries, by what became of each; empty without a boundaries value that names pages. */
+  readonly pages: Readonly<Partial<Record<PageOutcome, number>>>;
   /**
    * Printed types that dropped an `async` wrapper of the type table (TypeScript's `Promise<T>` printed `T`, M31j), by
    * the wrapper's name: one per position printed (a field, an identity, a parameter, a return).
@@ -446,6 +452,28 @@ export interface DomainSummary {
   readonly unwrapped: Readonly<Record<string, number>>;
   /** Set when a contexts file was given. */
   readonly contextsFile: ContextsReport | undefined;
+}
+
+/**
+ * What became of an entry point that answers a person with a page (BD-14, DM-27). `command`: implied, its own type
+ * or module holds the write. `no query`: it writes nothing. `no write of its own`: what it writes, if anything, is
+ * written elsewhere. `declared command`: it handles a command a type declares. The others imply nothing for a reason
+ * every entry shares.
+ */
+export const PAGE_OUTCOMES = ["command", "no query", "no write of its own", "declared command", "name taken", "no reading", "no operation"] as const;
+export type PageOutcome = (typeof PAGE_OUTCOMES)[number];
+
+/** An entry point that answers a person with a page: no domain operation by itself, and where a model of the interface starts. */
+export interface PageEntry {
+  readonly entity: EntityId;
+  /** The operation as the findings name it. */
+  readonly label: string;
+  readonly anchor: SourceAnchor | undefined;
+  readonly stimulus: string;
+  /** The rule of `inbound.pages` that recognised it, and what the code writes there (`Context.html`, `@Controller`). */
+  readonly rule: string;
+  readonly evidence: string;
+  readonly outcome: PageOutcome;
 }
 
 export interface DomainModel {
@@ -459,5 +487,7 @@ export interface DomainModel {
   /** Set when a printed module is a directory (`level: "directory"`, PLAN §28.3); absent when every one is a code module. */
   readonly fold: { readonly level: "directory"; readonly depth: number | undefined } | undefined;
   readonly minConfidence: number;
+  /** By entity id; empty without a boundaries value that names pages. Never printed: the text holds the domain alone. */
+  readonly pages: readonly PageEntry[];
   readonly summary: DomainSummary;
 }

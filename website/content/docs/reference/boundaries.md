@@ -52,7 +52,7 @@ Every key but `kind` is optional, and every object is strict: an unknown key is 
 | `name` | a name for the file, printed in each report's header |
 | `lang` | the language it was written for (`java`, `ex`, …); a report on a model of another language prints a warning and still applies it |
 | `proposal` | `{ "digest": … }`, written by [`boundaries propose`](/docs/reference/cli/boundaries/): the sha256 of the file without this key, so an edit is noticed and the file never overwritten. No rule reads it |
-| `inbound` | the six maps of an M23 stack table, then `registrations`, `declarations` and `concepts`, below |
+| `inbound` | the six maps of an M23 stack table, then `registrations`, `declarations`, `concepts` and `pages`, below |
 | `outbound` | `modules`, `types`, `effects` and `concepts`, below |
 
 ### Inbound: where the outside comes in
@@ -108,6 +108,22 @@ Two inbound maps find them. They are keys of a boundaries file only: a stack tab
 - **Not found:** a handler wrapped in a call (`app.post(path, guarded(fn))` hands `app.post` the result of `guarded`: add `guarded` to `declarations`), a route table built as data, a handler registered through a variable that is not the function itself.
 
 Both read what a call site writes, which the model holds when its extractor writes it: TypeScript today. On a model that does not, a rule finds nothing and is counted zero. `hono.json` ships with the plugin, in `references/boundaries/`.
+
+### Pages: entries that answer a person
+
+A registration or a mapping annotation finds a handler, and cannot say what it answers with: a page for a person, or data for a program. `inbound.pages` names the facts that tell a page:
+
+```json
+"pages": {
+  "calls": { "Context": ["html", "render", "redirect"] },
+  "annotations": { "Controller": { "unless": ["ResponseBody"] } }
+}
+```
+
+- **`calls`** maps a target to a list of member [patterns](#patterns): a call of one of those members, on an external type or module the target names, anywhere on the entry's request path (the calls and accesses the model holds as `declared`, followed from the entry). The target is matched as a registration's: `Context` and `hono` both name the class `Context` of the module `hono`.
+- **`annotations`** maps an annotation's exact name to `{ "unless": [names] }` (or `{}`): the annotation on the entry or on a type above it, unless one of the `unless` names is there too. A Spring `@Controller` handler returns a view name; `@ResponseBody` answers with data.
+
+It classifies no stimulus and finds no entry: it adds no row, no rule name and no count to any report, and an M23 stack table may not hold it. [`codegraph domain`](/docs/reference/cli/domain/#page-entries) reads it: a page entry implies no query and, alone, no command. A response built by hand is not recognised: name the call that renders instead.
 
 ### Outbound: where the code goes out
 

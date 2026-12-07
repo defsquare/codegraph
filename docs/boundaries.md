@@ -443,3 +443,50 @@ six maps of names and stays what `entry-points.sql` reads.
   declarations, it finds the 201 entries that had been listed by hand and
   seven the list had missed (three middlewares, two error handlers, `notFound`,
   one wrapped route), and the flows reach the same 346 raise sites.
+
+## BD-14 · Pages: an entry point that answers a person (`inbound.pages`)
+
+The rules of BD-3 and BD-13 say that an operation is an entry point and what
+kind of stimulus reaches it. They cannot say what it answers with:
+`app.get` registers a handler that renders a page and one that returns
+JSON alike, and a Spring `@GetMapping` is the same on both.
+`inbound.pages` names the facts that tell which handlers answer a person
+with a page:
+
+- **`calls: { target: [member glob, …] }`.** A call of the member on an
+  external type or module, somewhere on the entry's request path: the slice
+  of facts from the entry (BD-7 `facts`: declared invocation and access
+  edges, and the functions written inside a reached one). The target is a
+  name pattern over the stub and every container above it when the edge
+  writes a member, as a registration's (BD-13), so `Context` and `hono`
+  both name `hono/Context`. Hono: `{ "Context": ["html", "render",
+  "redirect"] }`.
+- **`annotations: { name: { "unless": [name, …] } }`.** The annotation, by
+  its exact name, on the entry or on a container above it, unless one of
+  the `unless` names is there too. Spring MVC: `{ "Controller": {
+  "unless": ["ResponseBody"] } }`: a handler of a `@Controller` type
+  returns a view name, `@ResponseBody` answers with data, and
+  `@RestController` is another name. `why` is accepted beside `unless`
+  and never read.
+
+It adds no rule to the file (BD-5): it classifies no stimulus and finds no
+entry, so it has no count and no `rule:NAME` term, and the inventory and
+`entry-points.sql` are what they were. A stack table may not hold it
+(BD-1). `pageEntries(graph, boundaries)` is the lookup: for an entry, the
+rule that recognised it (`inbound.pages.calls:Context>html`,
+`inbound.pages.annotations:Controller`), what the code writes there
+(`Context.html`, `@Controller`) and its anchor. The nearest call wins,
+then the one written first; calls are tried before annotations.
+
+- **Who reads it.** `codegraph domain` (docs/domain.md DM-27): a page entry
+  implies no query and, alone, no command. Nothing else reads it today.
+- **What it does not recognise.** A response built by hand (`new
+  Response(html)`) looks the same for a page and for data: name the call
+  that renders instead (Hono's JSX: `"hono": ["useContext"]`). A call the
+  extractor only derived is no fact and makes no page.
+- **Shipped.** `plugin/references/boundaries/hono.json` names `html`,
+  `render` and `redirect` of `Context`. A redirect is there because a
+  form post answers with one; an API that redirects should take it out.
+- **Measured** on the TypeScript back office of BD-13 (156 Hono routes, 69
+  API operations): `html` and `redirect` recognise 91 entries, 128 with
+  Hono's JSX context added, and none of the API operations.

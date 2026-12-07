@@ -38,4 +38,10 @@ describe("the boundaries files of the plugin", () => {
       ["inbound.registrations:Hono>*", "inbound request"],
     ]);
   });
+
+  it("hono: the helpers of Context that answer a person with a page (BD-14), and no rule added for them", () => {
+    const boundaries = parseBoundaries(JSON.parse(readPlugin("references/boundaries/hono.json")));
+    expect(boundaries.pages).toEqual({ calls: [{ target: "Context", members: ["html", "render", "redirect"] }], annotations: [] });
+    expect(boundaries.rules).toHaveLength(4);
+  });
 });

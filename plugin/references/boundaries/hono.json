@@ -10,6 +10,9 @@
         "notFound": { "kind": "framework callback", "why": "called when no route matches" },
         "*": { "kind": "inbound request", "why": "get, post, put, patch, delete, all, on: a route's handler" }
       }
+    },
+    "pages": {
+      "calls": { "Context": ["html", "render", "redirect"] }
     }
   }
 }
