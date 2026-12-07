@@ -157,6 +157,15 @@ without this boundaries file, says what an explain run would ask again (and
 what it would only rewrite, with no call): step 5's to decide, never this
 step's.
 
+**Pages are not the domain.** A handler that answers a person with a page
+(a server-rendered route, an MVC controller that returns a view) is the
+application's: where the summary shows queries named after such handlers,
+add `inbound.pages` to the boundaries file (the Boundaries reference,
+"Pages"; `${CLAUDE_PLUGIN_ROOT}/references/boundaries/hono.json` holds
+Hono's) and run the line again. A page entry then implies no query, and a
+command only where its own type or module holds the write; the summary's
+`page entries:` line counts them by outcome.
+
 **The hand-over**, only with the Specy plugin. Invoke
 `specy:domain-extract-from-code` with the repository's path. Tell it, in
 these words: start from `.codegraph/$ROOT.domain`, a model lowered by
