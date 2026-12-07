@@ -210,3 +210,50 @@ describe("domain --contexts FILE (PLAN.md §31.8)", () => {
     );
   });
 });
+
+describe("domain --pages FILE: the entry points that answer a person with a page (BD-14, DM-27)", () => {
+  let ts: { dir: string; model: string };
+  let boundaries: string;
+  beforeAll(async () => {
+    ts = await storeFor("typescript", "ts");
+    // The fixture calls no page helper: any member of anything outside the code stands for one here.
+    const file = JSON.parse(readFileSync(TS_BOUNDARIES, "utf8")) as { inbound: Record<string, unknown> };
+    boundaries = join(ts.dir, "pages.boundaries.json");
+    writeFileSync(boundaries, JSON.stringify({ ...file, inbound: { ...file.inbound, pages: { calls: { "*": ["*"] } } } }));
+  });
+
+  it("writes the list, says so, and the text loses what a page entry implied", () => {
+    const pages = join(ts.dir, "model.pages.json");
+    const io = captureIo();
+    expect(runSync(["domain", ts.model, "--boundaries", boundaries, "--pages", pages], io)).toBe(EXIT.OK);
+    const document = JSON.parse(io.files().get(pages) ?? "") as { kind: string; model: string; boundaries: string; pages: Record<string, unknown>[] };
+    expect(document).toMatchObject({ kind: "codegraph.pages/1", boundaries });
+    expect(document.pages.length).toBeGreaterThan(0);
+    for (const page of document.pages) expect(Object.keys(page)).toEqual(["entry", "label", "file", "line", "stimulus", "rule", "evidence", "outcome"]);
+    expect(io.stderr()).toContain(`wrote ${document.pages.length} page entr`);
+    expect(io.stderr()).toMatch(/^page entries: \d+ \(/mu);
+    // What each outcome takes out of the text: a query, or a command.
+    const count = (text: string, kind: string): number => (text.match(new RegExp(`^\\s*${kind} `, "gmu")) ?? []).length;
+    const outcome = (name: string): number => document.pages.filter((page) => page["outcome"] === name).length;
+    expect(document.pages.map((page) => [page["label"], page["evidence"], page["outcome"]])).toEqual([["settle (packages/order/src/routes.ts)", "Array.length", "no write of its own"]]);
+    expect(count(io.stdout(), "query")).toBe(count(snapshot("typescript", "model.domain"), "query") - outcome("no query"));
+    expect(count(io.stdout(), "command")).toBe(count(snapshot("typescript", "model.domain"), "command") - outcome("no write of its own"));
+    expect(io.stdout()).not.toContain("command SettleOrders");
+  });
+
+  it("a file that names no page: an empty list, and the text is the snapshot", () => {
+    const pages = join(ts.dir, "none.pages.json");
+    const io = captureIo();
+    expect(runSync(["domain", ts.model, "--boundaries", TS_BOUNDARIES, "--pages", pages], io)).toBe(EXIT.OK);
+    expect(JSON.parse(io.files().get(pages) ?? "")).toMatchObject({ kind: "codegraph.pages/1", pages: [] });
+    expect(io.stderr()).toContain("wrote 0 page entries to");
+    expect(io.stderr()).toContain("the boundaries file names none (inbound.pages)");
+    expect(io.stdout()).toBe(snapshot("typescript", "model.domain"));
+  });
+
+  it("needs --boundaries, and is no flag of 'domain contexts'", () => {
+    expect(domain([ts.model, "--pages", "x.json"])).toMatchObject({ code: EXIT.USAGE });
+    expect(domain([ts.model, "--pages", "x.json"]).stderr).toContain("--pages needs --boundaries FILE");
+    expect(domain(["contexts", ts.model, "--pages", "x.json", "--boundaries", TS_BOUNDARIES]).code).toBe(EXIT.USAGE);
+  });
+});

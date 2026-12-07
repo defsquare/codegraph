@@ -23,6 +23,7 @@ import {
   print,
   ReadingsError,
   type ContextsFile,
+  type PageEntry,
   type Readings,
 } from "@codegraph/domain";
 import {
@@ -81,6 +82,8 @@ export function domainCommand(options: DomainOptions, io: IoSink): ExitCode {
 
   let text: string;
   let summary: readonly string[];
+  let pages: readonly PageEntry[];
+  let modelName: string;
   try {
     const model = lower(graph, projected.readings, {
       name: options.name,
@@ -93,6 +96,8 @@ export function domainCommand(options: DomainOptions, io: IoSink): ExitCode {
     });
     text = print(model);
     summary = formatSummary(model.summary);
+    pages = model.pages;
+    modelName = model.name;
   } catch (error) {
     // The file is applied to this model's modules: one named by two contexts is a fault of the file, as its own are.
     if (error instanceof ContextsError) throw contextsUsageError(options.contexts ?? "", error);
@@ -116,6 +121,11 @@ export function domainCommand(options: DomainOptions, io: IoSink): ExitCode {
     if (line !== undefined) errLine(io, line);
   }
   errLines(io, summary);
+  if (options.pages !== undefined) {
+    io.writeFile(options.pages, pagesDocument(modelName, options.boundaries ?? "", pages));
+    const none = boundaries?.pages === undefined ? ": the boundaries file names none (inbound.pages)" : "";
+    errLine(io, `wrote ${pages.length} page entr${pages.length === 1 ? "y" : "ies"} to ${options.pages}${none}.`);
+  }
 
   if (options.out !== undefined) {
     io.writeFile(options.out, text);
@@ -262,4 +272,24 @@ export function stampLine(path: string, stored: EntriesStamp | undefined, curren
     `note: --boundaries ${path} stands ${current.count} entr${current.count === 1 ? "y" : "ies"} apart and ${store}: ` +
     "explain was run without this file, so those entry points have no reading of their own (the summary counts them: entry point: no reading of its own)."
   );
+}
+
+export const PAGES_KIND = "codegraph.pages/1";
+
+/**
+ * `--pages FILE` (DM-27): the entry points that answer a person with a page, which the text leaves out. A list of
+ * what the lowering decided, never read back; `file` and `line` are the handler's own.
+ */
+export function pagesDocument(model: string, boundaries: string, pages: readonly PageEntry[]): string {
+  const rows = pages.map((page) => ({
+    entry: page.entity,
+    label: page.label,
+    file: page.anchor?.file ?? null,
+    line: page.anchor?.span[0] ?? null,
+    stimulus: page.stimulus,
+    rule: page.rule,
+    evidence: page.evidence,
+    outcome: page.outcome,
+  }));
+  return `${JSON.stringify({ kind: PAGES_KIND, model, boundaries, pages: rows }, null, 2)}\n`;
 }

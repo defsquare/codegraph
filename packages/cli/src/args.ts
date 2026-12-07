@@ -1853,7 +1853,16 @@ export const DOMAIN_SPEC: CommandSpec = {
       describe:
         "A codegraph.boundaries/1 file (or an M23 stack table such as plugin/references/stacks/spring.json): its inbound commands, " +
         "requests and queries with no command type give implied commands and queries, and its entries are set against the store's stamp. " +
+        "An entry its inbound.pages names answers a person with a page: it implies no query, and a command only where its own type or module holds the write. " +
         "Without it, only the types and the answers speak.",
+      placeholder: "FILE",
+    },
+    {
+      name: "pages",
+      type: "string",
+      describe:
+        "Write the page entries to this file, a codegraph.pages/1 JSON document: each entry point the boundaries file's inbound.pages recognises, " +
+        "what recognised it and what the lowering made of it. Needs --boundaries.",
       placeholder: "FILE",
     },
     {
@@ -2131,6 +2140,8 @@ export interface DomainOptions extends ModelInputOptions {
   readonly boundaries: string | undefined;
   /** `--contexts FILE`: a `codegraph.contexts/1` file (PLAN.md §31.8); undefined = one context named after the model. */
   readonly contexts: string | undefined;
+  /** `--pages FILE`: the page entries as a `codegraph.pages/1` document (DM-27); needs `--boundaries`. */
+  readonly pages: string | undefined;
   /** `--insights FILE`; undefined = `<model>.insights.db` beside the first model. */
   readonly insights: string | undefined;
   readonly level: "module" | "directory";
@@ -3038,6 +3049,7 @@ export function parseInvocation(argv: readonly string[]): Invocation {
           name,
           boundaries: stringOf(values, "boundaries"),
           contexts: stringOf(values, "contexts"),
+          pages: pagesOf(values),
           insights: stringOf(values, "insights"),
           level: stringOf(values, "level") === "directory" ? "directory" : "module",
           depth: depthOf(values),
@@ -3306,7 +3318,16 @@ function checkRetrySelection(values: ParsedValues, verb: string): void {
 
 /** The run flags `explain` and `walk` share (`RUN_OPTIONS`), with the checks that span two of them. */
 const DOMAIN_CONTEXTS_FLAGS = ["provider", "claude-path", "model", "max-tokens", "dry-run", "estimate", "price-in", "price-out", "yes", "json"] as const;
-const DOMAIN_LOWERING_FLAGS = ["boundaries", "contexts", "scope", "min-confidence"] as const;
+const DOMAIN_LOWERING_FLAGS = ["boundaries", "contexts", "pages", "scope", "min-confidence"] as const;
+
+/** `--pages FILE` lists what a boundaries file's `inbound.pages` recognises: without the file there is nothing to list. */
+function pagesOf(values: ParsedValues): string | undefined {
+  const pages = stringOf(values, "pages");
+  if (pages !== undefined && stringOf(values, "boundaries") === undefined) {
+    throw new UsageError("--pages needs --boundaries FILE", "The page entries are those the boundaries file's inbound.pages recognises (docs/boundaries.md, BD-14).");
+  }
+  return pages;
+}
 
 /** Each form refuses the other's flags: the proposal's provider flags, the lowering's inputs. */
 function domainFlagsOf(values: ParsedValues, spec: CommandSpec, contexts: boolean): void {
