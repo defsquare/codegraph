@@ -2,6 +2,7 @@ import {
   ELEMENT_KINDS,
   FINDING_CODES,
   NOT_LOWERED_REASONS,
+  PAGE_OUTCOMES,
   type ContextDecl,
   type ContextsReport,
   type DomainSummary,
@@ -11,6 +12,8 @@ import {
   type FindingCode,
   type Grounded,
   type NotLoweredReason,
+  type PageEntry,
+  type PageOutcome,
 } from "./model.js";
 
 /**
@@ -24,6 +27,7 @@ export interface Tally {
   qualifiedNames: number;
   owners: DomainSummary["owners"];
   implied: DomainSummary["implied"];
+  pages: readonly PageEntry[];
   readonly unwrapped: Record<string, number>;
 }
 
@@ -119,10 +123,31 @@ export function summarize(contexts: readonly ContextDecl[], tally: Tally, contex
     invariants,
     stateMachines,
     implied: { ...tally.implied, afterOperation: { ...tally.implied.afterOperation } },
+    pages: pageCounts(tally.pages),
     unwrapped: { ...tally.unwrapped },
     contextsFile,
   };
 }
+
+function pageCounts(pages: readonly PageEntry[]): Partial<Record<PageOutcome, number>> {
+  const counts: Partial<Record<PageOutcome, number>> = {};
+  for (const outcome of PAGE_OUTCOMES) {
+    const count = pages.filter((page) => page.outcome === outcome).length;
+    if (count > 0) counts[outcome] = count;
+  }
+  return counts;
+}
+
+/** What each outcome says of `count` page entries, the verb agreeing with it. */
+const PAGE_PHRASES: Readonly<Record<PageOutcome, (one: boolean) => string>> = {
+  command: (one) => (one ? "implies a command it holds itself" : "imply a command they hold themselves"),
+  "no query": (one) => (one ? "writes nothing and implies no query" : "write nothing and imply no query"),
+  "no write of its own": (one) => (one ? "holds no write in its own type or module and implies no command" : "hold no write in their own type or module and imply no command"),
+  "declared command": (one) => (one ? "handles a command a type declares" : "handle a command a type declares"),
+  "name taken": (one) => (one ? "implies a command whose name is taken" : "imply a command whose name is taken"),
+  "no reading": (one) => (one ? "has no reading of its own" : "have no reading of their own"),
+  "no operation": (one) => (one ? "is no operation of the model" : "are no operation of the model"),
+};
 
 const plural = (count: number, noun: string, many = `${noun}s`): string => `${count} ${count === 1 ? noun : many}`;
 
@@ -152,6 +177,12 @@ export function formatSummary(summary: DomainSummary): string[] {
   );
   if (summary.implied.afterOperation.qualified > 0) {
     lines.push(`implied names an operation's code name shares, printed with its type or module: ${summary.implied.afterOperation.qualified}.`);
+  }
+  const pages = PAGE_OUTCOMES.filter((outcome) => (summary.pages[outcome] ?? 0) > 0);
+  if (pages.length > 0) {
+    const total = pages.reduce((sum, outcome) => sum + (summary.pages[outcome] ?? 0), 0);
+    const parts = pages.map((outcome) => `${summary.pages[outcome]} ${PAGE_PHRASES[outcome](summary.pages[outcome] === 1)}`);
+    lines.push(`page entries: ${total} (${total === 1 ? "it answers" : "they answer"} a person with a page): ${parts.join(", ")}.`);
   }
   if (summary.contextsFile !== undefined) lines.push(...contextsLines(summary.contextsFile));
   const written = FINDING_CODES.filter((code) => (summary.findings[code] ?? 0) > 0).map((code) => `${summary.findings[code]} ${code}`);

@@ -4,9 +4,11 @@ import {
   entityName,
   folderFor,
   hasTrait,
+  pageEntries,
   reach,
   type Boundaries,
   type CodeGraph,
+  type PageMatch,
   type StimulusKind,
 } from "@codegraph/analyzer";
 import type {
@@ -37,6 +39,8 @@ import {
   type OperationDecl,
   type OperationForm,
   type OwnerRule,
+  type PageEntry,
+  type PageOutcome,
   type ParamDecl,
   type PreconditionDecl,
   type StateMachineDecl,
@@ -90,6 +94,8 @@ export interface BehaviourResult {
   readonly moduleFindings: ReadonlyMap<EntityId, readonly Finding[]>;
   readonly owners: Readonly<Record<`rule ${OwnerRule}`, number>>;
   readonly impliedCounts: DomainSummary["implied"];
+  /** By entity id. */
+  readonly pages: readonly PageEntry[];
 }
 
 const SERVICE_KINDS: Readonly<Record<string, ElementKind>> = {
@@ -293,7 +299,7 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
     readonly basis: Basis;
   }
   const implied = new Map<string, ImpliedDraft>();
-  const impliedCounts = { commands: 0, queries: 0, errorEvents: 0, services: 0, afterOperation: { commands: 0, queries: 0, qualified: 0 } };
+  const impliedCounts = { commands: 0, queries: 0, errorEvents: 0, services: 0, afterOperation: { commands: 0, queries: 0, qualified: 0 }, heldByPage: 0 };
   /** An implied element by name: reused when it exists of the same kind; undefined when another holds the name. */
   const imply = (draft: ImpliedDraft): NameRef | undefined => {
     // Keyed by spelling, as the elements are: two names that print alike are one name here.
@@ -333,6 +339,8 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
     readonly stimulus: StimulusKind;
     /** The names it may take, the operation's own first, then qualified as DM-3 qualifies: by its type, by its module. */
     readonly names: readonly string[];
+    /** Set on a page entry (DM-27). */
+    readonly page: PageMatch | undefined;
   }
   const codeNamed: CodeNamed[] = [];
   const entryFields = (info: OpInfo, entry: EntityId): FieldDecl[] =>
@@ -344,45 +352,105 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
       evidence: ev(info.op.anchor, "declared"),
       findings: [],
     }));
-  const entryFindings = (kind: ElementKind, entry: EntityId, stimulus: StimulusKind, named: string): Finding[] => [
+  const entryFindings = (kind: ElementKind, entry: EntityId, stimulus: StimulusKind, named: string, page: PageMatch | undefined): Finding[] => [
     ...(kind === "command" ? [{ code: "no-identity", text: "command with no identity: the entry point's parameters hold none" } as const] : []),
-    { code: kind === "command" ? "implied-command" : "implied-query", text: `implied by the entry point ${labelOf(entry)} (${stimulus}): no type declares this ${kind}${named}` },
+    {
+      code: kind === "command" ? "implied-command" : "implied-query",
+      text:
+        `implied by the entry point ${labelOf(entry)} (${stimulus})` +
+        (page === undefined ? "" : `, a page handler (${page.evidence}) that holds the write itself`) +
+        `: no type declares this ${kind}${named}`,
+    },
   ];
+  // Page entries (BD-14, DM-27): what answers a person with a page is the interface's, not a query of the domain;
+  // it stands for a command only where the write is written beside it, the model holding no other place for it.
+  const pages = new Map<EntityId, PageEntry>();
+  const notePage = (entry: EntityId, stimulus: StimulusKind, page: PageMatch, outcome: PageOutcome): void => {
+    pages.set(entry, { entity: entry, label: labelOf(entry), anchor: ops.get(entry)?.op.anchor ?? (graph.entity(entry) as { anchor?: SourceAnchor } | undefined)?.anchor, stimulus, rule: page.rule, evidence: page.evidence, outcome });
+    if (outcome === "command") impliedCounts.heldByPage += 1;
+  };
+  /** The nearest type above an entity, else the nearest module: where its own code is written. */
+  const homeOf = (id: EntityId): EntityId | undefined => {
+    const seen = new Set<EntityId>();
+    let module: EntityId | undefined;
+    for (let cursor = graph.parentOf(id); cursor !== undefined && !seen.has(cursor); cursor = graph.parentOf(cursor)) {
+      seen.add(cursor);
+      const traits = graph.entity(cursor)?.traits ?? [];
+      if (traits.includes("TType")) return cursor;
+      if (module === undefined && traits.includes("TModule")) module = cursor;
+    }
+    return module;
+  };
+  const within = (id: EntityId, home: EntityId): boolean => {
+    const seen = new Set<EntityId>();
+    for (let cursor: EntityId | undefined = id; cursor !== undefined && !seen.has(cursor); cursor = graph.parentOf(cursor)) {
+      if (cursor === home) return true;
+      seen.add(cursor);
+    }
+    return false;
+  };
   if (ctx.boundaries !== undefined) {
     const concepts = new Map<EntityId, string>();
     for (const [id, reading] of readings) if (reading.level === "type") concepts.set(id, reading.concept);
     const result = applyBoundaries(graph, ctx.boundaries, { concepts });
+    const pageOf = pageEntries(graph, ctx.boundaries);
+    const writing = (ids: readonly EntityId[]): boolean =>
+      ids.some((id) => (writesByFrom.get(id) ?? []).length > 0) || result.outbound.some((out) => out.effect === "write" && ids.includes(out.from));
     const seen = new Set<EntityId>();
     for (const row of result.entries) {
       if (row.stimulus === null || !COMMAND_STIMULI.has(row.stimulus) || seen.has(row.entry)) continue;
       seen.add(row.entry);
+      const page = pageOf(row.entry);
       const info = ops.get(row.entry);
       if (info === undefined) {
         ctx.count("entry point: no operation of the model");
+        // A type an annotation made an entry is no handler: only what can be called is listed.
+        const entity = graph.entity(row.entry);
+        if (page !== undefined && entity !== undefined && hasTrait(entity, "TInvocable")) notePage(row.entry, row.stimulus, page, "no operation");
         continue;
       }
       const reading = operationReading(row.entry);
       if (reading === undefined) {
         ctx.count("entry point: no reading of its own");
+        if (page !== undefined) notePage(row.entry, row.stimulus, page, "no reading");
         continue;
       }
-      if (reading.handles?.command !== null && reading.handles?.command !== undefined && kindOf(reading.handles.command) === "command") continue;
+      if (reading.handles?.command !== null && reading.handles?.command !== undefined && kindOf(reading.handles.command) === "command") {
+        if (page !== undefined) notePage(row.entry, row.stimulus, page, "declared command");
+        continue;
+      }
       let kind: ElementKind = row.stimulus === "inbound command" ? "command" : "query";
+      let reached: EntityId[] | undefined;
       if (row.stimulus === "inbound request") {
-        const reached = reach(graph, [row.entry], { via: "facts" }).rows.map((item) => item.id);
-        const writes = reached.some((id) => (writesByFrom.get(id) ?? []).length > 0) || result.outbound.some((out) => out.effect === "write" && reached.includes(out.from));
-        kind = writes ? "command" : "query";
+        reached = reach(graph, [row.entry], { via: "facts" }).rows.map((item) => item.id);
+        kind = writing(reached) ? "command" : "query";
+      }
+      if (page !== undefined) {
+        if (kind === "query") {
+          ctx.count("entry point: answers with a page and writes nothing, no query implied");
+          notePage(row.entry, row.stimulus, page, "no query");
+          continue;
+        }
+        reached ??= reach(graph, [row.entry], { via: "facts" }).rows.map((item) => item.id);
+        const home = homeOf(row.entry);
+        const own = reached.filter((id) => id === row.entry || (home !== undefined && within(id, home)));
+        if (!writing(own)) {
+          ctx.count("entry point: answers with a page, no write in its own type or module");
+          notePage(row.entry, row.stimulus, page, "no write of its own");
+          continue;
+        }
       }
       const name = reading.handles?.name.trim() ?? "";
       if (namesNothing(name)) {
         const own = info.op.name;
         const module = info.module.segments.join(".");
         const names = info.struct === undefined ? [own, `${module}.${own}`] : [own, `${info.struct.name}.${own}`, `${module}.${info.struct.name}.${own}`];
-        codeNamed.push({ entry: row.entry, info, kind, stimulus: row.stimulus, names });
+        codeNamed.push({ entry: row.entry, info, kind, stimulus: row.stimulus, names, page });
         continue;
       }
-      const findings = entryFindings(kind, row.entry, row.stimulus, "");
+      const findings = entryFindings(kind, row.entry, row.stimulus, "", page);
       const ref = imply({ kind, name, module: info.module.entity, entities: [row.entry], anchor: info.op.anchor, description: undefined, fields: entryFields(info, row.entry), findings, basis: "claimed" });
+      if (page !== undefined) notePage(row.entry, row.stimulus, page, ref === undefined ? "name taken" : "command");
       if (ref === undefined) continue;
       if (implied.get(spellingOf(ref.name))?.entities[0] === row.entry) noteParams(info.op);
       impliedByEntry.add(row.entry);
@@ -410,10 +478,12 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
   codeNamed.forEach((item, index) => {
     if (unresolved[index] === true) {
       ctx.count("implied element: its name is taken");
+      if (item.page !== undefined) notePage(item.entry, item.stimulus, item.page, "name taken");
       return;
     }
     const name = nameAt(index);
-    const findings = entryFindings(item.kind, item.entry, item.stimulus, ", and its reading names none: the name is the operation's own");
+    const findings = entryFindings(item.kind, item.entry, item.stimulus, ", and its reading names none: the name is the operation's own", item.page);
+    if (item.page !== undefined) notePage(item.entry, item.stimulus, item.page, "command");
     implied.set(spellingOf(name), {
       kind: item.kind,
       name,
@@ -817,7 +887,8 @@ export function lowerBehaviour(ctx: BehaviourContext): BehaviourResult {
     };
     impliedByModule.set(draft.module, [...(impliedByModule.get(draft.module) ?? []), element]);
   }
-  return { operations, invariants, stateMachines, implied: impliedByModule, elementFindings, moduleFindings, owners, impliedCounts };
+  const pageList = [...pages.values()].sort((a, b) => compareText(a.entity, b.entity));
+  return { operations, invariants, stateMachines, implied: impliedByModule, elementFindings, moduleFindings, owners, impliedCounts, pages: pageList };
 }
 
 /**

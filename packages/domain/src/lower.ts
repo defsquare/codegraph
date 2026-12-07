@@ -184,7 +184,8 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
     notLowered: {},
     qualifiedNames: 0,
     owners: { "rule 1": 0, "rule 2": 0, "rule 3": 0, "rule 4": 0 },
-    implied: { commands: 0, queries: 0, errorEvents: 0, services: 0, afterOperation: { commands: 0, queries: 0, qualified: 0 } },
+    implied: { commands: 0, queries: 0, errorEvents: 0, services: 0, afterOperation: { commands: 0, queries: 0, qualified: 0 }, heldByPage: 0 },
+    pages: [],
     unwrapped: {},
   };
   const count = (reason: NotLoweredReason, by = 1): void => {
@@ -674,6 +675,7 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
   });
   tally.owners = behaviour.owners;
   tally.implied = behaviour.impliedCounts;
+  tally.pages = behaviour.pages;
 
   const elementsByModule = new Map<EntityId, ElementDecl[]>();
   for (const draft of drafts.values()) {
@@ -858,7 +860,7 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
         findings: [],
       },
     ];
-    return { name: dataop.name, contexts, defaultContext: true, organization: undefined, minConfidence, fold, summary: summarize(contexts, tally, undefined) };
+    return { name: dataop.name, contexts, defaultContext: true, organization: undefined, minConfidence, fold, pages: tally.pages, summary: summarize(contexts, tally, undefined) };
   }
 
   const map = contextMap(file, contextOf, imports);
@@ -906,5 +908,5 @@ export function lower(graph: CodeGraph, readings: Readings, options: LowerOption
     map: map.map,
     unqualified: map.unqualified,
   };
-  return { name: dataop.name, contexts, defaultContext: false, organization, minConfidence, fold, summary: summarize(contexts, tally, report) };
+  return { name: dataop.name, contexts, defaultContext: false, organization, minConfidence, fold, pages: tally.pages, summary: summarize(contexts, tally, report) };
 }

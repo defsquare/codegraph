@@ -646,3 +646,141 @@ describe("an Optional<T>: domain.ebnf has no optional TYPE, only the field const
     expect(text).toContain('findById(id : opaque "java.util.Optional<long>") : opaque "java.util.Optional<com.acme.repo.Owner>"');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Page entries (BD-14; the owner's reading of 2026-12-06): a handler that answers a person with a page is no query,
+// and a command only where its own type or module holds the write.
+// ---------------------------------------------------------------------------
+const SPRING = "java:org.springframework";
+const CONTROLLER = `${SPRING}/Controller`;
+const RESPONSE_BODY = `${SPRING}/ResponseBody`;
+const SVC = `${WEB}/OwnerService`;
+const SVC_RENAME = `${SVC}.rename(com.acme.web.Owner)`;
+const OC_RENAME = `${OC}.processRenameForm(com.acme.web.Owner)`;
+
+const pagesWeb = {
+  entities: [
+    ...web.entities,
+    pkg(SPRING, "org.springframework", { stub: true }),
+    type(CONTROLLER, "Controller", SPRING, { stub: true, kind: "annotation" }),
+    type(RESPONSE_BODY, "ResponseBody", SPRING, { stub: true, kind: "annotation" }),
+    type(SVC, "OwnerService", WEB, { file: "Svc.java", line: 1 }),
+    method(SVC_RENAME, "rename", SVC, { params: [`${SVC_RENAME}#owner`], file: "Svc.java", line: 3, endLine: 5 }),
+    param(`${SVC_RENAME}#owner`, "owner", SVC_RENAME, named(OWN)),
+    method(OC_RENAME, "processRenameForm", OC, { params: [`${OC_RENAME}#owner`], file: WF, line: 12, endLine: 14 }),
+    param(`${OC_RENAME}#owner`, "owner", OC_RENAME, named(OWN)),
+  ],
+  edges: [
+    ...web.edges,
+    edge("annotationUse", OC, CONTROLLER, { anchor: { file: WF, span: [1, 1] } }),
+    edge("annotationUse", PC, CONTROLLER, { anchor: { file: "Pet.java", span: [1, 1] } }),
+    edge("annotationUse", PC_LIST, RESPONSE_BODY, { anchor: { file: "Pet.java", span: [6, 6] } }),
+    edge("invocation", OC_RENAME, SVC_RENAME, { anchor: { file: WF, span: [13, 13] } }),
+    edge("access", SVC_RENAME, `${OWN}.name`, { isRead: false, isWrite: true, receiver: "other", anchor: { file: "Svc.java", span: [4, 4] } }),
+  ],
+};
+const PAGES_READINGS: Readonly<Record<string, Reading>> = {
+  ...WEB_READINGS,
+  [SVC]: typeReading("applicationService"),
+  [SVC_RENAME]: operationReading({ name: "Rename owner", safe: false }),
+  [OC_RENAME]: operationReading({ name: "Rename form", safe: false }),
+};
+const withPages = (pages: unknown) =>
+  parseBoundaries({
+    kind: "codegraph.boundaries/1",
+    lang: "java",
+    inbound: {
+      operations: { processCreationForm: "inbound request", processRenameForm: "inbound request", showOwner: "inbound request", search: "inbound request", listOwners: "inbound request", find: "inbound request" },
+      ...(pages === undefined ? {} : { pages }),
+    },
+  });
+const NO_QUERY = "entry point: answers with a page and writes nothing, no query implied";
+const NO_OWN_WRITE = "entry point: answers with a page, no write in its own type or module";
+
+describe("page entries: an entry point that answers a person with a page", () => {
+  const graph = graphOf(pagesWeb);
+  const model = lower(graph, readingsOf(PAGES_READINGS), { boundaries: withPages({ annotations: { Controller: { unless: ["ResponseBody"] } } }) });
+  const text = print(model);
+
+  it("never implies a query: counted, whether the reading names one or not", () => {
+    const names = elements(model).map((item) => item.name);
+    for (const name of ["showOwner", "search", "find", "OwnerController.find"]) expect(names).not.toContain(name);
+    expect(model.summary.notLowered[NO_QUERY]).toBe(4);
+    expect(model.summary.notLowered["implied element: its name is taken"]).toBeUndefined();
+  });
+
+  it("implies a command where its own type holds the write, and the finding says a page handler holds it", () => {
+    for (const [name, entry] of [["OwnerController.processCreationForm", OC_CREATE], ["PetController.processCreationForm", PC_CREATE]] as const) {
+      const command = element(model, name);
+      expect(command).toMatchObject({ kind: "command", entities: [entry] });
+      expect(codes(command)).toEqual(["no-identity", "implied-command"]);
+      expect(command.findings[1]?.text).toContain("a page handler (@Controller) that holds the write itself");
+    }
+  });
+
+  it("implies no command where the write is another type's operation, which the model already holds", () => {
+    expect(elements(model).map((item) => item.name)).not.toContain("processRenameForm");
+    expect(model.summary.notLowered[NO_OWN_WRITE]).toBe(1);
+    expect(operation(model, "OwnerService", "rename").ownerRule).toBe(1);
+    // The handler stays an operation of its service: only the command is not implied.
+    expect(operation(model, "OwnerController", "processRenameForm").name).toBe("processRenameForm");
+    expect(text).not.toContain("on processRenameForm");
+  });
+
+  it("leaves the entry an `unless` annotation takes back: it answers with data, and implies its query as before", () => {
+    expect(element(model, "listOwners")).toMatchObject({ kind: "query", evidence: { basis: "derived" }, entities: [PC_LIST] });
+  });
+
+  it("lists every page entry with what recognised it and what became of it, by id", () => {
+    expect(model.pages.map((page) => [page.entity, page.outcome])).toEqual([
+      [FIND_S, "no query"],
+      [FIND_L, "no query"],
+      [OC_CREATE, "command"],
+      [OC_RENAME, "no write of its own"],
+      [SEARCH, "no query"],
+      [SHOW, "no query"],
+      [PC_CREATE, "command"],
+    ]);
+    expect(model.pages[0]).toMatchObject({ rule: "inbound.pages.annotations:Controller", evidence: "@Controller", stimulus: "inbound request", anchor: { file: WF, span: [8, 8] } });
+    expect(model.pages[0]?.label).toContain("find");
+  });
+
+  it("the summary counts them: the commands a page holds, and the line of page entries by outcome", () => {
+    expect(model.summary.implied).toMatchObject({ commands: 2, queries: 1, heldByPage: 2 });
+    expect(model.summary.pages).toEqual({ command: 2, "no query": 4, "no write of its own": 1 });
+    const lines = formatSummary(model.summary).join("\n");
+    expect(lines).toContain("page entries: 7 (they answer a person with a page): 2 imply a command they hold themselves, 4 write nothing and imply no query, 1 holds no write in its own type or module and implies no command.");
+    expect(lines).toContain(`not lowered — ${NO_QUERY}: 4`);
+  });
+
+  it("a file that says nothing of pages changes nothing: every entry implies as before", () => {
+    const before = lower(graph, readingsOf(PAGES_READINGS), { boundaries: withPages(undefined) });
+    expect(before.pages).toEqual([]);
+    expect(before.summary.pages).toEqual({});
+    expect(before.summary.implied).toMatchObject({ commands: 3, queries: 3, heldByPage: 0 });
+    expect(element(before, "processRenameForm").kind).toBe("command");
+    expect(element(before, "processRenameForm").findings[1]?.text).not.toContain("page");
+    expect(formatSummary(before.summary).join("\n")).not.toContain("page entries");
+  });
+
+  it("lists handlers only: a type an annotation made an entry is counted as before, and is no page", () => {
+    const boundaries = parseBoundaries({
+      kind: "codegraph.boundaries/1",
+      lang: "java",
+      inbound: { annotations: { Controller: "inbound request" }, pages: { annotations: { Controller: {} } } },
+    });
+    const typed = lower(graph, readingsOf(PAGES_READINGS), { boundaries });
+    expect(typed.summary.notLowered["entry point: no operation of the model"]).toBe(2);
+    expect(typed.pages).toEqual([]);
+  });
+
+  it("does not depend on the order the model lists its entities, and holds the properties", () => {
+    const reversed = { ...pagesWeb, entities: [...pagesWeb.entities].reverse(), edges: [...pagesWeb.edges].reverse() };
+    const again = lower(graphOf(reversed), readingsOf(PAGES_READINGS), { boundaries: withPages({ annotations: { Controller: { unless: ["ResponseBody"] } } }) });
+    expect(print(again)).toBe(text);
+    expect(again.pages).toEqual(model.pages);
+    expect(lexicalViolations(text)).toEqual([]);
+    expect(closureViolations(text)).toEqual([]);
+    expect(realizationViolations(model)).toEqual([]);
+  });
+});
