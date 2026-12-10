@@ -596,8 +596,8 @@ describe("buildCity: members on buildings", () => {
     const city = buildCity(toyGraph());
     const big = city.buildings.find((building) => building.id === "java:a/Big");
     expect(big?.operations).toEqual([
-      { signature: "java:a/Big.run()" },
-      { signature: "java:a/Big.stop()" },
+      { name: "java:a/Big.run()", kind: "method", signature: "java:a/Big.run()" },
+      { name: "java:a/Big.stop()", kind: "method", signature: "java:a/Big.stop()" },
     ]);
     expect(big?.attributes).toEqual([{ name: "java:a/Big.state" }]);
     const small = city.buildings.find((building) => building.id === "java:a/Small");
@@ -636,9 +636,41 @@ describe("buildCity: members on buildings", () => {
     // declaredType drops the key, exactly as it does on attributes.
     expect(t?.operations).toEqual([
       {
+        name: "java:a/T.m",
+        kind: "method",
         signature: "java:a/T.m",
         parameters: [{ name: "b", type: "Other" }, { name: "a" }],
       },
+    ]);
+  });
+
+  it("carries an operation's own name and kind, never read out of its signature", () => {
+    // TypeScript's shape: the signature starts at the parameter list, so the
+    // name lives in `name` alone; a lambda and a constructor have none.
+    const graph = graphOf([
+      pkg("ts:m"),
+      type("ts:m/Session", "ts:m", 5),
+      { ...method("ts:m/Session.enroll", "ts:m/Session"), name: "enroll", signature: "(learner: Slug): Session" } as Entity,
+      {
+        id: "ts:m/Session.enroll#1:1",
+        kind: "arrowFunction",
+        traits: ["TChildOf", "TInvocable"],
+        signature: "(e: Enrollment): boolean",
+        parent: "ts:m/Session.enroll",
+      } as Entity,
+      {
+        id: "ts:m/Session.constructor",
+        kind: "constructor",
+        traits: ["TChildOf", "TInvocable"],
+        signature: "(props: Props): Session",
+        parent: "ts:m/Session",
+      } as Entity,
+    ]);
+    const session = buildCity(graph).buildings.find((building) => building.id === "ts:m/Session");
+    expect(session?.operations).toEqual([
+      { kind: "arrowFunction", signature: "(e: Enrollment): boolean" },
+      { name: "enroll", kind: "method", signature: "(learner: Slug): Session" },
+      { kind: "constructor", signature: "(props: Props): Session" },
     ]);
   });
 

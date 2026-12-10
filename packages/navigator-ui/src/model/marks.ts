@@ -27,6 +27,18 @@ export function markOf(node: NavNode): Mark {
 }
 
 /**
+ * A node printed by itself: its signature when it has one, with its name put
+ * before a signature that starts at the parameter list (TypeScript's, where
+ * the other extractors spell the name). A nameless invocable is named after
+ * its signature by the artifact, so nothing is added to it.
+ */
+export function nodeText(node: Pick<NavNode, "name" | "signature">): string {
+  if (node.signature === undefined) return node.name;
+  if (node.signature.startsWith("(") && node.name !== node.signature) return node.name + node.signature;
+  return node.signature;
+}
+
+/**
  * A real node's row text: an operation's signature; else the artifact's label
  * (a path under its directory), else the package fold's relative name, else
  * the whole name. The whole name stays the row's tooltip and what search reads.
@@ -34,6 +46,6 @@ export function markOf(node: NavNode): Mark {
 export function rowText(ix: ModelIndexes, index: number): string {
   const node = ix.model.nodes[index];
   if (node === undefined) return "";
-  if (node.category === "operation") return node.signature ?? node.name;
+  if (node.category === "operation") return nodeText(node);
   return node.label ?? ix.fold.labels.get(index) ?? node.name;
 }
