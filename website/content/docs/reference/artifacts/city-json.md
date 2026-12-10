@@ -84,7 +84,7 @@ A district is a module that a building stands in, or a **directory** (a module w
 | `footprint` | `{width, depth}` | base rectangle |
 | `metrics` | `Record<string, number \| null>` | raw measurements by metric name — the bound channels plus anything `--carry` asked for; `null` means the model does not say |
 | `attributes` | `{name, type?, value?}[]` | sorted by name; empty for stubs and memberless types, never absent |
-| `operations` | `{signature, parameters?}[]` | sorted by signature; a parameter is `{name, type?}` |
+| `operations` | `{name?, kind, signature, parameters?}[]` | sorted by signature; a parameter is `{name, type?}`. `name` is the entity's own, absent for a constructor or a lambda: read it from there, never out of `signature`, which spells it in some languages (`post(java.lang.Object)`) and starts at the parameter list in TypeScript (`(pct: number): number`). `kind` is the model's, verbatim |
 | `owner` | `{name, share}` | dominant author of the element's file, replay cities only and only when a history was joined |
 | `position` | `{x, y}` | after `--layout`: minimum corner of the footprint, absolute in city coordinates |
 
@@ -176,8 +176,8 @@ Present in a replay city only.
       "metrics": { "loc": 10, "members": 5 },
       "attributes": [{ "name": "trail", "type": "AuditTrail" }],
       "operations": [
-        { "signature": "<init>()", "parameters": [] },
-        { "signature": "post(java.lang.Object)",
+        { "kind": "constructor", "signature": "<init>()", "parameters": [] },
+        { "name": "post", "kind": "method", "signature": "post(java.lang.Object)",
           "parameters": [{ "name": "document", "type": "Object" }] }
       ],
       "position": { "x": 24.013, "y": 28 } }
