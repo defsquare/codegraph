@@ -1,6 +1,6 @@
 {
   "name": "@codegraph/core",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "license": "MIT",
   "type": "module",
   "description": "Codegraph metamodel: traits, entities, edges, language profiles, validation, JSON Schema export",

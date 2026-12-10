@@ -8,7 +8,7 @@ defmodule CodegraphElixir.MixProject do
   def project do
     [
       app: :codegraph_elixir,
-      version: "0.5.0",
+      version: "0.5.1",
       elixir: "~> 1.18",
       start_permanent: false,
       deps: deps(),

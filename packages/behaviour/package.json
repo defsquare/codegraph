@@ -1,6 +1,6 @@
 {
   "name": "@codegraph/behaviour",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "license": "MIT",
   "type": "module",
   "description": "Codegraph behaviour document: every entry point with its flow, its rules, its structures and its exits, and the page that shows them",
