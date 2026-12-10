@@ -165,6 +165,13 @@ export interface BuildingParameter {
 /** One invocable of a type — methods, constructors and lambdas alike carry a
  * signature; a name alone stands in when the model gives none. */
 export interface BuildingOperation {
+  /** The entity's own name (`TNamed`); absent for a lambda or a constructor.
+   * Whether a signature also spells it is the language's choice (TypeScript's
+   * starts at the parameter list), so a reader takes the name from here. */
+  readonly name?: string;
+  /** The entity kind, verbatim from the model: `method`, `constructor`…
+   * Always written; absent only on an artifact from before operations carried it. */
+  readonly kind?: string;
   readonly signature: string;
   /** In declaration order; absent when the model declares no parameter list. */
   readonly parameters?: readonly BuildingParameter[];
@@ -773,12 +780,11 @@ function operationsOf(graph: CodeGraph, members: readonly Entity[]): readonly Bu
   return members
     .filter(isOperation)
     .map((member) => {
-      const signature =
-        (member as { signature?: string }).signature ??
-        (member as { name?: string }).name ??
-        member.id;
+      const name = (member as { name?: string }).name;
+      const signature = (member as { signature?: string }).signature ?? name ?? member.id;
+      const own = { ...(name === undefined ? {} : { name }), kind: member.kind, signature };
       const declared = (member as { parameters?: readonly EntityId[] }).parameters;
-      if (declared === undefined) return { signature };
+      if (declared === undefined) return own;
       // Declaration order, never re-sorted — position IS the parameter's
       // meaning. An unresolvable parameter id is skipped, an unresolvable
       // declaredType drops just the type key (the attributesOf rule).
@@ -791,7 +797,7 @@ function operationsOf(graph: CodeGraph, members: readonly Entity[]): readonly Bu
             : (graph.entity(parameter.declaredType) as { name?: string } | undefined)?.name;
         return [{ name: parameter.name, ...(typeName === undefined ? {} : { type: typeName }) }];
       });
-      return { signature, parameters };
+      return { ...own, parameters };
     })
     .sort((a, b) => compareStrings(a.signature, b.signature));
 }

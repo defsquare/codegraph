@@ -158,6 +158,34 @@ describe("operationList", () => {
     expect(items).toEqual([{ name: "bill", params: "(reference: String)" }]);
   });
 
+  it("lists an operation the model names, though its signature starts at the parameter list", () => {
+    // TypeScript's signatures: `(learner: Slug): Session`. The name is the model's.
+    const { items, anonymous } = operationList([
+      { kind: "arrowFunction", signature: "(e: Enrollment): boolean" },
+      { name: "enroll", kind: "method", signature: "(learner: Slug): Session", parameters: [{ name: "learner", type: "Slug" }] },
+      { name: "complete", kind: "method", signature: "(): Session" },
+      { kind: "constructor", signature: "(props: Props): Session", parameters: [{ name: "props", type: "Props" }] },
+    ]);
+    expect(items).toEqual([
+      { name: "complete", params: "(): Session" },
+      { name: "constructor", params: "(props: Props)" },
+      { name: "enroll", params: "(learner: Slug)" },
+    ]);
+    expect(anonymous).toBe(1);
+  });
+
+  it("keeps what a signature spells before its parameter list over the bare name", () => {
+    // Ruby's `self.` and Elixir's arity say more than the name alone.
+    const { items } = operationList([
+      { name: "included", kind: "method", signature: "self.included(base)" },
+      { name: "start", kind: "function", signature: "start/2" },
+    ]);
+    expect(items).toEqual([
+      { name: "self.included", params: "(base)" },
+      { name: "start/2", params: "" },
+    ]);
+  });
+
   it("keeps constructors — <init> is a name", () => {
     const { items, anonymous } = operationList([{ signature: "<init>(java.util.List)" }]);
     expect(items).toEqual([{ name: "<init>", params: "(List)" }]);

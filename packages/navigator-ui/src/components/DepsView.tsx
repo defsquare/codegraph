@@ -3,6 +3,7 @@ import type { DepRole, NavigatorModel } from "@codegraph/navigator";
 import type { ModelIndexes } from "../model/indexes.js";
 import { directoryDepth, pathText } from "../model/directories.js";
 import { DEP_PAGE_SIZE, depPage, depsForSelection, type DepGroup, type MemberGroup } from "../model/grouping.js";
+import { nodeText } from "../model/marks.js";
 import type { NameOf } from "../insight.js";
 import { InsightPanel } from "./InsightPanel.js";
 
@@ -100,7 +101,7 @@ const DepRowLine = memo(function DepRowLine({ ix, row, direction, onNavigate }: 
           {entry.name}
         </span>
         {memberEntry !== undefined && (
-          <span className="counterpart-member">{memberEntry.signature ?? memberEntry.name}</span>
+          <span className="counterpart-member">{nodeText(memberEntry)}</span>
         )}
       </button>
       <span className="dep-meta">
@@ -111,9 +112,9 @@ const DepRowLine = memo(function DepRowLine({ ix, row, direction, onNavigate }: 
               direction === "incoming"
                 ? "The member of the selected node this edge lands on"
                 : "The member of the selected node that carries this edge"
-            }: ${nearEntry.signature ?? nearEntry.name}`}
+            }: ${nodeText(nearEntry)}`}
           >
-            {direction === "incoming" ? "on" : "via"} {nearEntry.signature ?? nearEntry.name}
+            {direction === "incoming" ? "on" : "via"} {nodeText(nearEntry)}
           </span>
         )}
         {dep.detail !== undefined && <span className="detail">{dep.detail}</span>}
@@ -201,8 +202,8 @@ function MemberSection({
     <section className="dep-section">
       <button type="button" className="dep-section-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="twisty">{open ? "▾" : "▸"}</span>
-        <span className="dep-role" title={member === undefined ? ownLabel : (member.signature ?? member.name)}>
-          {member === undefined ? ownLabel : (member.signature ?? member.name)}
+        <span className="dep-role" title={member === undefined ? ownLabel : nodeText(member)}>
+          {member === undefined ? ownLabel : nodeText(member)}
         </span>
         <span className="dep-count">{group.rows.length.toLocaleString()}</span>
       </button>
@@ -251,7 +252,7 @@ export function DepsView({ ix, selection, onNavigate }: DepsViewProps) {
       <header className="deps-head">
         <p className="deps-path">{nodePath(ix.model, selection)}</p>
         <h2>
-          {node.signature ?? node.name}
+          {nodeText(node)}
           <span className="kind-badge">{node.kind}</span>
           {node.isStub && <span className="stub-badge">external</span>}
         </h2>

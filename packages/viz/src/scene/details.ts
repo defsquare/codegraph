@@ -108,9 +108,10 @@ export function districtDetails(
 export function operationDisplay(
   signature: string,
   parameters?: BuildingBox["operations"][number]["parameters"],
+  lead?: string,
 ): { name: string; params: string } {
   const paren = signature.indexOf("(");
-  const name = paren < 0 ? signature : signature.slice(0, paren);
+  const name = lead ?? (paren < 0 ? signature : signature.slice(0, paren));
   const raw =
     parameters === undefined
       ? paren < 0
@@ -127,20 +128,40 @@ function shortenUbiquitous(params: string): string {
 }
 
 /**
- * The operations the panel lists: named ones through `operationDisplay`, in
- * order; the nameless — lambdas and other anonymous invocables, whose
- * signature starts at the parameter list — only as a count. 387 identical
- * `()` bullets name nothing; one honest count line does.
+ * What the panel leads an operation with: what its signature spells before
+ * the parameter list when it spells anything (`bill`, `<init>`, `self.audit`,
+ * `start/2`), else the model's own name — a TypeScript signature starts at the
+ * parameter list — else `constructor` for one. None: a lambda.
+ */
+function operationLead(operation: BuildingBox["operations"][number]): string | undefined {
+  const paren = operation.signature.indexOf("(");
+  const spelled = paren < 0 ? operation.signature : operation.signature.slice(0, paren);
+  if (spelled !== "") return spelled;
+  // `kind` is absent on an artifact written before operations carried it.
+  return operation.name ?? (operation.kind === "constructor" ? "constructor" : undefined);
+}
+
+/**
+ * The operations the panel lists: those with a lead (`operationLead`) through
+ * `operationDisplay`, by name; the nameless — lambdas and other anonymous
+ * invocables — only as a count. 387 identical `()` bullets name nothing; one
+ * honest count line does.
  */
 export function operationList(operations: BuildingBox["operations"]): {
   items: readonly { name: string; params: string }[];
   anonymous: number;
 } {
-  const named = operations.filter((operation) => !operation.signature.startsWith("("));
-  return {
-    items: named.map((operation) => operationDisplay(operation.signature, operation.parameters)),
-    anonymous: operations.length - named.length,
-  };
+  const items = operations.flatMap((operation) => {
+    const lead = operationLead(operation);
+    return lead === undefined ? [] : [operationDisplay(operation.signature, operation.parameters, lead)];
+  });
+  // The artifact sorts by signature, which is by name only where a signature spells one.
+  items.sort((a, b) => compare(a.name, b.name) || compare(a.params, b.params));
+  return { items, anonymous: operations.length - items.length };
+}
+
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /**

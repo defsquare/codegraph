@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { FixedSizeList, type ListChildComponentProps } from "react-window";
 import type { ModelIndexes } from "../model/indexes.js";
 import { pathText } from "../model/directories.js";
-import { markOf, rowText } from "../model/marks.js";
+import { markOf, nodeText, rowText } from "../model/marks.js";
 import { visibleRows, type TreeRow } from "../model/flatten.js";
 import { searchNodes } from "../model/search.js";
 
@@ -118,7 +118,7 @@ const Row = memo(function Row({ index, style, data }: ListChildComponentProps<Ro
       <span className={`glyph ${mark.className}`} title={mark.title}>
         {mark.glyph}
       </span>
-      <span className="tree-name" title={node.signature ?? node.name}>
+      <span className="tree-name" title={nodeText(node)}>
         {rowText(data.ix, row.node)}
       </span>
     </div>
@@ -142,7 +142,7 @@ const MatchRow = memo(function MatchRow({ index, style, data }: ListChildCompone
         {mark.glyph}
       </span>
       <span className="match-text">
-        <span className="tree-name">{entry.signature ?? entry.name}</span>
+        <span className="tree-name">{nodeText(entry)}</span>
         {path.length > 0 && <span className="match-path">{path}</span>}
       </span>
     </div>
